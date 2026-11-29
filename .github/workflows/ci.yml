@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Android lint, 単体テスト, debug の版の組み立て.
+  # 画面のテスト (エミュレータの上で動く) は回さず, 組み立てだけを確かめる.
+  # エミュレータの起動は遅く不安定なので, 画面のテストは手元の端末で確かめる (docs/DESIGN.md の 6 の節)
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Gradle の cache と, wrapper の jar が正しい物かの確かめ
+      - uses: gradle/actions/setup-gradle@v6
+      # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
+      - run: ./gradlew lint testDebugUnitTest assembleDebug
+      - run: ./gradlew assembleDebugAndroidTest
