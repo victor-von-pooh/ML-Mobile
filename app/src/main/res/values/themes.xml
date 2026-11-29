@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 起動の直後, Compose が描く前に使う枠の見た目 (明るい表示. 暗い表示は values-night). 色と文字は Compose の MLMobileTheme で決める -->
+<resources>
+    <style name="Theme.MLMobile" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

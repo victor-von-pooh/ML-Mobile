@@ -1,0 +1,20 @@
+# 手元の SDK の場所 (人ごとに違う)
+local.properties
+
+# 組み立ての出力と Gradle の作業の置き場
+build/
+.gradle/
+.kotlin/
+
+# Android Studio の個人の設定 (共有する設定は無いので丸ごと除く)
+.idea/
+*.iml
+captures/
+
+# 署名の鍵と, その合言葉を書いたファイル (git に入れない)
+*.jks
+*.keystore
+keystore.properties
+
+# macOS
+.DS_Store
