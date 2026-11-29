@@ -36,13 +36,13 @@ ML-Studio (殻) をスマホから使う窓. Kotlin の Android の専用アプ�
 | 組み立て | Gradle 9.9 (wrapper), Android Gradle Plugin 9.5 (Kotlin は AGP の組み込みで扱う), Kotlin 2.4 |
 | 画面 | Jetpack Compose (BOM で版をそろえる), Material 3, Navigation Compose |
 | 非同期 | Kotlin のコルーチンと Flow |
-| 通信 | Ktor の client (下の層は OkHttp) |
+| 通信 | Ktor の client (下の層は OkHttp). 殻とつなぐ PR で入れる |
 | JSON | kotlinx.serialization |
-| 端末に覚える値 | DataStore (Preferences) |
+| 端末に覚える値 | DataStore (Preferences). 殻とつなぐ PR で入れる |
 | テスト | JUnit 4 (単体), Compose の UI テスト (画面) |
 
 - 通信は Ktor の client を使い, Retrofit は使わない. Ktor は Kotlin で書かれ, 呼び出しがそのまま suspend の関数になり, kotlinx.serialization と同じ作者 (JetBrains) の道具で直に組み合わさる. 学習の進みを読み続ける道 (間隔を置いた読み直し) も Flow で書ける. Retrofit は注釈で API を並べる便利さがあるが, Java の道具の上にあり, 変換器と呼び出しの型を足して合わせる手間が増える. 下の層に OkHttp を使うのは, Android で長く使われた通信の実装 (TLS と HTTP/2) に乗るため
-- カメラ (CameraX, ML Kit のバーコード) と WorkManager は, それを使う画面と同じ PR で入れる (使わない道具を先に入れないため)
+- 道具は, それを使うコードと同じ PR で入れる (使わない道具を先に入れないため). 通信 (Ktor) と DataStore は殻とつなぐ PR, カメラ (CameraX, ML Kit のバーコード) は QR コードを読む PR, WorkManager は学習の終わりの知らせの PR で入れる
 
 ## 3. 画面
 
@@ -71,7 +71,10 @@ ML-Studio (殻) をスマホから使う窓. Kotlin の Android の専用アプ�
 
 ## 5. 安全
 
-- つなぐ道は Tailscale (VPN) を前提にする. 殻をインターネットに直に出さず, 平文のまま網に流さない
+- つなぐ道は Tailscale (VPN) を前提にする. 殻は Tailscale の IP (100.64.0.0/10) でだけ待ち受け, インターネットに直に出さない. Tailscale の道は WireGuard で暗号にされるので, 殻との通信が http でも平文のまま網に流れない
+- 平文の http は Tailscale の宛先にだけ許す. `res/xml/network_security_config.xml` で MagicDNS の名前 (`ts.net` とその下の名前, `includeSubdomains`) だけに `cleartextTrafficPermitted` を許し, 他の宛先は Android の既定のまま https だけにする. アプリ全体に `usesCleartextTraffic="true"` を付けない (Tailscale の外の宛先に平文で送る道を残さないため). この設定は殻とつなぐ PR で足す
+- network_security_config は IP の範囲 (100.64.0.0/10) を書けない (書けるのは名前か 1 つの IP だけ). そこで殻とは MagicDNS の名前でつなぎ, QR コードの宛先が IP だけのときは平文で送らず, つながない理由と次の手 (Tailscale で MagicDNS を入れ, 殻に名前の宛先を出させる) を画面に出す (範囲を許す代わりに IP ごとに許す設定を足すと, 宛先が変わるたびにアプリを組み直すことになるため)
+- QR コードはアプリの中のカメラでだけ読む. アプリは `mlstudio://` のような独自の scheme を intent filter に登録しない (他のアプリやブラウザのリンクから, 利用者の知らない殻の宛先と鍵を渡されないようにするため)
 - 外のサーバーを通す通知 (Firebase Cloud Messaging など) は使わない. 学習の終わりは端末から殻に問い合わせて知る
 - 控え (backup) は切る. `allowBackup` を `false` にし, `dataExtractionRules` と `fullBackupContent` で全てを写さない (殻の宛先と鍵をクラウドの控えや新しい端末に写さないため)
 
@@ -82,6 +85,6 @@ ML-Studio (殻) をスマホから使う窓. Kotlin の Android の専用アプ�
 | 単体テスト (JUnit) | `app/src/test` | `./gradlew testDebugUnitTest` | JVM (端末なし) |
 | 画面のテスト (Compose の UI テスト) | `app/src/androidTest` | `./gradlew connectedDebugAndroidTest` | つないだ端末かエミュレータ |
 
-- CI (GitHub Actions) は JDK を入れ, `./gradlew lint testDebugUnitTest assembleDebug` と, 画面のテストの組み立て (`assembleDebugAndroidTest`) を回す
+- CI (GitHub Actions) は JDK を入れ, `./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest` を回す (最後の 1 つは画面のテストの組み立てだけ)
 - 画面のテストは CI で回さず, 手元の Pixel 8 (かエミュレータ) で確かめる. CI でエミュレータを立てると, 起動と system image の取得で 1 回に数分から十数分かかり, 起動の待ちで落ちることがあるため (落ちる理由がコードか CI の環境かを見分ける手間が増える). 組み立てだけは CI で回し, 画面のテストのコードが壊れていないことは確かめる
 - 画面に頼らない決まり (行き先, 殻の API の答えの読み方) は単体テストで確かめ, 画面のテストは利用者に見える文で部品を探して確かめる

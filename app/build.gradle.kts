@@ -75,14 +75,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    // 殻のスマホ用の API との通信 (Ktor の client. 下の層は OkHttp). 殻とつなぐ PR で使い始める
-    implementation(libs.ktor.client.okhttp)
-    implementation(libs.ktor.client.content.negotiation)
-    implementation(libs.ktor.serialization.kotlinx.json)
-
-    // つないだ殻の宛先などを端末に覚える. 殻とつなぐ PR で使い始める
-    implementation(libs.androidx.datastore.preferences)
-
     // 単体テスト (端末なしで JVM の上で動く)
     testImplementation(libs.junit)
 

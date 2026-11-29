@@ -11,5 +11,10 @@ build/
 *.iml
 captures/
 
+# 署名の鍵と, その合言葉を書いたファイル (git に入れない)
+*.jks
+*.keystore
+keystore.properties
+
 # macOS
 .DS_Store

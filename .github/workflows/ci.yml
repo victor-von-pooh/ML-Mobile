@@ -23,5 +23,4 @@ jobs:
       # Gradle の cache と, wrapper の jar が正しい物かの確かめ
       - uses: gradle/actions/setup-gradle@v6
       # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
-      - run: ./gradlew lint testDebugUnitTest assembleDebug
-      - run: ./gradlew assembleDebugAndroidTest
+      - run: ./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest

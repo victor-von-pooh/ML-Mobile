@@ -6,7 +6,7 @@
 ## 優先度 高
 
 ### 殻のスマホ用の API につなぐ層を作る
-- 何を: Ktor の client (下の層は OkHttp) と kotlinx.serialization で, 殻のスマホ用の版付きの API を呼ぶ層を作る. つないだ殻の宛先と鍵を DataStore に覚え, 答えの版が合わないときは画面に知らせる. AndroidManifest.xml に通信の許可 (INTERNET) を足す
+- 何を: Ktor の client (下の層は OkHttp) と kotlinx.serialization で, 殻のスマホ用の版付きの API を呼ぶ層を作る. つないだ殻の宛先と鍵を DataStore に覚え, 答えの版が合わないときは画面に知らせる. Ktor と DataStore の依存を足し, AndroidManifest.xml に通信の許可 (INTERNET) と, MagicDNS の名前 (`ts.net`) だけに平文を許す network_security_config を足す (docs/DESIGN.md の 5 の節)
 - なぜ: 6 つの画面が全てこの層を通って殻を読むため. 画面ごとに通信を書かないようにする
 - 終わりの条件: 殻の API の答えを読む単体テスト (答えの JSON の見本から読む) が通り, 手元の Pixel 8 から Tailscale を挟んで殻の版を読める
 - つながり: 殻の API の約束は ML-Studio の docs/DESIGN.md の「スマホ用の API」. その節が決まってから作る
