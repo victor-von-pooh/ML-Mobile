@@ -19,9 +19,9 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * 殻とつなぐ画面.
+ * 殻との接続の画面.
  *
- * 今は上の帯のアプリの名前と見出しだけを出す. 殻が出す QR コードを読んでつなぐ操作は後で足す.
+ * 上の帯にアプリの名前を, その下に見出しを出す.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

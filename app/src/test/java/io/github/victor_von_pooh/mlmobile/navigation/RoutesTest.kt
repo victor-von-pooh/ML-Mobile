@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.navigation
 
+import kotlinx.serialization.serializer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,8 +11,13 @@ import org.junit.Test
  */
 class RoutesTest {
     @Test
-    fun startRouteIsConnect() {
-        // アプリを開いて最初に出るのは殻とつなぐ画面
-        assertEquals(ConnectRoute, StartRoute)
+    fun connectRouteHasSerializer() {
+        // Navigation Compose は行き先の型の serializer から経路の名前を作る.
+        // @Serializable を付け忘れると引けずに落ちるので, 引けて名前が型の名前になることを確かめる
+        val descriptor = serializer<ConnectRoute>().descriptor
+        assertEquals(
+            "io.github.victor_von_pooh.mlmobile.navigation.ConnectRoute",
+            descriptor.serialName,
+        )
     }
 }

@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    // コードの置き場 (R クラスの名前) とアプリの ID は同じにする
+    // コードの置き場 (R クラスの名前) とアプリの ID は同じにしている
     namespace = "io.github.victor_von_pooh.mlmobile"
     // 今の安定版の Android 17 (API 37) で組み立てる. Compose の今の版は 37.1 以上を求めるので, 小さい版 (minor) まで書く
     compileSdk {

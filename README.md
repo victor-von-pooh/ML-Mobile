@@ -10,7 +10,7 @@
 - JDK 17 以上. Android Studio に入っている JDK (JetBrains Runtime) をそのまま使える
 - Android 10 以上の Android の端末 (試している端末は Google Pixel 8) と, Mac とつなぐ USB のケーブル
 
-端末から Gradle を動かすときは, 次のどちらかで SDK の場所と JDK を教える.
+ターミナルから Gradle を動かすときは, 次のどちらかで SDK の場所と JDK を教える.
 
 - SDK の場所: 環境変数 `ANDROID_HOME` に SDK のフォルダを入れるか, リポジトリの根に `local.properties` を作って `sdk.dir=<SDK のフォルダ>` と書く (Android Studio で一度開くと自動で作られる. 人ごとに違うので git には入れない)
 - JDK: 環境変数 `JAVA_HOME` に JDK のフォルダを入れる. Android Studio の JDK は macOS では `Android Studio.app/Contents/jbr/Contents/Home` にある
@@ -19,10 +19,11 @@
 
 1. Pixel の 設定 > デバイス情報 で「ビルド番号」を 7 回押し, 開発者向けオプションを出す
 2. 設定 > システム > 開発者向けオプション で「USB デバッグ」を入れる
-3. Pixel を USB で Mac につなぎ, Pixel に出る「USB デバッグを許可しますか」で許可する
-4. 次のどちらかで入れる
+3. Pixel を USB で Mac につなぐ. Pixel に出る「USB デバッグを許可しますか」の窓で「このパソコンからの USB デバッグを常に許可する」に印を付けて「許可」を押す (この Mac を信頼する許可. 出ないときは USB のケーブルを抜き差しする)
+4. ターミナルで `adb devices` を動かし, Pixel の行が `device` で出るのを確かめる (`adb` は Android SDK の platform-tools にある. `unauthorized` と出るときは 3 の許可がまだ). Android Studio では上の帯の端末の欄に Pixel の名前が出る
+5. 次のどちらかで入れる
     - Android Studio でこのリポジトリを開き, 上の帯の端末の欄で Pixel を選んで Run (緑の三角) を押す
-    - 端末で `./gradlew installDebug` を動かす
+    - ターミナルで `./gradlew installDebug` を動かす
 
 入れた後は, Pixel のアプリの一覧の「ML Studio」から開く. 消すときは, 他のアプリと同じにアイコンを長押しして消す.
 

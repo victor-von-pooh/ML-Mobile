@@ -36,21 +36,21 @@ ML-Studio (殻) をスマホから使う窓. Kotlin の Android の専用アプ�
 | 組み立て | Gradle 9.9 (wrapper), Android Gradle Plugin 9.5 (Kotlin は AGP の組み込みで扱う), Kotlin 2.4 |
 | 画面 | Jetpack Compose (BOM で版をそろえる), Material 3, Navigation Compose |
 | 非同期 | Kotlin のコルーチンと Flow |
-| 通信 | Ktor の client (下の層は OkHttp). 殻とつなぐ PR で入れる |
+| 通信 | Ktor の client (下の層は OkHttp) |
 | JSON | kotlinx.serialization |
-| 端末に覚える値 | DataStore (Preferences). 殻とつなぐ PR で入れる |
+| 端末に覚える値 | DataStore (Preferences) |
 | テスト | JUnit 4 (単体), Compose の UI テスト (画面) |
 
 - 通信は Ktor の client を使い, Retrofit は使わない. Ktor は Kotlin で書かれ, 呼び出しがそのまま suspend の関数になり, kotlinx.serialization と同じ作者 (JetBrains) の道具で直に組み合わさる. 学習の進みを読み続ける道 (間隔を置いた読み直し) も Flow で書ける. Retrofit は注釈で API を並べる便利さがあるが, Java の道具の上にあり, 変換器と呼び出しの型を足して合わせる手間が増える. 下の層に OkHttp を使うのは, Android で長く使われた通信の実装 (TLS と HTTP/2) に乗るため
-- 道具は, それを使うコードと同じ PR で入れる (使わない道具を先に入れないため). 通信 (Ktor) と DataStore は殻とつなぐ PR, カメラ (CameraX, ML Kit のバーコード) は QR コードを読む PR, WorkManager は学習の終わりの知らせの PR で入れる
+- 表の道具とカメラ (CameraX, ML Kit のバーコード), WorkManager は, 使う画面と同じ PR で依存に入れる (使わない道具を先に入れないため)
 
 ## 3. 画面
 
-アプリは次の 6 つの画面を持つ. 開いて最初に出るのは殻とつなぐ画面.
+アプリは次の 6 つの画面を持つ. 開いて最初に出るのは殻との接続の画面.
 
 | 画面 | 中身 |
 | --- | --- |
-| 殻とつなぐ | 殻が出す QR コードを読み, 宛先と鍵を覚えてつなぐ |
+| 殻との接続 | 殻が出す QR コードを読み, 宛先と鍵を覚えてつなぐ |
 | 問題の一覧と進み | 殻の問題の一覧と, 問題ごとの段階の進み |
 | 学習の進み具合 | 動いている学習のジョブの進み |
 | 結果の要約 | 終わった学習の評価の要約 |
@@ -72,7 +72,7 @@ ML-Studio (殻) をスマホから使う窓. Kotlin の Android の専用アプ�
 ## 5. 安全
 
 - つなぐ道は Tailscale (VPN) を前提にする. 殻は Tailscale の IP (100.64.0.0/10) でだけ待ち受け, インターネットに直に出さない. Tailscale の道は WireGuard で暗号にされるので, 殻との通信が http でも平文のまま網に流れない
-- 平文の http は Tailscale の宛先にだけ許す. `res/xml/network_security_config.xml` で MagicDNS の名前 (`ts.net` とその下の名前, `includeSubdomains`) だけに `cleartextTrafficPermitted` を許し, 他の宛先は Android の既定のまま https だけにする. アプリ全体に `usesCleartextTraffic="true"` を付けない (Tailscale の外の宛先に平文で送る道を残さないため). この設定は殻とつなぐ PR で足す
+- 平文の http は Tailscale の宛先にだけ許す. `res/xml/network_security_config.xml` で MagicDNS の名前 (`ts.net` とその下の名前, `includeSubdomains`) だけに `cleartextTrafficPermitted` を許し, 他の宛先は Android の既定のまま https だけにする. アプリ全体に `usesCleartextTraffic="true"` を付けない (Tailscale の外の宛先に平文で送る道を残さないため).
 - network_security_config は IP の範囲 (100.64.0.0/10) を書けない (書けるのは名前か 1 つの IP だけ). そこで殻とは MagicDNS の名前でつなぎ, QR コードの宛先が IP だけのときは平文で送らず, つながない理由と次の手 (Tailscale で MagicDNS を入れ, 殻に名前の宛先を出させる) を画面に出す (範囲を許す代わりに IP ごとに許す設定を足すと, 宛先が変わるたびにアプリを組み直すことになるため)
 - QR コードはアプリの中のカメラでだけ読む. アプリは `mlstudio://` のような独自の scheme を intent filter に登録しない (他のアプリやブラウザのリンクから, 利用者の知らない殻の宛先と鍵を渡されないようにするため)
 - 外のサーバーを通す通知 (Firebase Cloud Messaging など) は使わない. 学習の終わりは端末から殻に問い合わせて知る

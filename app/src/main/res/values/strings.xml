@@ -2,5 +2,5 @@
 <!-- 画面に出る文. 画面の文は敬体, 見出しとボタンは体言止めか終止形, 問いに「?」を付けない -->
 <resources>
     <string name="app_name">ML Studio</string>
-    <string name="connect_title">殻とつなぐ</string>
+    <string name="connect_title">殻との接続</string>
 </resources>

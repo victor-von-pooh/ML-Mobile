@@ -32,7 +32,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
         // 見出しは読み上げでも見出しとして扱われる
-        composeRule.onNodeWithText("殻とつなぐ")
+        composeRule.onNodeWithText("殻との接続")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }

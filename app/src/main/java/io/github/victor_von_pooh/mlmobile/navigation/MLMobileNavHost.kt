@@ -10,7 +10,7 @@ import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectScreen
 @Composable
 fun MLMobileNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = StartRoute) {
+    NavHost(navController = navController, startDestination = ConnectRoute) {
         composable<ConnectRoute> {
             ConnectScreen()
         }
