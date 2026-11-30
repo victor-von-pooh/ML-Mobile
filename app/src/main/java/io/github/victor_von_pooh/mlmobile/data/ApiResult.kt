@@ -1,0 +1,82 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+/**
+ * 殻に問い合わせた結果. 読めたら [Ok], 読めなければ理由付きの [Failed].
+ *
+ * 型の引数 `T` は読めた物の型 (問題の一覧など). `out T` は「T を返すだけで受け取らない」という印で,
+ * これがあると `ApiResult<Nothing>` の [Failed] を, どの `ApiResult<T>` としても返せる.
+ */
+sealed interface ApiResult<out T> {
+    data class Ok<T>(val value: T) : ApiResult<T>
+    data class Failed(val problem: ApiProblem) : ApiResult<Nothing>
+}
+
+/**
+ * 殻への問い合わせが失敗した理由. どの経路でも同じ型で返す.
+ *
+ * 殻との接続の画面だけが使う理由 (QR コードの中身, API の版) は [ConnectProblem] に置き,
+ * ここには全ての画面に共通の物だけを置く. 文は画面の側 (ui/common/ApiMessages.kt) で選ぶ.
+ */
+sealed interface ApiProblem {
+    /** つなぐ先を覚えていない. 殻との接続の画面で QR コードを読む. */
+    data object NoConnection : ApiProblem
+
+    /**
+     * 覚えたつなぐ先の形が合わず, 送る前に断った ([problem] は形の理由).
+     * 覚えた値がどこかで書き換わっていても, ts.net の外にトークンを送らないため.
+     */
+    data class BadConnection(val problem: ConnectProblem) : ApiProblem
+
+    /** トークンが合わない (401). 殻を起動し直してトークンが変わったときなど. */
+    data object Unauthorized : ApiProblem
+
+    /** トークンの誤りが続いて, 殻がしばらく受け付けない (429). */
+    data object TooManyFailures : ApiProblem
+
+    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
+    data object Unreachable : ApiProblem
+
+    /** 読む物が無い (404). 問題やジョブが無いか, 殻を `--mobile` 無しで起動している. */
+    data object NotFound : ApiProblem
+
+    /** 殻か段階のアプリが答えられない (500 から 599. 殻は段階が答えられないと 502 を返す). */
+    data class ServerError(val status: Int) : ApiProblem
+
+    /** 上のどれでもない答えの番号 [status] が返った (移れの 3xx など). */
+    data class UnexpectedStatus(val status: Int) : ApiProblem
+
+    /** 答えは 200 だが, 中身の JSON を読めないか大きすぎる. */
+    data object UnreadableBody : ApiProblem
+}
+
+/**
+ * 殻との接続の画面に戻って, つなぐ先を読み直すべき理由か.
+ *
+ * 覚えたつなぐ先が無いか, 形が合わないか, トークンが合わないときは, 同じつなぐ先で
+ * 読み直しても同じ結果になるので, 「もう一度読む」の代わりに殻との接続の画面へ案内する.
+ */
+val ApiProblem.needsConnect: Boolean
+    get() = when (this) {
+        ApiProblem.NoConnection, is ApiProblem.BadConnection, ApiProblem.Unauthorized -> true
+        else -> false
+    }
+
+/**
+ * 殻との接続の画面の理由 [ConnectProblem] に読み替える. `GET /info` の結果を出すときに使う.
+ *
+ * 殻との接続の画面では, 404 は「スマホ用の API が無い」と読む (`/info` は必ずある経路のため).
+ */
+fun ApiProblem.toConnectProblem(): ConnectProblem =
+    when (this) {
+        // NoConnection は覚えた物を使う問い合わせだけで起きる. 殻との接続の画面は覚えた物を直に渡すので来ないが,
+        // when の全ての仲間を書く決まりのため, 一番近い「読めない」にする
+        ApiProblem.NoConnection -> ConnectProblem.BrokenLink
+        is ApiProblem.BadConnection -> problem
+        ApiProblem.Unauthorized -> ConnectProblem.Unauthorized
+        ApiProblem.TooManyFailures -> ConnectProblem.TooManyFailures
+        ApiProblem.Unreachable -> ConnectProblem.Unreachable
+        ApiProblem.NotFound -> ConnectProblem.NoMobileApi
+        is ApiProblem.ServerError -> ConnectProblem.UnexpectedStatus(status)
+        is ApiProblem.UnexpectedStatus -> ConnectProblem.UnexpectedStatus(status)
+        ApiProblem.UnreadableBody -> ConnectProblem.UnreadableBody
+    }

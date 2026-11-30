@@ -1,0 +1,112 @@
+package io.github.victor_von_pooh.mlmobile.ui.common
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 殻から読む画面に共通の部品 (読めなかったときの札, 引いて読み直す入れ物) のテスト. */
+@RunWith(AndroidJUnit4::class)
+class CommonPartsTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    /** 押された操作の記録. */
+    private val calls = mutableListOf<String>()
+
+    private fun show(state: Loadable<String>) {
+        composeRule.setContent {
+            MLMobileTheme {
+                LoadableColumn(
+                    title = "問題の一覧と進み",
+                    state = state,
+                    onRefresh = { calls += "refresh" },
+                    onOpenConnect = { calls += "connect" },
+                ) { value ->
+                    Text(value)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun showsLoadingFirst() {
+        show(Loadable(loading = true))
+
+        composeRule.onNodeWithText("問題の一覧と進み")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("殻から読んでいます…").assertIsDisplayed()
+    }
+
+    @Test
+    fun retriesWhenUnreachable() {
+        // 前に読めた物は, 読めなかった理由の下に残す
+        show(Loadable(value = "前の一覧", problem = ApiProblem.Unreachable))
+
+        composeRule.onNodeWithText("殻につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("前の一覧").assertIsDisplayed()
+        composeRule.onNodeWithText("殻との接続を開く").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度読む").performClick()
+
+        assertEquals(listOf("refresh"), calls)
+    }
+
+    @Test
+    fun showsServerError() {
+        show(Loadable(problem = ApiProblem.ServerError(502)))
+
+        composeRule.onNodeWithText("殻が答えを返せませんでした (502)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+    }
+
+    @Test
+    fun opensConnectWhenTokenIsWrong() {
+        show(Loadable(problem = ApiProblem.Unauthorized))
+
+        composeRule.onNodeWithText("トークンが合いません (401)", substring = true).assertIsDisplayed()
+        // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, 殻との接続へ案内する
+        composeRule.onNodeWithText("もう一度読む").assertDoesNotExist()
+        composeRule.onNodeWithText("殻との接続を開く").performClick()
+
+        assertEquals(listOf("connect"), calls)
+    }
+
+    @Test
+    fun refreshesByPullingDown() {
+        show(Loadable(value = "一覧"))
+
+        composeRule.onNodeWithText("一覧").performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("refresh"), calls)
+    }
+
+    @Test
+    fun refreshesFromAccessibilityAction() {
+        // 引く操作ができない読み上げでも, 「読み直す」の操作で読み直せる
+        show(Loadable(value = "一覧"))
+
+        val refresh = SemanticsMatcher("読み直すの操作を持つ") { node ->
+            node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "読み直す" } == true
+        }
+        val actions = composeRule.onNode(refresh).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        // 操作は画面の糸で動かす
+        composeRule.runOnIdle { actions.first { it.label == "読み直す" }.action() }
+
+        assertEquals(listOf("refresh"), calls)
+    }
+}

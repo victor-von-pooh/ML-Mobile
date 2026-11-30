@@ -1,12 +1,10 @@
 package io.github.victor_von_pooh.mlmobile.ui.connect
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
+import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -17,7 +15,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,7 +25,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -131,6 +130,38 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun opensMainOnlyWhenSavedConnectsOnStart() = runTest {
+        // アプリを開いて覚えたつなぐ先でつながったら, つながった後の画面へ進む
+        val store = ConnectionStore(MemoryDataStore())
+        store.save(Connection(url, token))
+        val viewModel = ConnectViewModel(store, api { json(infoJson) })
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.restored)
+        assertTrue(shouldOpenMain(viewModel.state.value, autoOpen = true))
+        // つながった後の画面から戻ってきたときは進まない
+        assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = false))
+
+        // QR コードを読み直してつながったときは, 殻の名前を見せるために進まない
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.restored)
+        assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = true))
+    }
+
+    @Test
+    fun doesNotOpenMainWhenSavedIsRefused() = runTest {
+        val store = ConnectionStore(MemoryDataStore())
+        store.save(Connection(url, token))
+        val viewModel = ConnectViewModel(store, api { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) })
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.Unauthorized), viewModel.state.value.status)
+        assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = true))
+    }
+
+    @Test
     fun clearsSavedOutsideTailscale() = runTest {
         // 覚えた値が書き換わって ts.net の外を指していたら, 送らずに消す
         val store = ConnectionStore(MemoryDataStore())
@@ -162,16 +193,4 @@ class ConnectViewModelTest {
         body: String,
         status: HttpStatusCode = HttpStatusCode.OK,
     ) = respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
-}
-
-/** 端末のファイルを使わない DataStore. 値を記憶の中だけに持つ (テストを速く, 糸に頼らずに動かすため). */
-private class MemoryDataStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    override val data = state
-
-    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-        val next = transform(state.value)
-        state.value = next
-        return next
-    }
 }

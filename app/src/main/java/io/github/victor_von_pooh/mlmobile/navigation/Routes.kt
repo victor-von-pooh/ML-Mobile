@@ -3,8 +3,40 @@ package io.github.victor_von_pooh.mlmobile.navigation
 import kotlinx.serialization.Serializable
 
 // 画面の行き先の一覧. Navigation Compose は行き先を型で表し, kotlinx.serialization で引数を受け渡す.
-// 画面を足すときは, ここに行き先を足し, MLMobileNavHost に画面を結ぶ.
+// 画面を足すときは, ここに行き先を足し, MLMobileNavHost (つながった後のタブなら MainScreen) に画面を結ぶ.
+//
+// 行き先は 2 段に分ける.
+// - 外の行き先: 殻との接続 (ConnectRoute) と, つながった後の画面 (MainRoute) の 2 つ
+// - 中の行き先: つながった後の画面の下のタブ (ProblemsRoute など 4 つ)
 
-/** 殻との接続の画面. アプリを開いて最初に出る. */
+/**
+ * 殻との接続の画面. アプリを開いて最初に出る.
+ *
+ * `data class` の行き先は引数を持てる. 引数は行き先の型の項目として受け渡すので, 名前と型を
+ * コンパイラが確かめる (文字の経路に `?autoOpen=true` と手で書くと, 書き違いに気付けないため).
+ *
+ * @property autoOpen 覚えたつなぐ先で殻につながったら, そのままつながった後の画面へ進むか.
+ *   アプリを開いたときは真. つながった後の画面から戻ってきたときは偽 (つなぐ先を見直しに来たので, すぐ戻さない)
+ */
 @Serializable
-data object ConnectRoute
+data class ConnectRoute(val autoOpen: Boolean = true)
+
+/** つながった後の画面 (下のタブを持つ). */
+@Serializable
+data object MainRoute
+
+/** 下のタブ「問題」: 問題の一覧と進み. */
+@Serializable
+data object ProblemsRoute
+
+/** 下のタブ「学習」: 学習の進み具合. */
+@Serializable
+data object TrainingRoute
+
+/** 下のタブ「結果」: 結果の要約. */
+@Serializable
+data object ResultsRoute
+
+/** 下のタブ「写真」: 写真で推論. */
+@Serializable
+data object PhotoRoute

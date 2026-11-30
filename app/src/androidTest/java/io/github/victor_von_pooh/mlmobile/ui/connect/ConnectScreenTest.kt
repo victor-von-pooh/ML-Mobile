@@ -40,6 +40,7 @@ class ConnectScreenTest {
             MLMobileTheme {
                 ConnectContent(
                     state = state,
+                    onOpenMain = { calls += "main" },
                     onStartScan = { calls += "scan" },
                     onCancelScan = { calls += "cancel" },
                     onScanned = { calls += "scanned:$it" },
@@ -102,8 +103,9 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("http://mac.example.ts.net:8000").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
 
+        composeRule.onNodeWithText("問題を見る").performScrollTo().performClick()
         composeRule.onNodeWithText("つなぐ先を消す").performScrollTo().performClick()
-        assertEquals(listOf("forget"), calls)
+        assertEquals(listOf("main", "forget"), calls)
     }
 
     @Test
@@ -114,6 +116,8 @@ class ConnectScreenTest {
         // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
         composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
         composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
+        // つながっていないので, つながった後の画面へは進めない
+        composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
     }
 
     @Test

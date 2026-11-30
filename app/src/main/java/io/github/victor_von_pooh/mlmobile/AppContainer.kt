@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
+import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
 import io.ktor.client.engine.okhttp.OkHttp
 
@@ -11,6 +12,8 @@ import io.ktor.client.engine.okhttp.OkHttp
  * アプリ全体で 1 つずつ使う物 (通信の層と保存) をまとめる箱.
  *
  * DI のライブラリの代わりに, この箱を手で作り, 画面には引数で渡す.
+ * 画面の ViewModel の作り方 (factory) はこの箱を 1 つ受け取り, 要る物を中から取り出す
+ * (使う物が増えても, factory と呼ぶ側の引数を増やさずに済むようにするため).
  * 箱は [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
  */
 class AppContainer(context: Context) {
@@ -31,6 +34,9 @@ class AppContainer(context: Context) {
 
     /** つなぐ先 (宛先とトークン) の保存. */
     val connectionStore = ConnectionStore(context.connectionDataStore)
+
+    /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
+    val studioClient = StudioClient(connectionStore, studioApi)
 }
 
 /**
