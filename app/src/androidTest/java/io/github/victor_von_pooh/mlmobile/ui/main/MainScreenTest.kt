@@ -36,6 +36,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -165,11 +166,11 @@ class MainScreenTest {
         val request = TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め")
         composeRule.runOnIdle { requests.post(request) }
 
-        composeRule.waitUntil { mainViewModel.selected.value != null }
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
         composeRule.onNodeWithText("学習").assertIsSelected()
         composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
-        composeRule.waitUntil { requests.request.value == null }
+        composeRule.waitUntil(5_000) { requests.request.value == null }
     }
 
     @Test
@@ -180,7 +181,7 @@ class MainScreenTest {
 
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
 
-        composeRule.waitUntil { mainViewModel.selected.value != null }
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
     }
 
@@ -192,7 +193,7 @@ class MainScreenTest {
 
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
 
-        composeRule.waitUntil { mainViewModel.selected.value != null }
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
         // 識別子は名前として出さない
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "-"), mainViewModel.selected.value)
     }
@@ -272,13 +273,13 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
 
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil { loads == 1 }
+        composeRule.waitUntil(5_000) { loads == 1 }
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 読み直す
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil { loads == 2 }
+        composeRule.waitUntil(5_000) { loads == 2 }
         // 余計な読み直しが無いことも確かめる
         composeRule.waitForIdle()
         assertEquals(2, loads)
@@ -319,14 +320,51 @@ class MainScreenTest {
         assertTrue(loadedFor.isEmpty())
 
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
-        composeRule.waitUntil { "p1" in loadedFor }
+        composeRule.waitUntil(5_000) { "p1" in loadedFor }
         composeRule.onNodeWithText("一式 p1").assertIsDisplayed()
         composeRule.onNodeWithText("写真を撮る").assertIsDisplayed()
 
         // 問題を選び替えると, 別の問題の一式を読む
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
-        composeRule.waitUntil { "p2" in loadedFor }
+        composeRule.waitUntil(5_000) { "p2" in loadedFor }
         composeRule.onNodeWithText("一式 p2").assertIsDisplayed()
+    }
+
+    @Test
+    fun loadsTrainingJobsPerSelectedProblem() {
+        val loadedFor = java.util.concurrent.CopyOnWriteArrayList<String>()
+        // 問題ごとに呼ばれたことを記録する学習のタブの ViewModel の作り方
+        val fakeTraining: (String) -> ViewModelProvider.Factory = { problem ->
+            viewModelFactory {
+                initializer {
+                    TrainingViewModel(
+                        loadJobs = {
+                            loadedFor += problem
+                            ApiResult.Ok(emptyList())
+                        },
+                        stopJob = { error("止めない") },
+                    )
+                }
+            }
+        }
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = {},
+                    mainViewModel = mainViewModel,
+                    trainingViewModelFactory = fakeTraining,
+                )
+            }
+        }
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
+        composeRule.waitUntil(5_000) { "p1" in loadedFor }
+
+        // 学習のタブを開いたまま問題を選び替えても (通知から別の問題へ移る場合), 別の問題のジョブを読み直す
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.waitUntil(5_000) { "p2" in loadedFor }
     }
 
     /** 判定が赤の結果 1 件を返す結果のタブの ViewModel の作り方. */

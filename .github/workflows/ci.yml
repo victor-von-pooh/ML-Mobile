@@ -9,11 +9,10 @@ permissions:
   contents: read
 
 jobs:
-  # Android lint, 単体テスト, debug の版の組み立て.
-  # 画面のテスト (エミュレータの上で動く) は回さず, 組み立てだけを確かめる.
-  # エミュレータの起動は遅く不安定なので, 画面のテストは手元の端末で確かめる (docs/DESIGN.md の 6 の節)
+  # Android lint, 単体テスト, debug の版の組み立て (画面のテストは組み立てまで. 動かすのは下の android-ui)
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -26,3 +25,72 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
       - run: ./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest
+
+  # 画面のテスト (Compose の UI テスト) を, エミュレータを起動して実際に動かす.
+  # カメラと Tailscale など端末でしか見られない物は, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
+  android-ui:
+    runs-on: ubuntu-latest
+    # エミュレータの起動が止まったときに, 6 時間待たず早く落とす
+    timeout-minutes: 40
+    env:
+      # API 35 (Android 15) を使う. minSdk は 29, targetSdk は 37. targetSdk と同じ 37 にしないのは, 35 が画面の端まで
+      # 描く表示 (edge-to-edge) を初めて強制する版で, 古い版の挙動も含めて見られ, 安定した x86_64 の image が揃っているため.
+      # 新しい版は image の入れ替わりが多く, 起動が不安定になりやすい
+      EMULATOR_API: "35"
+      # 画面の大きさは Pixel 6 と同じ (1080x2400). 既定の小さい画面だと, 画面の外に出た部品を「表示されていない」と見なして落ちる
+      EMULATOR_PROFILE: pixel_6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      # ランナーでエミュレータを速く動かすには KVM が要る. udev の規則で /dev/kvm を全てのユーザーが使えるようにする
+      - name: KVM を有効にする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # AVD と起動の snapshot を覚えて, 2 回目から作成と初回の起動を省く
+      - name: AVD の cache
+        id: avd-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.android/avd/*
+          # この workflow を直したら (API, 画面, 起動の設定) AVD を作り直す
+          key: avd-${{ hashFiles('.github/workflows/ci.yml') }}
+      # cache が無いときだけ AVD を作り, 起動して snapshot を保存する (テストは回さない)
+      - name: AVD を作って snapshot を保存する
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD を温めた"
+      - name: 画面のテストを回す
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # アニメーションを切る (待ちの揺れを減らし, Compose のテストを安定させるため)
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest
+      # 落ちたときに原因を見られるよう, テストの報告を残す
+      - name: テストの報告を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-test-reports
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results/connected
+          retention-days: 14
+          if-no-files-found: ignore
