@@ -74,6 +74,18 @@ class CommonPartsTest {
     }
 
     @Test
+    fun retriesWhenRequestsAreStopped() {
+        // 429 の文は ML-Studio との接続の画面と同じ言い方にそろえてある
+        show(Loadable(problem = ApiProblem.TooManyFailures))
+
+        composeRule.onNodeWithText("60 秒止めています (429)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度読む").performClick()
+
+        assertEquals(listOf("refresh"), calls)
+    }
+
+    @Test
     fun opensConnectWhenTokenIsWrong() {
         show(Loadable(problem = ApiProblem.Unauthorized))
 
