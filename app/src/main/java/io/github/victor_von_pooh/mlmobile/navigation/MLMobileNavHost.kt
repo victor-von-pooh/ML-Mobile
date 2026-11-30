@@ -15,7 +15,7 @@ import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsScreen
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
 
 /**
- * 外の行き先 (殻との接続, つながった後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
+ * 外の行き先 (ML-Studio との接続, つながった後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
  *
  * 殻との接続とつながった後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
  * もう片方を履歴から外す (つなぐ先を消した後に「戻る」で古いつなぐ先の画面に戻らないため).

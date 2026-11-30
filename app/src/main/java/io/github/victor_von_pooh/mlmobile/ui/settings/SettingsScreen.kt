@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -62,7 +64,7 @@ internal fun intervalLabel(interval: CheckInterval): Int =
  * 設定の画面. 上の帯 (戻る) と中身 [SettingsContent] を持つ.
  *
  * @param viewModel 設定の画面の動き
- * @param versionName 画面に出すアプリの版
+ * @param versionName 画面に出すアプリの版. 読めなければ null (「-」を出す)
  * @param onBack 戻る操作 (上の帯の矢印) のとき
  * @param onDisconnected 接続を解除し終えたとき (ML-Studio との接続の画面へ移る)
  * @param permissionContent 知らせを入れているときに, スイッチの下へ出す通知の許可の案内.
@@ -72,7 +74,7 @@ internal fun intervalLabel(interval: CheckInterval): Int =
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    versionName: String,
+    versionName: String?,
     onBack: () -> Unit,
     onDisconnected: () -> Unit,
     modifier: Modifier = Modifier,
@@ -115,13 +117,16 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     state: SettingsState,
-    versionName: String,
+    versionName: String?,
     onNotificationsChange: (Boolean) -> Unit,
     onIntervalSelect: (CheckInterval) -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
     permissionContent: @Composable () -> Unit = {},
 ) {
+    // 保存した値を読み終えるまでは何も出さない (初めの値を見せて, すぐ替わらないようにするため)
+    if (!state.loaded) return
+
     // 解除の確認の窓を出しているか. 画面の回転では出したままにする
     var confirmingDisconnect by rememberSaveable { mutableStateOf(false) }
 
@@ -162,6 +167,7 @@ fun SettingsContent(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SectionHeading(R.string.settings_section_interval)
+        val intervalGroupName = stringResource(R.string.settings_section_interval)
         Text(
             stringResource(R.string.settings_interval_summary),
             style = MaterialTheme.typography.bodyMedium,
@@ -169,7 +175,8 @@ fun SettingsContent(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         // selectableGroup は, 中の選び肢をひとまとまりの選択肢として読み上げさせる
-        Column(modifier = Modifier.selectableGroup()) {
+        // 見出しの名前をグループに付け, 読み上げで「確認の間隔」の中の選び肢だと分かるようにする
+        Column(modifier = Modifier.selectableGroup().semantics { contentDescription = intervalGroupName }) {
             CheckInterval.entries.forEach { interval ->
                 Row(
                     modifier = Modifier
@@ -201,7 +208,7 @@ fun SettingsContent(
             if (connection == null) {
                 Text(stringResource(R.string.settings_no_connection), style = MaterialTheme.typography.bodyLarge)
             } else {
-                LabeledValue(R.string.connect_label_name, state.studioName ?: stringResource(R.string.value_none))
+                LabeledValue(R.string.connect_label_name, state.studioName)
                 LabeledValue(R.string.connect_label_url, connection.url)
                 TextButton(
                     onClick = { confirmingDisconnect = true },
@@ -215,7 +222,10 @@ fun SettingsContent(
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SectionHeading(R.string.settings_section_about)
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            InfoRow(R.string.settings_version, Message(R.string.settings_value, listOf(versionName)))
+            InfoRow(
+                R.string.settings_version,
+                versionName?.let { Message(R.string.settings_value, listOf(it)) } ?: Message(R.string.value_none),
+            )
         }
     }
 
@@ -245,10 +255,17 @@ fun SettingsContent(
  * 読み上げでは名前と値を 1 つにつなげて読む.
  */
 @Composable
-private fun LabeledValue(@StringRes label: Int, value: String) {
-    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+private fun LabeledValue(@StringRes label: Int, value: String?) {
+    val labelText = stringResource(label)
+    // 値が無いときの「-」は記号として読まれてしまうので「なし」と読ませる (InfoRow と同じ)
+    val spoken = if (value == null) {
+        stringResource(R.string.value_spoken_none, labelText)
+    } else {
+        stringResource(R.string.value_spoken, labelText, value)
+    }
+    Column(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        Text(labelText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value ?: stringResource(R.string.value_none), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -265,13 +282,14 @@ private fun SectionHeading(@StringRes text: Int) {
     )
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するための下書き. アプリには出ない. */
 @Preview(showBackground = true)
 @Composable
 private fun SettingsContentPreview() {
     MLMobileTheme {
         SettingsContent(
             state = SettingsState(
+                loaded = true,
                 connection = Connection("https://example.ts.net", "token"),
                 studioName = "ML-Studio",
             ),

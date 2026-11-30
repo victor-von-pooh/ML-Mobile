@@ -36,7 +36,7 @@ private class FakeScheduler : TrainingEventsScheduler {
     }
 }
 
-/** 設定の画面の動きを確かめる. 値の保存と, 確認の仕事の登録の呼ばれ方. */
+/** 設定の画面の動きを確認する. 値の保存と, 確認の仕事の登録の呼ばれ方. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     private val dataStore = MemoryDataStore()
@@ -132,7 +132,7 @@ class SettingsViewModelTest {
         settings.setCheckInterval(CheckInterval.Hour1)
         val viewModel = viewModel(loadName = { "ML-Studio" })
 
-        // state は購読されている間だけ動くので, 1 度読んで値を確かめる
+        // state は購読されている間だけ動くので, 1 度読んで値を確認する
         val state = viewModel.state.first { it.connection != null && it.studioName != null }
 
         assertEquals(CheckInterval.Hour1, state.checkInterval)
@@ -150,5 +150,36 @@ class SettingsViewModelTest {
 
         assertNull(connections.connection.first())
         assertTrue(done)
+    }
+
+    @Test
+    fun rapidTogglesApplyInOrder() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.setNotificationsEnabled(false)
+        viewModel.setNotificationsEnabled(true)
+        viewModel.setNotificationsEnabled(false)
+
+        // 押した順に 1 つずつ処理するので, 最後の操作 (切る) が最後に残る
+        assertEquals(listOf("cancel", "schedule(15, replace=true)", "cancel"), scheduler.calls)
+        assertFalse(settings.notificationsEnabled.first())
+    }
+
+    @Test
+    fun turningOnAgainResetsEventsSince() = runTest {
+        val connection = Connection("https://mac.example.ts.net:8765", "token")
+        connections.save(connection)
+        connections.saveEventsSince(connection, "2026-01-01T00:00:00+09:00")
+        val viewModel = viewModel()
+
+        viewModel.setNotificationsEnabled(true)
+
+        // 切っていた間に終わった学習をまとめて知らせないよう, 次の確認を最初の回にする
+        assertNull(connections.eventsSince())
+    }
+
+    @Test
+    fun stateIsNotLoadedUntilFirstRead() {
+        assertFalse(SettingsState().loaded)
     }
 }

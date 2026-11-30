@@ -60,10 +60,10 @@ class AppContainer(context: Context) {
     /** 学習の終わりの確認の仕事の登録の入口. */
     val eventsScheduler: TrainingEventsScheduler = WorkTrainingEventsScheduler(context)
 
-    /** 設定の画面に出すアプリの版 (`versionName`). 読めなければ「-」. */
-    val versionName: String = runCatching {
+    /** 設定の画面に出すアプリの版 (`versionName`). 読めなければ null. */
+    val versionName: String? = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull() ?: "-"
+    }.getOrNull()
 
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()

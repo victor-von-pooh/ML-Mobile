@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -28,22 +29,22 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 設定の中身を, 保存や WorkManager に頼らずに確かめる (値を受けて描き, 操作を関数で返すだけの部品のため). */
+/** 設定の中身を, 保存や WorkManager に頼らずに確認する (値を受けて描き, 操作を関数で返すだけの部品のため). */
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
     private var disconnected = 0
-    private var state by mutableStateOf(SettingsState())
+    private var state by mutableStateOf(SettingsState(loaded = true))
 
-    private fun show(initial: SettingsState = SettingsState(), withPermissionCard: Boolean = false) {
+    private fun show(initial: SettingsState = SettingsState(loaded = true), withPermissionCard: Boolean = false, versionName: String? = "0.1.0") {
         state = initial
         composeRule.setContent {
             MLMobileTheme {
                 SettingsContent(
                     state = state,
-                    versionName = "0.1.0",
+                    versionName = versionName,
                     // 押したら画面の様子に反映する (本物の ViewModel が保存して流す動きの代わり)
                     onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
                     onIntervalSelect = { state = state.copy(checkInterval = it) },
@@ -55,6 +56,7 @@ class SettingsScreenTest {
     }
 
     private val connected = SettingsState(
+        loaded = true,
         connection = Connection("https://mac.example.ts.net:8765", "token"),
         studioName = "ML-Studio",
     )
@@ -148,5 +150,22 @@ class SettingsScreenTest {
 
         assertEquals(0, disconnected)
         composeRule.onNodeWithText("接続を解除しますか").assertDoesNotExist()
+    }
+
+    @Test
+    fun missingNameAndVersionAreSpokenAsNone() {
+        show(connected.copy(studioName = null), versionName = null)
+
+        // 「-」は記号として読まれるので, 読み上げは「なし」にする
+        composeRule.onNode(hasContentDescription("ML-Studio の名前 なし")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("版 なし")).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNothingUntilLoaded() {
+        show(SettingsState(loaded = false))
+
+        composeRule.onNodeWithText("学習の終わりを通知で知らせる").assertDoesNotExist()
+        composeRule.onNodeWithText("つないでいる ML-Studio はありません").assertDoesNotExist()
     }
 }

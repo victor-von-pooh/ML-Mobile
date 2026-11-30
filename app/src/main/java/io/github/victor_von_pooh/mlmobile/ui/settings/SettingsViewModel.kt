@@ -12,6 +12,7 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.InfoResult
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,16 +21,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 設定の画面に出す物の全て.
  *
+ * @property loaded 保存した値を読み終えたか. 読み終えるまでは画面に何も出さない (初めの値を見せて, すぐ替わらないようにするため)
  * @property notificationsEnabled 学習の終わりを通知で知らせるか
  * @property checkInterval 学習の終わりを確認する間隔
  * @property connection 今つないでいる ML-Studio. 覚えていなければ null
  * @property studioName 今つないでいる ML-Studio の名前. まだ読めていない, 読めなかったときは null
  */
 data class SettingsState(
+    val loaded: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val checkInterval: CheckInterval = CheckInterval.Default,
     val connection: Connection? = null,
@@ -62,7 +68,7 @@ class SettingsViewModel(
         connections.connection,
         studioName,
     ) { enabled, interval, connection, name ->
-        SettingsState(enabled, interval, connection, name)
+        SettingsState(loaded = true, notificationsEnabled = enabled, checkInterval = interval, connection = connection, studioName = name)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsState())
 
     init {
@@ -73,11 +79,30 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * 値の保存と仕事の登録を 1 つずつ順に行うための鍵. 続けて押されても, 保存と登録の順がずれないようにする
+     * (保存は後の操作の値, 登録は前の操作の値になると, 設定と実際の仕事が食い違うため).
+     */
+    private val applyLock = Mutex()
+
+    /**
+     * 保存と登録を 1 まとまりとして最後まで行う. 保存の後に画面が閉じて [viewModelScope] が取り消されても
+     * 登録が抜けないよう, `NonCancellable` (取り消されない) で包む.
+     */
+    private fun apply(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            withContext(NonCancellable) { applyLock.withLock { block() } }
+        }
+    }
+
     /** 学習の終わりの知らせを入れる ([enabled] が真) か切る. 仕事も合わせて登録するか取り消す. */
     fun setNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        apply {
             settings.setNotificationsEnabled(enabled)
             if (enabled) {
+                // 切っていた間に終わった学習を, 入れ直した途端にまとめて知らせない. 読んだ所までの時刻を消し,
+                // 次の確認を最初の回 (今の時刻を覚えるだけ) にする (通知が許されていない間の扱いと同じ)
+                connections.connection.first()?.let { connections.saveEventsSince(it, null) }
                 scheduler.schedule(settings.checkInterval.first(), replace = true)
             } else {
                 scheduler.cancel()
@@ -87,7 +112,7 @@ class SettingsViewModel(
 
     /** 確認の間隔を [interval] にする. 知らせが入っているときだけ, 仕事を新しい間隔で入れ直す (切っているときは動かさない). */
     fun setCheckInterval(interval: CheckInterval) {
-        viewModelScope.launch {
+        apply {
             settings.setCheckInterval(interval)
             if (settings.notificationsEnabled.first()) scheduler.schedule(interval, replace = true)
         }
