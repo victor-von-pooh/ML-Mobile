@@ -13,10 +13,11 @@ import java.time.format.DateTimeFormatter
 import kotlinx.serialization.Serializable
 
 /**
- * ウィジェットに出す学習の様子. 最後に読んだ結果を [WidgetStore] に覚え, ウィジェットはこれを描くだけにする
- * (描くたびに通信すると, ホーム画面の描き直しのたびに ML-Studio へ問い合わせてしまうため).
+ * ウィジェットに出す学習の様子.
  *
- * 覚える値は JSON にするので `@Serializable`. 問題の識別子と名前は, ウィジェットを押したときに学習のタブを開く頼みにも使う.
+ * 最後に読んだ結果を [WidgetStore] に覚え, ウィジェットはこれを描くだけにする
+ * (描くたびに通信すると, ホーム画面の描き直しのたびに ML-Studio へ問い合わせてしまうため).
+ * 覚える値は JSON にするので `@Serializable`. 問題の識別子と名前は, 押したときに学習のタブを開く頼みにも使う.
  * トークンと宛先 (URL) は持たない (ホーム画面に写る物に秘密を入れないため).
  */
 @Serializable
@@ -49,7 +50,7 @@ sealed interface WidgetState {
         val epochTotal: Int?,
     ) : WidgetState
 
-    /** 学習の様子を読めなかった. [needsReconnect] は 401 (トークンが合わない) で, つなぎ直すと直る. */
+    /** 学習の様子を読めなかった (前に読めた様子が無いとき). [needsReconnect] は 401 で, つなぎ直すと直る. */
     @Serializable
     data class Unreadable(
         val problemId: String,
@@ -58,13 +59,39 @@ sealed interface WidgetState {
     ) : WidgetState
 }
 
-/** 最後に読んだ様子 [state] と, 読んだ時刻 [updatedAtMillis] (エポックミリ秒). */
+/** 前に読めた様子を残したまま出す, 読み直しの失敗. */
 @Serializable
-data class WidgetSnapshot(val state: WidgetState, val updatedAtMillis: Long)
+enum class WidgetFailure {
+    /** 読めなかった. 更新を押すとやり直せる. */
+    Unreadable,
 
-/** アプリで選んでいる問題. ウィジェットが読めるよう, 選ぶたびに端末に覚える. */
+    /** 401. アプリでつなぎ直す. */
+    Reconnect,
+}
+
+/**
+ * 最後に読んだ様子 [state] と, その時刻 [updatedAtMillis] (エポックミリ秒).
+ *
+ * @property failure 読み直しに失敗したとき, [state] と [updatedAtMillis] は前に読めた物のまま残し, 失敗だけをここに持つ
+ */
 @Serializable
-data class WidgetProblem(val id: String, val name: String)
+data class WidgetSnapshot(
+    val state: WidgetState,
+    val updatedAtMillis: Long,
+    val failure: WidgetFailure? = null,
+)
+
+/**
+ * アプリで選んでいる問題. ウィジェットが読めるよう, 選ぶたびに端末に覚える.
+ *
+ * @property connection 選んだときのつなぐ先の印 (宛先の文字から作る数. 宛先そのものは覚えない).
+ *   つなぐ先が替わったら, この問題は別の ML-Studio の物なので忘れる
+ */
+@Serializable
+data class WidgetProblem(val id: String, val name: String, val connection: Int)
+
+/** つなぐ先の宛先 [url] から, [WidgetProblem.connection] の印を作る. */
+fun connectionKeyOf(url: String): Int = url.hashCode()
 
 /**
  * 読んだ結果から, ウィジェットに出す様子を決める.
@@ -103,6 +130,26 @@ fun widgetStateOf(
 }
 
 /**
+ * 新しく読んだ様子 [fresh] を, 前の様子 [previous] と合わせて覚える形にする.
+ *
+ * 読めなかったとき ([WidgetState.Unreadable]) は, 同じ問題の前に読めた様子があればそれと時刻を残し,
+ * 失敗だけを [WidgetSnapshot.failure] に載せる (一時の失敗で, 見えていた様子を消さないため).
+ */
+fun mergeSnapshot(previous: WidgetSnapshot?, fresh: WidgetState, nowMillis: Long): WidgetSnapshot {
+    if (fresh is WidgetState.Unreadable && previous != null) {
+        val previousId = when (val state = previous.state) {
+            is WidgetState.Job -> state.problemId
+            is WidgetState.NoTraining -> state.problemId
+            else -> null
+        }
+        if (previousId == fresh.problemId) {
+            return previous.copy(failure = if (fresh.needsReconnect) WidgetFailure.Reconnect else WidgetFailure.Unreadable)
+        }
+    }
+    return WidgetSnapshot(fresh, nowMillis)
+}
+
+/**
  * エポックの進みを整数の組にする. 全体が 0 以下, 有限でない, 今のエポックより小さいときは全体を分からないことにする
  * (「3 / 0」を出さないため. 学習のタブの `epochMessage` と同じ決め).
  */
@@ -113,25 +160,33 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
 }
 
 /**
- * ウィジェットの 3 行の文の材料.
+ * ウィジェットの文の材料.
  *
  * @property problem 問題の行. 問題が決まらない様子では null
  * @property status 状態の行
+ * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックは言い換える)
+ * @property notice 読み直しに失敗したときの 1 行. 失敗していなければ null
  * @property updated 最後に更新した時刻の行
  */
-data class WidgetText(val problem: Message?, val status: Message, val updated: Message)
+data class WidgetText(
+    val problem: Message?,
+    val status: Message,
+    val statusSpoken: Message,
+    val notice: Message?,
+    val updated: Message,
+)
 
 private val UPDATED_FORMAT = DateTimeFormatter.ofPattern("H:mm")
 
 /**
- * 様子 [state] を 3 行の文の材料にする. [snapshot] が null なら, まだ読んでいない.
+ * 様子 [snapshot] を文の材料にする. null なら, まだ更新していない.
  *
- * @param hideName 問題の名前を隠すか. 画面がロックされている間は隠す (通知がロック画面で名前を隠す決めと合わせる)
  * @param zone 時刻を出す時刻帯
  */
-fun widgetText(snapshot: WidgetSnapshot?, hideName: Boolean, zone: ZoneId = ZoneId.systemDefault()): WidgetText {
+fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault()): WidgetText {
     if (snapshot == null) {
-        return WidgetText(null, Message(R.string.widget_never_updated), Message(R.string.value_none))
+        val never = Message(R.string.widget_never_updated)
+        return WidgetText(null, never, never, null, Message(R.string.value_none))
     }
     val state = snapshot.state
     val time = Instant.ofEpochMilli(snapshot.updatedAtMillis).atZone(zone).format(UPDATED_FORMAT)
@@ -142,21 +197,31 @@ fun widgetText(snapshot: WidgetSnapshot?, hideName: Boolean, zone: ZoneId = Zone
         is WidgetState.Unreadable -> state.problemName
         WidgetState.NotConnected, WidgetState.NoProblem -> null
     }
-    val problem = name?.let {
-        if (hideName) Message(R.string.widget_problem_hidden) else Message(R.string.widget_problem, listOf(it))
+    val problem = name?.let { Message(R.string.widget_problem, listOf(it)) }
+    val notice = when (snapshot.failure) {
+        WidgetFailure.Unreadable -> Message(R.string.widget_notice_unreadable)
+        WidgetFailure.Reconnect -> Message(R.string.widget_reconnect)
+        null -> null
     }
-    val status = when (state) {
-        WidgetState.NotConnected -> Message(R.string.widget_not_connected)
-        WidgetState.NoProblem -> Message(R.string.widget_no_problem)
-        is WidgetState.NoTraining -> Message(R.string.widget_no_training)
+    val status: Message
+    var spoken: Message? = null
+    when (state) {
+        WidgetState.NotConnected -> status = Message(R.string.widget_not_connected)
+        WidgetState.NoProblem -> status = Message(R.string.widget_no_problem)
+        is WidgetState.NoTraining -> status = Message(R.string.widget_no_training)
         is WidgetState.Unreadable ->
-            Message(if (state.needsReconnect) R.string.widget_reconnect else R.string.widget_unreadable)
-        is WidgetState.Job -> jobMessage(state)
+            status = Message(if (state.needsReconnect) R.string.widget_reconnect else R.string.widget_unreadable)
+        is WidgetState.Job -> {
+            status = jobMessage(state)
+            if (JobState.of(state.state) == JobState.Running && state.epoch != null && state.epochTotal != null) {
+                spoken = Message(R.string.widget_running_spoken, listOf(state.epoch, state.epochTotal))
+            }
+        }
     }
-    return WidgetText(problem, status, updated)
+    return WidgetText(problem, status, spoken ?: status, notice, updated)
 }
 
-/** ジョブの状態の行. 動いている間は「学習中 12 / 20」, 終わった後は状態の文. */
+/** ジョブの状態の行. 動いている間は「実行中 12 / 20」, 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
 private fun jobMessage(job: WidgetState.Job): Message =
     when (JobState.of(job.state)) {
         JobState.Running ->
@@ -164,11 +229,11 @@ private fun jobMessage(job: WidgetState.Job): Message =
                 job.epoch != null && job.epochTotal != null ->
                     Message(R.string.widget_running_of, listOf(job.epoch, job.epochTotal))
                 job.epoch != null -> Message(R.string.widget_running_current, listOf(job.epoch))
-                else -> Message(R.string.widget_running)
+                else -> Message(R.string.job_state_running)
             }
-        JobState.Finishing -> Message(R.string.widget_finishing)
-        JobState.Completed -> Message(R.string.widget_completed)
-        JobState.Stopped -> Message(R.string.widget_stopped)
-        JobState.Failed -> Message(R.string.widget_failed)
-        JobState.Unknown -> Message(R.string.widget_unknown)
+        JobState.Finishing -> Message(R.string.job_state_finishing)
+        JobState.Completed -> Message(R.string.notification_training_completed)
+        JobState.Stopped -> Message(R.string.notification_training_stopped)
+        JobState.Failed -> Message(R.string.notification_training_failed)
+        JobState.Unknown -> Message(R.string.job_state_unknown)
     }

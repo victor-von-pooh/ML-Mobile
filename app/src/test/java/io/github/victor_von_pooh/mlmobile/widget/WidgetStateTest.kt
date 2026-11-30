@@ -13,7 +13,7 @@ import org.junit.Test
 
 /** ウィジェットに出す様子の決め方と, 3 行の文の振り分けを確かめる. */
 class WidgetStateTest {
-    private val problem = WidgetProblem("a1b2c3d4e5f6", "解約の引き止め")
+    private val problem = WidgetProblem("a1b2c3d4e5f6", "解約の引き止め", connection = 1)
     private val utc = ZoneId.of("UTC")
 
     private fun job(state: String?, current: Double? = null, total: Double? = null) =
@@ -73,7 +73,7 @@ class WidgetStateTest {
     @Test
     fun runningTextShowsEpoch() {
         val snapshot = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 12, 20), 0L)
-        val text = widgetText(snapshot, hideName = false, zone = utc)
+        val text = widgetText(snapshot, zone = utc)
         assertEquals(Message(R.string.widget_problem, listOf("解約の引き止め")), text.problem)
         assertEquals(Message(R.string.widget_running_of, listOf(12, 20)), text.status)
         assertEquals(Message(R.string.widget_updated, listOf("0:00")), text.updated)
@@ -82,34 +82,57 @@ class WidgetStateTest {
     @Test
     fun runningTextWithoutTotal() {
         val withCurrent = WidgetSnapshot(WidgetState.Job("a", "n", "running", 4, null), 0L)
-        assertEquals(Message(R.string.widget_running_current, listOf(4)), widgetText(withCurrent, false, utc).status)
+        assertEquals(Message(R.string.widget_running_current, listOf(4)), widgetText(withCurrent, utc).status)
         val none = WidgetSnapshot(WidgetState.Job("a", "n", "running", null, null), 0L)
-        assertEquals(Message(R.string.widget_running), widgetText(none, false, utc).status)
+        assertEquals(Message(R.string.job_state_running), widgetText(none, utc).status)
     }
 
     @Test
     fun finishedStatesHaveOwnSentences() {
-        fun status(state: String?) = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null), 0L), false, utc).status
-        assertEquals(Message(R.string.widget_finishing), status("finishing"))
-        assertEquals(Message(R.string.widget_completed), status("completed"))
-        assertEquals(Message(R.string.widget_stopped), status("stopped"))
-        assertEquals(Message(R.string.widget_failed), status("failed"))
-        assertEquals(Message(R.string.widget_unknown), status("somethingNew"))
-        assertEquals(Message(R.string.widget_unknown), status(null))
+        fun status(state: String?) = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null), 0L), utc).status
+        assertEquals(Message(R.string.job_state_finishing), status("finishing"))
+        assertEquals(Message(R.string.notification_training_completed), status("completed"))
+        assertEquals(Message(R.string.notification_training_stopped), status("stopped"))
+        assertEquals(Message(R.string.notification_training_failed), status("failed"))
+        assertEquals(Message(R.string.job_state_unknown), status("somethingNew"))
+        assertEquals(Message(R.string.job_state_unknown), status(null))
     }
 
     @Test
-    fun hidesProblemNameWhileLocked() {
-        val snapshot = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 1, 2), 0L)
-        val text = widgetText(snapshot, hideName = true, zone = utc)
-        assertEquals(Message(R.string.widget_problem_hidden), text.problem)
-        // 隠す文に名前が入らない
-        assertEquals(emptyList<Any>(), text.problem?.args)
+    fun spokenEpochAvoidsSlash() {
+        val snapshot = WidgetSnapshot(WidgetState.Job("a", "n", "running", 12, 20), 0L)
+        assertEquals(Message(R.string.widget_running_spoken, listOf(12, 20)), widgetText(snapshot, utc).statusSpoken)
+    }
+
+    @Test
+    fun keepsPreviousStateWhenReadingFails() {
+        val previous = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 5, 20), 1_000L)
+        val failed = WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
+        val merged = mergeSnapshot(previous, failed, 9_000L)
+        assertEquals(previous.state, merged.state)
+        assertEquals(1_000L, merged.updatedAtMillis)
+        assertEquals(WidgetFailure.Unreadable, merged.failure)
+        assertEquals(Message(R.string.widget_notice_unreadable), widgetText(merged, utc).notice)
+        assertEquals(WidgetFailure.Reconnect, mergeSnapshot(previous, failed.copy(needsReconnect = true), 9_000L).failure)
+    }
+
+    @Test
+    fun doesNotKeepStateOfAnotherProblem() {
+        val previous = WidgetSnapshot(WidgetState.Job("other", "別の問題", "running", 5, 20), 1_000L)
+        val failed = WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
+        assertEquals(WidgetSnapshot(failed, 9_000L), mergeSnapshot(previous, failed, 9_000L))
+    }
+
+    @Test
+    fun successClearsFailure() {
+        val previous = WidgetSnapshot(WidgetState.NoProblem, 1_000L, WidgetFailure.Unreadable)
+        val fresh = WidgetState.NoTraining(problem.id, problem.name)
+        assertEquals(WidgetSnapshot(fresh, 9_000L), mergeSnapshot(previous, fresh, 9_000L))
     }
 
     @Test
     fun shortSentencesForStatesWithoutJob() {
-        fun text(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), false, utc)
+        fun text(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), utc)
         assertNull(text(WidgetState.NotConnected).problem)
         assertEquals(Message(R.string.widget_not_connected), text(WidgetState.NotConnected).status)
         assertEquals(Message(R.string.widget_no_problem), text(WidgetState.NoProblem).status)
@@ -120,7 +143,7 @@ class WidgetStateTest {
 
     @Test
     fun neverUpdated() {
-        val text = widgetText(null, hideName = false, zone = utc)
+        val text = widgetText(null, zone = utc)
         assertEquals(Message(R.string.widget_never_updated), text.status)
         assertNull(text.problem)
     }
@@ -130,7 +153,7 @@ class WidgetStateTest {
         val snapshot = WidgetSnapshot(WidgetState.NoProblem, 1_700_000_000_000L) // 2023-11-14 22:13:20 UTC
         assertEquals(
             Message(R.string.widget_updated, listOf("7:13")),
-            widgetText(snapshot, false, ZoneId.of("Asia/Tokyo")).updated,
+            widgetText(snapshot, ZoneId.of("Asia/Tokyo")).updated,
         )
     }
 }

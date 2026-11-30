@@ -1,69 +1,136 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
-import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * ウィジェットの学習の様子を読んで覚え, 描き直させる.
  *
- * 呼ぶのは 3 か所. 15 分ごとの確認の仕事 ([io.github.victor_von_pooh.mlmobile.notification.TrainingEventsWorker]) が
- * 確認の後に呼ぶ (ウィジェットのために新しい定期の仕事を足さず, 道を共用する), ウィジェットの更新のボタン,
- * アプリで問題を選んだとき ([onProblemSelected]).
+ * 呼ぶのは 4 か所. ウィジェット専用の定期の仕事 ([TrainingWidgetWorker]), 更新のボタン,
+ * アプリで問題を選んだとき ([onProblemSelected]), つなぐ先が変わったとき ([watchConnection]).
+ * どの呼び出しも例外でアプリを落とさない (キャンセル以外の失敗は捨てて, 次の機会を待つ).
  *
- * @param scope [onProblemSelected] の通信を走らせる範囲. アプリの寿命と同じ範囲を渡す
+ * @param scope アプリの寿命と同じ範囲. 画面から呼ばれる処理と, つなぐ先の見張りを走らせる
+ * @param isPlaced ウィジェットがホーム画面に置かれているか
+ * @param redraw ウィジェットを描き直す
  * @param now 今の時刻 (エポックミリ秒). 単体テストで差し替える
  */
 class TrainingWidgetUpdater(
-    private val context: Context,
     private val client: StudioClient,
     private val connectionStore: ConnectionStore,
     private val store: WidgetStore,
     private val scope: CoroutineScope,
+    private val isPlaced: suspend () -> Boolean,
+    private val redraw: suspend () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** 読むのを 1 つずつにする鍵 (更新ボタンの連打や, 続けて選び替えたときに通信を重ねないため). */
+    private val loading = Mutex()
+
     /**
-     * 学習の様子を読み直して覚え, ウィジェットを描き直す. ウィジェットがホーム画面に 1 つも無ければ何もしない
-     * (使っていない人の端末で, 通信を増やさないため).
+     * 学習の様子を読み直して覚え, ウィジェットを描き直す.
+     * ウィジェットが 1 つも置かれていなければ何もしない (使っていない端末で通信を増やさないため).
      */
     suspend fun refresh() {
-        if (!isPlaced()) return
-        load()
-        TrainingWidget().updateAll(context)
+        safely {
+            if (!isPlaced()) {
+                // 置かれていない間も, つなぐ先が変わっていれば古い問題と様子を忘れる (後で置いたときに出さないため)
+                forgetStale()
+                return@safely
+            }
+            load()
+            redraw()
+        }
     }
 
     /**
      * 学習の様子を読んで覚え, その様子を返す. 描き直しは呼ぶ側が行う.
      *
-     * つなぐ先が無いときは, 覚えていた問題も忘れる (つなぎ直した先が別の ML-Studio でも, 古い問題の名前を出さないため).
+     * つなぐ先が無いか, 問題を選んだときと別の物に替わっていれば, 覚えた問題を忘れる.
+     * 読めなかったときは, 同じ問題の前の様子を残す ([mergeSnapshot]).
+     * 読んでいる間に問題が選び替わったときは, 前の問題の様子を覚えない ([WidgetStore.saveSnapshot]).
+     *
+     * @return 覚えた様子. 失敗したときは覚えてある様子 (まだ無ければ null)
      */
-    suspend fun load(): WidgetSnapshot {
-        val connected = connectionStore.connection.first() != null
-        if (!connected) store.clear()
-        val problem = if (connected) store.problem() else null
-        val result: ApiResult<List<TrainingJob>>? = problem?.let { client.fetchTraining(it.id) }
-        val snapshot = WidgetSnapshot(widgetStateOf(connected, problem, result), now())
-        store.saveSnapshot(snapshot)
-        return snapshot
-    }
+    suspend fun load(): WidgetSnapshot? =
+        try {
+            loading.withLock { loadLocked() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            store.snapshot()
+        }
 
-    /** アプリで問題を選んだとき, 覚えてウィジェットも読み直す. 選ぶ画面を待たせないよう, 別の範囲で走らせる. */
-    fun onProblemSelected(problem: SelectedProblem) {
-        scope.launch {
-            store.saveProblem(WidgetProblem(problem.id, problem.name))
-            refresh()
+    /** つなぐ先が無いか, 問題を選んだときと別の物に替わっていれば, 覚えた問題と様子を忘れる. 通信はしない. */
+    private suspend fun forgetStale() {
+        val connection = connectionStore.connection.first()
+        val problem = store.problem()
+        if (connection == null || (problem != null && problem.connection != connectionKeyOf(connection.url))) {
+            store.clear()
         }
     }
 
-    private suspend fun isPlaced(): Boolean =
-        GlanceAppWidgetManager(context).getGlanceIds(TrainingWidget::class.java).isNotEmpty()
+    private suspend fun loadLocked(): WidgetSnapshot? {
+        val connection = connectionStore.connection.first()
+        forgetStale()
+        val problem = store.problem()
+        val result: ApiResult<List<TrainingJob>>? = problem?.let { client.fetchTraining(it.id) }
+        val fresh = widgetStateOf(connection != null, problem, result)
+        val snapshot = mergeSnapshot(store.snapshot(), fresh, now())
+        // 問題が選び替わっていたら書かれない. そのときは新しい問題の読み直しが走っているので, 覚えてある様子を返す
+        return if (store.saveSnapshot(snapshot, problem)) snapshot else store.snapshot()
+    }
+
+    /**
+     * アプリで問題を選んだとき, 覚えてウィジェットも読み直す. 選ぶ画面を待たせないよう, 別の範囲で走らせる.
+     * 同じ問題 (名前も同じ) を選び直したときは何もしない.
+     */
+    fun onProblemSelected(problem: SelectedProblem) {
+        scope.launch {
+            safely {
+                val connection = connectionStore.connection.first() ?: return@safely
+                val remembered = WidgetProblem(problem.id, problem.name, connectionKeyOf(connection.url))
+                if (store.problem() == remembered) return@safely
+                store.saveProblem(remembered)
+                refresh()
+            }
+        }
+    }
+
+    /**
+     * つなぐ先の変わり (消した, 別の ML-Studio に替えた, 最初に読んだ) を見張り, 変わるたびに読み直して描き直す.
+     * 「つなぐ先を消す」も設定の「接続を解除する」も `ConnectionStore.clear()` を通るので, この見張りが 1 か所で受ける.
+     * 呼び出しはアプリの始まりに 1 度だけ.
+     */
+    fun watchConnection() {
+        scope.launch {
+            connectionStore.connection
+                .map { it?.let { connection -> connectionKeyOf(connection.url) } }
+                .distinctUntilChanged()
+                .collect { refresh() }
+        }
+    }
+
+    /** [block] を実行し, キャンセル以外の例外は捨てる (DataStore の読み書きや Glance の失敗でアプリを落とさないため). */
+    private suspend fun safely(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 次の更新の機会に読み直す
+        }
+    }
 }

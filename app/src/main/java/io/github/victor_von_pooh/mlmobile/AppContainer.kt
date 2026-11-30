@@ -2,6 +2,8 @@ package io.github.victor_von_pooh.mlmobile
 
 import android.app.Application
 import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
@@ -12,6 +14,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidget
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
 import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
 import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
@@ -60,16 +63,17 @@ class AppContainer(context: Context) {
     val widgetStore = WidgetStore(context.widgetDataStore)
 
     /**
-     * ウィジェットの学習の様子を読み直して描き直す物. 15 分ごとの確認の仕事, ウィジェットの更新のボタン,
-     * アプリで問題を選んだときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
+     * ウィジェットの学習の様子を読み直して描き直す物. ウィジェット専用の定期の仕事, ウィジェットの更新のボタン,
+     * アプリで問題を選んだとき, つなぐ先が変わったときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
      */
     val widgetUpdater = TrainingWidgetUpdater(
-        context = context.applicationContext,
         client = studioClient,
         connectionStore = connectionStore,
         store = widgetStore,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    )
+        isPlaced = { GlanceAppWidgetManager(context).getGlanceIds(TrainingWidget::class.java).isNotEmpty() },
+        redraw = { TrainingWidget().updateAll(context) },
+    ).also { it.watchConnection() }
 }
 
 /**
