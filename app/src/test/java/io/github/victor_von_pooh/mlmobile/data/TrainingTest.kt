@@ -1,0 +1,140 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 学習の進み具合の 3 つの経路 (ジョブの一覧, 曲線, 止める) の答えの読み方と送り方を確かめる. */
+class TrainingTest {
+    private val jobsJson = """
+        {"items": [
+          {"job": "j2", "state": "running", "started_at": "2026-11-30T21:05:00+09:00", "finished_at": null,
+           "epoch": {"current": 3, "total": 20}, "elapsed_sec": 125.5, "remaining_sec": null, "extra": 1},
+          {"job": "j1", "state": "paused", "epoch": null}
+        ]}
+    """.trimIndent()
+
+    private suspend fun <T> call(
+        status: HttpStatusCode = HttpStatusCode.OK,
+        body: String,
+        action: suspend StudioClient.() -> T,
+    ): Pair<T, MockEngine> {
+        val engine = MockEngine { respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val store = ConnectionStore(MemoryDataStore())
+        store.save(Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
+        return StudioClient(store, StudioApi(engine)).action() to engine
+    }
+
+    @Test
+    fun readsJobs() = runTest {
+        val (result, engine) = call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }
+
+        assertEquals(
+            "http://mac.example.ts.net:8000/api/mobile/v1/problems/a1b2c3d4e5f6/training",
+            engine.requestHistory.single().url.toString(),
+        )
+        val jobs = (result as ApiResult.Ok).value
+        assertEquals(listOf("j2", "j1"), jobs.map { it.job })
+        val running = jobs[0]
+        assertEquals(JobState.Running, running.jobState)
+        assertTrue(running.canStop)
+        assertEquals(EpochProgress(3.0, 20.0), running.epoch)
+        assertEquals(125.5, running.elapsedSec!!, 0.0)
+        // null の値は null のまま読む (画面は「-」を出す)
+        assertNull(running.remainingSec)
+        assertNull(running.finishedAt)
+    }
+
+    @Test
+    fun readsUnknownStateAsUnknownAndCannotStopIt() = runTest {
+        val jobs = (call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
+
+        assertEquals(JobState.Unknown, jobs[1].jobState)
+        assertFalse(jobs[1].canStop)
+        assertNull(jobs[1].epoch)
+    }
+
+    @Test
+    fun mapsEveryStateValue() {
+        val values = mapOf(
+            "running" to JobState.Running,
+            "finishing" to JobState.Finishing,
+            "completed" to JobState.Completed,
+            "stopped" to JobState.Stopped,
+            "failed" to JobState.Failed,
+            "unknown" to JobState.Unknown,
+            "RUNNING" to JobState.Unknown,
+        )
+        values.forEach { (value, state) -> assertEquals(value, state, JobState.of(value)) }
+        // 後の処理中は保存の途中なので止める操作を出さない
+        assertFalse(TrainingJob(job = "j", state = "finishing").canStop)
+    }
+
+    @Test
+    fun readsCurveAndSkipsBrokenPoints() = runTest {
+        val body = """
+            {"x": "epoch", "monitor": "valid/loss", "series": [
+              {"name": "train/loss", "points": [[2, 0.5], [1, 0.9], [3], [4, null]]},
+              {"name": "valid/loss", "points": []}
+            ]}
+        """.trimIndent()
+
+        val (result, engine) = call(body = body) { fetchCurve("j2") }
+
+        assertEquals(
+            "http://mac.example.ts.net:8000/api/mobile/v1/jobs/j2/curve",
+            engine.requestHistory.single().url.toString(),
+        )
+        val curve = (result as ApiResult.Ok).value
+        assertEquals("valid/loss", curve.monitor)
+        // 長さの足りない点と値が null の点は読み飛ばし, エポックの小さい順に並べる
+        assertEquals(listOf(CurvePoint(1.0, 0.9), CurvePoint(2.0, 0.5)), curve.series[0].pairs)
+        assertTrue(curve.series[1].pairs.isEmpty())
+    }
+
+    @Test
+    fun readsCurveWithoutSeries() = runTest {
+        val curve = (call(body = """{"x": "epoch", "monitor": null, "series": []}""") { fetchCurve("j2") }.first as ApiResult.Ok).value
+
+        assertNull(curve.monitor)
+        assertTrue(curve.series.isEmpty())
+    }
+
+    @Test
+    fun stopsJobWithPostAndToken() = runTest {
+        val body = """{"job": "j2", "state": "running", "epoch": {"current": 3, "total": 20}}"""
+
+        val (result, engine) = call(body = body) { stopJob("j2") }
+
+        val request = engine.requestHistory.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/jobs/j2/stop", request.url.toString())
+        assertEquals("abcdefghijklmnopqrstuvwxyz012345", request.headers[StudioApi.TOKEN_HEADER])
+        assertEquals("j2", (result as ApiResult.Ok).value.job)
+    }
+
+    @Test
+    fun passesStopConflictThrough() = runTest {
+        val (result, _) = call(HttpStatusCode.Conflict, """{"detail": "x"}""") { stopJob("j2") }
+
+        assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(409)), result)
+    }
+
+    @Test
+    fun rejectsBadJobIdWithoutSending() = runTest {
+        val (result, engine) = call(body = "{}") { stopJob("../x") }
+
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), result)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+}

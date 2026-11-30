@@ -30,4 +30,16 @@ class StudioClient(
         val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
         return api.get(connection, path, deserializer, query)
     }
+
+    /**
+     * 覚えたつなぐ先の殻の [path] を体なしの POST で呼ぶ (学習を止めるなど). 覚えていなければ送らずに
+     * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.post] と同じ.
+     */
+    suspend fun <T> post(
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+    ): ApiResult<T> {
+        val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
+        return api.post(connection, path, deserializer)
+    }
 }

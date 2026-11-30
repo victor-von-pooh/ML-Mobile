@@ -178,7 +178,7 @@ class StudioApi(engine: HttpClientEngine) {
 
     /**
      * 殻のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
-     * 答えの JSON を [deserializer] で読む. 全ての読む経路はこの 1 つの関数を通す
+     * 答えの JSON を [deserializer] で読む. 読む経路はこの 1 つの関数を通す
      * (宛先の確認, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
      *
      * 名前は Ktor の `client.get` と同じだが, こちらは殻のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
@@ -193,6 +193,38 @@ class StudioApi(engine: HttpClientEngine) {
         path: String,
         deserializer: DeserializationStrategy<T>,
         query: Map<String, String> = emptyMap(),
+    ): ApiResult<T> =
+        request(connection, path, deserializer) {
+            method = HttpMethod.Get
+            // parameter は値を URL の形に符号化して `?名前=値` に足す
+            query.forEach { (name, value) -> parameter(name, value) }
+        }
+
+    /**
+     * 殻のスマホ用の API の経路 [path] (学習を止める `/jobs/{job}/stop` など) を, 体を付けずに POST で呼び,
+     * 答えの JSON を [deserializer] で読む. [get] と同じく, 宛先の確認, トークン, 時間切れ, 大きさの上限,
+     * 答えの番号の振り分けは [request] と [send] の 1 か所にまとめてある.
+     *
+     * 引数の意味は [get] と同じ.
+     */
+    suspend fun <T> post(
+        connection: Connection,
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+    ): ApiResult<T> =
+        request(connection, path, deserializer) { method = HttpMethod.Post }
+
+    /**
+     * トークンを付ける要求 ([get] と [post]) の共通の入口. 送る前に宛先と経路を調べ, 通れば [send] に渡す.
+     *
+     * @param configure メソッドと, 要求ごとの足し物 (問い合わせの値など) を決める. トークンのヘッダーはここで付ける.
+     *   名前を `build` にしないのは, 受け手の `HttpRequestBuilder` が同じ名前の関数を持ち, 呼び間違えるため
+     */
+    private suspend fun <T> request(
+        connection: Connection,
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+        configure: HttpRequestBuilder.() -> Unit,
     ): ApiResult<T> {
         // 送る前に宛先とトークンの形をもう一度確かめる (ts.net の外にトークンを送らないため)
         ConnectLink.problemOf(connection)?.let { return ApiResult.Failed(ApiProblem.BadConnection(it)) }
@@ -201,10 +233,8 @@ class StudioApi(engine: HttpClientEngine) {
         if (!PATH.matches(path)) return ApiResult.Failed(ApiProblem.NotFound)
 
         return send(connection.url, path, deserializer) {
-            method = HttpMethod.Get
+            configure()
             header(TOKEN_HEADER, connection.token)
-            // parameter は値を URL の形に符号化して `?名前=値` に足す
-            query.forEach { (name, value) -> parameter(name, value) }
         }
     }
 
