@@ -155,8 +155,8 @@
     <string name="photo_history_note">推論の結果と小さな写真を, この端末だけに残します. この問題は新しい %1$d 件までで, 超えると古い物から消えます</string>
     <string name="photo_history_empty">まだ履歴がありません. 写真で推論すると, ここに残ります</string>
     <string name="photo_history_row_sub">%1$s, %2$s</string>
-    <string name="photo_history_no_result">結果の種類なし</string>
-    <string name="photo_history_image_description">推論した写真. 最も高い種類は %1$s</string>
+    <string name="photo_history_no_result">結果なし</string>
+    <string name="photo_history_image_description">推論した写真. 最も確からしい種類は %1$s</string>
     <string name="photo_history_image_description_plain">推論した写真</string>
     <string name="photo_history_image_missing">-</string>
     <string name="photo_history_open">結果を開く</string>
@@ -167,9 +167,10 @@
     <string name="photo_history_delete">この履歴を消す</string>
     <string name="photo_history_clear">この問題の履歴を全て消す</string>
     <string name="photo_history_clear_title">履歴を全て消す</string>
-    <string name="photo_history_clear_message">この問題の履歴 %1$d 件と, 残した写真を消します. 元には戻せません</string>
+    <string name="photo_history_clear_message">この問題の履歴 %1$d 件と, 保存した縮小画像を消します. 元には戻せません</string>
     <string name="photo_history_clear_confirm">全て消す</string>
-    <string name="photo_history_clear_cancel">キャンセル</string>
+    <string name="photo_history_more">もっと見る (残り %1$d 件)</string>
+    <string name="photo_history_image_unreadable">縮小画像を読めませんでした</string>
 
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>

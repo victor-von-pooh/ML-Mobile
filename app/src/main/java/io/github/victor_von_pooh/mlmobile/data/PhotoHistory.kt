@@ -10,9 +10,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
@@ -61,7 +63,7 @@ private data class PhotoHistoryIndex(val version: Int = 1, val entries: List<Pho
  * @param directory 履歴を置く場所. 無ければ作る
  * @param limitPerProblem 問題 1 つあたりに残す件数の上限
  * @param newId 履歴の識別子の作り方 (単体テストで決めた値にするため)
- * @param ioDispatcher ファイルの読み書きを動かす糸 (単体テストで呼んだ糸のまま動かすため)
+ * @param ioDispatcher ファイルの読み書きを動かすスレッド (単体テストで呼んだスレッドのまま動かすため)
  */
 class PhotoHistoryStore(
     private val directory: File,
@@ -115,17 +117,42 @@ class PhotoHistoryStore(
     suspend fun clearProblem(problemId: String) = write { commit(current.filterNot { it.problemId == problemId }) }
 
     /** 全ての問題の履歴を消す. つなぐ先を消したときと替えたときに呼ぶ (別の ML-Studio の履歴を残さないため). */
-    suspend fun clearAll() = write { commit(emptyList()) }
+    suspend fun clearAll() =
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                // 索引を読めていなくても消す (読めないときこそ, 古い履歴を残さないため)
+                Scope(all.value ?: emptyList()).clearEverything()
+            }
+        }
 
     // 以下の write のブロックの中でだけ使う. mutex を取った後の状態を扱う
 
     private inner class Scope(val current: List<PhotoHistoryEntry>) {
-        /** 問題ごとに新しい [limitPerProblem] 件だけ残した一覧 (並びは元のまま). */
+        /** 問題ごとに新しい [limitPerProblem] 件だけ残した一覧 (並びは元のまま. 外す物は識別子で比べる). */
         fun trimmed(list: List<PhotoHistoryEntry>): List<PhotoHistoryEntry> {
             val drop = list.groupBy { it.problemId }.values.flatMap { group ->
-                group.reversed().sortedByDescending { it.savedAtMillis }.drop(limitPerProblem)
+                group.reversed().sortedByDescending { it.savedAtMillis }.drop(limitPerProblem).map { it.id }
             }.toSet()
-            return list.filterNot { it in drop }
+            return list.filterNot { it.id in drop }
+        }
+
+        /**
+         * 全ての履歴を消す. 先に「消す途中」の印のファイルを置き, 縮小画像を全て消し, 最後に空の索引を書いて印を外す.
+         * 索引を書けないなど途中で失敗しても印が残り, 次の読み込みで続きを行う
+         * (古い ML-Studio の履歴を残さないため). 記憶の中の一覧は失敗しても空にする.
+         */
+        fun clearEverything() {
+            directory.mkdirs()
+            try {
+                File(directory, CLEAR_MARKER).writeText("")
+            } catch (_: IOException) {
+                // 印を置けなくても, 消せるところまで消す
+            }
+            try {
+                finishClear()
+            } finally {
+                all.value = emptyList()
+            }
         }
 
         /** 索引を書き, 一覧から外れた履歴 (今までの物と, 今足した [also]) の縮小画像を消し, 記憶の中の一覧を替える. */
@@ -140,7 +167,8 @@ class PhotoHistoryStore(
     private suspend fun <T> write(block: Scope.() -> T): T =
         withContext(ioDispatcher) {
             mutex.withLock {
-                val list = all.value ?: readFromDisk().also { all.value = it }
+                // 読めなかった (一時の失敗) ときは, 索引を上書きしないよう書き込みも断る
+                val list = all.value ?: readFromDisk()?.also { all.value = it } ?: throw IOException("履歴の索引を読めません")
                 Scope(list).block()
             }
         }
@@ -156,29 +184,70 @@ class PhotoHistoryStore(
 
     /**
      * 索引を読み, 索引に無い縮小画像と書きかけの一時のファイルを消す.
-     * 索引が無いか壊れていれば空から始める (履歴は捨てても困らない控えなので, 読めない物を無理に直さない).
+     *
+     * - 「全て消す」の途中の印があれば, 続きを行って空から始める ([finishClear])
+     * - 一時の失敗 ([IOException]) のときは null を返し, 片付けも索引の上書きもしない (読めなかっただけの履歴を失わないため)
+     * - 索引の形が壊れている (JSON として読めない) ときは, 別名 (`index.json.broken`) に退避してから空で始める
      */
-    private fun readFromDisk(): List<PhotoHistoryEntry> {
+    private fun readFromDisk(): List<PhotoHistoryEntry>? {
         directory.mkdirs()
+        if (File(directory, CLEAR_MARKER).exists()) {
+            return try {
+                finishClear()
+                emptyList()
+            } catch (_: IOException) {
+                null
+            }
+        }
+        val file = indexFile()
         val entries = try {
-            val file = indexFile()
             if (file.isFile) {
                 json.decodeFromString<PhotoHistoryIndex>(file.readText()).entries.filter { isValidId(it.id) }
             } else {
                 emptyList()
             }
-        } catch (_: Exception) {
+        } catch (_: IOException) {
+            return null
+        } catch (_: SerializationException) {
+            quarantine(file)
+            emptyList()
+        } catch (_: IllegalArgumentException) {
+            // 形の読み違いは SerializationException の他に, この例外で出ることもある
+            quarantine(file)
             emptyList()
         }
-        val keep = entries.map { "${it.id}.jpg" }.toSet() + INDEX_NAME
+        val keep = entries.map { "${it.id}.jpg" }.toSet() + INDEX_NAME + BROKEN_NAME
         directory.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         return entries
+    }
+
+    /** 壊れた索引を別名に退避する (原因を調べられるよう残す. 前の退避は上書きする). */
+    private fun quarantine(file: File) {
+        val target = File(directory, BROKEN_NAME)
+        target.delete()
+        if (!file.renameTo(target)) file.delete()
+    }
+
+    /** 縮小画像と一時のファイルを全て消し, 空の索引を書き, 「消す途中」の印を外す. 失敗すれば [IOException] (印は残る). */
+    private fun finishClear() {
+        val files = directory.listFiles().orEmpty()
+        // 縮小画像を先に消す (一時のファイルが消せなくても, 画像は消えているように)
+        (files.filter { it.name.endsWith(".jpg") } + files.filter { it.name.endsWith(".tmp") }).forEach {
+            if (!it.delete() && it.exists()) throw IOException("履歴のファイルを消せません")
+        }
+        writeIndex(emptyList())
+        File(directory, CLEAR_MARKER).delete()
     }
 
     private fun writeIndex(entries: List<PhotoHistoryEntry>) {
         directory.mkdirs()
         val temp = File(directory, "$INDEX_NAME.tmp")
-        temp.writeText(json.encodeToString(PhotoHistoryIndex.serializer(), PhotoHistoryIndex(entries = entries)))
+        val text = json.encodeToString(PhotoHistoryIndex.serializer(), PhotoHistoryIndex(entries = entries))
+        // 置き換える前に中身を端末の記憶に確実に書き込む (電源が落ちても空や半端な索引にならないため)
+        FileOutputStream(temp).use { out ->
+            out.write(text.toByteArray())
+            out.fd.sync()
+        }
         if (!temp.renameTo(indexFile())) {
             temp.delete()
             throw IOException("履歴の索引を書けません")
@@ -198,6 +267,12 @@ class PhotoHistoryStore(
         const val DEFAULT_LIMIT = 50
 
         private const val INDEX_NAME = "index.json"
+
+        /** 壊れた索引の退避先の名前. */
+        private const val BROKEN_NAME = "index.json.broken"
+
+        /** 「全て消す」の途中の印のファイル名. */
+        private const val CLEAR_MARKER = "clear.pending"
 
         private val json = Json { ignoreUnknownKeys = true }
     }

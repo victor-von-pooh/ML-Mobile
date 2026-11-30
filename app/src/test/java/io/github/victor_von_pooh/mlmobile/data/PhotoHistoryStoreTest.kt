@@ -7,11 +7,15 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
 
 /** 写真の履歴の保存を, 一時のフォルダのファイルで調べる (端末なしで動く). */
 class PhotoHistoryStoreTest {
@@ -134,7 +138,7 @@ class PhotoHistoryStoreTest {
         val store = store()
 
         assertTrue(store.observe("p1").first().isEmpty())
-        assertEquals(listOf("index.json").sorted(), dir.listFiles()!!.map { it.name })
+        assertEquals(listOf("index.json.broken"), dir.listFiles()!!.map { it.name })
         // 壊れた後でも足せる
         store.add(entry(at = 1), jpeg)
         assertEquals(1, store().observe("p1").first().size)
@@ -149,5 +153,62 @@ class PhotoHistoryStoreTest {
         assertNull(store.thumbnail("../secret"))
         assertNull(store.thumbnail(""))
         assertFalse(store.thumbnail("no-such-id") != null)
+    }
+
+    @Test
+    fun movesBrokenIndexAsideAndStartsEmpty() = runTest {
+        dir.mkdirs()
+        File(dir, "index.json").writeText("{\"entries\": 3}")
+        File(dir, "orphan.jpg").writeBytes(jpeg)
+
+        val store = store()
+
+        assertTrue(store.observe("p1").first().isEmpty())
+        assertTrue(File(dir, "index.json.broken").isFile)
+        assertFalse(File(dir, "index.json").exists())
+        assertFalse(File(dir, "orphan.jpg").exists())
+    }
+
+    @Test
+    fun keepsEverythingWhenIndexCannotBeReadTemporarily() = runTest {
+        val saved = store().add(entry(at = 1), jpeg)
+        val index = File(dir, "index.json")
+        val orphan = File(dir, "orphan.jpg").apply { writeBytes(jpeg) }
+        index.setReadable(false)
+        // 読む権限を外せない環境 (管理者の権限で動いているなど) では確かめられない
+        assumeFalse(index.canRead())
+        try {
+            val store = store()
+
+            // 読めないので何も出さず, 片付けも書き込みもしない
+            assertThrows(IOException::class.java) { runBlocking { store.add(entry(at = 2), jpeg) } }
+            assertTrue(orphan.exists())
+        } finally {
+            index.setReadable(true)
+        }
+        // 読めるようになれば, 前の履歴がそのまま残っている
+        assertEquals(listOf(saved), store().observe("p1").first())
+    }
+
+    @Test
+    fun finishesClearAllOnNextStartWhenIndexWriteFailed() = runTest {
+        val first = store()
+        first.add(entry(at = 1), jpeg)
+        first.add(entry(at = 2), jpeg)
+        // 一時の索引の場所を空でないフォルダにして, 索引の書き込みを失敗させる
+        val blocker = File(dir, "index.json.tmp").apply { mkdirs() }
+        File(blocker, "x").writeText("x")
+
+        assertThrows(IOException::class.java) { runBlocking { first.clearAll() } }
+
+        // 記憶の中は空で, 縮小画像は消えていて, 続きを行う印が残る
+        assertTrue(first.observe("p1").first().isEmpty())
+        assertEquals(0, thumbnailFiles().size)
+        assertTrue(File(dir, "clear.pending").exists())
+
+        blocker.deleteRecursively()
+        val reopened = store()
+        assertTrue(reopened.observe("p1").first().isEmpty())
+        assertFalse(File(dir, "clear.pending").exists())
     }
 }

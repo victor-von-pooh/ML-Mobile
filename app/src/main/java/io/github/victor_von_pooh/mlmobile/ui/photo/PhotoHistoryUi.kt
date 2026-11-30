@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,6 +32,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +43,8 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import java.time.Instant
+
+private const val PAGE_SIZE = 10
 
 // 写真の推論の履歴の画面の部品. 保存と上限は data/PhotoHistory.kt, 呼ぶ流れは PhotoViewModel.
 
@@ -70,6 +76,7 @@ fun ColumnScope.PhotoHistorySection(
     // 開いている詳細の履歴の識別子. 画面の回転で閉じないよう rememberSaveable に置く
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
+    var shown by rememberSaveable { mutableIntStateOf(PAGE_SIZE) }
 
     Text(
         text = stringResource(R.string.photo_history_heading),
@@ -84,8 +91,14 @@ fun ColumnScope.PhotoHistorySection(
     if (history.isEmpty()) {
         Text(stringResource(R.string.photo_history_empty))
     } else {
-        history.forEach { entry ->
+        // 最初は新しい 10 件だけ出し, 続きは「もっと見る」で出す (縮小画像を一度に大量に読まないため)
+        history.take(shown).forEach { entry ->
             HistoryRow(entry, loadThumbnail, onClick = { openedId = entry.id })
+        }
+        if (history.size > shown) {
+            TextButton(onClick = { shown += PAGE_SIZE }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.photo_history_more, history.size - shown))
+            }
         }
         TextButton(onClick = { confirmingClear = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.photo_history_clear))
@@ -118,7 +131,7 @@ fun ColumnScope.PhotoHistorySection(
             },
             dismissButton = {
                 TextButton(onClick = { confirmingClear = false }) {
-                    Text(stringResource(R.string.photo_history_clear_cancel))
+                    Text(stringResource(R.string.common_dismiss))
                 }
             },
         )
@@ -126,7 +139,7 @@ fun ColumnScope.PhotoHistorySection(
 }
 
 /**
- * 履歴 1 件の行. 行の全体が押せ (高さ 48dp 以上), 縮小画像と, 最も高い種類と, 時刻と一式の名前を出す.
+ * 履歴 1 件の行. 行の全体が押せ (高さ 48dp 以上), 縮小画像と, 最も確からしい種類と, 時刻と一式の名前を出す.
  * 読み上げは行の文を 1 つにまとめて読む. 縮小画像は隣の文と同じ内容なので, 一覧では読ませない.
  */
 @Composable
@@ -136,11 +149,10 @@ private fun HistoryRow(
     onClick: () -> Unit,
 ) {
     val top = historyTopClassText(entry) ?: stringResource(R.string.photo_history_no_result)
-    val sub = stringResource(
-        R.string.photo_history_row_sub,
-        historyTimeText(entry),
-        entry.bundleName?.takeUnless { it.isBlank() } ?: "-",
-    )
+    val bundleName = entry.bundleName?.takeUnless { it.isBlank() }
+    val sub = stringResource(R.string.photo_history_row_sub, historyTimeText(entry), bundleName ?: "-")
+    // 一式の名前が無いときの「-」は, 読み上げでは「なし」と読む
+    val spokenSub = stringResource(R.string.photo_history_row_sub, historyTimeText(entry), bundleName ?: stringResource(R.string.value_none_spoken))
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -152,25 +164,31 @@ private fun HistoryRow(
     ) {
         HistoryImage(entry, loadThumbnail, description = null, size = 56)
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = top, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = top, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 text = sub,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { contentDescription = spokenSub },
             )
         }
     }
 }
 
-/** 縮小画像. 読み込み中と読めなかったときは同じ大きさの枠に「-」を出す. [description] が null なら読み上げない飾りにする. */
+/**
+ * 縮小画像. 一覧 ([detail] が偽) は [size] dp の正方形に切り抜いて出す. 詳細は切らずに全体を出し,
+ * 幅は窓に合わせ, 高さは 256dp まで. 読み込み中と読めなかったときは枠を出す.
+ * 一覧の枠の「-」は読み上げない. 詳細の枠は読めなかったことを文で伝える. [description] が null なら読み上げない飾りにする.
+ */
 @Composable
 private fun HistoryImage(
     entry: PhotoHistoryEntry,
     loadThumbnail: suspend (String) -> ImageBitmap?,
     description: String?,
     size: Int,
+    detail: Boolean = false,
 ) {
     val image by produceState<ImageBitmap?>(null, entry.id) { value = loadThumbnail(entry.id) }
     val shown = image
@@ -178,11 +196,17 @@ private fun HistoryImage(
         Image(
             bitmap = shown,
             contentDescription = description,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size.dp),
+            contentScale = if (detail) ContentScale.Fit else ContentScale.Crop,
+            modifier = if (detail) Modifier.fillMaxWidth().heightIn(max = 256.dp) else Modifier.size(size.dp),
         )
+    } else if (detail) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.photo_history_image_unreadable), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     } else {
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(size.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(size.dp).clearAndSetSemantics {}) {
             Box(contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.photo_history_image_missing), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -217,9 +241,14 @@ private fun HistoryDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
-                HistoryImage(entry, loadThumbnail, description = description, size = 256)
+                HistoryImage(entry, loadThumbnail, description = description, size = 256, detail = true)
                 Text(stringResource(R.string.photo_history_time, historyTimeText(entry)))
-                Text(stringResource(R.string.photo_history_bundle, entry.bundleName?.takeUnless { it.isBlank() } ?: "-"))
+                val bundleName = entry.bundleName?.takeUnless { it.isBlank() }
+                val spokenBundle = stringResource(R.string.photo_history_bundle, bundleName ?: stringResource(R.string.value_none_spoken))
+                Text(
+                    text = stringResource(R.string.photo_history_bundle, bundleName ?: "-"),
+                    modifier = Modifier.semantics { contentDescription = spokenBundle },
+                )
                 if (entry.classes.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.photo_result_classes),
@@ -235,6 +264,11 @@ private fun HistoryDetailDialog(
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.photo_history_close)) } },
-        dismissButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.photo_history_delete)) } },
+        // 消す操作は赤い文字にして, 閉じる操作と見分ける
+        dismissButton = {
+            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(stringResource(R.string.photo_history_delete))
+            }
+        },
     )
 }

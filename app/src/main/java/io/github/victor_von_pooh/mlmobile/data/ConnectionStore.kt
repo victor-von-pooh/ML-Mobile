@@ -229,6 +229,8 @@ class ConnectionStore(
                 preferences[MIGRATION_FAILURES] = failures
             }
         }
+        // 捨てたときは, 別の ML-Studio の履歴を残さないよう edit の外で知らせる
+        if (!usable) onForget()
         return usable
     }
 

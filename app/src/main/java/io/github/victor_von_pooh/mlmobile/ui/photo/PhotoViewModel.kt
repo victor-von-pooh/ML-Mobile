@@ -17,6 +17,8 @@ import io.github.victor_von_pooh.mlmobile.data.uploadPhoto
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,6 +75,7 @@ class PhotoViewModel(
     private val history: PhotoHistoryStore? = null,
     private val makeThumbnail: (ByteArray) -> ByteArray? = PhotoThumbnail::make,
     private val now: () -> Long = System::currentTimeMillis,
+    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, loadBundles)
 
@@ -144,7 +147,8 @@ class PhotoViewModel(
         withContext(NonCancellable) {
             runHistory {
                 val thumbnail = try {
-                    makeThumbnail(jpeg)
+                    // 画像の復号と書き出しは重いので, メインスレッドから外す
+                    withContext(workDispatcher) { makeThumbnail(jpeg) }
                 } catch (_: Exception) {
                     null
                 } catch (_: OutOfMemoryError) {

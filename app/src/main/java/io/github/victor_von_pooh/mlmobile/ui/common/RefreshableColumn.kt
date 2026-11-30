@@ -99,6 +99,7 @@ fun RefreshableColumn(
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
  * @param header 見出しの下に, 読めたかどうかに関わらず出す物 (選んだ問題の名前など). 既定は何も出さない
+ * @param footer 読めたかどうかに関わらず, 一番下に出す物 (端末の中にある物など. 読み込み中や未接続でも見せる). 既定は何も出さない
  * @param content 読めた物 [T] を描く部品
  */
 @Composable
@@ -109,6 +110,7 @@ fun <T> LoadableColumn(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     RefreshableColumn(
@@ -136,5 +138,6 @@ fun <T> LoadableColumn(
                 }
             }
         }
+        footer()
     }
 }

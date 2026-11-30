@@ -257,6 +257,7 @@ class PhotoViewModelTest {
             history = store,
             makeThumbnail = { byteArrayOf(7, 7) },
             now = { 1_000L },
+            workDispatcher = Dispatchers.Unconfined,
         )
         viewModel.updateProblemName("図形の仕分け")
         viewModel.refresh()

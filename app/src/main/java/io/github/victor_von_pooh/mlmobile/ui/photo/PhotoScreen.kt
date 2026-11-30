@@ -155,7 +155,7 @@ fun PhotoScreen(
         modifier = modifier,
         history = history,
         loadThumbnail = { id ->
-            // 画像の読み出しと復号は重いので, 描く糸から外す
+            // 画像の読み出しと復号は重いので, メインスレッドから外す
             withContext(Dispatchers.Default) {
                 viewModel.thumbnail(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
             }
@@ -236,6 +236,16 @@ fun PhotoContent(
                 style = MaterialTheme.typography.bodyLarge,
             )
         },
+        // 履歴は端末の中にあるので, 一式の一覧を読み込み中でも, 読めなくても (未接続でも) 見せる
+        footer = {
+            PhotoHistorySection(
+                history = history,
+                limit = historyLimit,
+                loadThumbnail = loadThumbnail,
+                onDelete = onDeleteHistory,
+                onClear = onClearHistory,
+            )
+        },
     ) { list ->
         if (list.isEmpty()) {
             Text(stringResource(R.string.photo_empty))
@@ -258,14 +268,6 @@ fun PhotoContent(
                 SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
             }
         }
-        // 履歴は一式の有無によらず出す (前に推論した結果を見返せるように)
-        PhotoHistorySection(
-            history = history,
-            limit = historyLimit,
-            loadThumbnail = loadThumbnail,
-            onDelete = onDeleteHistory,
-            onClear = onClearHistory,
-        )
     }
 }
 

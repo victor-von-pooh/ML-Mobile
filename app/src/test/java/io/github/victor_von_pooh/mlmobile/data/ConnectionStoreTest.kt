@@ -208,9 +208,11 @@ class ConnectionStoreTest {
             assertFalse(store.wasDiscarded())
         }
 
-        // 3 回目の起動で消して, 読み直しを案内する
-        val third = ConnectionStore(dataStore, cipher)
+        // 3 回目の起動で消して, 読み直しを案内する (履歴を消す知らせも出す)
+        var forgotten = 0
+        val third = ConnectionStore(dataStore, cipher, onForget = { forgotten++ })
         assertNull(third.connection.first())
+        assertEquals(1, forgotten)
         assertTrue(third.wasDiscarded())
         assertNull(raw(dataStore)[stringPreferencesKey("token")])
         assertNull(raw(dataStore)[stringPreferencesKey("url")])

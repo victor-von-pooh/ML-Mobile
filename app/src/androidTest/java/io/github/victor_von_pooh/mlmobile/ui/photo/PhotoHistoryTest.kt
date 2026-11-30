@@ -110,9 +110,9 @@ class PhotoHistoryTest {
         // 詳細に縮小画像 (読み上げは結果の要約) と結果の全てが出る
         composeRule.onNodeWithText("履歴の詳細").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodes(hasContentDescription("推論した写真. 最も高い種類は 丸 87.3%")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNode(hasContentDescription("推論した写真. 最も高い種類は 丸 87.3%")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).assertIsDisplayed()
         composeRule.onNodeWithText("推論の一式: 図形の分類").assertIsDisplayed()
         // 結論は直前の推論の結果の札と詳細の窓の 2 か所に出る
         assertEquals(2, composeRule.onAllNodesWithTextCount("丸の可能性が高いです"))
@@ -159,7 +159,7 @@ class PhotoHistoryTest {
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
         // 確認の窓で取り消すと残る
-        composeRule.onNodeWithText("キャンセル").performClick()
+        composeRule.onNodeWithText("やめる").performClick()
         assertEquals(1, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
@@ -167,5 +167,42 @@ class PhotoHistoryTest {
 
         composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodesWithTextCount("丸 87.3%") == 0 }
         assertTrue(runBlocking { PhotoHistoryStore(directory).observe("p1").first() }.isEmpty())
+    }
+
+    @Test
+    fun showsHistoryEvenWhileLoadingOrWhenNotConnected() {
+        val store = PhotoHistoryStore(directory)
+        val entry = kotlinx.coroutines.runBlocking {
+            store.add(
+                io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry(
+                    id = "", problemId = "p1", problemName = "図形の仕分け", bundleId = "b1", bundleName = null,
+                    savedAtMillis = 1_000L, classes = prediction.classes, conclusion = null,
+                ),
+                null,
+            )
+        }
+        val bundles = androidx.compose.runtime.mutableStateOf(
+            io.github.victor_von_pooh.mlmobile.ui.common.Loadable<List<PhotoBundle>>(loading = true),
+        )
+        composeRule.setContent {
+            MLMobileTheme {
+                PhotoContent(
+                    bundles = bundles.value,
+                    selectedBundle = null,
+                    send = PhotoSend.Idle,
+                    problemName = "図形の仕分け",
+                    onRefresh = {}, onOpenConnect = {}, onSelectBundle = {}, onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+                    history = listOf(entry),
+                )
+            }
+        }
+
+        // 読み込み中でも出る
+        composeRule.onNodeWithText("丸 87.3%").assertIsDisplayed()
+        // 読めなかった (未接続) ときも出る
+        composeRule.runOnUiThread {
+            bundles.value = io.github.victor_von_pooh.mlmobile.ui.common.Loadable(problem = io.github.victor_von_pooh.mlmobile.data.ApiProblem.NoConnection)
+        }
+        composeRule.onNodeWithText("丸 87.3%").assertIsDisplayed()
     }
 }
