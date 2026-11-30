@@ -15,6 +15,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,22 +29,13 @@ import kotlinx.coroutines.launch
  * 画面の ViewModel の作り方 (factory) はこの箱を 1 つ受け取り, 要る物を中から取り出す
  * (使う物が増えても, factory と呼ぶ側の引数を増やさずに済むようにするため).
  * 箱は [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
+ *
+ * @param engine 通信の下の層. 既定は [defaultEngine]. 本物の ML-Studio につなぐ通しの確認 (androidTest の
+ *   `StudioE2ETest`) だけが, 名前の引き方を替えた物を渡す
  */
-class AppContainer(context: Context) {
-    /**
-     * 殻のスマホ用の API. 下の層は OkHttp.
-     *
-     * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
-     * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
-     */
-    val studioApi = StudioApi(
-        OkHttp.create {
-            config {
-                followRedirects(false)
-                followSslRedirects(false)
-            }
-        },
-    )
+class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine()) {
+    /** ML-Studio のスマホ用の API. 下の層は [engine] (既定は OkHttp). */
+    val studioApi = StudioApi(engine)
 
     /** つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く. */
     val connectionStore = ConnectionStore(context.connectionDataStore, KeystoreTokenCipher())
@@ -68,6 +60,20 @@ class AppContainer(context: Context) {
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
 }
+
+/**
+ * 通信の下の層の既定. OkHttp を使う.
+ *
+ * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
+ * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
+ */
+fun defaultEngine(): HttpClientEngine =
+    OkHttp.create {
+        config {
+            followRedirects(false)
+            followSslRedirects(false)
+        }
+    }
 
 /**
  * アプリの始まりに 1 度だけ作られる物. AndroidManifest.xml の `android:name` で指す.
