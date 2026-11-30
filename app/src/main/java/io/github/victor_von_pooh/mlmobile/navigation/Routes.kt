@@ -46,3 +46,12 @@ data object ResultsRoute : TabRoute
 /** 下のタブ「写真」: 写真で推論. */
 @Serializable
 data object PhotoRoute : TabRoute
+
+/**
+ * 結果 1 件の詳細の画面. 結果のタブの上に重ねて出し, 「戻る」で一覧に戻る (一覧の位置を保つため, 一覧を捨てずに履歴に残す).
+ * 下のタブの一つではないので [TabRoute] ではない. 下の帯では「結果」のタブの内として扱う.
+ *
+ * @property id 結果の識別子
+ */
+@Serializable
+data class ResultDetailRoute(val id: String)

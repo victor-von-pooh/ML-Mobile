@@ -40,6 +40,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import androidx.navigation.NavDestination
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
@@ -47,6 +49,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
+import io.github.victor_von_pooh.mlmobile.navigation.ResultDetailRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
@@ -57,6 +60,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -144,7 +148,7 @@ fun MainScreen(
     // タブの様子は saveState で覚えるので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
     // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
     val currentEntry by navController.currentBackStackEntryAsState()
-    val onResultsTab = currentEntry?.destination?.hierarchy?.any { it.hasRoute(ResultsRoute::class) } == true
+    val onResultsTab = currentEntry?.destination.isResultsArea()
     // 今の結果の ViewModel. 結果の画面が描かれるたびに入れ替える. 値の入れ物 (1 要素の配列) は書き換えても描き直しを起こさない
     val resultsHolder = remember { arrayOfNulls<ResultsViewModel>(1) }
     LaunchedEffect(onResultsTab) {
@@ -228,6 +232,35 @@ fun MainScreen(
                             viewModel = resultsViewModel,
                             problemName = problem.name,
                             onOpenConnect = onOpenConnect,
+                            onOpenDetail = { navController.navigate(ResultDetailRoute(it)) },
+                        )
+                    }
+                }
+            }
+            // 結果 1 件の詳細. 結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる)
+            composable<ResultDetailRoute> { entry ->
+                val route: ResultDetailRoute = entry.toRoute()
+                val problem = selected
+                if (problem == null) {
+                    TabPlaceholder(MainTab.Results, null)
+                } else {
+                    key(problem.id) {
+                        // 一覧と同じ ViewModel を使う (承知の上で見た状態と読めた一覧を分けないため).
+                        // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
+                        val resultsEntry = remember(entry) {
+                            runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrDefault(entry)
+                        }
+                        val resultsViewModel: ResultsViewModel = viewModel(
+                            viewModelStoreOwner = resultsEntry,
+                            key = "results-${problem.id}",
+                            factory = resultsViewModelFactory(problem.id),
+                        )
+                        SideEffect { resultsHolder[0] = resultsViewModel }
+                        ResultDetailScreen(
+                            viewModel = resultsViewModel,
+                            resultId = route.id,
+                            problemName = problem.name,
+                            onBack = { navController.popBackStack() },
                         )
                     }
                 }
@@ -266,10 +299,15 @@ private fun MainTabBar(navController: NavHostController) {
     NavigationBar {
         MainTab.entries.forEach { tab ->
             // hierarchy は行き先とその親の並び. 行き先の型 (route::class) で今のタブかを見る
-            val selected = destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+            val selected = if (tab == MainTab.Results) {
+                destination.isResultsArea()
+            } else {
+                destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+            }
             NavigationBarItem(
                 selected = selected,
-                onClick = { navController.openTab(tab) },
+                // 開いているタブをもう一度押すと, そのタブの最初の画面へ戻す (結果の詳細から一覧へ戻れるように)
+                onClick = { if (selected) navController.popBackStack(tab.route, inclusive = false) else navController.openTab(tab) },
                 // 名前を下に出すので, 印の読み上げの名前は付けない (同じ名前を 2 度読ませないため)
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                 label = { Text(stringResource(tab.label)) },
@@ -277,6 +315,10 @@ private fun MainTabBar(navController: NavHostController) {
         }
     }
 }
+
+/** 結果のタブの内 (一覧か詳細) か. 詳細でも下の帯は「結果」を選んだままにし, 離れたときの隠し直しも同じ範囲で行う. */
+private fun NavDestination?.isResultsArea(): Boolean =
+    this?.hierarchy?.any { it.hasRoute(ResultsRoute::class) || it.hasRoute(ResultDetailRoute::class) } == true
 
 /**
  * タブ [tab] へ移る.

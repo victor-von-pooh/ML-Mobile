@@ -1,0 +1,134 @@
+package io.github.victor_von_pooh.mlmobile.ui.results
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 結果の詳細の画面のテスト. 通信はせず, 決まった結果を渡す. */
+@RunWith(AndroidJUnit4::class)
+class ResultDetailScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var backed = 0
+
+    private val green = InferenceResult(
+        id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00",
+        brief = Brief(
+            decided = "解約しそうな顧客を見分けます",
+            verdict = "reliable",
+            reason = "当てになります. 正解率は 91% です",
+            next = "新しい顧客で試してください",
+        ),
+        experimentVerdictJson = buildJsonObject {
+            put("level", "good")
+            put("reason", "比べる相手を上回りました")
+        },
+    )
+
+    private val red = InferenceResult(
+        id = "r3", bundle = "赤の一式", kind = "ready",
+        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
+        experimentVerdictJson = buildJsonObject {
+            put("level", "bad")
+            put("reason", "比べる相手を明らかに下回りました")
+        },
+    )
+
+    private fun show(result: InferenceResult?) {
+        composeRule.setContent {
+            var acknowledged by remember { mutableStateOf(false) }
+            MLMobileTheme {
+                ResultDetailContent(
+                    result = result,
+                    problemName = "解約の引き止め",
+                    acknowledged = acknowledged,
+                    onAcknowledge = { acknowledged = true },
+                    onBack = { backed++ },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun showsEveryItemWithHeadings() {
+        show(green)
+
+        composeRule.onNodeWithText("結果の詳細")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+        composeRule.onNodeWithText("解約の予測")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNode(hasContentDescription("推論の一式の種類 画像")).assertIsDisplayed()
+        // 詳細の時刻は年を含む
+        composeRule.onNode(hasContentDescription("作った時刻 2026/12/1 09:30")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("結果の識別子 r2")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("元の実験の判定: 比べる相手を上回りました")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("確かさ 当てになります. 正解率は 91% です")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("次の手 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesBriefForRedUntilAcknowledged() {
+        show(red)
+
+        composeRule.onNode(hasContentDescription("元の実験の判定: 比べる相手を明らかに下回りました")).assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("決めた赤").assertDoesNotExist()
+        composeRule.onNodeWithText("次の赤").assertDoesNotExist()
+
+        composeRule.onNodeWithText("承知の上で結論を見る")
+            .assertHasClickAction()
+            .assert(hasContentDescription("承知の上で結論を見る: 赤の一式"))
+            .performClick()
+
+        composeRule.onNodeWithText("決めた赤").assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun backButtonIsAtLeast48dpAndCallsBack() {
+        show(green)
+
+        composeRule.onNodeWithText("結果の一覧へ戻る")
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(1, backed)
+    }
+
+    @Test
+    fun showsNotFoundWhenResultIsGone() {
+        show(null)
+
+        composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
+    }
+}

@@ -91,4 +91,21 @@ class ResultsLabelsTest {
         }
         assertEquals(false, holdsBrief(InferenceResult(id = "r", brief = brief)))
     }
+
+    @Test
+    fun findsResultById() {
+        val a = InferenceResult(id = "a")
+        val b = InferenceResult(id = "b")
+
+        assertEquals(b, findResult(listOf(a, b), "b"))
+        // 読み直しで消えた結果と, まだ読めていない一覧は null
+        assertNull(findResult(listOf(a), "b"))
+        assertNull(findResult(null, "a"))
+    }
+
+    @Test
+    fun showsFullTimeOrDash() {
+        assertEquals(Message(R.string.training_time, listOf("2026/12/1 09:30")), fullTimeMessage("2026-12-01T09:30:00"))
+        assertEquals(Message(R.string.value_none), fullTimeMessage(null))
+    }
 }

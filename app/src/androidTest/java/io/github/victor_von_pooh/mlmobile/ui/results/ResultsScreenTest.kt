@@ -325,4 +325,25 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
     }
+
+    @Test
+    fun opensDetailWithResultIdFromEachCard() {
+        val opened = mutableListOf<String>()
+        composeRule.setContent {
+            MLMobileTheme {
+                ResultsContent(
+                    state = Loadable(value = listOf(withBrief, withoutBrief)),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    onOpenDetail = { opened += it },
+                )
+            }
+        }
+
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).assertHasClickAction().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 既製の分類")).performScrollTo().performClick()
+
+        assertEquals(listOf("r2", "r1"), opened)
+    }
 }
