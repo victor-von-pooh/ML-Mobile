@@ -3,9 +3,11 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +39,12 @@ data class SelectedProblem(val id: String, val name: String) {
  * Android が記憶のために止めて開き直したときにも値を戻してくれる置き場 (書けるのは文字や数などの小さな値だけ).
  *
  * @param savedState 画面の行き先ごとの小さな値の置き場. 作り方 [factory] が Android から受け取って渡す
+ * @param onSelected 問題を選んだときに呼ぶ処理. ホーム画面のウィジェットが選んだ問題を読めるよう, 端末に覚えるのに使う
  */
-class MainViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+class MainViewModel(
+    private val savedState: SavedStateHandle,
+    private val onSelected: (SelectedProblem) -> Unit = {},
+) : ViewModel() {
     private val _selected = MutableStateFlow(restore())
 
     /** 選んだ問題. まだ選んでいなければ null. */
@@ -50,6 +56,7 @@ class MainViewModel(private val savedState: SavedStateHandle) : ViewModel() {
         savedState[KEY_ID] = problem.id
         savedState[KEY_NAME] = problem.name
         _selected.value = problem
+        onSelected(problem)
     }
 
     /**
@@ -80,10 +87,15 @@ class MainViewModel(private val savedState: SavedStateHandle) : ViewModel() {
          * この ViewModel の作り方.
          *
          * `createSavedStateHandle()` は, 作る ViewModel の行き先に結んだ置き場を Android から受け取る.
-         * 使う物は箱 (AppContainer) から取らないので, 箱を受け取らない.
+         * 箱 (AppContainer) は引数でなく, Android から受け取る Application から取る (選んだ問題をウィジェットに渡すためだけに使うので,
+         * 画面の呼び出し側の引数を増やさない).
          */
         val factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { MainViewModel(createSavedStateHandle()) }
+            initializer {
+                // 選んだ問題はウィジェットにも渡す. Application は ViewModel の作り方の中で Android から受け取る
+                val container = (this[APPLICATION_KEY] as? MLMobileApplication)?.container
+                MainViewModel(createSavedStateHandle(), onSelected = { container?.widgetUpdater?.onProblemSelected(it) })
+            }
         }
     }
 }

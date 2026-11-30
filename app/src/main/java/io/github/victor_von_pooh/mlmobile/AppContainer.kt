@@ -12,7 +12,13 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
+import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
+import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * アプリ全体で 1 つずつ使う物 (通信の層と保存) をまとめる箱.
@@ -49,6 +55,21 @@ class AppContainer(context: Context) {
 
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
+
+    /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の様子) の保存. */
+    val widgetStore = WidgetStore(context.widgetDataStore)
+
+    /**
+     * ウィジェットの学習の様子を読み直して描き直す物. 15 分ごとの確認の仕事, ウィジェットの更新のボタン,
+     * アプリで問題を選んだときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
+     */
+    val widgetUpdater = TrainingWidgetUpdater(
+        context = context.applicationContext,
+        client = studioClient,
+        connectionStore = connectionStore,
+        store = widgetStore,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    )
 }
 
 /**

@@ -31,6 +31,8 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
         )
         try {
             poller.poll()
+            // 学習の様子を読んだこの機会に, ホーム画面のウィジェットも更新する (ウィジェットのために定期の仕事を増やさない)
+            container.widgetUpdater.refresh()
         } catch (e: CancellationException) {
             // 仕事が取り消されたとき (条件を外れたなど) は, そのまま取り消しを伝える
             throw e

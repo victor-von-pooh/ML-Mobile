@@ -198,4 +198,28 @@
     <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても知らせられません. 許可するまでに終わった学習は, 後から知らせられません. 端末の設定で通知を許可してください</string>
     <string name="notification_permission_channel_off">「学習の終わり」の通知が切られているので, 学習が終わっても知らせられません. オンにするまでに終わった学習は, 後から知らせられません. 端末の設定で通知をオンにしてください</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
+
+    <!-- ホーム画面のウィジェット (widget/) -->
+    <string name="widget_label">学習の進み</string>
+    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します</string>
+    <string name="widget_problem">問題: %1$s</string>
+    <string name="widget_problem_hidden">問題の名前は画面のロックを解くと出ます</string>
+    <string name="widget_not_connected">ML-Studio につないでいません. アプリでつないでください</string>
+    <string name="widget_no_problem">アプリで問題を選んでください</string>
+    <string name="widget_no_training">この問題の学習はまだありません</string>
+    <string name="widget_reconnect">ML-Studio につなぎ直してください. アプリで QR コードを読んでください</string>
+    <string name="widget_unreadable">学習の様子を読めませんでした. 更新を押してやり直してください</string>
+    <string name="widget_running">学習中</string>
+    <string name="widget_running_current">学習中 %1$d</string>
+    <string name="widget_running_of">学習中 %1$d / %2$d</string>
+    <string name="widget_finishing">後の処理中</string>
+    <string name="widget_completed">学習は完了しました</string>
+    <string name="widget_stopped">学習は中断しました</string>
+    <string name="widget_failed">学習は失敗しました</string>
+    <string name="widget_unknown">学習の状態が分かりません</string>
+    <string name="widget_updated">更新 %1$s</string>
+    <string name="widget_never_updated">まだ読んでいません</string>
+    <string name="widget_refresh">更新</string>
+    <string name="widget_refresh_spoken">学習の様子を更新する</string>
+    <string name="widget_open_spoken">学習のタブを開く</string>
 </resources>
