@@ -47,7 +47,7 @@ class ConnectScreenTest {
                     onRetry = { calls += "retry" },
                     onForget = { calls += "forget" },
                     scanner = { scanned, _ ->
-                        Button(onClick = { scanned("mlstudio://connect?v=1") }) { Text("読んだことにする") }
+                        Button(onClick = { scanned("mlstudio://connect?v=2") }) { Text("読んだことにする") }
                     },
                 )
             }
@@ -82,7 +82,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("読んだことにする").performClick()
 
-        assertEquals(listOf("scanned:mlstudio://connect?v=1"), calls)
+        assertEquals(listOf("scanned:mlstudio://connect?v=2"), calls)
     }
 
     @Test
@@ -118,6 +118,36 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
         // つながっていないので, つながった後の画面へは進めない
         composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsWhatToDoWhenCodeIsRejected() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.CodeRejected)))
+
+        composeRule.onNodeWithText("接続コードが使えません (期限切れか使用済み)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Enter を押して QR コードを出し直し", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
+        // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsWhatToDoWhenLinkIsOld() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.OldLink)))
+
+        composeRule.onNodeWithText("古い形の QR コードです", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio を新しい版にしてから", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+    }
+
+    @Test
+    fun retriesWhenRequestsAreStopped() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.TooManyFailures)))
+
+        composeRule.onNodeWithText("60 秒止めています (429)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").performClick()
+
+        assertEquals(listOf("retry"), calls)
     }
 
     @Test

@@ -3,7 +3,8 @@ package io.github.victor_von_pooh.mlmobile.data
 import java.net.URLDecoder
 
 /**
- * つなぐ先の殻. [url] は `http://<名前>.ts.net:<ポート>` の形, [token] はスマホ用のトークン.
+ * つなぐ先の ML-Studio. [url] は `http://<名前>.ts.net:<ポート>` の形, [token] はスマホ用のトークン
+ * (QR コードの接続コードと交換して受け取る物).
  *
  * `data class` は値を入れる箱の型. 中身が同じなら `==` で等しくなり, `toString` も作られる.
  */
@@ -12,27 +13,53 @@ data class Connection(val url: String, val token: String) {
     override fun toString(): String = "Connection(url=$url, token=***)"
 }
 
+/**
+ * QR コードから読んだ, 一度きりの接続コードと ML-Studio の宛先.
+ *
+ * QR コードにはスマホ用のトークンが載っていない. [code] を ML-Studio の `POST /pair` に送り,
+ * 返ってきたトークンで [Connection] を作る (QR コードを見られても, 後からつなげないようにするため).
+ *
+ * @property url ML-Studio の宛先. `http://<名前>.ts.net:<ポート>` の形
+ * @property code 接続コード. 5 分で切れ, 1 回使うと消える
+ */
+data class PairingLink(val url: String, val code: String) {
+    /** 接続コードを記録や画面に出さないように, toString から外す. */
+    override fun toString(): String = "PairingLink(url=$url, code=***)"
+}
+
 /** QR コードを解いた結果. 解けたら [Ok], 解けなければ理由付きの [Failed]. */
 sealed interface LinkResult {
-    data class Ok(val connection: Connection) : LinkResult
+    data class Ok(val link: PairingLink) : LinkResult
     data class Failed(val problem: ConnectProblem) : LinkResult
 }
 
 /**
- * 殻が出す QR コードの中身を解く.
+ * ML-Studio が出す QR コードの中身を解く.
  *
- * 中身の形は `mlstudio://connect?v=1&url=<殻の URL>&token=<トークン>` (値は URL の形に符号化).
+ * 中身の形は `mlstudio://connect?v=2&url=<ML-Studio の URL>&code=<接続コード>` (値は URL の形に符号化).
  * 約束は ML-Studio の docs/DESIGN.md の「スマホ用の API」の「起動と QR コード」にある.
  *
  * Android の `android.net.Uri` を使わず文字の操作だけで解くのは, JVM の単体テストで
- * 端末なしに確かめられるようにするため (android.net.Uri は端末の上でしか動かない).
+ * 端末なしに確認できるようにするため (android.net.Uri は端末の上でしか動かない).
  */
 object ConnectLink {
     /** QR コードの頭. この後ろに `?` と値が続く. */
     const val PREFIX = "mlstudio://connect?"
 
     /** このアプリが解ける QR コードの形の版. */
-    const val VERSION = "1"
+    const val VERSION = "2"
+
+    /**
+     * 古い QR コードの形の版. トークンをそのまま載せていた形で, 今の ML-Studio は出さない.
+     * 読んだときは「知らない版」と分けて, ML-Studio を新しい版にするよう案内する.
+     */
+    const val OLD_VERSION = "1"
+
+    /**
+     * 接続コードの形. URL に使える文字 (英数字と `-` と `_`) だけの 1 字から 64 字まで.
+     * ML-Studio が作るのは 16 字. 文字を絞るのは, そのまま JSON の文字列に入れても崩れないようにするため.
+     */
+    private val CODE = Regex("""^[A-Za-z0-9_-]{1,64}$""")
 
     /**
      * Tailscale の MagicDNS の名前の宛先の形.
@@ -56,24 +83,41 @@ object ConnectLink {
 
         // 版を先に見る. 知らない版なら, 他の値の形が違っても版の違いとして知らせる
         val version = query["v"].orEmpty()
+        if (version == OLD_VERSION) {
+            return LinkResult.Failed(ConnectProblem.OldLink)
+        }
         if (version != VERSION) {
             return LinkResult.Failed(ConnectProblem.UnsupportedLinkVersion(version))
         }
 
+        // `token` は読まない (今の形の QR コードにトークンは載らない)
         val url = query["url"]
-        val token = query["token"]
-        if (url == null || token == null) {
+        val code = query["code"]
+        if (url == null || code == null) {
             return LinkResult.Failed(ConnectProblem.BrokenLink)
         }
-        val connection = Connection(url = url, token = token)
-        val problem = problemOf(connection)
-        return if (problem == null) LinkResult.Ok(connection) else LinkResult.Failed(problem)
+        val link = PairingLink(url = url, code = code)
+        // ?.let { ... } は, 左が null でないときだけ中を動かす書き方. 理由があれば失敗として返す
+        problemOf(link)?.let { return LinkResult.Failed(it) }
+        return LinkResult.Ok(link)
     }
+
+    /**
+     * QR コードから読んだ [link] の宛先と接続コードの形を調べる. 合えば null, 合わなければ理由を返す.
+     *
+     * QR コードを解いたときに加えて, ML-Studio に送る直前にも使う.
+     */
+    fun problemOf(link: PairingLink): ConnectProblem? =
+        when {
+            link.url.isEmpty() || !CODE.matches(link.code) -> ConnectProblem.BrokenLink
+            !isTailscaleAddress(link.url) -> ConnectProblem.NotTailscaleAddress(link.url)
+            else -> null
+        }
 
     /**
      * つなぐ先 [connection] の宛先とトークンの形を確かめる. 合えば null, 合わなければ理由を返す.
      *
-     * QR コードを解いたときに加えて, 覚えた値を読み戻したときと, 殻に送る直前にも使う
+     * 接続コードと交換したトークンを受け取ったときに加えて, 覚えた値を読み戻したときと, ML-Studio に送る直前にも使う
      * (覚えた値がどこかで書き換わっていても, ts.net の外にトークンを送らないため).
      */
     fun problemOf(connection: Connection): ConnectProblem? =

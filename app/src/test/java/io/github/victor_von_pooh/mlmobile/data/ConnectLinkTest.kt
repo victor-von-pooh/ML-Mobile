@@ -5,66 +5,81 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** QR コードの中身の解き方と, 宛先の検査を確かめる. */
+/** QR コードの中身の解き方と, 宛先の検査を調べる. */
 class ConnectLinkTest {
     private val token = "abcdefghijklmnopqrstuvwxyz012345"
+    private val code = "AbCd-12_efGH3456"
+    private val url = "http%3A%2F%2Fmac.example.ts.net%3A8000"
 
     @Test
-    fun parsesLinkFromShell() {
-        // 殻が作る形 (値は URL の形に符号化され, `:` は %3A, `/` は %2F になる)
-        val text = "mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token"
+    fun parsesVersionTwoLink() {
+        // ML-Studio が作る形 (値は URL の形に符号化され, `:` は %3A, `/` は %2F になる)
+        val text = "mlstudio://connect?v=2&url=$url&code=$code"
 
         val result = ConnectLink.parse(text)
 
-        assertEquals(LinkResult.Ok(Connection("http://mac.example.ts.net:8000", token)), result)
+        assertEquals(LinkResult.Ok(PairingLink("http://mac.example.ts.net:8000", code)), result)
     }
 
     @Test
-    fun decodesPercentInToken() {
-        // 利用者が決めたトークンに `+` や `%` があると, 殻は %2B, %25 にする
-        val text = "mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=a%2Bb%25c"
+    fun ignoresTokenInVersionTwoLink() {
+        // v=2 の中身にトークンが混ざっていても読まない. 使うのは接続コードだけ
+        val text = "mlstudio://connect?v=2&url=$url&code=$code&token=$token"
 
         val result = ConnectLink.parse(text) as LinkResult.Ok
 
-        assertEquals("a+b%c", result.connection.token)
+        assertEquals(code, result.link.code)
+        assertFalse(result.link.toString().contains(token))
+    }
+
+    @Test
+    fun refusesOldVersionOneLink() {
+        // 前の形 (トークンをそのまま載せた v=1) は, 形が合っていても読まずに断る
+        val text = "mlstudio://connect?v=1&url=$url&token=$token"
+
+        assertEquals(failed(ConnectProblem.OldLink), ConnectLink.parse(text))
     }
 
     @Test
     fun refusesOtherText() {
         assertEquals(failed(ConnectProblem.NotConnectLink), ConnectLink.parse("https://example.com"))
-        assertEquals(failed(ConnectProblem.NotConnectLink), ConnectLink.parse("mlstudio://other?v=1"))
+        assertEquals(failed(ConnectProblem.NotConnectLink), ConnectLink.parse("mlstudio://other?v=2"))
     }
 
     @Test
     fun refusesOtherVersion() {
-        val text = "mlstudio://connect?v=2&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token"
+        val text = "mlstudio://connect?v=3&url=$url&code=$code"
 
-        assertEquals(failed(ConnectProblem.UnsupportedLinkVersion("2")), ConnectLink.parse(text))
+        assertEquals(failed(ConnectProblem.UnsupportedLinkVersion("3")), ConnectLink.parse(text))
     }
 
     @Test
     fun refusesMissingVersion() {
-        val text = "mlstudio://connect?url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token"
+        val text = "mlstudio://connect?url=$url&code=$code"
 
         assertEquals(failed(ConnectProblem.UnsupportedLinkVersion("")), ConnectLink.parse(text))
     }
 
     @Test
     fun refusesMissingOrBrokenValues() {
-        val url = "http%3A%2F%2Fmac.example.ts.net%3A8000"
         val broken = listOf(
-            // トークンが無い
-            "mlstudio://connect?v=1&url=$url",
-            // 宛先が空
-            "mlstudio://connect?v=1&url=&token=$token",
+            // 接続コードが無い (トークンだけでは読まない)
+            "mlstudio://connect?v=2&url=$url",
+            "mlstudio://connect?v=2&url=$url&token=$token",
+            // 宛先が空, 接続コードが空
+            "mlstudio://connect?v=2&url=&code=$code",
+            "mlstudio://connect?v=2&url=$url&code=",
             // `=` が無い
-            "mlstudio://connect?v=1&url=$url&token",
+            "mlstudio://connect?v=2&url=$url&code",
             // 同じ名前が 2 度出る
-            "mlstudio://connect?v=1&url=$url&token=$token&token=other",
+            "mlstudio://connect?v=2&url=$url&code=$code&code=other",
             // `%` の後が崩れている
-            "mlstudio://connect?v=1&url=$url&token=ab%zz",
-            // トークンに空白 (ヘッダーに入れられない)
-            "mlstudio://connect?v=1&url=$url&token=a%20b",
+            "mlstudio://connect?v=2&url=$url&code=ab%zz",
+            // 接続コードに URL に使える文字の他が混ざる (空白, 引用符)
+            "mlstudio://connect?v=2&url=$url&code=a%20b",
+            "mlstudio://connect?v=2&url=$url&code=a%22b",
+            // 接続コードが長すぎる
+            "mlstudio://connect?v=2&url=$url&code=${"a".repeat(65)}",
         )
         for (text in broken) {
             assertEquals(text, failed(ConnectProblem.BrokenLink), ConnectLink.parse(text))
@@ -73,7 +88,7 @@ class ConnectLinkTest {
 
     @Test
     fun refusesAddressOutsideTailscale() {
-        val text = "mlstudio://connect?v=1&url=http%3A%2F%2F100.64.0.1%3A8000&token=$token"
+        val text = "mlstudio://connect?v=2&url=http%3A%2F%2F100.64.0.1%3A8000&code=$code"
 
         assertEquals(
             failed(ConnectProblem.NotTailscaleAddress("http://100.64.0.1:8000")),
@@ -131,6 +146,21 @@ class ConnectLinkTest {
             ConnectProblem.BrokenLink,
             ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", "a b")),
         )
+    }
+
+    @Test
+    fun checksPairingLink() {
+        assertEquals(null, ConnectLink.problemOf(PairingLink("http://mac.example.ts.net:8000", code)))
+        assertEquals(
+            ConnectProblem.NotTailscaleAddress("http://mac.example.com:8000"),
+            ConnectLink.problemOf(PairingLink("http://mac.example.com:8000", code)),
+        )
+        assertEquals(ConnectProblem.BrokenLink, ConnectLink.problemOf(PairingLink("http://mac.example.ts.net:8000", "a/b")))
+    }
+
+    @Test
+    fun hidesCodeInToString() {
+        assertFalse(PairingLink("http://mac.example.ts.net:8000", code).toString().contains(code))
     }
 
     @Test

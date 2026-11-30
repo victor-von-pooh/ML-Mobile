@@ -27,6 +27,14 @@
 
 入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. 消すときは, 他のアプリと同じにアイコンを長押しして消す.
 
+## ML-Studio とつなぐ
+
+1. Mac と Pixel に Tailscale を入れて同じ tailnet につなぎ, Tailscale の管理画面で MagicDNS を入れる
+2. Mac で ML-Studio を `ml-studio --mobile --host <Mac の Tailscale の IP> --mobile-host <Mac の MagicDNS の名前>` で起動する. 端末に QR コードが出る
+3. ML-Mobile の「QR コードを読む」で, 端末の QR コードを読む. つながると ML-Studio の名前と版が出るので, 「問題を見る」で進む
+
+QR コードには, 5 分で切れて 1 回だけ使える接続コードが入っている (スマホ用のトークンは載らない). ML-Mobile は接続コードをトークンと交換し, つながったときにトークンを覚える. 期限が切れたときや, 「接続コードが使えません」と出たときは, Mac の端末で Enter を押して QR コードを出し直し, 読み直す. ML-Studio を起動し直した後も, 新しい QR コードを読み直す. 細かい決まりは ML-Studio の docs/DESIGN.md の「スマホ用の API」の「起動と QR コード」にある.
+
 ## 開発
 
 ```sh

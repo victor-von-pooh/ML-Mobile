@@ -16,10 +16,13 @@ sealed interface ConnectProblem {
     /** `mlstudio://connect?` で始まらない. ML-Studio の殻の QR コードではない. */
     data object NotConnectLink : ConnectProblem
 
-    /** QR コードの形の版 `v` が 1 でない. [version] は読んだ値 (無ければ空の文字). */
+    /** 古い形の QR コード (`v=1`. トークンをそのまま載せていた形) を読んだ. ML-Studio を新しい版にする. */
+    data object OldLink : ConnectProblem
+
+    /** QR コードの形の版 `v` が 2 でも 1 でもない. [version] は読んだ値 (無ければ空の文字). */
     data class UnsupportedLinkVersion(val version: String) : ConnectProblem
 
-    /** 宛先 `url` かトークン `token` が無いか, 形が崩れている. */
+    /** 宛先 `url` か接続コード `code` が無いか, 形が崩れている. 覚えたトークンの形が崩れているときも. */
     data object BrokenLink : ConnectProblem
 
     /** 宛先が `http://<名前>.ts.net:<ポート>` の形でない. [url] は読んだ宛先. */
@@ -27,10 +30,16 @@ sealed interface ConnectProblem {
 
     // ---- 殻に問い合わせて分かる物 ----
 
+    /** 接続コードが使えない (`POST /pair` の 401). 期限が切れたか, もう使われた. */
+    data object CodeRejected : ConnectProblem
+
+    /** 接続コードを送った体が大きすぎて, ML-Studio が受け付けない (`POST /pair` の 413). */
+    data object CodeTooLarge : ConnectProblem
+
     /** トークンが合わない (401). */
     data object Unauthorized : ConnectProblem
 
-    /** トークンの誤りが続いて, 殻がしばらく受け付けない (429). */
+    /** トークンか接続コードの誤りが続いて, ML-Studio がしばらく受け付けない (429). */
     data object TooManyFailures : ConnectProblem
 
     /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */

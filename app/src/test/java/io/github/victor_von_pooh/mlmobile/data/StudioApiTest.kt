@@ -4,7 +4,9 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.writeFully
@@ -13,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -153,6 +156,98 @@ class StudioApiTest {
 
         assertEquals(InfoResult.Failed(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000")), result)
         assertEquals(0, engine.requestHistory.size)
+    }
+
+    /** QR コードから読んだ接続コードの見本. */
+    private val link = PairingLink("http://mac.example.ts.net:8000", "AbCd-12_efGH3456")
+
+    @Test
+    fun pairSendsCodeWithoutToken() = runTest {
+        val engine = MockEngine { request ->
+            // 交換の前はトークンを持っていないので, ヘッダーにトークンを付けない
+            assertNull(request.headers["x-studio-token"])
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/pair", request.url.toString())
+            val body = request.body as TextContent
+            assertEquals("""{"code":"AbCd-12_efGH3456"}""", body.text)
+            assertEquals("application/json", body.contentType.withoutParameters().toString())
+            json("""{"token": "secret-token"}""")
+        }
+
+        val result = StudioApi(engine).pair(link)
+
+        assertEquals(PairResult.Ok(Connection("http://mac.example.ts.net:8000", "secret-token")), result)
+        assertEquals(1, engine.requestHistory.size)
+    }
+
+    @Test
+    fun pairSortsStatusIntoProblems() = runTest {
+        val cases = mapOf(
+            // 期限切れ, 使用済み, 合わない接続コードは同じ 401
+            HttpStatusCode.Unauthorized to ConnectProblem.CodeRejected,
+            HttpStatusCode.PayloadTooLarge to ConnectProblem.CodeTooLarge,
+            HttpStatusCode.TooManyRequests to ConnectProblem.TooManyFailures,
+            HttpStatusCode.NotFound to ConnectProblem.NoMobileApi,
+            HttpStatusCode.BadGateway to ConnectProblem.UnexpectedStatus(502),
+            HttpStatusCode.Found to ConnectProblem.UnexpectedStatus(302),
+        )
+        for ((status, problem) in cases) {
+            val api = api { json("""{"detail": "x"}""", status) }
+
+            assertEquals(status.toString(), PairResult.Failed(problem), api.pair(link))
+        }
+    }
+
+    @Test
+    fun pairRefusesUnusableToken() = runTest {
+        // トークンが無い, ヘッダーに入れられない文字を含む, JSON でない
+        for (body in listOf("""{"detail": "x"}""", """{"token": "a b"}""", """{"token": ""}""", "<html></html>")) {
+            val api = api { json(body) }
+
+            assertEquals(body, PairResult.Failed(ConnectProblem.UnreadableBody), api.pair(link))
+        }
+    }
+
+    @Test
+    fun pairReportsUnreachable() = runTest {
+        val api = api { throw IOException("つながらない") }
+
+        assertEquals(PairResult.Failed(ConnectProblem.Unreachable), api.pair(link))
+    }
+
+    @Test
+    fun pairDoesNotSendOutsideTailscaleOrBrokenCode() = runTest {
+        val engine = MockEngine { json("""{"token": "secret-token"}""") }
+        val api = StudioApi(engine)
+
+        assertEquals(
+            PairResult.Failed(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000")),
+            api.pair(PairingLink("http://evil.example.com:8000", "AbCd-12_efGH3456")),
+        )
+        assertEquals(
+            PairResult.Failed(ConnectProblem.BrokenLink),
+            api.pair(PairingLink("http://mac.example.ts.net:8000", "a\"b")),
+        )
+        assertEquals(0, engine.requestHistory.size)
+    }
+
+    @Test
+    fun pairDoesNotFollowRedirects() = runTest {
+        // 転送の答えに付いて行かず, 接続コードを他の宛先に送らない
+        val engine = MockEngine { request ->
+            if (request.url.host == "mac.example.ts.net") {
+                respond(
+                    content = "",
+                    status = HttpStatusCode.TemporaryRedirect,
+                    headers = headersOf(HttpHeaders.Location, "http://evil.example.com/steal"),
+                )
+            } else {
+                json("""{"token": "stolen"}""")
+            }
+        }
+
+        assertEquals(PairResult.Failed(ConnectProblem.UnexpectedStatus(307)), StudioApi(engine).pair(link))
+        assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
     }
 
     /** 一覧の答えの 1 件の見本の型. */

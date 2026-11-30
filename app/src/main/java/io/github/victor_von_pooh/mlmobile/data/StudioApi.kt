@@ -3,11 +3,16 @@ package io.github.victor_von_pooh.mlmobile.data
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.HttpResponse
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareRequest
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
@@ -57,6 +62,20 @@ sealed interface InfoResult {
     data class Failed(val problem: ConnectProblem) : InfoResult
 }
 
+/** `POST /pair` に送る体 `{"code": "<接続コード>"}`. */
+@Serializable
+private data class PairRequest(val code: String)
+
+/** `POST /pair` の答え `{"token": "<スマホ用のトークン>"}`. */
+@Serializable
+private data class PairResponse(val token: String)
+
+/** `POST /pair` の結果. 交換できたら, トークンを入れたつなぐ先の [Ok]. できなければ理由付きの [Failed]. */
+sealed interface PairResult {
+    data class Ok(val connection: Connection) : PairResult
+    data class Failed(val problem: ConnectProblem) : PairResult
+}
+
 /**
  * 殻のスマホ用の API を呼ぶ層.
  *
@@ -98,9 +117,57 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
+     * QR コードから読んだ接続コード [link] を, ML-Studio の `POST /pair` でスマホ用のトークンと交換する.
+     *
+     * スマホ用の API の中で, トークン無しで呼ぶ唯一の経路. まだトークンを持っていないので,
+     * ヘッダー `x-studio-token` は付けない. 交換できたら, 受け取ったトークンを入れた [Connection] を返す
+     * (覚えるのは呼ぶ側. つながったと分かってから覚える).
+     *
+     * 接続コードは 1 回使うと消えるので, 同じ [link] で交換し直しても, 一度交換できた後は 401 になる.
+     */
+    suspend fun pair(link: PairingLink): PairResult {
+        // 送る前に宛先と接続コードの形をもう一度調べる (ts.net の外に送らないため)
+        ConnectLink.problemOf(link)?.let { return PairResult.Failed(it) }
+
+        // encodeToString は, 型の値を JSON の文字に書き出す
+        val body = json.encodeToString(PairRequest.serializer(), PairRequest(link.code))
+        val result = send(link.url, PAIR_PATH, PairResponse.serializer()) {
+            method = HttpMethod.Post
+            // TextContent は, 文字の体とその種類 (Content-Type) を組にした物
+            setBody(TextContent(body, ContentType.Application.Json))
+        }
+        return when (result) {
+            is ApiResult.Ok -> {
+                val connection = Connection(url = link.url, token = result.value.token)
+                // 受け取ったトークンがヘッダーに入れられない形なら, 答えが読めないとして使わない
+                if (ConnectLink.problemOf(connection) == null) {
+                    PairResult.Ok(connection)
+                } else {
+                    PairResult.Failed(ConnectProblem.UnreadableBody)
+                }
+            }
+            is ApiResult.Failed -> PairResult.Failed(pairProblem(result.problem))
+        }
+    }
+
+    /**
+     * `POST /pair` の失敗の理由を, ML-Studio との接続の画面の理由に読み替える.
+     *
+     * この経路の 401 はトークンでなく接続コードが使えないこと (期限切れか使用済み) を表す.
+     * 413 は共通の振り分けでは「他の番号」になるので, ここで接続コードの体が大きすぎることに読み替える.
+     */
+    private fun pairProblem(problem: ApiProblem): ConnectProblem =
+        when (problem) {
+            ApiProblem.Unauthorized -> ConnectProblem.CodeRejected
+            is ApiProblem.UnexpectedStatus ->
+                if (problem.status == 413) ConnectProblem.CodeTooLarge else problem.toConnectProblem()
+            else -> problem.toConnectProblem()
+        }
+
+    /**
      * 殻のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
      * 答えの JSON を [deserializer] で読む. 全ての読む経路はこの 1 つの関数を通す
-     * (宛先の確かめ, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
+     * (宛先の確認, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
      *
      * 名前は Ktor の `client.get` と同じだが, こちらは殻のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
      *
@@ -121,21 +188,39 @@ class StudioApi(engine: HttpClientEngine) {
         // (識別子は殻の答えから来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
         if (!PATH.matches(path)) return ApiResult.Failed(ApiProblem.NotFound)
 
-        return try {
-            // prepareGet(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) は本文を全て読んでから
+        return send(connection.url, path, deserializer) {
+            method = HttpMethod.Get
+            header(TOKEN_HEADER, connection.token)
+            // parameter は値を URL の形に符号化して `?名前=値` に足す
+            query.forEach { (name, value) -> parameter(name, value) }
+        }
+    }
+
+    /**
+     * [url] の ML-Studio の [path] に要求を送り, 答えを [deserializer] で読む. GET と POST の両方がここを通る.
+     *
+     * 宛先と経路の形は, 呼ぶ側 ([get], [pair]) が送る前に調べておく.
+     * 転送に付いて行かないこと, 時間切れ, 本文の上限は, ここで作る client と [read] で扱う.
+     *
+     * @param build 要求の中身 (メソッド, ヘッダー, 体) を決める. `HttpRequestBuilder.() -> Unit` は
+     *   「HttpRequestBuilder を this として中を動かす関数」の型で, 中では `method = ...` のように直に書ける
+     */
+    private suspend fun <T> send(
+        url: String,
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+        build: HttpRequestBuilder.() -> Unit,
+    ): ApiResult<T> =
+        try {
+            // prepareRequest(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) などは本文を全て読んでから
             // 返すので, 大きな本文でも記憶に溜めてしまう. execute の中で上限の 1 つ先までだけを読み,
             // 抜けたら残りを読まずに捨てる (思わない大きな答えで端末の記憶を食い潰さないため)
-            client.prepareGet("${connection.url}$BASE_PATH$path") {
-                header(TOKEN_HEADER, connection.token)
-                // parameter は値を URL の形に符号化して `?名前=値` に足す
-                query.forEach { (name, value) -> parameter(name, value) }
-            }.execute { response -> read(response, deserializer) }
+            client.prepareRequest("$url$BASE_PATH$path", build).execute { response -> read(response, deserializer) }
         } catch (_: IOException) {
             // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた
             // (Ktor の時間切れの例外も IOException の仲間)
             ApiResult.Failed(ApiProblem.Unreachable)
         }
-    }
 
     /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
@@ -176,6 +261,9 @@ class StudioApi(engine: HttpClientEngine) {
 
         /** スマホ用の API の頭. */
         const val BASE_PATH = "/api/mobile/v$API_VERSION"
+
+        /** 接続コードをトークンと交換する経路. */
+        const val PAIR_PATH = "/pair"
 
         /** スマホ用のトークンを入れるヘッダー. */
         const val TOKEN_HEADER = "x-studio-token"

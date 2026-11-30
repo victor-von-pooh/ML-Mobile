@@ -7,8 +7,11 @@ import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -30,9 +33,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 /**
- * 殻との接続の画面の動き (ViewModel) を確かめる.
+ * ML-Studio との接続の画面の動き (ViewModel) を調べる.
  *
  * viewModelScope は画面の糸 (Dispatchers.Main) で動くが, JVM のテストには画面の糸が無い.
  * そこで Dispatchers.setMain でテストの糸に差し替え, runTest の時計 (仮の時間) で進める.
@@ -41,8 +45,10 @@ import org.junit.Test
 class ConnectViewModelTest {
     private val url = "http://mac.example.ts.net:8000"
     private val token = "abcdefghijklmnopqrstuvwxyz012345"
-    private val link = "mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token"
+    private val code = "AbCd-12_efGH3456"
+    private val link = "mlstudio://connect?v=2&url=http%3A%2F%2Fmac.example.ts.net%3A8000&code=$code"
     private val infoJson = """{"name": "ML-Studio", "version": "0.4.0", "api_version": 1, "versions": [1]}"""
+    private val pairJson = """{"token": "$token"}"""
 
     @Before
     fun setUp() {
@@ -57,7 +63,7 @@ class ConnectViewModelTest {
     @Test
     fun savesOnlyWhenConnected() = runTest {
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(store, api { json(infoJson) })
+        val viewModel = ConnectViewModel(store, api { request -> studio(request) })
         advanceUntilIdle()
         assertEquals(ConnectStatus.NoConnection, viewModel.state.value.status)
 
@@ -70,9 +76,41 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun doesNotSaveWhenRefused() = runTest {
+    fun pairsBeforeSendingToken() = runTest {
+        // 先に接続コードをトークン無しで送り, 受け取ったトークンで /info を読む
+        val engine = mockEngine { request -> studio(request) }
+        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        val sent = engine.requestHistory.map { it.url.encodedPath to it.headers["x-studio-token"] }
+        assertEquals(listOf("/api/mobile/v1/pair" to null, "/api/mobile/v1/info" to token), sent)
+    }
+
+    @Test
+    fun doesNotSaveWhenCodeIsRejected() = runTest {
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(store, api { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) })
+        val engine = mockEngine { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }
+        val viewModel = ConnectViewModel(store, StudioApi(engine))
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.CodeRejected), viewModel.state.value.status)
+        assertNull(store.connection.first())
+        // 交換に失敗したら /info は読まない
+        assertEquals(1, engine.requestHistory.size)
+    }
+
+    @Test
+    fun doesNotSaveWhenInfoIsRefused() = runTest {
+        // 交換できても, /info が読めなければ覚えない
+        val store = ConnectionStore(MemoryDataStore())
+        val viewModel = ConnectViewModel(
+            store,
+            api { request -> studio(request, info = { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }) },
+        )
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -82,14 +120,62 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun doesNotAskShellWhenLinkIsBroken() = runTest {
+    fun retriesWithReceivedTokenAfterPairing() = runTest {
+        // 交換の後に /info が届かなかったら, 「もう一度つなぐ」は受け取ったトークンで /info だけを読み直す
+        // (接続コードは 1 回で使えなくなるため)
+        var infoReachable = false
+        // MockEngine の requestHistory は投げた (届かなかった) 要求を残さないので, 送った経路を自分で記録する
+        val paths = mutableListOf<String>()
+        val engine = mockEngine { request ->
+            paths += request.url.encodedPath
+            studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("つながらない") })
+        }
+        val store = ConnectionStore(MemoryDataStore())
+        val viewModel = ConnectViewModel(store, StudioApi(engine))
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+        assertEquals(ConnectStatus.Failed(ConnectProblem.Unreachable), viewModel.state.value.status)
+
+        infoReachable = true
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.status is ConnectStatus.Connected)
+        assertEquals(Connection(url, token), store.connection.first())
+        assertEquals(listOf("/api/mobile/v1/pair", "/api/mobile/v1/info", "/api/mobile/v1/info"), paths)
+    }
+
+    @Test
+    fun retriesPairingWhenItDidNotReach() = runTest {
+        // 交換が届かなかったときは, 同じ接続コードの交換からやり直す
+        var pairReachable = false
+        val paths = mutableListOf<String>()
+        val engine = mockEngine { request ->
+            paths += request.url.encodedPath
+            studio(request, pair = { if (pairReachable) json(pairJson) else throw IOException("つながらない") })
+        }
+        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+        assertEquals(ConnectStatus.Failed(ConnectProblem.Unreachable), viewModel.state.value.status)
+
+        pairReachable = true
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.status is ConnectStatus.Connected)
+        assertEquals(listOf("/api/mobile/v1/pair", "/api/mobile/v1/pair", "/api/mobile/v1/info"), paths)
+    }
+
+    @Test
+    fun doesNotAskStudioWhenLinkIsOld() = runTest {
         val engine = mockEngine { json(infoJson) }
         val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
 
-        viewModel.onScanned("mlstudio://connect?v=2&url=x&token=y")
+        viewModel.onScanned("mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token")
         advanceUntilIdle()
 
-        assertEquals(ConnectStatus.Failed(ConnectProblem.UnsupportedLinkVersion("2")), viewModel.state.value.status)
+        assertEquals(ConnectStatus.Failed(ConnectProblem.OldLink), viewModel.state.value.status)
         assertEquals(0, engine.requestHistory.size)
     }
 
@@ -100,9 +186,9 @@ class ConnectViewModelTest {
         val store = ConnectionStore(MemoryDataStore())
         val viewModel = ConnectViewModel(
             store,
-            api {
+            api { request ->
                 answer.await()
-                json(infoJson)
+                studio(request)
             },
         )
         viewModel.onScanned(link)
@@ -134,7 +220,7 @@ class ConnectViewModelTest {
         // アプリを開いて覚えたつなぐ先でつながったら, つながった後の画面へ進む
         val store = ConnectionStore(MemoryDataStore())
         store.save(Connection(url, token))
-        val viewModel = ConnectViewModel(store, api { json(infoJson) })
+        val viewModel = ConnectViewModel(store, api { request -> studio(request) })
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.restored)
@@ -189,7 +275,23 @@ class ConnectViewModelTest {
 
     private fun TestScope.api(handler: MockRequestHandler) = StudioApi(mockEngine(handler))
 
-    private fun io.ktor.client.engine.mock.MockRequestHandleScope.json(
+    /**
+     * ML-Studio の見本. 経路で答えを分け, `POST /pair` には [pair], `GET /info` には [info] で答える.
+     *
+     * 引数の既定は, 交換できて /info も読める答え. 片方だけ変えたいときは名前を付けて渡す.
+     */
+    private suspend fun MockRequestHandleScope.studio(
+        request: HttpRequestData,
+        pair: suspend MockRequestHandleScope.() -> HttpResponseData = { json(pairJson) },
+        info: suspend MockRequestHandleScope.() -> HttpResponseData = { json(infoJson) },
+    ): HttpResponseData =
+        when (request.url.encodedPath) {
+            "/api/mobile/v1/pair" -> pair()
+            "/api/mobile/v1/info" -> info()
+            else -> json("""{"detail": "x"}""", HttpStatusCode.NotFound)
+        }
+
+    private fun MockRequestHandleScope.json(
         body: String,
         status: HttpStatusCode = HttpStatusCode.OK,
     ) = respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
