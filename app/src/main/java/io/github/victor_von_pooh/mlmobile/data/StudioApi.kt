@@ -71,9 +71,14 @@ sealed interface InfoResult {
     data class Failed(val problem: ConnectProblem) : InfoResult
 }
 
-/** `POST /pair` に送る体 `{"code": "<接続コード>"}`. */
+/**
+ * `POST /pair` に送る体 `{"code": "<接続コード>", "name": "<スマホの名前>"}`.
+ *
+ * `name` は任意. 既定の値 (null) のままなら, kotlinx.serialization は体に書き出さない
+ * (`encodeDefaults` を付けない既定の動き).
+ */
 @Serializable
-private data class PairRequest(val code: String)
+internal data class PairRequest(val code: String, val name: String? = null)
 
 /** `POST /pair` の答え `{"token": "<スマホ用のトークン>"}`. */
 @Serializable
@@ -136,14 +141,16 @@ class StudioApi(engine: HttpClientEngine) {
      * ヘッダー `x-studio-token` は付けない. 交換できたら, 受け取ったトークンを入れた [Connection] を返す
      * (覚えるのは呼ぶ側. つながったと分かってから覚える).
      *
+     * [deviceName] は, ML-Studio の「つないでいるスマホ」に出すスマホの名前 (任意). 整えた結果が空なら体に入れない.
+     *
      * 接続コードは 1 回使うと消えるので, 同じ [link] で交換し直しても, 一度交換できた後は 401 になる.
      */
-    suspend fun pair(link: PairingLink): PairResult {
+    suspend fun pair(link: PairingLink, deviceName: String? = null): PairResult {
         // 送る前に宛先と接続コードの形をもう一度調べる (ts.net の外に送らないため)
         ConnectLink.problemOf(link)?.let { return PairResult.Failed(it) }
 
         // encodeToString は, 型の値を JSON の文字に書き出す
-        val body = json.encodeToString(PairRequest.serializer(), PairRequest(link.code))
+        val body = json.encodeToString(PairRequest.serializer(), PairRequest(link.code, DeviceName.tidy(deviceName)))
         val result = try {
             sendOrThrow(link.url, PAIR_PATH, PairResponse.serializer()) {
                 method = HttpMethod.Post

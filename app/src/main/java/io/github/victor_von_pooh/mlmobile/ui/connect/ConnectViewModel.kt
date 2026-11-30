@@ -78,10 +78,12 @@ fun shouldOpenMain(state: ConnectUiState, autoOpen: Boolean): Boolean =
  *
  * @param store つなぐ先の保存
  * @param api 殻のスマホ用の API
+ * @param deviceName 接続コードの交換で伝えるスマホの名前を読む関数 (読めなければ null. 名前は任意)
  */
 class ConnectViewModel(
     private val store: ConnectionStore,
     private val api: StudioApi,
+    private val deviceName: () -> String? = { null },
 ) : ViewModel() {
     // 書けるのはこの型の中だけ (MutableStateFlow). 外には読むだけの形 (StateFlow) で見せる
     private val _state = MutableStateFlow(ConnectUiState())
@@ -192,7 +194,7 @@ class ConnectViewModel(
         checkJob?.cancel()
         _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
         checkJob = viewModelScope.launch {
-            when (val result = api.pair(link)) {
+            when (val result = api.pair(link, deviceName())) {
                 is PairResult.Ok -> {
                     // 接続コードはもう使えないので, この後の「もう一度つなぐ」は受け取ったトークンで試す
                     triedLink = null
@@ -253,7 +255,13 @@ class ConnectViewModel(
          */
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { ConnectViewModel(container.connectionStore, container.studioApi) }
+                initializer {
+                    ConnectViewModel(
+                        container.connectionStore,
+                        container.studioApi,
+                        container.deviceNameReader::read,
+                    )
+                }
             }
     }
 }

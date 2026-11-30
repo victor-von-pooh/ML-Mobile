@@ -77,6 +77,18 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun sendsDeviceNameWhenPairing() = runTest {
+        val engine = mockEngine { request -> studio(request) }
+        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { "Pixel 8" }
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        val body = (engine.requestHistory.first().body as io.ktor.http.content.TextContent).text
+        assertEquals(true, body.contains(""""name":"Pixel 8""""))
+    }
+
+    @Test
     fun pairsBeforeSendingToken() = runTest {
         // 先に接続コードをトークン無しで送り, 受け取ったトークンで /info を読む
         val engine = mockEngine { request -> studio(request) }
