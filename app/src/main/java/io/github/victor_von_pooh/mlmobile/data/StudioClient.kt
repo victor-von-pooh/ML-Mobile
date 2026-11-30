@@ -19,7 +19,7 @@ class StudioClient(
     /**
      * 覚えたつなぐ先の殻の [path] を GET で読む. 覚えていなければ送らずに [ApiProblem.NoConnection] を返す.
      *
-     * 引数の意味は [StudioApi.get] と同じ.
+     * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, 殻のスマホ用の API に限った物.
      */
     suspend fun <T> get(
         path: String,

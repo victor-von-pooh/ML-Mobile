@@ -20,7 +20,7 @@ class AppContainer(context: Context) {
     /**
      * 殻のスマホ用の API. 下の層は OkHttp.
      *
-     * Ktor の側に加えて OkHttp の側でも移れ (3xx) に付いて行かないようにする
+     * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
      * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
      */
     val studioApi = StudioApi(

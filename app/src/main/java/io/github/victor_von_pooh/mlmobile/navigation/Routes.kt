@@ -25,18 +25,24 @@ data class ConnectRoute(val autoOpen: Boolean = true)
 @Serializable
 data object MainRoute
 
+/**
+ * 下のタブの行き先の仲間. タブの決まり (ui/main/MainScreen.kt の MainTab) は行き先をこの型で持つ
+ * (タブに外の行き先や別の型を書き違えたら, コンパイラが止めるようにするため).
+ */
+sealed interface TabRoute
+
 /** 下のタブ「問題」: 問題の一覧と進み. */
 @Serializable
-data object ProblemsRoute
+data object ProblemsRoute : TabRoute
 
-/** 下のタブ「学習」: 学習の進み具合. */
+/** 下のタブ「学習」: 学習の進み具合 (「学習」は殻の段階「学習・評価」の短い名前). */
 @Serializable
-data object TrainingRoute
+data object TrainingRoute : TabRoute
 
 /** 下のタブ「結果」: 結果の要約. */
 @Serializable
-data object ResultsRoute
+data object ResultsRoute : TabRoute
 
 /** 下のタブ「写真」: 写真で推論. */
 @Serializable
-data object PhotoRoute
+data object PhotoRoute : TabRoute

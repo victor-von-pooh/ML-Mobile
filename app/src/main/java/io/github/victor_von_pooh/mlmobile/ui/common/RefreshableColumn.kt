@@ -41,9 +41,11 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier) {
  * 引いて読み直せる (pull to refresh) 縦の並び. つながった後の画面の中身を置く共通の入れ物.
  *
  * 上の端から下へ引くと [onRefresh] を呼び, [refreshing] の間は上に回る印を出す.
- * 中身は縦に流せる (引く操作は中身が流れる物の上でしか効かないため. 文字を大きくする設定でも全てを読めるようにもする).
+ * 中身は縦にスクロールできる (引く操作は縦にスクロールできる物の上でしか効かないため.
+ * 文字を大きくする設定でも全てを読めるようにもする).
  *
- * 引く操作は読み上げやキーボードでは行えないので, 同じ読み直しを読み上げの操作 (「読み直す」) にも置く.
+ * 引く操作は読み上げやキーボードでは行えないので, 同じ読み直しを読み上げの操作「もう一度読む」にも置く
+ * (読めなかったときのボタンと同じ名前にするため).
  *
  * @param refreshing 読み直している途中か
  * @param onRefresh 引いて読み直したとき
@@ -57,7 +59,7 @@ fun RefreshableColumn(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val refreshLabel = stringResource(R.string.common_refresh)
+    val refreshLabel = stringResource(R.string.common_retry)
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = onRefresh,

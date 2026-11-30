@@ -5,9 +5,10 @@ package io.github.victor_von_pooh.mlmobile.data
  *
  * 型の引数 `T` は読めた物の型 (問題の一覧など). `out T` は「T を返すだけで受け取らない」という印で,
  * これがあると `ApiResult<Nothing>` の [Failed] を, どの `ApiResult<T>` としても返せる.
+ * [Ok] の型の引数は `V` と別の名前にする (外の `T` と同じ名前にすると, 同じ物に見えて紛れるため).
  */
 sealed interface ApiResult<out T> {
-    data class Ok<T>(val value: T) : ApiResult<T>
+    data class Ok<V>(val value: V) : ApiResult<V>
     data class Failed(val problem: ApiProblem) : ApiResult<Nothing>
 }
 
@@ -16,6 +17,8 @@ sealed interface ApiResult<out T> {
  *
  * 殻との接続の画面だけが使う理由 (QR コードの中身, API の版) は [ConnectProblem] に置き,
  * ここには全ての画面に共通の物だけを置く. 文は画面の側 (ui/common/ApiMessages.kt) で選ぶ.
+ * 同じ番号でも経路で意味が違う物 (429 は, 読む経路ではトークンの誤りが続いたこと, 写真の推論では
+ * 他の写真を処理中) は, 経路を足すときに仲間を分けてよい. 今は読む経路だけなので 1 つにしている.
  */
 sealed interface ApiProblem {
     /** つなぐ先を覚えていない. 殻との接続の画面で QR コードを読む. */
@@ -42,7 +45,7 @@ sealed interface ApiProblem {
     /** 殻か段階のアプリが答えられない (500 から 599. 殻は段階が答えられないと 502 を返す). */
     data class ServerError(val status: Int) : ApiProblem
 
-    /** 上のどれでもない答えの番号 [status] が返った (移れの 3xx など). */
+    /** 上のどれでもない答えの番号 [status] が返った (転送の 3xx など). */
     data class UnexpectedStatus(val status: Int) : ApiProblem
 
     /** 答えは 200 だが, 中身の JSON を読めないか大きすぎる. */

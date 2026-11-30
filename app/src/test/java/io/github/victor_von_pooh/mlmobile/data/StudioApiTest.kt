@@ -6,9 +6,14 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
@@ -203,6 +208,38 @@ class StudioApiTest {
             ApiResult.Failed(ApiProblem.UnreadableBody),
             api { json("""{"items": 1}""") }.get(connection, "/problems", ItemList.serializer(Item.serializer())),
         )
+    }
+
+    @Test
+    fun stopsReadingTooLargeBody() = runTest {
+        // 大きさを宣言せずに 32 MiB を流し続ける答え. 上限の 1 つ先まで読んだら, 残りを読まずに捨てる
+        // (本文を全て読んでから返すと, 書き手が最後まで書き切ってしまう)
+        val chunk = ByteArray(8 * 1024) { 'a'.code.toByte() }
+        val total = 32L * 1024 * 1024
+        var written = 0L
+        val engine = MockEngine {
+            val body = ByteChannel()
+            // 書き手は別の糸で動かす. 読み手が読むのをやめると, 書く途中で止められる
+            backgroundScope.launch(Dispatchers.Default) {
+                try {
+                    while (written < total) {
+                        body.writeFully(chunk)
+                        body.flush()
+                        written += chunk.size
+                    }
+                    body.close()
+                } catch (_: Throwable) {
+                    // 読み手が読むのをやめて閉じた
+                }
+            }
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+
+        val result = StudioApi(engine).get(connection, "/problems", Item.serializer())
+
+        assertEquals(ApiResult.Failed(ApiProblem.UnreadableBody), result)
+        // 書けたのは上限と通り道の溜め (数 MiB) の分だけで, 32 MiB の 4 分の 1 にも届かない
+        assertTrue("書けた量: $written", written < total / 4)
     }
 
     @Test

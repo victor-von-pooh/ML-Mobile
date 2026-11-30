@@ -9,9 +9,17 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +70,35 @@ class MainScreenTest {
                 .assertIsDisplayed()
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             composeRule.onNodeWithText(tab).assertIsSelected()
+        }
+    }
+
+    @Test
+    fun everyTabHasScreen() {
+        // MainTab の全ての行き先が NavHost に結んであり, 各タブの見出しが出る.
+        // 移った後の「戻る」の先は最初のタブだけ (タブを逆にたどらない)
+        lateinit var navController: TestNavHostController
+        composeRule.setContent {
+            navController = TestNavHostController(LocalContext.current).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+            }
+            MLMobileTheme {
+                MainScreen(onOpenConnect = {}, navController = navController)
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        for (tab in MainTab.entries.reversed()) {
+            composeRule.runOnIdle { navController.openTab(tab) }
+
+            composeRule.onNodeWithText(context.getString(tab.title)).assertIsDisplayed()
+            assertTrue(navController.currentDestination!!.hasRoute(tab.route::class))
+            val previous = navController.previousBackStackEntry
+            if (tab == MainTab.Problems) {
+                assertNull(previous)
+            } else {
+                assertTrue(previous!!.destination.hasRoute<ProblemsRoute>())
+            }
         }
     }
 

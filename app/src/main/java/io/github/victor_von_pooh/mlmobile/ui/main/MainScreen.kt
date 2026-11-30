@@ -34,6 +34,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
+import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -43,13 +44,13 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  *
  * `enum class` は決まった数の値だけを持つ型. タブの並びはこの順に出る.
  *
- * @property route タブの行き先 (navigation/Routes.kt の型の値)
+ * @property route タブの行き先 (navigation/Routes.kt の [TabRoute] の仲間)
  * @property label 下のタブに出す短い名前
  * @property title タブの画面の見出し (画面の名前)
  * @property icon 下のタブの印
  */
 enum class MainTab(
-    val route: Any,
+    val route: TabRoute,
     @param:StringRes val label: Int,
     @param:StringRes val title: Int,
     @param:DrawableRes val icon: Int,
@@ -132,7 +133,7 @@ private fun MainTabBar(navController: NavHostController) {
  * タブを押すたびに履歴を積むと「戻る」でタブを逆にたどることになるので, 最初のタブより上の履歴を外す.
  * 外すときにタブの様子 (流した位置など) を覚え ([saveState]), 戻ってきたときに戻す ([restoreState]).
  */
-private fun NavHostController.openTab(tab: MainTab) {
+internal fun NavHostController.openTab(tab: MainTab) {
     navigate(tab.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         // 今のタブをもう一度押しても, 同じ画面を重ねない

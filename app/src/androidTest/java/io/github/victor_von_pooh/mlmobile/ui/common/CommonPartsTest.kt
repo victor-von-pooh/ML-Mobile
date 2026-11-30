@@ -97,15 +97,15 @@ class CommonPartsTest {
 
     @Test
     fun refreshesFromAccessibilityAction() {
-        // 引く操作ができない読み上げでも, 「読み直す」の操作で読み直せる
+        // 引く操作ができない読み上げでも, 「もう一度読む」の操作で読み直せる
         show(Loadable(value = "一覧"))
 
-        val refresh = SemanticsMatcher("読み直すの操作を持つ") { node ->
-            node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "読み直す" } == true
+        val refresh = SemanticsMatcher("もう一度読むの操作を持つ") { node ->
+            node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "もう一度読む" } == true
         }
         val actions = composeRule.onNode(refresh).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        // 操作は画面の糸で動かす
-        composeRule.runOnIdle { actions.first { it.label == "読み直す" }.action() }
+        // 操作は画面を描く糸 (スレッド) で動かす
+        composeRule.runOnIdle { actions.first { it.label == "もう一度読む" }.action() }
 
         assertEquals(listOf("refresh"), calls)
     }

@@ -3,6 +3,10 @@ package io.github.victor_von_pooh.mlmobile.ui.common
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -70,5 +74,31 @@ class LoaderTest {
 
         assertEquals(1, calls)
         assertEquals(Loadable(value = 1), loader.state.value)
+    }
+
+    @Test
+    fun turnsUnexpectedExceptionIntoUnreachable() = runTest {
+        // 読む処理が思わない例外を投げても落ちず, 読み込み中の印を消して「もう一度読む」を出せる理由にする
+        val loader = Loader<String>(backgroundScope) { error("思わない誤り") }
+
+        loader.refresh()
+        runCurrent()
+
+        assertEquals(Loadable<String>(problem = ApiProblem.Unreachable), loader.state.value)
+    }
+
+    @Test
+    fun clearsLoadingWhenCancelled() = runTest {
+        // 画面を閉じて読み込みが止められても, 読み込み中の印は残さない
+        val scope = CoroutineScope(coroutineContext + Job())
+        val loader = Loader<String>(scope) { awaitCancellation() }
+
+        loader.refresh()
+        runCurrent()
+        assertEquals(true, loader.state.value.loading)
+        scope.cancel()
+        runCurrent()
+
+        assertEquals(Loadable<String>(), loader.state.value)
     }
 }

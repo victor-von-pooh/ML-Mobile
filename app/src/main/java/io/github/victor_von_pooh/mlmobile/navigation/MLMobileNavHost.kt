@@ -44,7 +44,7 @@ fun MLMobileNavHost(container: AppContainer) {
 }
 
 /** つながった後の画面へ移り, 殻との接続の画面を履歴から外す. */
-private fun NavController.openMain() {
+internal fun NavController.openMain() {
     navigate(MainRoute) {
         // popUpTo<型> は, その型の行き先まで履歴を戻す. inclusive = true でその行き先も外す
         popUpTo<ConnectRoute> { inclusive = true }
@@ -57,7 +57,7 @@ private fun NavController.openMain() {
  * 移った先では, 覚えたつなぐ先につながってもすぐには戻さない (つなぐ先を見直したり消したりしに来たため).
  * 新しい ViewModel が覚えたつなぐ先を問い合わせ直すので, トークンが合わない (401) ときはその理由が出る.
  */
-private fun NavController.openConnect() {
+internal fun NavController.openConnect() {
     navigate(ConnectRoute(autoOpen = false)) {
         popUpTo<MainRoute> { inclusive = true }
     }

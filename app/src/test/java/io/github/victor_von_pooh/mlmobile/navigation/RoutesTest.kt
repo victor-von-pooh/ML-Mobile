@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.navigation
 
+import io.github.victor_von_pooh.mlmobile.ui.main.MainTab
 import kotlinx.serialization.serializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,17 +25,13 @@ class RoutesTest {
     }
 
     @Test
-    fun allRoutesHaveSerializers() {
-        // 外の行き先と, 下のタブの行き先. 型の名前は 1 つずつ違う (Navigation Compose は名前で行き先を見分けるため)
-        val names = listOf(
-            serializer<ConnectRoute>(),
-            serializer<MainRoute>(),
-            serializer<ProblemsRoute>(),
-            serializer<TrainingRoute>(),
-            serializer<ResultsRoute>(),
-            serializer<PhotoRoute>(),
-        ).map { it.descriptor.serialName }
-        assertEquals(names.size, names.toSet().size)
+    fun tabsHaveDistinctRoutes() {
+        // 下のタブは 4 つで, 行き先は 1 つずつ違い, 経路の名前 (serializer の名前) も違う
+        // (Navigation Compose は名前で行き先を見分けるため. NavHost に結んであるかは画面のテストで確かめる)
+        val routes = MainTab.entries.map { it.route }
+        assertEquals(listOf(ProblemsRoute, TrainingRoute, ResultsRoute, PhotoRoute), routes)
+        val names = routes.map { serializer(it::class.java).descriptor.serialName }
+        assertEquals(routes.size, names.toSet().size)
     }
 
     @Test

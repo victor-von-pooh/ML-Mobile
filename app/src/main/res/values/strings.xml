@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 画面に出る文. 画面の文は敬体, 見出しとボタンは体言止めか終止形, 問いに「?」を付けない.
      誤りの文は「何が起きたか. 何をするか」の 2 つに分ける. 値が無いときは「-」を出す.
-     殻を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る -->
+     殻を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る
+     (利用者が Mac の端末にそのまま打つ引数の名前で, ダッシュに変えると殻が受け付けないため) -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">ML Studio</string>
 
@@ -35,7 +36,6 @@
     <!-- 殻から読む画面に共通の物 (ui/common/) -->
     <string name="common_loading">殻から読んでいます…</string>
     <string name="common_retry">もう一度読む</string>
-    <string name="common_refresh">読み直す</string>
     <string name="common_open_connect">殻との接続を開く</string>
 
     <!-- QR コードを読む画面 -->
@@ -61,7 +61,7 @@
 
     <!-- 殻を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 思わない答え, 読めない答えは上の文を使う) -->
     <string name="api_problem_no_connection">つなぐ先がありません. 殻との接続の画面で QR コードを読んでください</string>
-    <string name="api_problem_bad_connection">覚えたつなぐ先が読めません. 殻との接続の画面で QR コードを読み直してください</string>
+    <string name="api_problem_bad_connection">覚えたつなぐ先が使えません. 殻との接続の画面で QR コードを読み直してください</string>
     <string name="api_problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, 殻との接続の画面で QR コードを読み直してください</string>
     <string name="api_problem_too_many_failures">トークンの誤りが続いたので, 殻がしばらく受け付けません (429). 1 分ほど待ってから, もう一度読んでください</string>
     <string name="api_problem_not_found" tools:ignore="TypographyDashes">読む物が殻にありません (404). Mac の ML-Studio を --mobile を付けて起動しているかを確かめてから, もう一度読んでください</string>

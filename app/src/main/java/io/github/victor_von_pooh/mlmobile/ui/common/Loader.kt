@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.common
 
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,16 +54,31 @@ class Loader<T>(
 
     /**
      * 読み直す. 読んでいる途中なら何もしない
-     * (引いて読み直す操作と「もう一度読む」が重なっても, 同じ問い合わせを重ねて送らないため).
+     * (引いて読み直す操作と「もう一度読む」のボタンが重なっても, 同じ問い合わせを重ねて送らないため).
      */
     fun refresh() {
         if (job?.isActive == true) return
         _state.update { it.copy(loading = true) }
         job = scope.launch {
-            when (val result = load()) {
-                is ApiResult.Ok -> _state.value = Loadable(value = result.value)
-                // 失敗しても前に読めた物は残し, 理由だけを足す
-                is ApiResult.Failed -> _state.update { it.copy(problem = result.problem, loading = false) }
+            // try の後の finally は, 中が例外で抜けても止められても必ず動く.
+            // 読み込み中の印を必ず消す (思わない例外で回る印が出たままにならないようにするため)
+            try {
+                val result = try {
+                    load()
+                } catch (e: CancellationException) {
+                    // 止められたことを知らせる例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
+                    throw e
+                } catch (_: Exception) {
+                    // 思わない例外でもアプリを落とさず, 殻に届かなかったとして「もう一度読む」を出す
+                    ApiResult.Failed(ApiProblem.Unreachable)
+                }
+                when (result) {
+                    is ApiResult.Ok -> _state.value = Loadable(value = result.value)
+                    // 失敗しても前に読めた物は残し, 理由だけを足す
+                    is ApiResult.Failed -> _state.update { it.copy(problem = result.problem) }
+                }
+            } finally {
+                _state.update { it.copy(loading = false) }
             }
         }
     }
