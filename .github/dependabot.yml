@@ -12,12 +12,14 @@ updates:
       timezone: Asia/Tokyo
     # 開く PR の上限. 学習しながら読む PR が溜まらないよう, 少なめにする
     open-pull-requests-limit: 5
+    # 公開から 3 日は待つ. 公開直後の版は不具合の取り下げや, 乗っ取られた版が混ざる恐れがあるため
+    cooldown:
+      default-days: 3
     commit-message:
-      prefix: "依存の更新"
-    labels:
-      - dependencies
+      prefix: "依存の更新:"
     # 互いに版をそろえる必要がある物は 1 つの PR にまとめる. 先に書いた group が優先される
     groups:
+      # Gradle Wrapper は PR の名前を指定できずグループに入れられない. AGP の更新が新しい Gradle を要る場合は, Wrapper の PR を先に入れる
       # AGP と Kotlin 本体, Kotlin のプラグイン (Compose コンパイラ, serialization) は組み合わせの対応があり, 片方だけ上げるとビルドが通らない.
       # kotlinx (coroutines など) は別の版の数なので "org.jetbrains.kotlin." と区切って含めない
       android-kotlin-toolchain:
@@ -25,19 +27,22 @@ updates:
           - "com.android.*"
           - "org.jetbrains.kotlin:*"
           - "org.jetbrains.kotlin.*"
+          # kotlinx.serialization の本体は Kotlin のプラグインと組で動き, 対応する Kotlin の版が決まっているので一緒に上げる
+          - "org.jetbrains.kotlinx:kotlinx-serialization*"
       # Compose の BOM は部品の版を決めるので, Compose の部品と一緒に上げる
       androidx-compose:
         patterns:
           - "androidx.compose*"
-      # CameraX は部品ごとに分かれているが, 同じ版でないと動かない
+      # CameraX は部品ごとに分かれているが, 同じ版でないと動かない. camera-mlkit-vision は ML Kit の版と組なので, ML Kit もここに入れる
       androidx-camerax:
         patterns:
           - "androidx.camera*"
+          - "com.google.mlkit*"
       # 残りの AndroidX (Activity, Lifecycle, Navigation, DataStore, WorkManager など)
       androidx:
         patterns:
           - "androidx.*"
-      # kotlinx (coroutines, serialization) と Ktor
+      # kotlinx.coroutines と Ktor (kotlinx.serialization は上の Kotlin のグループ)
       kotlinx-and-ktor:
         patterns:
           - "org.jetbrains.kotlinx*"
@@ -52,12 +57,19 @@ updates:
       time: "09:00"
       timezone: Asia/Tokyo
     open-pull-requests-limit: 3
+    # 公開から 3 日は待つ. 公開直後の版は不具合の取り下げや, 乗っ取られた版が混ざる恐れがあるため
+    cooldown:
+      default-days: 3
     commit-message:
-      prefix: "依存の更新"
-    labels:
-      - dependencies
-    # 公式の actions はまとめて 1 つの PR にし, レビューの手間を減らす
+      prefix: "依存の更新:"
+    # 小さな版の上げ (minor, patch) だけをまとめて 1 つの PR にし, レビューの手間を減らす. 大きな版の上げ (major) は個別の PR にして, 変更を 1 つずつ読む.
+    # 第三者の action (reactivecircus/android-emulator-runner) は個別の PR にする. 公式の actions と信頼の度合いが違い, 差分を単独で読むため
     groups:
       github-actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "reactivecircus/*"
+        update-types:
+          - minor
+          - patch

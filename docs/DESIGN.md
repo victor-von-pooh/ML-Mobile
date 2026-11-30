@@ -292,6 +292,8 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 ### 依存の更新 (Dependabot)
 
 - `.github/dependabot.yml` で, Gradle の依存 (version catalog を含む) と GitHub Actions を週 1 回 (月曜の朝, 日本時間) 確認し, 新しい版があれば PR を作る. 古い版を放っておくと, 後でまとめて上げるときに壊れる所が見つけにくくなり, 脆弱性の修正も遅れるため
-- 互いに版をそろえる物は 1 つの PR にまとめる (AGP と Kotlin とそのプラグイン, Compose の BOM と部品, CameraX, 残りの AndroidX, kotlinx と Ktor). 片方だけ上げると組み合わせが合わずに組み立てが落ちるため. 開く PR の上限は Gradle が 5, GitHub Actions が 3
-- 更新の PR も通常の PR と同じく, CI の `android` と `android-ui` の 2 つのジョブを通してからマージする. 自動の PR でも, 画面のテストが落ちる版の更新を入れないため
+- 互いに版をそろえる物は 1 つの PR にまとめる (AGP と Kotlin とそのプラグインと kotlinx.serialization, Compose の BOM と部品, CameraX と ML Kit, 残りの AndroidX, kotlinx.coroutines と Ktor). 片方だけ上げると組み合わせが合わずに組み立てが落ちるため. 開く PR の上限は Gradle が 5, GitHub Actions が 3. 公開から 3 日たった版だけを対象にする (cooldown). 取り下げられた版や乗っ取られた版を避けるため
+- 個別の PR になる物がある. Gradle Wrapper (AGP の更新が新しい Gradle を要るときは, Wrapper の PR を先に入れる), junit など上のグループに入らない依存, GitHub Actions の大きな版の上げ (major), 第三者の action (`reactivecircus/android-emulator-runner`)
+- 更新の PR も通常の PR と同じく, CI の `android` と `android-ui` の 2 つのジョブを通してからマージする. 自動の PR でも, 画面のテストが落ちる版の更新を取り込まないため. main にブランチ保護は無く, この決まりは人の確認に頼っている
+- GitHub Actions の大きな版の上げの PR は, 差分を必ず読む. 特に署名の鍵を使う `release.yml` の差分は, 鍵を外に出す書き換えが無いかを見る
 - Gradle の依存の検証 (`gradle/verification-metadata.xml`) は使っていないので, 更新の PR で検証の値を直す作業は要らない
