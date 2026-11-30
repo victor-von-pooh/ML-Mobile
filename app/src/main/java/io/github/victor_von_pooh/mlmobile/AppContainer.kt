@@ -2,6 +2,8 @@ package io.github.victor_von_pooh.mlmobile
 
 import android.app.Application
 import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
@@ -16,6 +18,11 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidget
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetScheduler
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
+import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
+import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -91,6 +98,22 @@ class AppContainer(context: Context) {
 
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
+
+    /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の様子) の保存. */
+    val widgetStore = WidgetStore(context.widgetDataStore)
+
+    /**
+     * ウィジェットの学習の様子を読み直して描き直す物. ウィジェット専用の定期の仕事, ウィジェットの更新のボタン,
+     * アプリで問題を選んだとき, つなぐ先が変わったときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
+     */
+    val widgetUpdater = TrainingWidgetUpdater(
+        client = studioClient,
+        connectionStore = connectionStore,
+        store = widgetStore,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        isPlaced = { GlanceAppWidgetManager(context).getGlanceIds(TrainingWidget::class.java).isNotEmpty() },
+        redraw = { TrainingWidget().updateAll(context) },
+    ).also { it.watchConnection() }
 }
 
 /**
@@ -119,6 +142,9 @@ class MLMobileApplication : Application() {
             } else {
                 container.eventsScheduler.cancel()
             }
+            // ウィジェットが置かれていれば, 読み直しの仕事を登録する (既にあればそのまま). 前の版で置いたウィジェットは
+            // onEnabled が呼ばれないので, その備え
+            if (container.widgetUpdater.hasWidget()) TrainingWidgetScheduler.setEnabled(this@MLMobileApplication, enabled = true)
         }
     }
 }
