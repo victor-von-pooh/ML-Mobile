@@ -84,14 +84,14 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun showsDashForUnknownKindAndMissingBriefFields() {
+    fun showsUnknownKindAndDashForMissingBriefFields() {
         val odd = InferenceResult(
             id = "r3", bundle = "新しい一式", kind = "audio",
             brief = Brief(decided = null, verdict = "maybe", reason = null, next = "次へ"),
         )
         showContent(Loadable(value = listOf(odd)))
 
-        composeRule.onNode(hasContentDescription("一式の種類 なし")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("一式の種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
         // 知らない確かさは「確認できません」と出す
         composeRule.onNodeWithText("確認できません").assertIsDisplayed()

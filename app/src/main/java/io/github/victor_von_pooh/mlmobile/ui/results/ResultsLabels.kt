@@ -10,12 +10,12 @@ import io.github.victor_von_pooh.mlmobile.ui.training.formatTime
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
 // (JVM の単体テストで振り分けを確かめられるようにするため. ui/training/TrainingLabels.kt と同じ考え).
 
-/** 一式の種類の名前. ML-Provide の画面と同じ語. 種類が無いか知らない値なら「-」. */
+/** 一式の種類の名前. ML-Provide の画面と同じ語. 種類が無いか知らない値なら「不明」. */
 fun bundleKindMessage(kind: BundleKind): Message =
     when (kind) {
         BundleKind.Image -> Message(R.string.kind_image)
         BundleKind.Ready -> Message(R.string.kind_ready)
-        BundleKind.Unrecognized -> Message(R.string.value_none)
+        BundleKind.Unrecognized -> Message(R.string.kind_unknown)
     }
 
 /**

@@ -13,8 +13,8 @@ class ResultsLabelsTest {
     fun namesBundleKinds() {
         assertEquals(Message(R.string.kind_image), bundleKindMessage(BundleKind.Image))
         assertEquals(Message(R.string.kind_ready), bundleKindMessage(BundleKind.Ready))
-        // 種類が無いか知らない値は「-」
-        assertEquals(Message(R.string.value_none), bundleKindMessage(BundleKind.Unrecognized))
+        // 種類が無いか知らない値は「不明」
+        assertEquals(Message(R.string.kind_unknown), bundleKindMessage(BundleKind.Unrecognized))
     }
 
     @Test

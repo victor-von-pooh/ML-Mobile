@@ -62,7 +62,7 @@ enum class BundleKind(val value: String?) {
     /** 既製のモデルの一式. */
     Ready("ready"),
 
-    /** 種類が無いか, このアプリが知らない値. 画面は「-」を出す. */
+    /** 種類が無いか, このアプリが知らない値. 画面は「不明」を出す. */
     Unrecognized(null),
     ;
 

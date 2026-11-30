@@ -106,6 +106,7 @@
     <string name="results_next">次の手</string>
     <string name="kind_image">学習した画像の一式</string>
     <string name="kind_ready">既製のモデルの一式</string>
+    <string name="kind_unknown">不明</string>
     <string name="verdict_reliable">当てになります</string>
     <string name="verdict_unreliable">当てになりません</string>
     <string name="verdict_unknown">確認できません</string>
