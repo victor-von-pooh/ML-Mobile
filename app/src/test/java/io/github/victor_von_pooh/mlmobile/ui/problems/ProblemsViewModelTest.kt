@@ -33,7 +33,7 @@ class ProblemsViewModelTest {
     }
 
     @Test
-    fun loadsOnStartAndRefreshes() = runTest {
+    fun loadsOnRefresh() = runTest {
         val answers = ArrayDeque(
             listOf<ApiResult<List<Problem>>>(
                 ApiResult.Ok(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))),
@@ -42,7 +42,9 @@ class ProblemsViewModelTest {
         )
         val viewModel = ProblemsViewModel { answers.removeFirst() }
 
-        // 作ったときに 1 度読む
+        // 作っただけでは読まない (画面が見えたときに画面の側が読ませる)
+        assertEquals(Loadable<List<Problem>>(), viewModel.state.value)
+        viewModel.refresh()
         val problems = listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
         assertEquals(Loadable(value = problems), viewModel.state.value)
 

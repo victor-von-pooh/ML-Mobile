@@ -20,7 +20,7 @@ fun stageName(stage: Stage): Int =
         Stage.Infer -> R.string.stage_infer
     }
 
-/** 状態の名前. ML-Studio の段階の状態の名前と同じ語 (知らない値は「分からない」). */
+/** 状態の名前. ML-Studio の段階の状態の名前と同じ語 (知らない値は「不明」). */
 @StringRes
 fun stateName(state: ProgressState): Int =
     when (state) {

@@ -28,7 +28,7 @@ enum class ProgressState(val value: String?) {
     Done("done"),
     None("none"),
 
-    /** このアプリが知らない値. 状態の種類は v1 の中で足されることがあるので, 読み飛ばさずに「分からない」と出す. */
+    /** このアプリが知らない値. 状態の種類は v1 の中で足されることがあるので, 読み飛ばさずに「不明」と出す. */
     Unknown(null),
     ;
 
@@ -42,16 +42,16 @@ enum class ProgressState(val value: String?) {
  * 1 つの段階の進み (`GET /problems` の `progress` の 1 つ).
  *
  * 状態は文字のまま受け取り, 読むときに [progressState] で型にする
- * (知らない値でも JSON を読む所で落とさず, 1 つの段階だけを「分からない」と出すため).
+ * (知らない値でも JSON を読む所で落とさず, 1 つの段階だけを「不明」と出すため).
  *
  * @property state 状態の値 (`skip`, `blocked` など)
- * @property summary 状態の短い文. 段階が返した文をそのまま写した物
+ * @property summary 状態の短い文. 段階が返した文をそのまま写した物. 無ければ null
  * @property back 戻る段階の鍵. 前提が不足か古いときだけ入る. この画面では使わない
  */
 @Serializable
 data class StageProgress(
     val state: String,
-    val summary: String = "",
+    val summary: String? = null,
     val back: String? = null,
 ) {
     /** 状態を型にした物. */
@@ -62,21 +62,26 @@ data class StageProgress(
  * 問題 1 つ (`GET /problems` の 1 件).
  *
  * @property id 問題の識別子. 学習の進み具合などの経路に入れる
- * @property name 問題の名前
- * @property progress 段階の鍵ごとの進み. 段階が落ちた, 遅い, 形が違うときは値が null.
+ * @property name 問題の名前. 無ければ null
+ * @property progress 段階の鍵ごとの進み. 段階の呼び出しが失敗した, 遅い, 形が違うときは値が null.
  *   `Map<String, StageProgress?>` の `?` は, 値に null を許す印
  */
 @Serializable
 data class Problem(
     val id: String,
-    val name: String = "",
+    val name: String? = null,
     val progress: Map<String, StageProgress?> = emptyMap(),
 ) {
     /** 段階 [stage] の進み. 読めない段階と, 答えに鍵が無い段階は null. */
     fun progressOf(stage: Stage): StageProgress? = progress[stage.key]
 
-    /** 画面に出す名前. 名前が空なら識別子を出す (どの問題かを見分けられるようにするため). */
-    val displayName: String get() = name.ifBlank { id }
+    /**
+     * 画面に出す名前. 名前が空か null なら識別子を出す (どの問題かを見分けられるようにするため).
+     *
+     * `?.` は null でなければ続きを呼ぶ書き方, `?:` は左が null なら右を使う書き方.
+     * `takeUnless { it.isBlank() }` は空白だけの名前を null にする.
+     */
+    val displayName: String get() = name?.takeUnless { it.isBlank() } ?: id
 }
 
 /** 問題の一覧と進みの経路. */

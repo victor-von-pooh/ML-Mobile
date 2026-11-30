@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Problem
@@ -32,6 +34,9 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
  * 問題の一覧と進みの画面 (下のタブ「問題」). ViewModel から様子を読み, 描くのは [ProblemsContent] に任せる.
+ *
+ * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に読み直す
+ * (Mac で進めた段階を, 引かずに見られるようにするため). 読み直しの間も前に読めた一覧は残る.
  *
  * @param viewModel 一覧を読む ViewModel
  * @param selectedId 選んだ問題の識別子. 選んでいなければ null
@@ -48,6 +53,12 @@ fun ProblemsScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // LifecycleEventEffect は, 画面の寿命 (Lifecycle) の出来事が起きるたびに中の処理を動かす.
+    // ON_RESUME は画面が前に出て操作できるようになったとき. タブの画面は行き先ごとに寿命を持つので,
+    // 他のタブから戻ったときにも起きる
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refresh()
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnLoaded by rememberUpdatedState(onLoaded)
     // 読めた一覧が替わるたびに 1 度だけ知らせる. 描く処理の中で直に呼ぶと描き直しのたびに呼ぶので, LaunchedEffect に出す

@@ -12,17 +12,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 選んだ問題. 学習, 結果, 写真のタブはこの問題を開く.
+ * 選んだ問題. 学習, 結果, 写真のタブはこの問題の名前を出す.
  *
  * 名前も持ち回す (学習の進み具合などの答えは問題の名前を持たないので, 問題のタブで読んだ名前を他のタブで出すため).
  *
  * @property id 問題の識別子
  * @property name 画面に出す問題の名前
  */
-data class SelectedProblem(val id: String, val name: String)
-
-/** 一覧の問題 [problem] を選んだ問題にする. */
-fun SelectedProblem(problem: Problem): SelectedProblem = SelectedProblem(problem.id, problem.displayName)
+data class SelectedProblem(val id: String, val name: String) {
+    companion object {
+        /** 一覧の問題 [problem] を選んだ問題にする. */
+        fun of(problem: Problem): SelectedProblem = SelectedProblem(problem.id, problem.displayName)
+    }
+}
 
 /**
  * つながった後の画面の全てのタブが共有する様子 (今は選んだ問題だけ).
@@ -59,7 +61,7 @@ class MainViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     fun update(problems: List<Problem>) {
         val current = _selected.value ?: return
         val found = problems.firstOrNull { it.id == current.id } ?: return
-        if (found.displayName != current.name) select(SelectedProblem(found))
+        if (found.displayName != current.name) select(SelectedProblem.of(found))
     }
 
     /** 置き場から選んだ問題を読み戻す. 書いていなければ null. */

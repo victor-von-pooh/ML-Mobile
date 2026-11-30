@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.problems
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -9,8 +10,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -80,7 +86,7 @@ class ProblemsScreenTest {
             "問題の設定" to "済み",
             "データの分析" to "古い",
             "モデルの作成・選定" to "未着手",
-            "推論" to "分からない",
+            "推論" to "不明",
         ).forEach { (stage, state) ->
             assertEquals(stage, state, texts[texts.indexOf(stage) + 1])
         }
@@ -130,5 +136,43 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("もう一度読む").performClick()
 
         assertEquals(1, refreshed)
+    }
+
+    /**
+     * 寿命 (Lifecycle) を手で進められる持ち主. 画面が裏に回って前に戻る動きを, タブを移らずに起こすために使う.
+     * createUnsafe は画面の糸の確かめを省く作り方 (テストの糸から状態を変えるため).
+     */
+    private class TestLifecycleOwner : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    @Test
+    fun refreshesWhenShownAgain() {
+        var loads = 0
+        val viewModel = ProblemsViewModel {
+            loads++
+            ApiResult.Ok(listOf(churn))
+        }
+        val owner = TestLifecycleOwner()
+        owner.registry.currentState = Lifecycle.State.RESUMED
+        composeRule.setContent {
+            // LocalLifecycleOwner を差し替え, 画面が見えた, 裏に回ったの出来事をテストから起こす
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                MLMobileTheme {
+                    ProblemsScreen(viewModel = viewModel, selectedId = null, onSelect = {}, onLoaded = {}, onOpenConnect = {})
+                }
+            }
+        }
+
+        // 初めて見えたときに読む
+        card("解約の引き止め").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1, loads) }
+
+        // 他のタブへ移って (前に出ていない) 戻ると読み直し, 一覧は出したまま
+        composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        card("解約の引き止め").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(2, loads) }
     }
 }

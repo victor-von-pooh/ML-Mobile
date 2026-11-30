@@ -19,13 +19,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -74,13 +75,15 @@ enum class MainTab(
  * タブの間の移り変わりは, この画面の中の NavHost (中の行き先) で行う. 外の NavHost
  * (殻との接続とこの画面) と分けるのは, 上と下の帯をタブを移っても描き直さずに置いたままにするため.
  *
- * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブがその問題を開く.
+ * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブが選んだ問題の名前を出す.
  *
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
  * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
  *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
+ * @param problemsViewModelFactory 問題のタブの ViewModel の作り方. 既定は [container] の通信の層で読む物.
+ *   画面のテストでは決まった一覧を返す物を渡せる
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +93,7 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
+    problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
     Scaffold(
@@ -114,12 +118,12 @@ fun MainScreen(
         ) {
             composable<ProblemsRoute> {
                 // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
-                // タブを移るときは様子を覚えるので, 戻ってきても読み直さずに前の一覧を出す
-                val problemsViewModel: ProblemsViewModel = viewModel(factory = ProblemsViewModel.factory(container))
+                // タブを移るときは様子を覚えるので, 戻ってきたときは前の一覧を出したまま読み直す
+                val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
                 ProblemsScreen(
                     viewModel = problemsViewModel,
                     selectedId = selected?.id,
-                    onSelect = { mainViewModel.select(SelectedProblem(it)) },
+                    onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
                     onLoaded = mainViewModel::update,
                     onOpenConnect = onOpenConnect,
                 )

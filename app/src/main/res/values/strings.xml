@@ -36,7 +36,7 @@
     <string name="main_no_problem">問題のタブで問題を選んでください</string>
 
     <!-- 問題の一覧と進みの画面. 段階の名前と状態の名前は ML-Studio と同じ語 -->
-    <string name="problems_hint">問題を押して選ぶと, 学習, 結果, 写真のタブでその問題を開きます</string>
+    <string name="problems_hint">問題を押して選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
     <string name="problems_empty">問題がありません. Mac の ML-Studio の問題の設定の段階で問題を作ってください</string>
     <string name="problems_selected">選択中</string>
     <string name="stage_problem">問題の設定</string>
@@ -50,7 +50,7 @@
     <string name="state_stale">古い</string>
     <string name="state_done">済み</string>
     <string name="state_none">未着手</string>
-    <string name="state_unknown">分からない</string>
+    <string name="state_unknown">不明</string>
     <!-- 値が無い (読めない段階) ときの表示 -->
     <string name="value_none">-</string>
 

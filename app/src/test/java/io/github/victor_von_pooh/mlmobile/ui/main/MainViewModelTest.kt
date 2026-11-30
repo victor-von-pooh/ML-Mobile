@@ -17,7 +17,7 @@ class MainViewModelTest {
     fun sharesSelectedProblem() {
         val viewModel = MainViewModel(SavedStateHandle())
 
-        viewModel.select(SelectedProblem(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め")))
+        viewModel.select(SelectedProblem.of(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め")))
 
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), viewModel.selected.value)
     }

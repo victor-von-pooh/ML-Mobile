@@ -14,7 +14,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 問題の一覧と進みの画面の ViewModel. 開いたときに 1 度読み, 引いたときと「もう一度読む」で読み直す.
+ * 問題の一覧と進みの画面の ViewModel. 読むのは画面が見えたとき (画面の側が呼ぶ) と, 引いたときと「もう一度読む」.
+ *
+ * 作ったときには読まない. 画面が見えるたびに読むので, 作ったときにも読むと初めの 1 回が重なるため.
  *
  * @param load 問題の一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
  *   単体テストでは決めた答えを返す処理を渡す
@@ -24,11 +26,6 @@ class ProblemsViewModel(load: suspend () -> ApiResult<List<Problem>>) : ViewMode
 
     /** 読む様子. 読めた物は問題の並び. */
     val state: StateFlow<Loadable<List<Problem>>> = loader.state
-
-    // init は ViewModel を作ったときに 1 度だけ動く. 画面の回転では ViewModel を作り直さないので, 読み直さない
-    init {
-        loader.refresh()
-    }
 
     /** 読み直す. */
     fun refresh() = loader.refresh()
