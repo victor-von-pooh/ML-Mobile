@@ -122,7 +122,9 @@
     <string name="results_detail_title">結果の詳細</string>
     <string name="results_back">結果の一覧へ戻る</string>
     <string name="results_id">結果の識別子</string>
-    <string name="results_not_found">この結果は一覧に見つかりません. 一覧を読み直したときに消えた可能性があります. 結果の一覧へ戻って確認してください.</string>
+    <string name="results_not_found">この結果は一覧に見つかりません. 一覧を読み直したときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
+    <string name="results_open_detail_time">作った時刻 %1$s</string>
+    <string name="value_text">%1$s</string>
     <string name="kind_image">画像</string>
     <string name="kind_ready">既製のモデル</string>
     <string name="kind_unknown">不明</string>

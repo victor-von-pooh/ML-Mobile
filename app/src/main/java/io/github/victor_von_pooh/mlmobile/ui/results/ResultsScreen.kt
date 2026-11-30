@@ -43,6 +43,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -56,6 +57,8 @@ import kotlinx.serialization.json.put
  * @param viewModel 結果の一覧を読む ViewModel
  * @param problemName 選んだ問題の名前
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
  */
 @Composable
@@ -63,6 +66,8 @@ fun ResultsScreen(
     viewModel: ResultsViewModel,
     problemName: String,
     onOpenConnect: () -> Unit,
+    acknowledged: Set<String>,
+    onAcknowledge: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,8 +77,6 @@ fun ResultsScreen(
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    val acknowledged by viewModel.acknowledged.collectAsStateWithLifecycle()
-
     ResultsContent(
         state = state,
         problemName = problemName,
@@ -81,7 +84,7 @@ fun ResultsScreen(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
         acknowledged = acknowledged,
-        onAcknowledge = viewModel::acknowledge,
+        onAcknowledge = onAcknowledge,
         onOpenDetail = onOpenDetail,
     )
 }
@@ -180,7 +183,9 @@ private fun ResultCard(
             // 札の全体を押せる物にすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
             // 読み上げには一式の名前を添え, 札が複数あっても何の詳細か分かるようにする
-            val openSpoken = stringResource(R.string.results_open_detail_spoken, name ?: noneSpoken)
+            // 名前が無い札は, 作った時刻を添えて見分けられるようにする (時刻も無ければ「なし」)
+            val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
+            val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
             TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
                 Text(stringResource(R.string.results_open_detail))
             }

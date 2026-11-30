@@ -56,6 +56,7 @@ data object PhotoRoute : TabRoute
  * 下のタブの一つではないので [TabRoute] ではない. 下の帯では「結果」のタブの内として扱う.
  *
  * @property id 結果の識別子
+ * @property problemId 結果の問題の識別子. 開いた後に問題が替わっていたら (タブの様子を戻したときなど), 古い問題の詳細を出さず一覧へ戻す
  */
 @Serializable
-data class ResultDetailRoute(val id: String)
+data class ResultDetailRoute(val id: String, val problemId: String)

@@ -152,10 +152,11 @@ fun MainScreen(
     // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
     val currentEntry by navController.currentBackStackEntryAsState()
     val onResultsTab = currentEntry?.destination.isResultsArea()
-    // 今の結果の ViewModel. 結果の画面が描かれるたびに入れ替える. 値の入れ物 (1 要素の配列) は書き換えても描き直しを起こさない
-    val resultsHolder = remember { arrayOfNulls<ResultsViewModel>(1) }
+    // 承知の記憶は MainViewModel が 1 か所に持つので, 問題ごとの結果の ViewModel がどれだけ残っていても全て消える.
+    // 問題を替えたときは MainViewModel.select が消す
+    val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
     LaunchedEffect(onResultsTab) {
-        if (!onResultsTab) resultsHolder[0]?.clearAcknowledged()
+        if (!onResultsTab) mainViewModel.clearAcknowledged()
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -237,12 +238,16 @@ fun MainScreen(
                             key = "results-${problem.id}",
                             factory = resultsViewModelFactory(problem.id),
                         )
-                        SideEffect { resultsHolder[0] = resultsViewModel }
                         ResultsScreen(
                             viewModel = resultsViewModel,
                             problemName = problem.name,
                             onOpenConnect = onOpenConnect,
-                            onOpenDetail = { navController.navigate(ResultDetailRoute(it)) },
+                            acknowledged = acknowledged,
+                            onAcknowledge = mainViewModel::acknowledge,
+                            onOpenDetail = {
+                                // launchSingleTop は, 二度押しで同じ詳細を重ねないため
+                                navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                            },
                         )
                     }
                 }
@@ -255,23 +260,31 @@ fun MainScreen(
                     TabPlaceholder(MainTab.Results, null)
                 } else {
                     key(problem.id) {
-                        // 一覧と同じ ViewModel を使う (承知の上で見た状態と読めた一覧を分けないため).
                         // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
+                        // (一覧と同じ ViewModel を使い, 読めた一覧と承知の上で見た状態を分けないため).
+                        // 履歴に無ければ別の ViewModel を黙って作らず, 詳細を閉じる
                         val resultsEntry = remember(entry) {
-                            runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrDefault(entry)
+                            runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
                         }
-                        val resultsViewModel: ResultsViewModel = viewModel(
-                            viewModelStoreOwner = resultsEntry,
-                            key = "results-${problem.id}",
-                            factory = resultsViewModelFactory(problem.id),
-                        )
-                        SideEffect { resultsHolder[0] = resultsViewModel }
-                        ResultDetailScreen(
-                            viewModel = resultsViewModel,
-                            resultId = route.id,
-                            problemName = problem.name,
-                            onBack = { navController.popBackStack() },
-                        )
+                        if (resultsEntry == null || route.problemId != problem.id) {
+                            // タブの様子を戻したときに, 開いた後で問題が替わっていた詳細は出さず, 一覧から始める
+                            LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
+                        } else {
+                            val resultsViewModel: ResultsViewModel = viewModel(
+                                viewModelStoreOwner = resultsEntry,
+                                key = "results-${problem.id}",
+                                factory = resultsViewModelFactory(problem.id),
+                            )
+                            ResultDetailScreen(
+                                viewModel = resultsViewModel,
+                                resultId = route.id,
+                                problemName = problem.name,
+                                acknowledged = acknowledged,
+                                onAcknowledge = mainViewModel::acknowledge,
+                                onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
+                                onOpenConnect = onOpenConnect,
+                            )
+                        }
                     }
                 }
             }

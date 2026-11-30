@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,12 +18,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,12 +62,18 @@ class ResultDetailScreenTest {
         },
     )
 
-    private fun show(result: InferenceResult?) {
+    private fun show(result: InferenceResult?) = showState(Loadable(value = listOfNotNull(result)))
+
+    private var refreshed = 0
+
+    private fun showState(state: Loadable<List<InferenceResult>>, id: String? = null) {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(false) }
             MLMobileTheme {
                 ResultDetailContent(
-                    result = result,
+                    state = state,
+                    resultId = id ?: state.value?.firstOrNull()?.id ?: "none",
+                    onRefresh = { refreshed++ },
                     problemName = "解約の引き止め",
                     acknowledged = acknowledged,
                     onAcknowledge = { acknowledged = true },
@@ -131,5 +141,39 @@ class ResultDetailScreenTest {
 
         composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsLoadingNotNotFoundBeforeListIsRead() {
+        showState(Loadable(loading = true), id = "r2")
+
+        composeRule.onNodeWithText("ML-Studio から読んでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsProblemAndRetriesWhenListCannotBeRead() {
+        showState(Loadable(problem = ApiProblem.Unreachable), id = "r2")
+
+        composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度読む").performClick()
+
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun showsNotFoundOnlyAfterListIsRead() {
+        showState(Loadable(value = listOf(green)), id = "gone")
+
+        composeRule.onNodeWithText("一覧を読み直したときに無くなったのかもしれません", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun putsHeadingBeforeBackButton() {
+        show(green)
+
+        val heading = composeRule.onNodeWithText("結果の詳細").fetchSemanticsNode().positionInRoot.y
+        val back = composeRule.onNodeWithText("結果の一覧へ戻る").fetchSemanticsNode().positionInRoot.y
+        assertTrue(heading < back)
     }
 }

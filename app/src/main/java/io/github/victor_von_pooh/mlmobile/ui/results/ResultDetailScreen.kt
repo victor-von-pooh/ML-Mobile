@@ -7,15 +7,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,6 +32,8 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -32,56 +41,77 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * 結果 1 件の詳細の画面. 結果のタブの一覧と同じ [ResultsViewModel] から結果を探して出す
- * (一覧と「承知の上で結論を見る」の状態を分けないため. 詳細で見ると一覧でも出し, 逆も同じ.
- * 結果のタブを離れると両方まとめて隠し直す).
+ * 結果 1 件の詳細の画面. 結果のタブの一覧と同じ [ResultsViewModel] の一覧から結果を探して出す
+ * (一覧と同じ読み込みを使い, 通信を増やさないため).
  *
- * 通信はしない. 一覧が読み直されて結果が消えたときは, 見つからない旨を出す.
+ * 詳細だけが戻った場合 (アプリが止められて開き直したときなど) は一覧がまだ読まれていないので,
+ * 一覧が無ければここで読む. 読んでいる間, 読めなかったとき, 読めたのに結果が無いときを分けて出す.
  *
  * @param viewModel 結果のタブの ViewModel
  * @param resultId 出す結果の識別子
  * @param problemName 選んだ問題の名前
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onBack 結果の一覧へ戻るとき
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
 @Composable
 fun ResultDetailScreen(
     viewModel: ResultsViewModel,
     resultId: String,
     problemName: String,
+    acknowledged: Set<String>,
+    onAcknowledge: (String) -> Unit,
     onBack: () -> Unit,
+    onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val acknowledged by viewModel.acknowledged.collectAsStateWithLifecycle()
+    // 一覧がまだ読めていなければ読む (読んでいる途中なら ViewModel 側が重ねて読まない)
+    LaunchedEffect(Unit) { if (viewModel.state.value.value == null) viewModel.refresh() }
     ResultDetailContent(
-        result = findResult(state.value, resultId),
+        state = state,
+        resultId = resultId,
         problemName = problemName,
         acknowledged = resultId in acknowledged,
-        onAcknowledge = { viewModel.acknowledge(resultId) },
+        onAcknowledge = { onAcknowledge(resultId) },
         onBack = onBack,
+        onRefresh = viewModel::refresh,
+        onOpenConnect = onOpenConnect,
         modifier = modifier,
     )
 }
 
 /**
- * 詳細の画面の中身. 戻るボタン, 見出し, 問題の名前, 結果の札の順に並べる.
+ * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果の札の順に並べる (読み上げが見出しから始まるように,
+ * 見出しを最初に置く).
  * 札には一式の名前と種類, 作った時刻 (年つき), 結果の識別子, 元の実験の判定, 要約の全ての行を出す.
  * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を出す.
  *
- * @param result 出す結果. 一覧に見つからなければ null
+ * 一覧がまだ無いときは, 読んでいる間は「読んでいます…」, 読めなかったときは理由と「もう一度読む」を出す.
+ * 一覧が読めたのに結果が無いときだけ, 見つからない旨を出す.
+ *
+ * @param state 結果の一覧を読む様子
+ * @param resultId 出す結果の識別子
  * @param acknowledged 赤の結論を見ると決めたか
  * @param onAcknowledge 「承知の上で結論を見る」を押したとき
  * @param onBack 結果の一覧へ戻るとき
+ * @param onRefresh 読み直すとき
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
 @Composable
 fun ResultDetailContent(
-    result: InferenceResult?,
+    state: Loadable<List<InferenceResult>>,
+    resultId: String,
     problemName: String,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
+    onOpenConnect: () -> Unit = {},
 ) {
+    val result = findResult(state.value, resultId)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -89,17 +119,30 @@ fun ResultDetailContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 画面の左上の戻るボタン. システムの戻る操作と同じ. TextButton は 48dp 以上の押せる大きさを保つ
-        TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
         ScreenHeading(stringResource(R.string.results_detail_title))
+        // システムの戻る操作と同じ. TextButton は 48dp 以上の押せる大きさを保つ
+        TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
         Text(
             text = stringResource(R.string.main_selected_problem, problemName),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (result == null) {
-            Text(stringResource(R.string.results_not_found))
-        } else {
-            ResultDetailCard(result, acknowledged, onAcknowledge)
+        when {
+            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge)
+            // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
+            state.value == null && state.problem != null ->
+                ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
+            state.value == null ->
+                // 常に在る入れ物に liveRegion を付け, 読み込みの様子を知らせる (一覧と同じ)
+                Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Text(stringResource(R.string.common_loading))
+                    }
+                }
+            else -> Text(stringResource(R.string.results_not_found))
         }
     }
 }
@@ -124,7 +167,7 @@ private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onA
             )
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
-            InfoRow(R.string.results_id, Message(R.string.training_time, listOf(result.id)))
+            InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
             result.experimentVerdict?.let { ExperimentVerdictLine(it) }
             val brief = result.brief
             when {
@@ -147,7 +190,8 @@ private fun ResultDetailContentPreview() {
     )
     MLMobileTheme {
         ResultDetailContent(
-            result = result,
+            state = Loadable(value = listOf(result)),
+            resultId = result.id,
             problemName = "解約の引き止め",
             acknowledged = false,
             onAcknowledge = {},

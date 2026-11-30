@@ -5,12 +5,13 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.Locale
 
 /** 一覧に出す時刻の形. 例: 11/30 21:05. */
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("M/d HH:mm")
+private val TIME_FORMAT = DateTimeFormatter.ofPattern("M/d HH:mm", Locale.ROOT)
 
 /** 詳細の画面に出す時刻の形 (年を含む). 例: 2026/11/30 21:05. */
-private val FULL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm")
+private val FULL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm", Locale.ROOT)
 
 /** [formatTime] と同じ読み方で, 年を含む「2026/11/30 21:05」の形にする. 無いか読めなければ null. */
 fun formatFullTime(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String? =

@@ -10,6 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * 選んだ問題. 学習, 結果, 写真のタブはこの問題の名前を出す.
@@ -44,8 +45,30 @@ class MainViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     /** 選んだ問題. まだ選んでいなければ null. */
     val selected: StateFlow<SelectedProblem?> = _selected.asStateFlow()
 
-    /** 問題 [problem] を選ぶ. */
+    private val _acknowledged = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * 結果の「承知の上で結論を見る」を押した結果の識別子の集まり (結果の一覧と詳細が共有する).
+     *
+     * 結果のタブの ViewModel は問題ごとに作られ, 並びの変わりで古い物が残りうるので, 承知の記憶は
+     * 問題をまたいで 1 か所のここに置き, 結果のタブを離れるときと問題を替えるときに全て消す.
+     * 画面の回転では保たれる. 端末には保存しない.
+     */
+    val acknowledged: StateFlow<Set<String>> = _acknowledged.asStateFlow()
+
+    /** 結果 [id] の「承知の上で結論を見る」を押したことを覚える. */
+    fun acknowledge(id: String) {
+        _acknowledged.update { it + id }
+    }
+
+    /** 承知の記憶を空にする (結果のタブを離れたとき). */
+    fun clearAcknowledged() {
+        _acknowledged.value = emptySet()
+    }
+
+    /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶も空にする. */
     fun select(problem: SelectedProblem) {
+        if (_selected.value?.id != problem.id) clearAcknowledged()
         // SavedStateHandle は `handle[鍵] = 値` で書く
         savedState[KEY_ID] = problem.id
         savedState[KEY_NAME] = problem.name
