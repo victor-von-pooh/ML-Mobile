@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -155,8 +157,11 @@ fun MainScreen(
     // 承知の記憶は MainViewModel が 1 か所に持つので, 問題ごとの結果の ViewModel がどれだけ残っていても全て消える.
     // 問題を替えたときは MainViewModel.select が消す
     val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
+    // 結果のタブの内から外へ移ったときだけ消す (画面を作り直した直後の最初の「外」では, 回転で残した記憶を消さない)
+    var wasOnResults by remember { mutableStateOf(false) }
     LaunchedEffect(onResultsTab) {
-        if (!onResultsTab) mainViewModel.clearAcknowledged()
+        if (wasOnResults && !onResultsTab) mainViewModel.clearAcknowledged()
+        wasOnResults = onResultsTab
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
