@@ -9,9 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # Android lint, 単体テスト, debug の版の組み立て.
-  # 画面のテスト (エミュレータの上で動く) は回さず, 組み立てだけを確かめる.
-  # エミュレータの起動は遅く不安定なので, 画面のテストは手元の端末で確かめる (docs/DESIGN.md の 6 の節)
+  # Android lint, 単体テスト, debug の版の組み立て (画面のテストは組み立てまで. 動かすのは下の android-ui)
   android:
     runs-on: ubuntu-latest
     steps:
@@ -26,3 +24,65 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
       - run: ./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest
+
+  # 画面のテスト (Compose の UI テスト) を, エミュレータを起動して実際に動かす.
+  # カメラと Tailscale など端末でしか見られない物は, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
+  android-ui:
+    runs-on: ubuntu-latest
+    # エミュレータの起動が止まったときに, 6 時間待たず早く落とす
+    timeout-minutes: 40
+    env:
+      # API 35 (Android 15) を使う. minSdk は 29, targetSdk は 37 で, 35 は画面の端まで描く表示 (edge-to-edge) が
+      # 初めて強制される版なので, 古い版と新しい版の間の挙動を 1 つで見られる. x86_64 の image があり, KVM で速く動く
+      EMULATOR_API: "35"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      # ランナーでエミュレータを速く動かすには KVM が要る. 一般ユーザーにも使えるよう権限の規則を足す
+      - name: KVM を有効にする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # AVD と起動の snapshot を覚えて, 2 回目から作成と初回の起動を省く
+      - name: AVD の cache
+        id: avd-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api-${{ env.EMULATOR_API }}-x86_64
+      # cache が無いときだけ AVD を作り, 起動して snapshot を保存する (テストは回さない)
+      - name: AVD を作って snapshot を保存する
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD を温めた"
+      - name: 画面のテストを回す
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # アニメーションを切る (待ちの揺れを減らし, Compose のテストを安定させるため)
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest
+      # 落ちたときに原因を見られるよう, テストの報告を残す
+      - name: テストの報告を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-test-reports
+          path: app/build/reports/androidTests
+          if-no-files-found: ignore
