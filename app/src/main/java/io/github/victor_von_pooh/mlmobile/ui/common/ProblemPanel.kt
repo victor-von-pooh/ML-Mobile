@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,20 +30,47 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * - つなぐ先を読み直すべき理由 (トークンが合わない 401 など) なら「殻との接続を開く」
  *   (同じつなぐ先で読み直しても同じ結果になるため)
  * - 他の理由 (つながらない, 429, 5xx など) なら「もう一度読む」 (少し待てば読めることがあるため)
+ * - 読み直しても同じ結果になる理由で [onRetry] が null なら, ボタンを出さない
+ *   (写真の推論で, 大きすぎるなど, 同じ写真を送り直しても通らない理由. 利用者は別の写真を選ぶ)
  *
  * @param problem 読めなかった理由
- * @param onRetry 「もう一度読む」を押したとき
+ * @param onRetry 「もう一度読む」を押したとき. null ならボタンを出さない
  * @param onOpenConnect 「殻との接続を開く」を押したとき
  * @param message 画面に出す文. 既定は理由 [problem] の共通の文. 経路ごとに言い方が違う理由
  *   (学習を止める操作の 409 など) は, 呼ぶ側が別の文を渡す
+ * @param retryLabel 読み直すボタンの文の番号. 既定は「もう一度読む」. 写真を送り直す画面は「もう一度送る」を渡す
  */
 @Composable
 fun ProblemPanel(
     problem: ApiProblem,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     message: Message = apiProblemMessage(problem),
+    @StringRes retryLabel: Int = R.string.common_retry,
+) {
+    when {
+        problem.needsConnect ->
+            MessagePanel(message, modifier, R.string.common_open_connect, onOpenConnect)
+        onRetry != null -> MessagePanel(message, modifier, retryLabel, onRetry)
+        else -> MessagePanel(message, modifier)
+    }
+}
+
+/**
+ * 失敗の文と, 次の手のボタン (あれば 1 つ) を出す札. [ProblemPanel] の見た目の本体で,
+ * 殻の答えでない失敗 (写真を縮められなかったなど) もこの見た目で出す.
+ *
+ * @param message 画面に出す文
+ * @param buttonLabel ボタンの文の番号. null ならボタンを出さない
+ * @param onButton ボタンを押したとき. [buttonLabel] が null なら使わない
+ */
+@Composable
+fun MessagePanel(
+    message: Message,
+    modifier: Modifier = Modifier,
+    @StringRes buttonLabel: Int? = null,
+    onButton: () -> Unit = {},
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -61,13 +89,9 @@ fun ProblemPanel(
                 // 読めなかったことを読み上げで知らせる
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            if (problem.needsConnect) {
-                Button(onClick = onOpenConnect, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.common_open_connect))
-                }
-            } else {
-                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.common_retry))
+            if (buttonLabel != null) {
+                Button(onClick = onButton, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(buttonLabel))
                 }
             }
         }

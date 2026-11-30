@@ -4,15 +4,18 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.content.PartData
 import io.ktor.http.content.TextContent
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
@@ -219,7 +222,40 @@ class StudioApi(engine: HttpClientEngine) {
         request(connection, path, deserializer) { method = HttpMethod.Post }
 
     /**
-     * トークンを付ける要求 ([get] と [post]) の共通の入口. 送る前に宛先と経路を調べ, 通れば [send] に渡す.
+     * 殻のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の体を付けて
+     * POST し, 答えの JSON を [deserializer] で読む. 宛先の確認, トークン, 転送に付いて行かないこと, 本文の上限,
+     * 答えの番号の振り分けは [get] と同じ 1 か所 ([request] と [send]) を通る.
+     *
+     * 他の経路と違うのは待つ時間だけ. 写真の推論は ML-Studio が数十秒かけることがあるので,
+     * この呼び出しだけ [timeoutMillis] まで待つ (他は 10 秒). 待つ時間は 2 つ伸ばす必要がある.
+     * - `requestTimeoutMillis`: 要求を始めてから答えが全て返るまでの全体
+     * - `socketTimeoutMillis`: 答えの途中で何も届かない間の長さ. 決めないと下の層 (OkHttp) の既定の 10 秒が効き,
+     *   推論の間に切れてしまう
+     *
+     * @param parts 送る部分の並び. 写真は [photoParts] で作る
+     * @param timeoutMillis 答えを待つ長さ (ミリ秒)
+     */
+    suspend fun <T> postForm(
+        connection: Connection,
+        path: String,
+        parts: List<PartData>,
+        deserializer: DeserializationStrategy<T>,
+        timeoutMillis: Long,
+    ): ApiResult<T> =
+        request(connection, path, deserializer) {
+            method = HttpMethod.Post
+            // MultiPartFormDataContent は, 部分の並びを multipart/form-data の 1 つの体にまとめる
+            // (区切りの文字は自動で決まり, Content-Type にも入る)
+            setBody(MultiPartFormDataContent(parts))
+            // この要求だけ待つ時間を変える (HttpTimeout の設定を要求ごとに上書きする書き方)
+            timeout {
+                requestTimeoutMillis = timeoutMillis
+                socketTimeoutMillis = timeoutMillis
+            }
+        }
+
+    /**
+     * トークンを付ける要求 ([get], [post], [postForm]) の共通の入口. 送る前に宛先と経路を調べ, 通れば [send] に渡す.
      *
      * @param configure メソッドと, 要求ごとの足し物 (問い合わせの値など) を決める. トークンのヘッダーはここで付ける.
      *   名前を `build` にしないのは, 受け手の `HttpRequestBuilder` が同じ名前の関数を持ち, 呼び間違えるため
@@ -243,7 +279,7 @@ class StudioApi(engine: HttpClientEngine) {
     }
 
     /**
-     * [url] の ML-Studio の [path] に要求を送り, 答えを [deserializer] で読む. GET と POST の両方がここを通る.
+     * [url] の ML-Studio の [path] に要求を送り, 答えを [deserializer] で読む. GET と POST (体なしと multipart) の全てがここを通る.
      *
      * 宛先と経路の形は, 呼ぶ側 ([get], [pair]) が送る前に調べておく.
      * 転送に付いて行かないこと, 時間切れ, 本文の上限は, ここで作る client と [read] で扱う.
@@ -294,7 +330,8 @@ class StudioApi(engine: HttpClientEngine) {
     /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
         val problem = when (val status = response.status.value) {
-            200 -> null
+            // 200 は読む経路と学習を止める経路, 201 は写真の推論 (結果を作ったので 201) の成功
+            200, 201 -> null
             401 -> ApiProblem.Unauthorized
             429 -> ApiProblem.TooManyFailures
             404 -> ApiProblem.NotFound

@@ -1,0 +1,247 @@
+package io.github.victor_von_pooh.mlmobile.ui.photo
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 写真で推論の画面のテスト. 通信もカメラもギャラリーも使わず, 決めた様子を渡して描きを確かめる.
+ * (カメラとギャラリーは別のアプリの画面なので, 手元の端末で確かめる)
+ */
+@RunWith(AndroidJUnit4::class)
+class PhotoScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val bundles = listOf(
+        PhotoBundle("b1", "図形の分類", "image"),
+        PhotoBundle("b2", "既製の分類", "ready"),
+    )
+    private val prediction = PhotoPrediction(
+        id = "r1", bundle = "図形の分類",
+        classes = listOf(PhotoClass("丸", 0.873), PhotoClass("四角", 0.127)),
+        conclusion = "丸の可能性が高いです",
+    )
+
+    private var refreshed = 0
+    private var openedConnect = 0
+    private var taken = 0
+    private var picked = 0
+    private var resent = 0
+    private val selectedIds = mutableListOf<String>()
+
+    private fun show(
+        bundles: Loadable<List<PhotoBundle>> = Loadable(value = this.bundles),
+        selected: String? = null,
+        send: PhotoSend = PhotoSend.Idle,
+    ) {
+        composeRule.setContent {
+            MLMobileTheme {
+                PhotoContent(
+                    bundles = bundles,
+                    selectedBundle = selected,
+                    send = send,
+                    problemName = "図形の仕分け",
+                    onRefresh = { refreshed++ },
+                    onOpenConnect = { openedConnect++ },
+                    onSelectBundle = { selectedIds += it },
+                    onTakePhoto = { taken++ },
+                    onPickPhoto = { picked++ },
+                    onResend = { resent++ },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun showsBundlesWithKindsAndSelectsFirstByDefault() {
+        show()
+
+        composeRule.onNodeWithText("写真で推論")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
+        composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
+        composeRule.onNodeWithText("既製の分類").assertIsDisplayed()
+        // 一式の種類の名前は結果のタブと同じ
+        composeRule.onNodeWithText("画像").assertIsDisplayed()
+        composeRule.onNodeWithText("既製のモデル").assertIsDisplayed()
+        // 選んでいなければ先頭の一式に印が付く
+        composeRule.onNodeWithText("図形の分類").assertIsSelected()
+        composeRule.onNodeWithText("既製の分類").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+    }
+
+    @Test
+    fun choosesBundleByTapping() {
+        show(selected = "b2")
+
+        composeRule.onNodeWithText("既製の分類").assertIsSelected()
+        composeRule.onNodeWithText("図形の分類").performClick()
+
+        assertEquals(listOf("b1"), selectedIds)
+    }
+
+    @Test
+    fun startsCameraOrGalleryFromButtons() {
+        show()
+
+        composeRule.onNodeWithText("写真を撮る").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsEnabled().performClick()
+
+        assertEquals(1, taken)
+        assertEquals(1, picked)
+    }
+
+    @Test
+    fun disablesButtonsWhileSending() {
+        show(send = PhotoSend.Sending)
+
+        // 送っている間は押せず, 二重に送らない. 回る印と文で進みを知らせる
+        composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
+        composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
+        composeRule.onNodeWithText("推論しています", substring = true).assertIsDisplayed()
+        // 一式の選び直しも押せない
+        composeRule.onNodeWithText("既製の分類").performClick()
+        assertEquals(emptyList<String>(), selectedIds)
+    }
+
+    @Test
+    fun disablesButtonsWhilePreparing() {
+        show(send = PhotoSend.Preparing)
+
+        composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
+        composeRule.onNodeWithText("写真を縮めています…").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsTopClassesInPercentAndConclusion() {
+        show(send = PhotoSend.Done(prediction))
+
+        composeRule.onNodeWithText("推論の結果")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        // 種類と確からしさは割合でなく百分率. 読み上げは名前と値をつなげて読む
+        composeRule.onNodeWithText("87.3%").assertIsDisplayed()
+        composeRule.onNodeWithText("12.7%").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("丸 87.3%")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("四角 12.7%")).assertIsDisplayed()
+        composeRule.onNodeWithText("丸の可能性が高いです").assertIsDisplayed()
+        // 結果が出た後は次の写真を選べる
+        composeRule.onNodeWithText("写真を撮る").assertIsEnabled()
+    }
+
+    @Test
+    fun hidesConclusionWhenEmpty() {
+        show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
+
+        composeRule.onNodeWithText("87.3%").assertIsDisplayed()
+        composeRule.onNodeWithText("結論").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsRetryableFailureWithResendButton() {
+        show(send = PhotoSend.Failed(ApiProblem.Unreachable))
+
+        composeRule.onNodeWithText("ML-Studio から答えがありませんでした", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度送る").performClick()
+
+        assertEquals(1, resent)
+    }
+
+    @Test
+    fun explainsEachPhotoErrorWithoutRetry() {
+        // 同じ写真を送り直しても通らない理由は, 何が起きたかと何をするかの文だけで, 送り直すボタンを出さない
+        val cases = mapOf(
+            ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください",
+            ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない種類の写真です. JPEG か PNG の写真を選んでください",
+            ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか, この一式が写真を受け付けません. 別の写真を選ぶか, 写真を受け付ける一式を選び直してください",
+            ApiProblem.NotFound to "選んだ一式が ML-Studio に見つかりません. 一式の一覧を読み直して, 選び直してください",
+        )
+        // 理由を状態に持ち, 同じ画面の理由を順に差し替える (理由ごとに画面を組み直さないため)
+        val problem = mutableStateOf<ApiProblem>(ApiProblem.NotFound)
+        composeRule.setContent {
+            MLMobileTheme {
+                PhotoContent(
+                    bundles = Loadable(value = bundles),
+                    selectedBundle = null,
+                    send = PhotoSend.Failed(problem.value),
+                    problemName = "図形の仕分け",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    onSelectBundle = {},
+                    onTakePhoto = {},
+                    onPickPhoto = {},
+                    onResend = {},
+                )
+            }
+        }
+        for ((reason, text) in cases) {
+            composeRule.runOnIdle { problem.value = reason }
+
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+            composeRule.onNodeWithText("もう一度送る").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun showsBusyMessageForTooManyRequestsWithResend() {
+        show(send = PhotoSend.Failed(ApiProblem.TooManyFailures))
+
+        composeRule.onNodeWithText("ML-Studio が他の写真を処理中か", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度送る").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsPrepareFailureWithoutResend() {
+        show(send = PhotoSend.Rejected(PrepareFailure.TooLarge))
+
+        composeRule.onNodeWithText("写真を縮めても大きすぎて送れません. 別の写真を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度送る").assertDoesNotExist()
+        // 別の写真を選び直せる
+        composeRule.onNodeWithText("写真を撮る").assertIsEnabled()
+    }
+
+    @Test
+    fun opensConnectWhenUnauthorized() {
+        show(send = PhotoSend.Failed(ApiProblem.Unauthorized))
+
+        composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
+
+        assertEquals(1, openedConnect)
+    }
+
+    @Test
+    fun explainsWhenNoBundleAcceptsPhotos() {
+        show(bundles = Loadable(value = emptyList()))
+
+        composeRule.onNodeWithText("この問題には, 写真を受け付ける一式がありません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("写真を撮る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsLoadingProblemAndRetries() {
+        show(bundles = Loadable(problem = ApiProblem.Unreachable))
+
+        composeRule.onNodeWithText("もう一度読む").performClick()
+
+        assertEquals(1, refreshed)
+    }
+}

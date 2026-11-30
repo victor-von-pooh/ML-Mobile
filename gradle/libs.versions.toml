@@ -25,6 +25,9 @@ datastore = "1.3.0"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
 
+# 写真の向きの印 (EXIF) を読む道具
+exifinterface = "1.4.1"
+
 # テスト
 junit = "4.13.2"
 androidxTestExtJunit = "1.3.0"
@@ -68,6 +71,9 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "camerax" }
 # 読む仕組みをアプリの中に持つ版 (bundled). Google Play 開発者サービスから後で取りに行く版と違い, 入れてすぐ動く
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
+
+# 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末の版に縛られるので, 版を自分で選べるこちらを使う
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 写真を撮るカメラのアプリに渡す書き込み先 (ui/photo/PhotoCapture.kt) の置き場の設定.
+     アプリの cache の下の photos/ だけを渡せる (他の場所は渡さない). 撮った写真は縮めた後に消す -->
+<paths>
+    <cache-path name="photos" path="photos/" />
+</paths>

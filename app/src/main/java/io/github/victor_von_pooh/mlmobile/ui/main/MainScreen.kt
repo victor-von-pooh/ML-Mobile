@@ -48,6 +48,8 @@ import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -95,6 +97,7 @@ enum class MainTab(
  * @param trainingViewModelFactory 学習のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param curveViewModelFactory 損失の曲線の ViewModel の作り方. 引数はジョブの識別子
  * @param resultsViewModelFactory 結果のタブの ViewModel の作り方. 引数は選んだ問題の識別子
+ * @param photoViewModelFactory 写真のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,6 +111,7 @@ fun MainScreen(
     trainingViewModelFactory: (String) -> ViewModelProvider.Factory = { TrainingViewModel.factory(container, it) },
     curveViewModelFactory: (String) -> ViewModelProvider.Factory = { CurveViewModel.factory(container, it) },
     resultsViewModelFactory: (String) -> ViewModelProvider.Factory = { ResultsViewModel.factory(container, it) },
+    photoViewModelFactory: (String) -> ViewModelProvider.Factory = { PhotoViewModel.factory(container, it) },
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
 
@@ -190,8 +194,23 @@ fun MainScreen(
                     )
                 }
             }
-            // 他のタブの画面. 今は見出しと選んだ問題だけを出す
-            composable<PhotoRoute> { TabPlaceholder(MainTab.Photo, selected) }
+            composable<PhotoRoute> {
+                val problem = selected
+                if (problem == null) {
+                    TabPlaceholder(MainTab.Photo, null)
+                } else {
+                    // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
+                    val photoViewModel: PhotoViewModel = viewModel(
+                        key = "photo-${problem.id}",
+                        factory = photoViewModelFactory(problem.id),
+                    )
+                    PhotoScreen(
+                        viewModel = photoViewModel,
+                        problemName = problem.name,
+                        onOpenConnect = onOpenConnect,
+                    )
+                }
+            }
         }
     }
 }
@@ -233,7 +252,7 @@ internal fun NavHostController.openTab(tab: MainTab) {
 }
 
 /**
- * 中身をまだ持たないタブの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を出す.
+ * 選んだ問題が要るタブで, 問題を選んでいないときの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を出す.
  *
  * @param selected 問題のタブで選んだ問題
  */

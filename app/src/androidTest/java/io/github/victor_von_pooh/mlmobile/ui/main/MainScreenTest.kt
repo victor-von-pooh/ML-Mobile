@@ -27,8 +27,10 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -225,6 +227,51 @@ class MainScreenTest {
         // 余計な読み直しが無いことも確かめる
         composeRule.waitForIdle()
         assertEquals(2, loads)
+    }
+
+    @Test
+    fun loadsPhotoBundlesPerSelectedProblem() {
+        val loadedFor = mutableListOf<String>()
+        // 問題ごとに別の一式を返す写真のタブの ViewModel の作り方
+        val fakePhoto: (String) -> ViewModelProvider.Factory = { problem ->
+            viewModelFactory {
+                initializer {
+                    PhotoViewModel(
+                        loadBundles = {
+                            loadedFor += problem
+                            ApiResult.Ok(listOf(PhotoBundle("b-$problem", "一式 $problem", "image")))
+                        },
+                        upload = { _, _ -> error("送らない") },
+                    )
+                }
+            }
+        }
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = {},
+                    mainViewModel = mainViewModel,
+                    photoViewModelFactory = fakePhoto,
+                )
+            }
+        }
+
+        // 問題を選ぶ前は選ぶ案内を出し, 一式は読まない
+        composeRule.onNodeWithText("写真").performClick()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        assertTrue(loadedFor.isEmpty())
+
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
+        composeRule.waitUntil { "p1" in loadedFor }
+        composeRule.onNodeWithText("一式 p1").assertIsDisplayed()
+        composeRule.onNodeWithText("写真を撮る").assertIsDisplayed()
+
+        // 問題を選び替えると, 別の問題の一式を読む
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.waitUntil { "p2" in loadedFor }
+        composeRule.onNodeWithText("一式 p2").assertIsDisplayed()
     }
 
     /** 判定が赤の結果 1 件を返す結果のタブの ViewModel の作り方. */

@@ -6,7 +6,8 @@
 
     <!-- 殻と通信する許可. 入れたときに与えられ, 利用者には聞かない -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- QR コードを読むカメラの許可. 使うときに利用者に聞く (ui/camera/CameraPermission.kt) -->
+    <!-- QR コードを読むのと写真を撮るためのカメラの許可. 使うときに利用者に聞く (ui/camera/CameraPermission.kt).
+         この許可を宣言したアプリは, 許可を持たないままカメラのアプリを呼ぶと落ちるので, 呼ぶ前に必ず聞く -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- カメラの無い端末にも入れられるようにする (カメラが無くても入れること自体は断らない) -->
     <uses-feature
@@ -35,6 +36,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 写真を撮るカメラのアプリに, 書き込み先の 1 ファイルだけを渡す窓口 (ui/photo/PhotoCapture.kt).
+             exported を false にし, 渡すときだけ一時の権限 (grantUriPermissions) を与える.
+             渡せる場所は res/xml/file_paths.xml の cache の下の photos/ だけ -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
