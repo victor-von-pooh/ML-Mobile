@@ -49,7 +49,7 @@ class CommonPartsTest {
 
         composeRule.onNodeWithText("問題の一覧と進み")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNodeWithText("殻から読んでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio から読んでいます…").assertIsDisplayed()
     }
 
     @Test
@@ -57,9 +57,9 @@ class CommonPartsTest {
         // 前に読めた物は, 読めなかった理由の下に残す
         show(Loadable(value = "前の一覧", problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("殻につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("前の一覧").assertIsDisplayed()
-        composeRule.onNodeWithText("殻との接続を開く").assertDoesNotExist()
+        composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
         composeRule.onNodeWithText("もう一度読む").performClick()
 
         assertEquals(listOf("refresh"), calls)
@@ -69,7 +69,7 @@ class CommonPartsTest {
     fun showsServerError() {
         show(Loadable(problem = ApiProblem.ServerError(502)))
 
-        composeRule.onNodeWithText("殻が答えを返せませんでした (502)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio が答えを返せませんでした (502)", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
     }
 
@@ -80,7 +80,7 @@ class CommonPartsTest {
         composeRule.onNodeWithText("トークンが合いません (401)", substring = true).assertIsDisplayed()
         // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, 殻との接続へ案内する
         composeRule.onNodeWithText("もう一度読む").assertDoesNotExist()
-        composeRule.onNodeWithText("殻との接続を開く").performClick()
+        composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
 
         assertEquals(listOf("connect"), calls)
     }

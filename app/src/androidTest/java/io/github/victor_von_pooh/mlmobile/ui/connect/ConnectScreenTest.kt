@@ -60,7 +60,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
         // 見出しは読み上げでも見出しとして扱われる
-        composeRule.onNodeWithText("殻との接続")
+        composeRule.onNodeWithText("ML-Studio との接続")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
@@ -89,14 +89,14 @@ class ConnectScreenTest {
     fun showsShellWhenConnected() {
         show(
             ConnectUiState(
-                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio 殻", version = "0.4.0", machine = null)),
+                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio", version = "0.4.0", machine = null)),
                 url = "http://mac.example.ts.net:8000",
                 hasSaved = true,
             ),
         )
 
         composeRule.onNodeWithText("つながりました").assertIsDisplayed()
-        composeRule.onNodeWithText("ML Studio 殻").assertIsDisplayed()
+        composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
         // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確かめる
         composeRule.onNode(hasText("Mac の名前") and hasText("-")).assertIsDisplayed()
@@ -124,7 +124,7 @@ class ConnectScreenTest {
     fun retriesWhenUnreachable() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unreachable)))
 
-        composeRule.onNodeWithText("殻につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("もう一度つなぐ").performClick()
 
         assertEquals(listOf("retry"), calls)
@@ -134,14 +134,14 @@ class ConnectScreenTest {
     fun showsVersionsWhenApiVersionDiffers() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.UnsupportedApiVersion(listOf(2)))))
 
-        composeRule.onNodeWithText("(殻: 2, アプリ: 1)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("(ML-Studio: 2, アプリ: 1)", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun hidesButtonsWhileChecking() {
         show(ConnectUiState(status = ConnectStatus.Checking, hasSaved = true))
 
-        composeRule.onNodeWithText("殻につないでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio につないでいます…").assertIsDisplayed()
         composeRule.onNodeWithText("QR コードを読み直す").assertDoesNotExist()
         composeRule.onNodeWithText("つなぐ先を消す").assertDoesNotExist()
     }

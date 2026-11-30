@@ -131,7 +131,7 @@ class ProblemsScreenTest {
         // 読み直しが失敗しても, 前に読めた一覧は札の下に残し, 読み直せる
         show(Loadable(value = listOf(churn), problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("殻につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
         card("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度読む").performClick()
 

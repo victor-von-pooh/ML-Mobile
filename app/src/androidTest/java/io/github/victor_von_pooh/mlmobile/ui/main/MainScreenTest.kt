@@ -185,7 +185,7 @@ class MainScreenTest {
     fun opensConnect() {
         show()
 
-        composeRule.onNodeWithText("殻との接続").performClick()
+        composeRule.onNodeWithText("ML-Studio との接続").performClick()
 
         assertEquals(1, openedConnect)
     }

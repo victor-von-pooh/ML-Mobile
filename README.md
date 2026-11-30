@@ -1,8 +1,8 @@
 # ML-Mobile
 
-[ML-Studio](https://github.com/victor-von-pooh/ML-Studio) をスマホから使う Android のアプリ. Mac で動く ML-Studio (殻) に家の中や外からつなぎ, 問題の進みや学習の進み具合, 結果の要約を見たり, 写真で推論を試したりする. 問題の設定やモデルの組み立てのような作る作業は Mac の ML-Studio で行う.
+[ML-Studio](https://github.com/victor-von-pooh/ML-Studio) をスマホから使う Android のアプリ. Mac で動く ML-Studio に家の中や外からつなぎ, 問題の進みや学習の進み具合, 結果の要約を見たり, 写真で推論を試したりする. 問題の設定やモデルの組み立てのような作る作業は Mac の ML-Studio で行う.
 
-アプリの画面に出る名前は「ML Studio」. 殻とはスマホ用の版付きの API でつなぎ, つなぐ道は Tailscale (VPN) を前提にする (殻をインターネットに直に出さないため). 設計は [docs/DESIGN.md](docs/DESIGN.md) にまとめる.
+アプリの画面に出る名前は「ML Studio」. アプリは ML-Studio とスマホ用の版付きの API でつなぎ, つなぐ道は Tailscale (VPN) を前提にする (ML-Studio をインターネットに直に出さないため). 設計は [docs/DESIGN.md](docs/DESIGN.md) にまとめる.
 
 ## 必要なもの
 
