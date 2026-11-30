@@ -28,7 +28,7 @@ class StudioApiTest {
 
     /** 殻の `GET /info` の答えの見本. */
     private val infoJson = """
-        {"name": "ML Studio", "version": "0.4.0", "api_version": 1, "versions": [1],
+        {"name": "ML-Studio", "version": "0.4.0", "api_version": 1, "versions": [1],
          "machine": "mac", "now": "2026-11-30T21:00:00+09:00"}
     """.trimIndent()
 
@@ -47,7 +47,7 @@ class StudioApiTest {
         assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/info", path)
         assertEquals("secret-token", token)
         val info = (result as InfoResult.Ok).info
-        assertEquals("ML Studio", info.name)
+        assertEquals("ML-Studio", info.name)
         assertEquals("0.4.0", info.version)
         assertEquals("mac", info.machine)
     }
@@ -56,13 +56,13 @@ class StudioApiTest {
     fun skipsUnknownFieldsAndAcceptsNull() = runTest {
         // 殻は v1 の中で項目を足してよく, 分からない値は null にする
         val api = api {
-            json("""{"name": "ML Studio", "version": null, "api_version": 1, "versions": [1, 2],
+            json("""{"name": "ML-Studio", "version": null, "api_version": 1, "versions": [1, 2],
                 "machine": null, "now": null, "added": {"x": 1}}""")
         }
 
         val result = api.fetchInfo(connection)
 
-        assertEquals(InfoResult.Ok(StudioInfo(name = "ML Studio", apiVersion = 1, versions = listOf(1, 2))), result)
+        assertEquals(InfoResult.Ok(StudioInfo(name = "ML-Studio", apiVersion = 1, versions = listOf(1, 2))), result)
     }
 
     @Test
@@ -84,7 +84,7 @@ class StudioApiTest {
     @Test
     fun refusesWhenVersionOneIsMissing() = runTest {
         val api = api {
-            json("""{"name": "ML Studio", "version": "9.0.0", "api_version": 2, "versions": [2],
+            json("""{"name": "ML-Studio", "version": "9.0.0", "api_version": 2, "versions": [2],
                 "machine": "mac", "now": null}""")
         }
 

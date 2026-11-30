@@ -260,7 +260,7 @@ private fun ConnectedCard(info: StudioInfo, url: String?) {
 /** 名前と値の 1 行. 値が無いときは「-」を出す. */
 @Composable
 private fun InfoRow(label: String, value: String?) {
-    // 読み上げで「殻の名前, ML Studio」のように名前と値を 1 つにまとめて読む
+    // 読み上げで「殻の名前, ML-Studio」のように名前と値を 1 つにまとめて読む
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Text(
             text = label,
@@ -299,7 +299,7 @@ private fun ConnectContentPreview() {
     MLMobileTheme {
         ConnectContent(
             state = ConnectUiState(
-                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio", version = "0.1.0", machine = "mac")),
+                status = ConnectStatus.Connected(StudioInfo(name = "ML-Studio", version = "0.1.0", machine = "mac")),
                 url = "http://mac.example.ts.net:8000",
                 hasSaved = true,
             ),
