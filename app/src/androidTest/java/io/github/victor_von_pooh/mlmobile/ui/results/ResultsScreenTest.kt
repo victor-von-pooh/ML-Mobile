@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
@@ -208,7 +209,8 @@ class ResultsScreenTest {
         // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も出さない
         composeRule.onNodeWithText("決めた g").assertIsDisplayed()
         composeRule.onNodeWithText("決めた u").assertIsDisplayed()
-        composeRule.onNodeWithText("決めた n").assertIsDisplayed()
+        // 画面の高さに収まらないので, 下へ送ってから確認する
+        composeRule.onNodeWithText("決めた n").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -101,7 +102,8 @@ class CommonPartsTest {
     fun refreshesByPullingDown() {
         show(Loadable(value = "一覧"))
 
-        composeRule.onNodeWithText("一覧").performTouchInput { swipeDown() }
+        // 画面全体を引き下げる (文字の部品の中だけでは, 更新が始まる距離に届かない)
+        composeRule.onRoot().performTouchInput { swipeDown() }
         composeRule.waitForIdle()
 
         assertEquals(listOf("refresh"), calls)

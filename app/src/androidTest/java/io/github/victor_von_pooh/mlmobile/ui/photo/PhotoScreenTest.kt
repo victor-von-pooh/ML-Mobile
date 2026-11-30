@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
@@ -139,8 +140,9 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("推論の結果")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         // 種類と確からしさは割合でなく百分率. 読み上げは名前と値をつなげて読む
-        composeRule.onNodeWithText("87.3%").assertIsDisplayed()
-        composeRule.onNodeWithText("12.7%").assertIsDisplayed()
+        // 画面の高さに収まらない端末があるので, 下へ送ってから確認する
+        composeRule.onNodeWithText("87.3%").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("12.7%").performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("丸 87.3%")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("四角 12.7%")).assertIsDisplayed()
         composeRule.onNodeWithText("丸の可能性が高いです").assertIsDisplayed()
@@ -152,7 +154,7 @@ class PhotoScreenTest {
     fun hidesConclusionWhenEmpty() {
         show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
 
-        composeRule.onNodeWithText("87.3%").assertIsDisplayed()
+        composeRule.onNodeWithText("87.3%").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("結論").assertDoesNotExist()
     }
 
