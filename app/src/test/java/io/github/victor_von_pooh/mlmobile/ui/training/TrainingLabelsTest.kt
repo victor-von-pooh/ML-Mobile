@@ -7,7 +7,6 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -39,18 +38,6 @@ class TrainingLabelsTest {
         assertEquals(Message(R.string.duration_seconds, listOf(59L)), durationMessage(59.4))
         assertEquals(Message(R.string.duration_minutes, listOf(2L, 5L)), durationMessage(125.0))
         assertEquals(Message(R.string.duration_hours, listOf(1L, 1L)), durationMessage(3700.0))
-    }
-
-    @Test
-    fun formatsTime() {
-        val tokyo = ZoneId.of("Asia/Tokyo")
-        // 時差付きは端末の時刻帯に直す
-        assertEquals("11/30 21:05", formatTime("2026-11-30T12:05:00+00:00", tokyo))
-        // 時差が無ければ書かれた時刻のまま
-        assertEquals("11/30 21:05", formatTime("2026-11-30T21:05:00", tokyo))
-        assertNull(formatTime(null, tokyo))
-        assertNull(formatTime("", tokyo))
-        assertNull(formatTime("きのう", tokyo))
     }
 
     @Test

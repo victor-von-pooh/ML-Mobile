@@ -8,11 +8,6 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 import java.util.Locale
 
 // ジョブの値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
@@ -56,28 +51,6 @@ fun durationMessage(seconds: Double?): Message {
         total < 60 -> Message(R.string.duration_seconds, listOf(total))
         total < 3600 -> Message(R.string.duration_minutes, listOf(total / 60, total % 60))
         else -> Message(R.string.duration_hours, listOf(total / 3600, total % 3600 / 60))
-    }
-}
-
-/** 一覧に出す時刻の形. 例: 11/30 21:05. */
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("M/d HH:mm")
-
-/**
- * ML-Studio の時刻の文字 [iso] を端末の時刻帯の「11/30 21:05」にする. 無いか読めなければ null (画面は「-」を出す).
- *
- * 時差付き (`2026-11-30T12:00:00+09:00`) なら端末の時刻帯 [zone] に直す. 時差が無ければ,
- * 書かれた時刻をそのまま出す (ML-Studio が Mac の時刻で書くため, 端末で直すと却ってずれる).
- */
-fun formatTime(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String? {
-    if (iso.isNullOrBlank()) return null
-    return try {
-        OffsetDateTime.parse(iso).atZoneSameInstant(zone).format(TIME_FORMAT)
-    } catch (_: DateTimeParseException) {
-        try {
-            LocalDateTime.parse(iso).format(TIME_FORMAT)
-        } catch (_: DateTimeParseException) {
-            null
-        }
     }
 }
 
