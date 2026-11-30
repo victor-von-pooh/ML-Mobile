@@ -1,0 +1,201 @@
+package io.github.victor_von_pooh.mlmobile.ui.results
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * 結果 1 件の詳細の画面. 結果のタブの一覧と同じ [ResultsViewModel] の一覧から結果を探して出す
+ * (一覧と同じ読み込みを使い, 通信を増やさないため).
+ *
+ * 詳細だけが戻った場合 (アプリが止められて開き直したときなど) は一覧がまだ読まれていないので,
+ * 一覧が無ければここで読む. 読んでいる間, 読めなかったとき, 読めたのに結果が無いときを分けて出す.
+ *
+ * @param viewModel 結果のタブの ViewModel
+ * @param resultId 出す結果の識別子
+ * @param problemName 選んだ問題の名前
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
+ * @param onBack 結果の一覧へ戻るとき
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ */
+@Composable
+fun ResultDetailScreen(
+    viewModel: ResultsViewModel,
+    resultId: String,
+    problemName: String,
+    acknowledged: Set<String>,
+    onAcknowledge: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    // 一覧がまだ読めていなければ読む (読んでいる途中なら ViewModel 側が重ねて読まない)
+    LaunchedEffect(Unit) { if (viewModel.state.value.value == null) viewModel.refresh() }
+    ResultDetailContent(
+        state = state,
+        resultId = resultId,
+        problemName = problemName,
+        acknowledged = resultId in acknowledged,
+        onAcknowledge = { onAcknowledge(resultId) },
+        onBack = onBack,
+        onRefresh = viewModel::refresh,
+        onOpenConnect = onOpenConnect,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果の札の順に並べる (読み上げが見出しから始まるように,
+ * 見出しを最初に置く).
+ * 札には一式の名前と種類, 作った時刻 (年つき), 結果の識別子, 元の実験の判定, 要約の全ての行を出す.
+ * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を出す.
+ *
+ * 一覧がまだ無いときは, 読んでいる間は「読んでいます…」, 読めなかったときは理由と「もう一度読む」を出す.
+ * 一覧が読めたのに結果が無いときだけ, 見つからない旨を出す.
+ *
+ * @param state 結果の一覧を読む様子
+ * @param resultId 出す結果の識別子
+ * @param acknowledged 赤の結論を見ると決めたか
+ * @param onAcknowledge 「承知の上で結論を見る」を押したとき
+ * @param onBack 結果の一覧へ戻るとき
+ * @param onRefresh 読み直すとき
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ */
+@Composable
+fun ResultDetailContent(
+    state: Loadable<List<InferenceResult>>,
+    resultId: String,
+    problemName: String,
+    acknowledged: Boolean,
+    onAcknowledge: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
+    onOpenConnect: () -> Unit = {},
+) {
+    val result = findResult(state.value, resultId)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ScreenHeading(stringResource(R.string.results_detail_title))
+        // システムの戻る操作と同じ. TextButton は 48dp 以上の押せる大きさを保つ
+        TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
+        Text(
+            text = stringResource(R.string.main_selected_problem, problemName),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        when {
+            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge)
+            // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
+            state.value == null && state.problem != null ->
+                ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
+            state.value == null ->
+                // 常に在る入れ物に liveRegion を付け, 読み込みの様子を知らせる (一覧と同じ)
+                Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Text(stringResource(R.string.common_loading))
+                    }
+                }
+            else -> Text(stringResource(R.string.results_not_found))
+        }
+    }
+}
+
+/** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. */
+@Composable
+private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val name = result.bundle?.takeUnless { it.isBlank() }
+            val noneSpoken = stringResource(R.string.value_none_spoken)
+            Text(
+                text = name ?: stringResource(R.string.value_none),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics {
+                    heading()
+                    if (name == null) contentDescription = noneSpoken
+                },
+            )
+            InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
+            InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
+            InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
+            result.experimentVerdict?.let { ExperimentVerdictLine(it) }
+            val brief = result.brief
+            when {
+                brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
+                holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
+                else -> BriefLines(brief)
+            }
+        }
+    }
+}
+
+/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+@Preview(showBackground = true)
+@Composable
+private fun ResultDetailContentPreview() {
+    val result = InferenceResult(
+        id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00",
+        brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
+        experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
+    )
+    MLMobileTheme {
+        ResultDetailContent(
+            state = Loadable(value = listOf(result)),
+            resultId = result.id,
+            problemName = "解約の引き止め",
+            acknowledged = false,
+            onAcknowledge = {},
+            onBack = {},
+        )
+    }
+}
