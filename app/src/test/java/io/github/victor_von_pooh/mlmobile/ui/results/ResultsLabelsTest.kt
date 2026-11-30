@@ -1,7 +1,11 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
+import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import org.junit.Assert.assertEquals
@@ -41,5 +45,35 @@ class ResultsLabelsTest {
         assertEquals(" 理由です", reasonRest("確認できません", "理由です"))
         assertEquals("", reasonRest("確認できません", null))
         assertEquals("", reasonRest("確認できません", " "))
+    }
+
+    @Test
+    fun namesExperimentColors() {
+        assertEquals(R.string.experiment_good, experimentColorName(VerdictLevel.Good))
+        assertEquals(R.string.experiment_unclear, experimentColorName(VerdictLevel.Unclear))
+        assertEquals(R.string.experiment_bad, experimentColorName(VerdictLevel.Bad))
+        assertEquals(R.string.experiment_none, experimentColorName(VerdictLevel.None))
+    }
+
+    @Test
+    fun fallsBackToCannotJudgeOnlyForGrayWithoutReason() {
+        assertEquals(true, usesFallbackReason(ExperimentVerdict()))
+        assertEquals(false, usesFallbackReason(ExperimentVerdict(reason = "理由")))
+        assertEquals(false, usesFallbackReason(ExperimentVerdict(level = "bad")))
+    }
+
+    @Test
+    fun holdsBriefOnlyForRedWithBrief() {
+        val brief = Brief(decided = "a")
+        fun result(level: String?, brief: Brief?) =
+            InferenceResult(id = "r", brief = brief, experimentVerdict = ExperimentVerdict(level = level))
+
+        assertEquals(true, holdsBrief(result("bad", brief)))
+        // 隠す要約が無ければ隠さない
+        assertEquals(false, holdsBrief(result("bad", null)))
+        for (level in listOf("good", "unclear", null, "unknown-level")) {
+            assertEquals(false, holdsBrief(result(level, brief)))
+        }
+        assertEquals(false, holdsBrief(InferenceResult(id = "r", brief = brief)))
     }
 }

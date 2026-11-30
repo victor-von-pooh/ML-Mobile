@@ -5,12 +5,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -145,5 +148,111 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
 
         assertEquals(1, openedConnect)
+    }
+
+    private fun withVerdict(level: String?, reason: String?, id: String = "v") = InferenceResult(
+        id = id, bundle = "一式 $id", kind = "image",
+        brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てになりません", next = "次 $id"),
+        experimentVerdict = ExperimentVerdict(level = level, reason = reason),
+    )
+
+    @Test
+    fun showsColorNameAndHeadlineForEachLevel() {
+        showContent(
+            Loadable(
+                value = listOf(
+                    withVerdict("good", "比べる相手を上回りました", "g"),
+                    withVerdict("unclear", "差があるとは言えません", "u"),
+                    withVerdict("null-level", "判定できません (理由)", "n"),
+                ),
+            ),
+        )
+
+        // 色の呼び方と見出しは同じ文で出し, 読み上げでは項目の名前とつなげて読む
+        composeRule.onNode(hasContentDescription("元の実験の判定 緑: 比べる相手を上回りました")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("元の実験の判定 黄: 差があるとは言えません")).assertIsDisplayed()
+        // 知らない段階は灰と同じ
+        composeRule.onNode(hasContentDescription("元の実験の判定 灰: 判定できません (理由)")).assertIsDisplayed()
+        // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も出さない
+        composeRule.onNodeWithText("決めた g").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた u").assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsGrayWithFallbackWhenNoReason() {
+        showContent(Loadable(value = listOf(withVerdict(null, null))))
+
+        composeRule.onNode(hasContentDescription("元の実験の判定 灰: 判定できません")).assertIsDisplayed()
+        composeRule.onNodeWithText("決めた v").assertIsDisplayed()
+    }
+
+    @Test
+    fun omitsVerdictLineWhenAbsent() {
+        showContent(Loadable(value = listOf(withBrief)))
+
+        composeRule.onNodeWithText("元の実験の判定").assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesBriefForRedUntilAcknowledged() {
+        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
+
+        // 判定の見出しは隠さず, 要約の全体を隠して案内を出す
+        composeRule.onNode(hasContentDescription("元の実験の判定 赤: 比べる相手を明らかに下回りました"))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた v").assertDoesNotExist()
+        composeRule.onNodeWithText("当てになりません").assertDoesNotExist()
+        composeRule.onNodeWithText("次 v").assertDoesNotExist()
+
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+
+        composeRule.onNodeWithText("決めた v").assertIsDisplayed()
+        composeRule.onNodeWithText("次 v").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません").assertDoesNotExist()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun acknowledgesOnlyTheTappedResult() {
+        showContent(Loadable(value = listOf(withVerdict("bad", "下回りました", "a"), withVerdict("bad", "下回りました", "b"))))
+
+        composeRule.onAllNodesWithText("承知の上で結論を見る")[0].performClick()
+
+        composeRule.onNodeWithText("決めた a").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた b").assertDoesNotExist()
+    }
+
+    @Test
+    fun keepsAcknowledgedStateAcrossRecreation() {
+        // StateRestorationTester は, 画面の回転と同じに状態を保存して作り直す
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            MLMobileTheme {
+                ResultsContent(
+                    state = Loadable(value = listOf(withVerdict("bad", "下回りました"))),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        composeRule.onNodeWithText("決めた v").assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("決めた v").assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsNoButtonWhenRedHasNoBrief() {
+        showContent(Loadable(value = listOf(InferenceResult(id = "x", experimentVerdict = ExperimentVerdict("bad", "下回りました")))))
+
+        composeRule.onNode(hasContentDescription("元の実験の判定 赤: 下回りました")).assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
     }
 }
