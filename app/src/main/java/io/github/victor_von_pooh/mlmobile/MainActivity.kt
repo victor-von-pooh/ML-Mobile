@@ -25,9 +25,6 @@ class MainActivity : ComponentActivity() {
         // 通知を押して開いたときは, 学習のタブでその問題を選ぶ. 画面の回転で作り直されたときは同じ Intent が
         // 残っていて選び直してしまうので, 新しく開いたとき (savedInstanceState が null) だけ読む
         if (savedInstanceState == null) postOpenRequest(intent)
-        // 通知を押して開いたときは, 学習のタブでその問題を選ぶ. 画面の回転で作り直されたときは, 同じ Intent が
-        // 残っていて選び直してしまうので, 新しく開いたとき (savedInstanceState が null) だけ読む
-        if (savedInstanceState == null) postOpenRequest(intent)
         setContent {
             MLMobileTheme {
                 MLMobileNavHost(container = container)

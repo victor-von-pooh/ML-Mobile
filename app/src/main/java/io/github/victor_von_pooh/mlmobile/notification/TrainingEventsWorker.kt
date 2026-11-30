@@ -35,7 +35,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
             // 仕事が取り消されたとき (条件を外れたなど) は, そのまま取り消しを伝える
             throw e
         } catch (_: Exception) {
-            // 思わない失敗も知らせず次の回を待つ
+            // 予期しない失敗も知らせず次の回を待つ
         }
         // 失敗でも success を返す. retry を返すと間隔を空けて繰り返し呼ばれるが, 定期の仕事は次の回が来るのでそれで足りる
         return Result.success()

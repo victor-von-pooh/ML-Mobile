@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 
 /** 通知の許可の様子. */
 enum class NotificationAccess {
@@ -39,6 +40,9 @@ enum class NotificationAccess {
 
     /** 許されていない. 許可の窓はもう出せないので, 端末の設定で許してもらう. */
     Denied,
+
+    /** アプリの通知は許されているが, 端末の設定で「学習の終わり」のチャネルだけが切られている. */
+    ChannelOff,
 }
 
 /**
@@ -48,9 +52,16 @@ enum class NotificationAccess {
  * @param canAsk この端末が許可の窓を出せるか. 通知の許可を聞く決まりができたのは Android 13 (API 33) 以降で,
  *   それより前の端末は入れたときから許されていて, 利用者が設定で切ったときだけ出せなくなる
  * @param asked この画面で許可の窓を出し終えたか. 出して断られたなら, 続けて聞かずに設定の案内にする
+ * @param channelEnabled 「学習の終わり」のチャネルが切られていないか (重要度が「なし」でないか)
  */
-fun notificationAccess(enabled: Boolean, canAsk: Boolean, asked: Boolean): NotificationAccess =
+fun notificationAccess(
+    enabled: Boolean,
+    canAsk: Boolean,
+    asked: Boolean,
+    channelEnabled: Boolean = true,
+): NotificationAccess =
     when {
+        enabled && !channelEnabled -> NotificationAccess.ChannelOff
         enabled -> NotificationAccess.Granted
         canAsk && !asked -> NotificationAccess.Ask
         else -> NotificationAccess.Denied
@@ -71,6 +82,7 @@ fun NotificationPermissionGate(modifier: Modifier = Modifier) {
     var enabled by remember { mutableStateOf(notificationsEnabled(context)) }
     // 画面の回転をまたいでも値を持つ (断られた画面を回転で聞き直しの画面に戻さないため)
     var asked by rememberSaveable { mutableStateOf(false) }
+    var channelEnabled by remember { mutableStateOf(channelEnabled(context)) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         asked = true
@@ -80,18 +92,22 @@ fun NotificationPermissionGate(modifier: Modifier = Modifier) {
     // 画面が前に出るたびに許可を見直す (端末の設定で許したり切ったりして戻ったとき)
     LifecycleResumeEffect(Unit) {
         enabled = notificationsEnabled(context)
+        channelEnabled = channelEnabled(context)
         onPauseOrDispose { }
     }
 
     NotificationPermissionCard(
-        access = notificationAccess(enabled, canAsk = canAskNotifications(), asked = asked),
+        access = notificationAccess(enabled, canAsk = canAskNotifications(), asked = asked, channelEnabled = channelEnabled),
         onRequest = {
             // 許可の窓は Android 13 以降だけ. Ask はそれ以降にしか出ないので, 実行時の版の検査は lint のためのもの
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         },
-        onOpenSettings = { openNotificationSettings(context) },
+        onOpenSettings = {
+            // チャネルだけが切られているときは, そのチャネルの設定を開く
+            if (!channelEnabled && enabled) openChannelSettings(context) else openNotificationSettings(context)
+        },
         modifier = modifier,
     )
 }
@@ -116,7 +132,11 @@ fun NotificationPermissionCard(
             val ask = access == NotificationAccess.Ask
             Text(
                 text = stringResource(
-                    if (ask) R.string.notification_permission_ask else R.string.notification_permission_denied,
+                    when (access) {
+                        NotificationAccess.Ask -> R.string.notification_permission_ask
+                        NotificationAccess.ChannelOff -> R.string.notification_permission_channel_off
+                        else -> R.string.notification_permission_denied
+                    },
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -129,6 +149,20 @@ fun NotificationPermissionCard(
             }
         }
     }
+}
+
+/** 「学習の終わり」のチャネルが切られていないか. チャネルがまだ無ければ (これから作るので) 切られていない扱い. */
+private fun channelEnabled(context: Context): Boolean {
+    val channel = NotificationManagerCompat.from(context).getNotificationChannel(TrainingNotifier.CHANNEL_ID)
+    return channel == null || channel.importance != NotificationManagerCompat.IMPORTANCE_NONE
+}
+
+/** 端末の設定の, 「学習の終わり」のチャネルの頁を開く. */
+private fun openChannelSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(Settings.EXTRA_CHANNEL_ID, TrainingNotifier.CHANNEL_ID)
+    context.startActivity(intent)
 }
 
 /** 許可の窓を出せる端末か (Android 13 以降). */

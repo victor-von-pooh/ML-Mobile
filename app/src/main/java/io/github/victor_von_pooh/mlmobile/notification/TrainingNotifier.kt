@@ -35,31 +35,51 @@ fun finishedTitle(state: JobState): Int? =
  */
 class TrainingNotifier(private val context: Context) {
     /**
-     * [items] を 1 件 1 通知で出す. 通知が許されていなければ (Android 13 以降の許可を断られた, 端末の設定で切った) 何も出さない.
+     * [items] を 1 件 1 通知で出し, 個別には出さなかった分 [overflow] 件があれば「ほか N 件の学習が終わりました」の通知 1 つにまとめる.
+     * 通知が許されていなければ (Android 13 以降の許可を断った, 端末の設定で切った) 何も出さない.
      *
      * 通知は `notify(tag, id, ...)` で出し, tag にジョブの識別子を使う. 同じジョブをもう一度出したときは
      * 新しい通知が重ならずに古い通知を置き換えるので, 知らせの二重はここでも防げる.
      */
-    // 許可は areNotificationsEnabled で確かめている (Android 13 以降は POST_NOTIFICATIONS の許可を含む). lint はこの形を読み取れないので抑える
+    // 許可は areNotificationsEnabled で確認している (Android 13 以降は POST_NOTIFICATIONS の許可を含む). lint はこの形を読み取れないので抑える
     @SuppressLint("MissingPermission")
-    fun show(items: List<FinishedTraining>) {
+    fun show(items: List<FinishedTraining>, overflow: Int = 0) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         createChannel(context)
         for (item in items) {
             val title = finishedTitle(item.state) ?: continue
-            val name = item.problemName ?: context.getString(R.string.value_none)
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_tab_training)
-                .setContentTitle(context.getString(title))
-                .setContentText(context.getString(R.string.notification_training_problem, name))
-                .setContentIntent(openIntent(item))
-                // 押したら通知を消す
-                .setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .build()
-            manager.notify(item.job, NOTIFICATION_ID, notification)
+            val builder = builder(context.getString(title), openIntent(item))
+            // 問題の名前が無いときは本文ごと省く (「問題: -」と出しても意味が無いため)
+            item.problemName?.let { builder.setContentText(context.getString(R.string.notification_training_problem, it)) }
+            manager.notify(item.job, NOTIFICATION_ID, builder.build())
         }
+        if (overflow > 0) {
+            val title = context.getString(R.string.notification_training_more, overflow)
+            manager.notify(OVERFLOW_TAG, NOTIFICATION_ID, builder(title, openIntent(null, OVERFLOW_TAG)).build())
+        }
+    }
+
+    /**
+     * 通知の共通の作り. 題 [title] と, 押したときの [intent] を付ける.
+     *
+     * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開版 (`setPublicVersion`) を出す.
+     * 画面を開いた後は, 名前の入った通常の通知が出る.
+     */
+    private fun builder(title: String, intent: PendingIntent): NotificationCompat.Builder {
+        val public = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_tab_training)
+            .setContentTitle(title)
+            .build()
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_tab_training)
+            .setContentTitle(title)
+            .setContentIntent(intent)
+            // 押したら通知を消す
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
     }
 
     /**
@@ -70,18 +90,18 @@ class TrainingNotifier(private val context: Context) {
      * 問題の識別子と名前は extra として運び, [MainActivity] が読んで学習のタブを開く.
      * 要求の番号 (`requestCode`) をジョブごとに変えるのは, 別のジョブの通知が同じ預かり証として混ざらないため.
      */
-    private fun openIntent(item: FinishedTraining): PendingIntent {
+    private fun openIntent(item: FinishedTraining?, key: String = item?.job.orEmpty()): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             // 開いているアプリがあれば新しい画面を重ねず, それを前に出す
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            item.problemId?.let {
+            item?.problemId?.let {
                 putExtra(EXTRA_PROBLEM_ID, it)
                 putExtra(EXTRA_PROBLEM_NAME, item.problemName)
             }
         }
         return PendingIntent.getActivity(
             context,
-            item.job.hashCode(),
+            key.hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -93,6 +113,9 @@ class TrainingNotifier(private val context: Context) {
 
         /** 通知の番号. 通知は (tag, id) の組で区別し, tag にジョブの識別子を使う. */
         private const val NOTIFICATION_ID = 1
+
+        /** 「ほか N 件」の通知の tag. ジョブの識別子と重ならない形 (識別子は `-` と英数字だけ). */
+        private const val OVERFLOW_TAG = "overflow!"
 
         /** 通知を押したときに運ぶ問題の識別子の名前. */
         const val EXTRA_PROBLEM_ID = "io.github.victor_von_pooh.mlmobile.PROBLEM_ID"

@@ -39,7 +39,9 @@ class NotificationPermissionTest {
         show(NotificationAccess.Ask)
 
         // 理由を先に書き, 押されたときだけ許可の窓を出す (開いただけでは出さない)
-        composeRule.onNodeWithText("学習が終わったときに通知でお知らせします. 通知を許可してください").assertIsDisplayed()
+        composeRule.onNodeWithText("学習が終わったときに通知で知らせます", substring = true).assertIsDisplayed()
+        // 許可していない間に終わった学習は後から出ないことも案内する
+        composeRule.onNodeWithText("後から知らせられません", substring = true).assertIsDisplayed()
         assertEquals(0, requested)
 
         composeRule.onNode(hasText("通知を許可する") and hasClickAction()).performClick()
@@ -52,8 +54,21 @@ class NotificationPermissionTest {
     fun deniedGuidesToSettings() {
         show(NotificationAccess.Denied)
 
-        composeRule.onNodeWithText("通知が許可されていないので, 学習が終わってもお知らせできません. 端末の設定で通知を許可してください")
-            .assertIsDisplayed()
+        composeRule.onNodeWithText("通知が許可されていないので", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("後から知らせられません", substring = true).assertIsDisplayed()
+        composeRule.onNode(hasText("通知を許可する")).assertDoesNotExist()
+
+        composeRule.onNode(hasText("通知の設定を開く") and hasClickAction()).performClick()
+
+        assertEquals(1, openedSettings)
+        assertEquals(0, requested)
+    }
+
+    @Test
+    fun channelOffGuidesToSettings() {
+        show(NotificationAccess.ChannelOff)
+
+        composeRule.onNodeWithText("「学習の終わり」の通知が切られているので", substring = true).assertIsDisplayed()
         composeRule.onNode(hasText("通知を許可する")).assertDoesNotExist()
 
         composeRule.onNode(hasText("通知の設定を開く") and hasClickAction()).performClick()

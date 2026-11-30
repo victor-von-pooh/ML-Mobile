@@ -36,6 +36,7 @@ class TrainingEventsPollerTest {
         val statuses: MutableMap<String, HttpStatusCode> = mutableMapOf(),
     ) {
         val shown = mutableListOf<List<FinishedTraining>>()
+        val overflows = mutableListOf<Int>()
         val store = ConnectionStore(MemoryDataStore())
         val engine = MockEngine { request ->
             // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
@@ -46,7 +47,10 @@ class TrainingEventsPollerTest {
                 headersOf(HttpHeaders.ContentType, "application/json"),
             )
         }
-        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store) { shown += it }
+        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store) { items, overflow ->
+            shown += items
+            overflows += overflow
+        }
 
         fun requested(path: String) =
             engine.requestHistory.filter { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) == path }
@@ -115,6 +119,7 @@ class TrainingEventsPollerTest {
         assertEquals(PollResult.Checked(5), f.poller.poll())
 
         val shown = f.shown.single()
+        assertEquals(listOf(0), f.overflows)
         assertEquals(
             listOf(
                 FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed),
@@ -185,14 +190,16 @@ class TrainingEventsPollerTest {
     }
 
     @Test
-    fun notifiesAtMostTenNewestAndStillAdvancesSince() = runTest {
+    fun notifiesAtMostTenNewestAndCountsTheRest() = runTest {
         val jobs = (1..12).map { item("j$it", "p1", "completed") }.toTypedArray()
         val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *jobs), "/problems" to problemsJson)
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
 
-        assertEquals(PollResult.Checked(10), f.poller.poll())
+        assertEquals(PollResult.Checked(12), f.poller.poll())
 
         assertEquals((3..12).map { "j$it" }, f.shown.single().map { it.job })
+        // 超えた古い 2 件は「ほか 2 件」にまとめる
+        assertEquals(listOf(2), f.overflows)
         assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
     }
 
@@ -223,7 +230,7 @@ class TrainingEventsPollerTest {
         val failing = TrainingEventsPoller(
             StudioClient(f.store, StudioApi(MockEngine { throw java.net.ConnectException("down") })),
             f.store,
-        ) { f.shown += it }
+        ) { items, _ -> f.shown += items }
 
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), failing.poll())
 

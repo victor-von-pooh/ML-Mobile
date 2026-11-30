@@ -60,6 +60,7 @@ class MainScreenTest {
     private fun show(
         mainViewModel: MainViewModel = MainViewModel(SavedStateHandle()),
         openRequests: TrainingOpenRequests = TrainingOpenRequests(),
+        findProblemName: suspend (String) -> String? = { null },
     ) {
         composeRule.setContent {
             MLMobileTheme {
@@ -67,6 +68,7 @@ class MainScreenTest {
                     container = container,
                     onOpenConnect = { openedConnect++ },
                     openRequests = openRequests,
+                    findProblemName = findProblemName,
                     mainViewModel = mainViewModel,
                 )
             }
@@ -171,7 +173,19 @@ class MainScreenTest {
     }
 
     @Test
-    fun usesIdAsNameWhenNotificationHasNoName() {
+    fun looksUpNameWhenNotificationHasNoName() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, requests, findProblemName = { "解約の引き止め" })
+
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
+
+        composeRule.waitUntil { mainViewModel.selected.value != null }
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun showsDashWhenNameCannotBeFound() {
         val requests = TrainingOpenRequests()
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(mainViewModel, requests)
@@ -179,7 +193,8 @@ class MainScreenTest {
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
 
         composeRule.waitUntil { mainViewModel.selected.value != null }
-        assertEquals(SelectedProblem("a1b2c3d4e5f6", "a1b2c3d4e5f6"), mainViewModel.selected.value)
+        // 識別子は名前として出さない
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "-"), mainViewModel.selected.value)
     }
 
     /** 決まった一覧を返す問題のタブの ViewModel の作り方 (ML-Studio につながずに札を押すため). */

@@ -182,13 +182,15 @@
 
     <!-- 学習の終わりの通知と, 通知の許可 -->
     <string name="notification_channel_name">学習の終わり</string>
-    <string name="notification_channel_description">学習が終わったときにお知らせします</string>
+    <string name="notification_channel_description">学習が終わったときに知らせます</string>
     <string name="notification_training_completed">学習が終わりました</string>
     <string name="notification_training_stopped">学習を中断しました</string>
     <string name="notification_training_failed">学習が失敗しました</string>
+    <string name="notification_training_more">ほか %1$d 件の学習が終わりました</string>
     <string name="notification_training_problem">問題: %1$s</string>
-    <string name="notification_permission_ask">学習が終わったときに通知でお知らせします. 通知を許可してください</string>
+    <string name="notification_permission_ask">学習が終わったときに通知で知らせます. 通知を許可してください. 許可していない間に終わった学習は, 後から知らせられません. 許可の窓が出ないときは, 端末の設定で通知を許可してください</string>
     <string name="notification_permission_allow">通知を許可する</string>
-    <string name="notification_permission_denied">通知が許可されていないので, 学習が終わってもお知らせできません. 端末の設定で通知を許可してください</string>
+    <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても知らせられません. 許可するまでに終わった学習は, 後から知らせられません. 端末の設定で通知を許可してください</string>
+    <string name="notification_permission_channel_off">「学習の終わり」の通知が切られているので, 学習が終わっても知らせられません. オンにするまでに終わった学習は, 後から知らせられません. 端末の設定で通知をオンにしてください</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
 </resources>

@@ -93,7 +93,7 @@ sealed interface PollResult {
  *
  * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 知らせを出す部分 ([show]) は引数で受ける
  * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を出す物を渡す).
- * 殻への問い合わせは [StudioClient] を通す (宛先の確認, 時間切れ, 本文の上限などを他の画面と同じにするため).
+ * ML-Studio への問い合わせは [StudioClient] を通す (宛先の確認, 時間切れ, 本文の上限などを他の画面と同じにするため).
  *
  * 同じジョブを 2 度知らせない作り:
  * - ML-Studio は `since < finished_at <= now` のジョブだけを返し, 答えの `now` を次の `since` にすると重ならない
@@ -101,12 +101,13 @@ sealed interface PollResult {
  *
  * @param client 覚えたつなぐ先の ML-Studio に問い合わせる層
  * @param store つなぐ先と `since` の保存
- * @param show 終わった学習を知らせる処理. 通知が許されていなければ何も出さなくてよい
+ * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
+ *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
 class TrainingEventsPoller(
     private val client: StudioClient,
     private val store: ConnectionStore,
-    private val show: (List<FinishedTraining>) -> Unit,
+    private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
      * 確認を 1 回行う. つながらない, 401 などの失敗は知らせずに [PollResult.Failed] で返す (次の回を待つ).
@@ -128,12 +129,15 @@ class TrainingEventsPoller(
             }
         }
 
-        val finished = finishedOf(response.items)
-        if (finished.isNotEmpty()) show(finished.withNames())
+        val all = finishedOf(response.items)
+        // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
+        val finished = all.takeLast(MAX_NOTIFICATIONS)
+        val overflow = all.size - finished.size
+        if (all.isNotEmpty()) show(finished.withNames(), overflow)
 
         // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
         response.now?.let { store.saveEventsSince(connection, it) }
-        return PollResult.Checked(finished.size)
+        return PollResult.Checked(all.size)
     }
 
     /** 最初の回. `GET /info` の `now` を基準の `since` にして覚える. */
@@ -146,16 +150,11 @@ class TrainingEventsPoller(
             is ApiResult.Failed -> PollResult.Failed(result.problem)
         }
 
-    /**
-     * 答えの中の, 知らせる終わり. 終わった 3 つの状態だけを, 同じジョブは 1 度だけ,
-     * 多すぎるときは新しい [MAX_NOTIFICATIONS] 件だけ (通知が画面を埋めないため).
-     * 数えない分も `since` は進める.
-     */
+    /** 答えの中の, 知らせる終わり. 終わった 3 つの状態だけを, 同じジョブは 1 度だけ. */
     private fun finishedOf(items: List<TrainingEvent>): List<TrainingEvent> =
         items
             .filter { it.jobState.isFinished && isIdentifier(it.job) }
             .distinctBy { it.job }
-            .takeLast(MAX_NOTIFICATIONS)
 
     /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
     private suspend fun List<TrainingEvent>.withNames(): List<FinishedTraining> {
@@ -172,7 +171,7 @@ class TrainingEventsPoller(
     }
 
     companion object {
-        /** 1 回で知らせる件数の上限. */
+        /** 1 回に 1 件ずつ知らせる件数の上限. 超えた分は「ほか N 件」の 1 つにまとめる. */
         const val MAX_NOTIFICATIONS = 10
     }
 }

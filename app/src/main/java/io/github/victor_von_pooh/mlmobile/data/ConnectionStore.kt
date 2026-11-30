@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(name = "connection")
 
 /**
- * つなぐ先の殻 (宛先とトークン) と, 学習の終わりの知らせを読んだ所までの時刻 (`since`) を覚える.
+ * つなぐ先の ML-Studio (宛先とトークン) と, 学習の終わりの知らせを読んだ所までの時刻 (`since`) を覚える.
  *
  * `since` は「どの時刻より後に終わった学習をまだ知らせていないか」の印で, つなぐ先ごとの値なので,
  * つなぐ先と同じファイルに置き, つなぐ先を変えるときは同じ書き込みで消す (別の ML-Studio の時刻を引き継がないため).

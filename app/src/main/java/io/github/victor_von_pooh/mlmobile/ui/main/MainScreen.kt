@@ -41,6 +41,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.fetchProblems
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
@@ -93,6 +96,8 @@ enum class MainTab(
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
  * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
+ * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
+ *   画面のテストでは決まった名前を返す物を渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
  * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
  *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
@@ -110,6 +115,7 @@ fun MainScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
+    findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
@@ -121,11 +127,14 @@ fun MainScreen(
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
 
     // 通知を押して開いたときは, 通知の問題を選んで学習のタブへ移る. 頼みは受けたら空にする (同じ頼みを繰り返さないため).
-    // 名前が通知に無ければ識別子を名前の代わりにする (問題のタブを開けば本当の名前に直る)
+    // 通知に名前が無ければ (名前の無い問題か, 通知を出すときに引けなかったとき) 問題の一覧から名前を引き,
+    // 引けなければ「-」を出す (識別子は人が読む名前でないため)
+    val noName = stringResource(R.string.value_none)
     val openRequest by openRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
-        mainViewModel.select(SelectedProblem(request.problemId, request.problemName ?: request.problemId))
+        val name = request.problemName ?: findProblemName(request.problemId) ?: noName
+        mainViewModel.select(SelectedProblem(request.problemId, name))
         navController.openTab(MainTab.Training)
         openRequests.consume(request)
     }
@@ -310,3 +319,10 @@ private fun TabPlaceholderPreview() {
         TabPlaceholder(MainTab.Training, SelectedProblem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
     }
 }
+
+/** 覚えたつなぐ先の問題の一覧から, 識別子 [id] の問題の名前を引く. 読めない, 問題が無い, 名前が空のときは null. */
+private suspend fun StudioClient.findProblemName(id: String): String? =
+    (fetchProblems() as? ApiResult.Ok)?.value
+        ?.firstOrNull { it.id == id }
+        ?.name
+        ?.takeUnless { it.isBlank() }

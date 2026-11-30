@@ -13,6 +13,19 @@ class NotificationAccessTest {
     }
 
     @Test
+    fun channelOffWhenOnlyTheChannelIsTurnedOff() {
+        assertEquals(
+            NotificationAccess.ChannelOff,
+            notificationAccess(enabled = true, canAsk = true, asked = false, channelEnabled = false),
+        )
+        // アプリの通知が許されていなければ, チャネルの様子より許可の案内を先にする
+        assertEquals(
+            NotificationAccess.Ask,
+            notificationAccess(enabled = false, canAsk = true, asked = false, channelEnabled = false),
+        )
+    }
+
+    @Test
     fun asksOnceWhereAskingIsPossible() {
         assertEquals(NotificationAccess.Ask, notificationAccess(enabled = false, canAsk = true, asked = false))
     }
