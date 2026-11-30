@@ -58,7 +58,7 @@ class ConnectScreenTest {
     fun showsAppNameAndHeading() {
         show(ConnectUiState(status = ConnectStatus.NoConnection))
 
-        composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
         // 見出しは読み上げでも見出しとして扱われる
         composeRule.onNodeWithText("ML-Studio との接続")
             .assertIsDisplayed()
@@ -89,14 +89,14 @@ class ConnectScreenTest {
     fun showsShellWhenConnected() {
         show(
             ConnectUiState(
-                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio", version = "0.4.0", machine = null)),
+                status = ConnectStatus.Connected(StudioInfo(name = "ML-Studio", version = "0.4.0", machine = null)),
                 url = "http://mac.example.ts.net:8000",
                 hasSaved = true,
             ),
         )
 
         composeRule.onNodeWithText("つながりました").assertIsDisplayed()
-        composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
         // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確かめる
         composeRule.onNode(hasText("Mac の名前") and hasText("-")).assertIsDisplayed()

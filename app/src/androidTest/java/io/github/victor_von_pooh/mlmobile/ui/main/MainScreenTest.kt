@@ -59,7 +59,7 @@ class MainScreenTest {
     fun startsAtProblemsTab() {
         show()
 
-        composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
         composeRule.onNodeWithText("問題の一覧と進み")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))

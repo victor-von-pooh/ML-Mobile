@@ -4,7 +4,7 @@
      ML-Studio を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る
      (利用者が Mac の端末にそのまま打つ引数の名前で, ダッシュに変えると ML-Studio が受け付けないため) -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">ML Studio</string>
+    <string name="app_name">ML-Mobile</string>
 
     <!-- ML-Studio との接続の画面 -->
     <string name="connect_title">ML-Studio との接続</string>
