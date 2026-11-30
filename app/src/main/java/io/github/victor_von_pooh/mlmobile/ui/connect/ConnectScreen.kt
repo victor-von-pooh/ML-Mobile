@@ -1,31 +1,85 @@
 package io.github.victor_von_pooh.mlmobile.ui.connect
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import io.github.victor_von_pooh.mlmobile.data.StudioInfo
+import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
+import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * 殻との接続の画面.
+ * 殻との接続の画面. ViewModel から様子を読み, 描くのは [ConnectContent] に任せる.
  *
- * 上の帯にアプリの名前を, その下に見出しを出す.
+ * 画面を「様子を読む部品」と「受け取った様子を描くだけの部品」に分けるのは,
+ * 描く部品を ViewModel なしで画面のテストや下書き (Preview) で動かせるようにするため.
+ */
+@Composable
+fun ConnectScreen(viewModel: ConnectViewModel, modifier: Modifier = Modifier) {
+    // collectAsStateWithLifecycle は, 画面が裏に回っている間は読むのを止める (電池を使わないため)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ConnectContent(
+        state = state,
+        onStartScan = viewModel::startScan,
+        onCancelScan = viewModel::cancelScan,
+        onScanned = viewModel::onScanned,
+        onRetry = viewModel::retry,
+        onForget = viewModel::forget,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 殻との接続の画面の中身.
+ *
+ * @param scanner QR コードを読む部品. 既定はカメラ. 画面のテストではカメラの代わりの部品を渡す
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectScreen(modifier: Modifier = Modifier) {
+fun ConnectContent(
+    state: ConnectUiState,
+    onStartScan: () -> Unit,
+    onCancelScan: () -> Unit,
+    onScanned: (String) -> Unit,
+    onRetry: () -> Unit,
+    onForget: () -> Unit,
+    modifier: Modifier = Modifier,
+    scanner: @Composable (onScanned: (String) -> Unit, onCancel: () -> Unit) -> Unit = { scanned, cancel ->
+        CameraScanner(onScanned = scanned, onCancel = cancel)
+    },
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -36,23 +90,200 @@ fun ConnectScreen(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(16.dp),
+                .fillMaxSize(),
+        ) {
+            if (state.scanning) {
+                // 読んでいる間は端末の「戻る」で読むのをやめる (アプリを閉じずに元の画面に戻す)
+                BackHandler(onBack = onCancelScan)
+                scanner(onScanned, onCancelScan)
+            } else {
+                ConnectBody(
+                    state = state,
+                    onStartScan = onStartScan,
+                    onRetry = onRetry,
+                    onForget = onForget,
+                )
+            }
+        }
+    }
+}
+
+/** カメラで QR コードを読む部品 (許可を求める所から). */
+@Composable
+private fun CameraScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(R.string.scan_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier
+                .padding(16.dp)
+                .semantics { heading() },
+        )
+        CameraPermissionGate(onCancel = onCancel) {
+            Text(
+                text = stringResource(R.string.scan_guide),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            QrScanner(
+                onScanned = onScanned,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            )
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            ) {
+                Text(stringResource(R.string.scan_cancel))
+            }
+        }
+    }
+}
+
+/** カメラで読んでいないときの中身. 様子ごとに出す物を変える. */
+@Composable
+private fun ConnectBody(
+    state: ConnectUiState,
+    onStartScan: () -> Unit,
+    onRetry: () -> Unit,
+    onForget: () -> Unit,
+) {
+    // 文字を大きくする設定でも全てを読めるように, 縦に流せるようにする
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.connect_title),
+            style = MaterialTheme.typography.headlineMedium,
+            // 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにする)
+            modifier = Modifier.semantics { heading() },
+        )
+
+        when (val status = state.status) {
+            ConnectStatus.Loading -> Progress(stringResource(R.string.connect_loading))
+            ConnectStatus.NoConnection -> Text(stringResource(R.string.connect_intro))
+            ConnectStatus.Checking -> Progress(stringResource(R.string.connect_checking))
+            is ConnectStatus.Connected -> ConnectedCard(info = status.info, url = state.url)
+            is ConnectStatus.Failed -> ProblemCard(problem = status.problem)
+        }
+
+        // 問い合わせの途中は押せる物を出さない (同じ問い合わせを重ねないため)
+        val busy = state.status == ConnectStatus.Loading || state.status == ConnectStatus.Checking
+        if (!busy) {
+            val failed = state.status as? ConnectStatus.Failed
+            if (failed != null && canRetry(failed.problem)) {
+                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.connect_retry))
+                }
+            }
+            val scanLabel = if (state.status == ConnectStatus.NoConnection) {
+                R.string.connect_scan
+            } else {
+                R.string.connect_rescan
+            }
+            OutlinedButton(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(scanLabel))
+            }
+            if (state.hasSaved) {
+                TextButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.connect_forget))
+                }
+            }
+        }
+    }
+}
+
+/** 待っている間の印と文. */
+@Composable
+private fun Progress(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+        Text(text)
+    }
+}
+
+/** つながったときの札. 殻の名前と版を出す. */
+@Composable
+private fun ConnectedCard(info: StudioInfo, url: String?) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = stringResource(R.string.connect_title),
-                style = MaterialTheme.typography.headlineMedium,
-                // 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにする)
-                modifier = Modifier.semantics { heading() },
+                text = stringResource(R.string.connect_connected),
+                style = MaterialTheme.typography.titleLarge,
+                // 様子が変わったことを読み上げで知らせる
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
+            InfoRow(stringResource(R.string.connect_label_name), info.name)
+            InfoRow(stringResource(R.string.connect_label_version), info.version)
+            InfoRow(stringResource(R.string.connect_label_machine), info.machine)
+            InfoRow(stringResource(R.string.connect_label_url), url)
         }
+    }
+}
+
+/** 名前と値の 1 行. 値が無いときは「-」を出す. */
+@Composable
+private fun InfoRow(label: String, value: String?) {
+    // 読み上げで「殻の名前, ML Studio」のように名前と値を 1 つにまとめて読む
+    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(text = value ?: "-", style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** つながらなかったときの札. 何が起きたかと次の手を出す. */
+@Composable
+private fun ProblemCard(problem: ConnectProblem) {
+    val message = problemMessage(problem)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Text(
+            // *message.args.toTypedArray() は, 並びを 1 つずつの引数に広げて渡す書き方
+            text = stringResource(message.id, *message.args.toTypedArray()),
+            modifier = Modifier
+                .padding(16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
 /** Android Studio で画面の見た目を確かめるための下書き. アプリには出ない. */
 @Preview(showBackground = true)
 @Composable
-private fun ConnectScreenPreview() {
+private fun ConnectContentPreview() {
     MLMobileTheme {
-        ConnectScreen()
+        ConnectContent(
+            state = ConnectUiState(
+                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio", version = "0.1.0", machine = "mac")),
+                url = "http://mac.example.ts.net:8000",
+                hasSaved = true,
+            ),
+            onStartScan = {},
+            onCancelScan = {},
+            onScanned = {},
+            onRetry = {},
+            onForget = {},
+        )
     }
 }

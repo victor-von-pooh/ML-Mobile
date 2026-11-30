@@ -75,8 +75,26 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
+    // 殻との通信 (Ktor の client. 下の層は OkHttp)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+
+    // 端末に覚える値 (殻の宛先とトークン)
+    implementation(libs.androidx.datastore.preferences)
+
+    // カメラの映像と QR コードを読む道具
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.mlkit.vision)
+    implementation(libs.mlkit.barcode.scanning)
+
     // 単体テスト (端末なしで JVM の上で動く)
     testImplementation(libs.junit)
+    // suspend の関数をテストの中で呼ぶ道具 (runTest) と, 網の代わりに答えを返す Ktor の道具
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
 
     // 画面のテスト (端末かエミュレータの上で動く)
     androidTestImplementation(libs.androidx.test.ext.junit)

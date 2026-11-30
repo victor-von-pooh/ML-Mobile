@@ -1,39 +1,161 @@
 package io.github.victor_von_pooh.mlmobile.ui.connect
 
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import io.github.victor_von_pooh.mlmobile.data.StudioInfo
+import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionDenied
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Compose の画面のテストの雛形. 端末かエミュレータの上で動く (`./gradlew connectedDebugAndroidTest`).
+ * 殻との接続の画面のテスト. 端末かエミュレータの上で動く (`./gradlew connectedDebugAndroidTest`).
  *
- * 画面を 1 つだけ描き, 利用者に見える文で部品を探して確かめる.
+ * 描くだけの部品 (ConnectContent) に様子を渡し, 利用者に見える文で部品を探して確かめる.
+ * カメラは使わず, 代わりに押すと決まった文字を「読んだ」とする部品を渡す.
  */
 @RunWith(AndroidJUnit4::class)
 class ConnectScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
-    fun showsAppNameAndHeading() {
+    /** 押された操作の記録. */
+    private val calls = mutableListOf<String>()
+
+    private fun show(state: ConnectUiState) {
         composeRule.setContent {
             MLMobileTheme {
-                ConnectScreen()
+                ConnectContent(
+                    state = state,
+                    onStartScan = { calls += "scan" },
+                    onCancelScan = { calls += "cancel" },
+                    onScanned = { calls += "scanned:$it" },
+                    onRetry = { calls += "retry" },
+                    onForget = { calls += "forget" },
+                    scanner = { scanned, _ ->
+                        Button(onClick = { scanned("mlstudio://connect?v=1") }) { Text("読んだことにする") }
+                    },
+                )
             }
         }
+    }
+
+    @Test
+    fun showsAppNameAndHeading() {
+        show(ConnectUiState(status = ConnectStatus.NoConnection))
 
         composeRule.onNodeWithText("ML Studio").assertIsDisplayed()
         // 見出しは読み上げでも見出しとして扱われる
         composeRule.onNodeWithText("殻との接続")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun startsScanWhenNoConnection() {
+        show(ConnectUiState(status = ConnectStatus.NoConnection))
+
+        composeRule.onNodeWithText("QR コードを読む").performClick()
+
+        assertEquals(listOf("scan"), calls)
+        // 覚えたつなぐ先が無いので「つなぐ先を消す」は出ない
+        composeRule.onNodeWithText("つなぐ先を消す").assertDoesNotExist()
+    }
+
+    @Test
+    fun passesScannedText() {
+        show(ConnectUiState(status = ConnectStatus.NoConnection, scanning = true))
+
+        composeRule.onNodeWithText("読んだことにする").performClick()
+
+        assertEquals(listOf("scanned:mlstudio://connect?v=1"), calls)
+    }
+
+    @Test
+    fun showsShellWhenConnected() {
+        show(
+            ConnectUiState(
+                status = ConnectStatus.Connected(StudioInfo(name = "ML Studio 殻", version = "0.4.0", machine = null)),
+                url = "http://mac.example.ts.net:8000",
+                hasSaved = true,
+            ),
+        )
+
+        composeRule.onNodeWithText("つながりました").assertIsDisplayed()
+        composeRule.onNodeWithText("ML Studio 殻").assertIsDisplayed()
+        composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
+        // Mac の名前が無いときは「-」
+        composeRule.onNodeWithText("-").assertIsDisplayed()
+        composeRule.onNodeWithText("http://mac.example.ts.net:8000").assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+
+        composeRule.onNodeWithText("つなぐ先を消す").performScrollTo().performClick()
+        assertEquals(listOf("forget"), calls)
+    }
+
+    @Test
+    fun showsWhatToDoWhenTokenIsWrong() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unauthorized), hasSaved = true))
+
+        composeRule.onNodeWithText("トークンが合いません (401)", substring = true).assertIsDisplayed()
+        // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+        composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
+    }
+
+    @Test
+    fun retriesWhenUnreachable() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unreachable)))
+
+        composeRule.onNodeWithText("殻につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").performClick()
+
+        assertEquals(listOf("retry"), calls)
+    }
+
+    @Test
+    fun showsVersionsWhenApiVersionDiffers() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.UnsupportedApiVersion(listOf(2)))))
+
+        composeRule.onNodeWithText("(殻: 2, アプリ: 1)", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesButtonsWhileChecking() {
+        show(ConnectUiState(status = ConnectStatus.Checking, hasSaved = true))
+
+        composeRule.onNodeWithText("殻につないでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み直す").assertDoesNotExist()
+        composeRule.onNodeWithText("つなぐ先を消す").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsNextStepWhenCameraIsDenied() {
+        composeRule.setContent {
+            MLMobileTheme {
+                CameraPermissionDenied(
+                    onOpenSettings = { calls += "settings" },
+                    onCancel = { calls += "cancel" },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("カメラを使う許可がありません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("設定を開く").performClick()
+        composeRule.onNodeWithText("やめる").performClick()
+
+        assertEquals(listOf("settings", "cancel"), calls)
     }
 }

@@ -1,0 +1,48 @@
+package io.github.victor_von_pooh.mlmobile.ui.connect
+
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** つながらなかった理由から画面の文への振り分けを確かめる. */
+class ConnectMessagesTest {
+    @Test
+    fun sortsProblemsIntoMessages() {
+        val cases = mapOf(
+            ConnectProblem.NotConnectLink to Message(R.string.problem_not_connect_link),
+            ConnectProblem.UnsupportedLinkVersion("2") to
+                Message(R.string.problem_unsupported_link_version, listOf("2")),
+            ConnectProblem.UnsupportedLinkVersion("") to
+                Message(R.string.problem_unsupported_link_version, listOf("-")),
+            ConnectProblem.BrokenLink to Message(R.string.problem_broken_link),
+            ConnectProblem.NotTailscaleAddress("http://100.64.0.1:8000") to
+                Message(R.string.problem_not_tailscale_address, listOf("http://100.64.0.1:8000")),
+            ConnectProblem.Unauthorized to Message(R.string.problem_unauthorized),
+            ConnectProblem.TooManyFailures to Message(R.string.problem_too_many_failures),
+            ConnectProblem.Unreachable to Message(R.string.problem_unreachable),
+            ConnectProblem.NoMobileApi to Message(R.string.problem_no_mobile_api),
+            ConnectProblem.UnsupportedApiVersion(listOf(2, 3)) to
+                Message(R.string.problem_unsupported_api_version, listOf("2, 3", 1)),
+            ConnectProblem.UnsupportedApiVersion(emptyList()) to
+                Message(R.string.problem_unsupported_api_version, listOf("-", 1)),
+            ConnectProblem.UnexpectedStatus(500) to Message(R.string.problem_unexpected_status, listOf(500)),
+            ConnectProblem.UnreadableBody to Message(R.string.problem_unreadable_body),
+        )
+        for ((problem, message) in cases) {
+            assertEquals(problem.toString(), message, problemMessage(problem))
+        }
+    }
+
+    @Test
+    fun offersRetryOnlyForShellProblems() {
+        // QR コードの中身かトークンが合わないときは, 試し直しても同じなので「もう一度つなぐ」を出さない
+        assertFalse(canRetry(ConnectProblem.NotConnectLink))
+        assertFalse(canRetry(ConnectProblem.NotTailscaleAddress("http://100.64.0.1:8000")))
+        assertTrue(canRetry(ConnectProblem.Unreachable))
+        assertFalse(canRetry(ConnectProblem.Unauthorized))
+        assertTrue(canRetry(ConnectProblem.TooManyFailures))
+    }
+}
