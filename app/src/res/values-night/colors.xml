@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 暗い表示では背景に対して見える明るさにする -->
+    <color name="verdict_good">#7FD48A</color>
+    <color name="verdict_unclear">#F2C14E</color>
+</resources>

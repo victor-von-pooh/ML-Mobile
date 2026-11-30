@@ -52,22 +52,27 @@ fun reasonRest(head: String, reason: String?): String {
     return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
 }
 
-/** 元の実験の判定の色の呼び方 (緑, 黄, 赤, 灰). ML-Provide の画面と同じ語. */
+/**
+ * 判定の既定の見出しの文の番号. ML-Provide の画面と同じ文. 灰 (判定が無いか判定できない) は, 段階の理由の有無によらず
+ * 見出しを「判定できません」にする (段階の文は [experimentGrayReason] で次の行に出す).
+ * 緑, 黄, 赤は段階の見出し ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
+ */
 @StringRes
-fun experimentColorName(level: VerdictLevel): Int =
+fun experimentHeadlineId(level: VerdictLevel): Int =
     when (level) {
-        VerdictLevel.Good -> R.string.experiment_good
-        VerdictLevel.Unclear -> R.string.experiment_unclear
-        VerdictLevel.Bad -> R.string.experiment_bad
-        VerdictLevel.None -> R.string.experiment_none
+        VerdictLevel.Good -> R.string.experiment_headline_good
+        VerdictLevel.Unclear -> R.string.experiment_headline_unclear
+        VerdictLevel.Bad -> R.string.experiment_headline_bad
+        VerdictLevel.None -> R.string.experiment_headline_none
     }
 
-/**
- * 判定の見出しが無いときに「判定できません」を補うか. 灰だけ補う (灰が色の名前だけだと理由が分からないため).
- * 緑, 黄, 赤は見出しが無ければ色の名前だけを出す.
- */
-fun usesFallbackReason(verdict: ExperimentVerdict): Boolean =
-    verdict.reason == null && verdict.levelType == VerdictLevel.None
+/** 判定の見出しに段階の見出し ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で見出しがあれば使う. 灰は使わない. */
+fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
+    verdict.levelType != VerdictLevel.None && verdict.reason != null
+
+/** 灰のとき, 見出しの次の行に別の文で出す理由. 灰以外と, 理由が無い灰は null. */
+fun experimentGrayReason(verdict: ExperimentVerdict): String? =
+    if (verdict.levelType == VerdictLevel.None) verdict.reason else null
 
 /**
  * 要約の全体 (決めたこと, 確かさ, 次の手) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ真.

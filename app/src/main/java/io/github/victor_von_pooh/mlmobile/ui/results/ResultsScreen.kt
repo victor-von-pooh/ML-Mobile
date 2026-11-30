@@ -2,7 +2,6 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -15,16 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -46,6 +43,8 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 結果の要約の画面 (下のタブ「結果」). ViewModel から様子を読み, 描くのは [ResultsContent] に任せる.
@@ -70,12 +69,16 @@ fun ResultsScreen(
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
+    val acknowledged by viewModel.acknowledged.collectAsStateWithLifecycle()
+
     ResultsContent(
         state = state,
         problemName = problemName,
         onRefresh = viewModel::refresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        acknowledged = acknowledged,
+        onAcknowledge = viewModel::acknowledge,
     )
 }
 
@@ -87,6 +90,8 @@ fun ResultsScreen(
  * @param problemName 選んだ問題の名前
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  */
 @Composable
 fun ResultsContent(
@@ -95,6 +100,8 @@ fun ResultsContent(
     onRefresh: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    acknowledged: Set<String> = emptySet(),
+    onAcknowledge: (String) -> Unit = {},
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -113,9 +120,14 @@ fun ResultsContent(
             Text(stringResource(R.string.results_empty))
         } else {
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
-            // key(id) は, 一覧が読み直されて並びが変わっても, 札ごとの覚えている状態 (承知の上で見たか) を
-            // 位置でなく結果の識別子に結びつける
-            results.forEach { key(it.id) { ResultCard(it) } }
+            // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
+            results.forEach { result ->
+                ResultCard(
+                    result = result,
+                    acknowledged = result.id in acknowledged,
+                    onAcknowledge = { onAcknowledge(result.id) },
+                )
+            }
         }
     }
 }
@@ -126,7 +138,7 @@ fun ResultsContent(
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す).
  */
 @Composable
-private fun ResultCard(result: InferenceResult) {
+private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -143,13 +155,10 @@ private fun ResultCard(result: InferenceResult) {
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
             result.experimentVerdict?.let { ExperimentVerdictLine(it) }
-            // 承知の上で見たか. rememberSaveable は画面の回転をまたいで値を持つ (回すと隠し直さないため).
-            // 札は key(結果の識別子) の中にあるので, 結果ごとに別の状態になる
-            var acknowledged by rememberSaveable { mutableStateOf(false) }
             val brief = result.brief
             when {
                 brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
-                holdsBrief(result) && !acknowledged -> HeldBrief(onShow = { acknowledged = true })
+                holdsBrief(result) && !acknowledged -> HeldBrief(onShow = onAcknowledge)
                 else -> BriefLines(brief)
             }
         }
@@ -157,23 +166,22 @@ private fun ResultCard(result: InferenceResult) {
 }
 
 /**
- * 元の実験の判定の 1 行. 色の印, 色の呼び方 (太字), 見出しの文を並べる.
+ * 元の実験の判定. 項目の名前, 色の印, 見出しの文を並べ, 灰で理由があれば次の行に別の文で出す.
  * 色だけに頼らないため, 印の形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
- * 色の呼び方を文字でも出し, 読み上げでは「元の実験の判定 赤: …」の 1 文にする.
+ * 見出しの文でも示す. 読み上げは「元の実験の判定: 比べる相手を明らかに下回りました」の形.
+ * 色の名前は画面の文に出さない (ML-Provide と同じ).
  */
 @Composable
 private fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
     val level = verdict.levelType
-    val color = experimentColor(level)
-    val colorName = stringResource(experimentColorName(level))
-    val reason = verdict.reason
-        ?: if (usesFallbackReason(verdict)) stringResource(R.string.experiment_none_reason) else null
-    val label = stringResource(R.string.results_experiment)
-    val line = buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(colorName) }
-        if (reason != null) append(stringResource(R.string.experiment_reason, reason))
+    // 緑, 黄, 赤は段階の見出しを, 灰は常に「判定できません」を見出しにする
+    val headline = if (usesReasonAsHeadline(verdict)) {
+        verdict.reason.orEmpty()
+    } else {
+        stringResource(experimentHeadlineId(level))
     }
-    val spoken = stringResource(R.string.value_spoken, label, line.text)
+    val label = stringResource(R.string.results_experiment)
+    val spoken = stringResource(R.string.experiment_spoken, headline)
     Column {
         Text(
             text = label,
@@ -185,14 +193,18 @@ private fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
         ) {
-            // 印は読み上げない (色の呼び方を文字で読むため). contentDescription を null にする
+            // 印は読み上げない (見出しの文で読むため). contentDescription を null にする
             Icon(
                 painter = painterResource(experimentIcon(level)),
                 contentDescription = null,
-                tint = color,
+                tint = experimentColor(level),
                 modifier = Modifier.size(20.dp),
             )
-            Text(text = line, style = MaterialTheme.typography.bodyMedium)
+            Text(text = headline, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+        // 灰の理由は見出しとは別の文として次の行に出す
+        experimentGrayReason(verdict)?.let {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -206,17 +218,15 @@ private fun experimentIcon(level: VerdictLevel): Int =
         VerdictLevel.None -> R.drawable.ic_verdict_none
     }
 
-/** 判定の段階ごとの印の色. 明るい表示と暗い表示で, 背景に対して見える濃さを使い分ける. 灰は文字の補助の色. */
+/** 判定の段階ごとの印の色. 緑と黄は色のリソース (明るい表示と暗い表示で別の値), 赤と灰はテーマの色. */
 @Composable
-private fun experimentColor(level: VerdictLevel): Color {
-    val dark = isSystemInDarkTheme()
-    return when (level) {
-        VerdictLevel.Good -> if (dark) Color(0xFF7FD48A) else Color(0xFF1B6E2D)
-        VerdictLevel.Unclear -> if (dark) Color(0xFFF2C14E) else Color(0xFF8A5A00)
+private fun experimentColor(level: VerdictLevel): Color =
+    when (level) {
+        VerdictLevel.Good -> colorResource(R.color.verdict_good)
+        VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
         VerdictLevel.Bad -> MaterialTheme.colorScheme.error
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-}
 
 /** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [onShow] は押したとき. */
 @Composable
@@ -225,6 +235,8 @@ private fun HeldBrief(onShow: () -> Unit) {
         Text(
             text = stringResource(R.string.results_held_title),
             style = MaterialTheme.typography.titleSmall,
+            // heading() は, 読み上げの見出しの移動で止まれる印
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = stringResource(R.string.results_held_body),
@@ -301,12 +313,12 @@ private fun ResultsContentPreview() {
                 reason = "当てになります. 検証の正解率は 91% です",
                 next = "新しい顧客で試してください",
             ),
-            experimentVerdict = ExperimentVerdict(level = "good", reason = "比べる相手を上回りました"),
+            experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },
         ),
         InferenceResult(
             id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00",
             brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
-            experimentVerdict = ExperimentVerdict(level = "bad", reason = "比べる相手を明らかに下回りました"),
+            experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
         ),
     )
     MLMobileTheme {

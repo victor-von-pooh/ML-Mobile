@@ -1,13 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.data
 
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -120,30 +116,24 @@ data class ExperimentVerdict(
 }
 
 /**
- * [ExperimentVerdict] の読み方. 崩れた値 (オブジェクトでない, 項目が文字でない) でも例外にせず,
- * 読めない項目を null にして読む.
+ * 判定の JSON [element] を [ExperimentVerdict] にする. 崩れた値でも例外にせず, 読めない項目を null にして読む.
  *
- * なぜ自分で書くか: kotlinx.serialization は既定では型が合わない値を例外にし, 例外になると結果の一覧の
- * 全体が読めなくなる. 判定が 1 件崩れても他の結果は出したいので, JSON の木 ([JsonElement]) として受けてから
- * 取り出す. 書き出しは使わない (このアプリは送らない).
+ * - 項目が無いか `null` なら null (判定を出さない. 古い ML-Studio)
+ * - オブジェクトでなければ, 何も読めない判定 (灰)
+ * - `level` と `reason` は文字だけを読み, 数や配列などは null. 空白だけの `reason` も null
+ *
+ * 型の合わない値で例外にすると結果の一覧の全体が読めなくなるので, 判定は JSON の木 ([JsonElement]) のまま受けて,
+ * ここで取り出す (判定 1 件の崩れで他の結果まで消さないため).
  */
-object ExperimentVerdictSerializer : KSerializer<ExperimentVerdict> {
-    override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
-
-    override fun deserialize(decoder: Decoder): ExperimentVerdict {
-        // JsonDecoder は JSON を読むときの Decoder. 木のまま取り出せる
-        val element = (decoder as JsonDecoder).decodeJsonElement()
-        val obj = element as? JsonObject ?: return ExperimentVerdict()
-        return ExperimentVerdict(level = obj.text("level"), reason = obj.text("reason")?.takeUnless { it.isBlank() })
-    }
-
-    override fun serialize(encoder: Encoder, value: ExperimentVerdict) =
-        throw UnsupportedOperationException("判定は読むだけで, 書き出さない")
-
-    /** [name] の項目が文字ならその値, 他 (無い, null, 数, 配列など) なら null. */
-    private fun JsonObject.text(name: String): String? =
-        (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+fun parseExperimentVerdict(element: JsonElement?): ExperimentVerdict? {
+    if (element == null || element is JsonNull) return null
+    val obj = element as? JsonObject ?: return ExperimentVerdict()
+    return ExperimentVerdict(level = obj.text("level"), reason = obj.text("reason")?.takeUnless { it.isBlank() })
 }
+
+/** [name] の項目が文字ならその値, 他 (無い, null, 数, 配列など) なら null. */
+private fun JsonObject.text(name: String): String? =
+    (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /**
  * 推論の結果 1 件 (`GET /problems/{problem}/results` の 1 件).
@@ -153,7 +143,8 @@ object ExperimentVerdictSerializer : KSerializer<ExperimentVerdict> {
  * @property kind 一式の種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
  * @property createdAt 結果を作った時刻. 無ければ null
  * @property brief 3 行の要約. 要約を持たない結果は null
- * @property experimentVerdict 元の実験の判定. 古い ML-Studio など, 項目が無ければ null (画面は判定を出さない)
+ * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
+ *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
  */
 @Serializable
 data class InferenceResult(
@@ -162,10 +153,11 @@ data class InferenceResult(
     val kind: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val brief: Brief? = null,
-    @SerialName("experiment_verdict")
-    @Serializable(with = ExperimentVerdictSerializer::class)
-    val experimentVerdict: ExperimentVerdict? = null,
+    @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
 ) {
+    /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
+    val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
+
     /** 一式の種類を型にした物. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }

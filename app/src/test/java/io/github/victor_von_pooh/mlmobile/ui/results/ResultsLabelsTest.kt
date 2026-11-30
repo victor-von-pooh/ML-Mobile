@@ -8,7 +8,10 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 結果の値から画面の文への振り分けを確かめる. */
@@ -48,25 +51,37 @@ class ResultsLabelsTest {
     }
 
     @Test
-    fun namesExperimentColors() {
-        assertEquals(R.string.experiment_good, experimentColorName(VerdictLevel.Good))
-        assertEquals(R.string.experiment_unclear, experimentColorName(VerdictLevel.Unclear))
-        assertEquals(R.string.experiment_bad, experimentColorName(VerdictLevel.Bad))
-        assertEquals(R.string.experiment_none, experimentColorName(VerdictLevel.None))
+    fun picksExperimentHeadlines() {
+        assertEquals(R.string.experiment_headline_good, experimentHeadlineId(VerdictLevel.Good))
+        assertEquals(R.string.experiment_headline_unclear, experimentHeadlineId(VerdictLevel.Unclear))
+        assertEquals(R.string.experiment_headline_bad, experimentHeadlineId(VerdictLevel.Bad))
+        assertEquals(R.string.experiment_headline_none, experimentHeadlineId(VerdictLevel.None))
     }
 
     @Test
-    fun fallsBackToCannotJudgeOnlyForGrayWithoutReason() {
-        assertEquals(true, usesFallbackReason(ExperimentVerdict()))
-        assertEquals(false, usesFallbackReason(ExperimentVerdict(reason = "理由")))
-        assertEquals(false, usesFallbackReason(ExperimentVerdict(level = "bad")))
+    fun usesStageHeadlineOnlyForColoredLevels() {
+        assertEquals(true, usesReasonAsHeadline(ExperimentVerdict("bad", "見出し")))
+        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("bad", null)))
+        // 灰は段階の文があっても見出しにしない (理由として次の行に出す)
+        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict(null, "この実験は判定に使う数を記録していません")))
+        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("excellent", "新しい段階")))
+    }
+
+    @Test
+    fun showsGrayReasonOnlyForGray() {
+        assertEquals("理由", experimentGrayReason(ExperimentVerdict(null, "理由")))
+        assertEquals("理由", experimentGrayReason(ExperimentVerdict("excellent", "理由")))
+        assertNull(experimentGrayReason(ExperimentVerdict(null, null)))
+        assertNull(experimentGrayReason(ExperimentVerdict("bad", "見出し")))
     }
 
     @Test
     fun holdsBriefOnlyForRedWithBrief() {
         val brief = Brief(decided = "a")
-        fun result(level: String?, brief: Brief?) =
-            InferenceResult(id = "r", brief = brief, experimentVerdict = ExperimentVerdict(level = level))
+        fun result(level: String?, brief: Brief?) = InferenceResult(
+            id = "r", brief = brief,
+            experimentVerdictJson = buildJsonObject { put("level", level) },
+        )
 
         assertEquals(true, holdsBrief(result("bad", brief)))
         // 隠す要約が無ければ隠さない
