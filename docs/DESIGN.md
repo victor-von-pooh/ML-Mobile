@@ -284,7 +284,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 ### Release
 
 - タグ `v主.副.修` の push で `.github/workflows/release.yml` が動き, 署名した APK と SHA-256 の値を GitHub Release に上げる. 手元の Pixel と同じ版を, 鍵を持たない環境でも再現できる形で配り, 配った APK がどの変更から出来たかをタグで辿れるようにするため
-- 署名の鍵は GitHub の secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) だけに置き, 実行の中の一時ファイルに戻して最後に消す. リポジトリとログに鍵と合言葉を出さないため. 鍵が無いときは組み立てる前に止め, 署名の無い APK を配らない
+- 署名の鍵は GitHub の secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) だけに置き, 実行の中の一時ファイルに戻して最後に消す. リポジトリとログに鍵とパスワードを出さないため. 手で動かしたとき (ブランチのコード) は secrets の有無の確認だけを動かし, 鍵を使う step はタグのときだけ動かす. 鍵が無いときは組み立てる前に止め, 署名の無い APK を配らない
 - 版の名前はタグから, 版の番号は `主 × 10000 + 副 × 100 + 修` で決める (副と修は 99 以下). 人が数を管理せず, 番号が必ず増えるため. タグの無い手元の組み立ては `app/build.gradle.kts` の既定の値
 - Release の workflow だけが `contents: write` を持つ. 他の workflow は読む権限だけにして, 書ける範囲を狭くするため
 - 署名は Gradle の環境変数 (`ANDROID_KEYSTORE_PATH` ほか) で渡す. 無ければ署名せず, 手元と CI の組み立てに鍵を要らなくするため
