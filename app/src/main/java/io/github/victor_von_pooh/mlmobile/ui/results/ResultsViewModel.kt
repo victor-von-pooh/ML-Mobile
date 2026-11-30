@@ -35,7 +35,7 @@ class ResultsViewModel(load: suspend () -> ApiResult<List<InferenceResult>>) : V
     /**
      * 「承知の上で結論を見る」を押した結果の識別子の集まり.
      *
-     * ViewModel に置くので, 画面の回転では保たれ, 結果のタブを離れると (この ViewModel が捨てられて) 隠し直る
+     * ViewModel に置くので画面の回転では保たれ, 結果のタブを離れると [clearAcknowledged] で空にして隠し直す
      * (ML-Provide が別の結果に移ると戻すのと合わせるため). 端末の保存には書かない.
      */
     val acknowledged: StateFlow<Set<String>> = _acknowledged
@@ -43,6 +43,11 @@ class ResultsViewModel(load: suspend () -> ApiResult<List<InferenceResult>>) : V
     /** 結果 [id] の「承知の上で結論を見る」を押したことを覚える. */
     fun acknowledge(id: String) {
         _acknowledged.update { it + id }
+    }
+
+    /** 「承知の上で結論を見る」の記憶を空にする (結果のタブを離れたとき). */
+    fun clearAcknowledged() {
+        _acknowledged.value = emptySet()
     }
 
     /** 読み直す. */

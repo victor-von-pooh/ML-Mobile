@@ -62,9 +62,11 @@ class ResultsViewModelTest {
         assertEquals(emptySet<String>(), viewModel.acknowledged.value)
         viewModel.acknowledge("r1")
         viewModel.acknowledge("r2")
-        // 読み直しでは消えない. 新しい ViewModel (結果のタブを離れて戻った後) は空から始まる
+        // 読み直しでは消えない
         viewModel.refresh()
         assertEquals(setOf("r1", "r2"), viewModel.acknowledged.value)
-        assertEquals(emptySet<String>(), ResultsViewModel { ApiResult.Ok(emptyList()) }.acknowledged.value)
+        // 結果のタブを離れたときは空にする
+        viewModel.clearAcknowledged()
+        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
     }
 }
