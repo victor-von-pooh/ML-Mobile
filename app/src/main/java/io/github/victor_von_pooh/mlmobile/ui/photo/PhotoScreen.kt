@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -254,6 +255,8 @@ private fun BundleChoice(
                         role = Role.RadioButton,
                         onClick = { onSelect(bundle.id) },
                     )
+                    // 押せる所は 48dp 以上にする (小さい丸の行でも押しやすくするため)
+                    .heightIn(min = 48.dp)
                     .padding(vertical = 4.dp),
             ) {
                 // onClick を null にして, 押す操作は行の側で受ける (同じ操作を二重に受けないため)
@@ -297,7 +300,7 @@ private fun Progress(messageId: Int) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
         Text(stringResource(messageId))
@@ -318,7 +321,11 @@ private fun PredictionCard(prediction: PhotoPrediction) {
             Text(
                 text = stringResource(R.string.photo_result_heading),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                // 結果が出たことを読み上げで知らせ, 見出しの移動でも止まれるようにする
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
             prediction.bundle?.takeUnless { it.isBlank() }?.let {
                 Text(text = it, style = MaterialTheme.typography.bodyMedium)

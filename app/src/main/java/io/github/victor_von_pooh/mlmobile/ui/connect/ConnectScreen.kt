@@ -229,6 +229,8 @@ private fun Progress(text: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // 待っていることを読み上げで知らせる
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
         Text(text)

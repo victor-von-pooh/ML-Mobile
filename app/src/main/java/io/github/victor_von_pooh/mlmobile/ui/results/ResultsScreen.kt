@@ -150,7 +150,11 @@ private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowl
                 // 名前が空なら「-」を出し, 読み上げでは「なし」と読ませる
                 text = name ?: stringResource(R.string.value_none),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = if (name == null) Modifier.semantics { contentDescription = noneSpoken } else Modifier,
+                // 見出しにして, 読み上げの見出しの移動で結果の札の間を飛べるようにする
+                modifier = Modifier.semantics {
+                    heading()
+                    if (name == null) contentDescription = noneSpoken
+                },
             )
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
@@ -218,13 +222,13 @@ private fun experimentIcon(level: VerdictLevel): Int =
         VerdictLevel.None -> R.drawable.ic_verdict_none
     }
 
-/** 判定の段階ごとの印の色. 緑と黄は色のリソース (明るい表示と暗い表示で別の値), 赤と灰はテーマの色. */
+/** 判定の段階ごとの印の色. 緑, 黄, 赤は色のリソース (明るい表示と暗い表示で別の値), 灰はテーマの色. */
 @Composable
 private fun experimentColor(level: VerdictLevel): Color =
     when (level) {
         VerdictLevel.Good -> colorResource(R.color.verdict_good)
         VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
-        VerdictLevel.Bad -> MaterialTheme.colorScheme.error
+        VerdictLevel.Bad -> colorResource(R.color.verdict_bad)
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -232,16 +236,18 @@ private fun experimentColor(level: VerdictLevel): Color =
 @Composable
 private fun HeldBrief(onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.results_held_title),
-            style = MaterialTheme.typography.titleSmall,
-            // heading() は, 読み上げの見出しの移動で止まれる印
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.results_held_body),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        // 隠した理由の見出しと本文を 1 つにまとめて読む (隠していることとその理由を続けて伝えるため).
+        // heading() は, 読み上げの見出しの移動で止まれる印
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
+            Text(
+                text = stringResource(R.string.results_held_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(R.string.results_held_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         OutlinedButton(onClick = onShow) {
             Text(stringResource(R.string.results_held_show))
         }

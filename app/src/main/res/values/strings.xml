@@ -95,7 +95,8 @@
     <string name="value_spoken">%1$s %2$s</string>
     <string name="value_none_spoken">なし</string>
     <string name="value_spoken_none">%1$s なし</string>
-    <string name="curve_series_description">%1$s: エポック %2$s から %3$s まで, 最初は %4$s, 最後は %5$s</string>
+    <string name="curve_series_description">%1$s: 最新 %5$s (エポック %3$s), 最初は %4$s (エポック %2$s)</string>
+    <string name="curve_series_description_of">%1$s: 最新 %5$s (エポック %3$s / %6$s), 最初は %4$s (エポック %2$s)</string>
 
     <!-- 結果の要約の画面 (ui/results/). 確かさの言葉と見出しは ML-Provide の結果の画面と同じ語 -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます</string>

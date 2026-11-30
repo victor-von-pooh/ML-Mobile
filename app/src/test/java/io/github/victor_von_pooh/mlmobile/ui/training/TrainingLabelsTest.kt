@@ -59,6 +59,11 @@ class TrainingLabelsTest {
             Message(R.string.curve_series_description, listOf("train/loss", "1", "3", "0.900", "0.310")),
             curveSeriesMessage(series),
         )
+        // 学習全体のエポックが分かれば「エポック 3 / 20」の形で読む
+        assertEquals(
+            Message(R.string.curve_series_description_of, listOf("train/loss", "1", "3", "0.900", "0.310", "20")),
+            curveSeriesMessage(series, totalEpochs = 20.0),
+        )
         assertNull(curveSeriesMessage(CurveSeries("valid/loss")))
         // 点が 1 つなら値を 1 度だけ読む
         assertEquals(

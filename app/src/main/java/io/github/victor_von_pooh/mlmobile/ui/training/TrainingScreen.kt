@@ -183,7 +183,12 @@ fun TrainingContent(
                 )
             }
             if (selectedJob != null && jobs.any { it.job == selectedJob }) {
-                CurveSection(state = curve, onRefresh = onRefreshCurve, onOpenConnect = onOpenConnect)
+                CurveSection(
+                    state = curve,
+                    totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
+                    onRefresh = onRefreshCurve,
+                    onOpenConnect = onOpenConnect,
+                )
             }
         }
     }
@@ -245,7 +250,9 @@ private fun JobCard(
                     Text(
                         text = stringResource(jobStateName(job.jobState)),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        // 状態が変わったこと (実行中から完了など) を読み上げで知らせる.
+                        // 札の他の欄 (エポックなど) は変わるたびに読み上げない
+                        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     if (selected) {
                         Text(
@@ -296,7 +303,12 @@ private fun JobCard(
  * 初めて読む間は「読んでいます…」を出し, 読み直す間は前のグラフを残す.
  */
 @Composable
-private fun CurveSection(state: Loadable<Curve>, onRefresh: () -> Unit, onOpenConnect: () -> Unit) {
+private fun CurveSection(
+    state: Loadable<Curve>,
+    totalEpochs: Double?,
+    onRefresh: () -> Unit,
+    onOpenConnect: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(R.string.curve_title),
@@ -306,9 +318,9 @@ private fun CurveSection(state: Loadable<Curve>, onRefresh: () -> Unit, onOpenCo
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val curve = state.value
         if (curve != null) {
-            CurveChart(curve)
+            CurveChart(curve, totalEpochs = totalEpochs)
         } else if (state.loading) {
-            Text(stringResource(R.string.common_loading))
+            Text(stringResource(R.string.common_loading), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }

@@ -90,13 +90,16 @@ fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
 /**
- * 系列 [series] を読み上げる文. 「train/loss: エポック 1 から 10 まで, 最初は 0.900, 最後は 0.310」の形
- * (点が 1 つなら「train/loss: エポック 1 の値は 0.900」).
+ * 系列 [series] を読み上げる文. 「train/loss: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
+ * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「train/loss: エポック 1 の値は 0.900」.
  * 点が 1 つも無ければ null (グラフにも描かれないため).
  *
- * グラフの絵は読み上げでは見えないので, 系列ごとに最初と最後の値を文で伝える.
+ * グラフの絵は読み上げでは見えないので, 系列ごとに最新の値を先に, 最初の値を後に文で伝える
+ * (今どうなっているかを先に知りたいため).
+ *
+ * @param totalEpochs 学習全体のエポックの数. 分からなければ null
  */
-fun curveSeriesMessage(series: CurveSeries): Message? {
+fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Message? {
     val points = series.pairs
     val first = points.firstOrNull() ?: return null
     val last = points.last()
@@ -107,12 +110,11 @@ fun curveSeriesMessage(series: CurveSeries): Message? {
             listOf(series.name, formatEpoch(first.epoch), formatValue(first.value)),
         )
     }
-    return Message(
-        R.string.curve_series_description,
-        listOf(
-            series.name,
-            formatEpoch(first.epoch), formatEpoch(last.epoch),
-            formatValue(first.value), formatValue(last.value),
-        ),
+    val args = listOf(
+        series.name,
+        formatEpoch(first.epoch), formatEpoch(last.epoch),
+        formatValue(first.value), formatValue(last.value),
     )
+    if (totalEpochs == null) return Message(R.string.curve_series_description, args)
+    return Message(R.string.curve_series_description_of, args + formatEpoch(totalEpochs))
 }

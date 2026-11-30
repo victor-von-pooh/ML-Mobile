@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -253,6 +256,20 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("決めた v").assertDoesNotExist()
         composeRule.onNodeWithText("当てになりません").assertDoesNotExist()
         composeRule.onNodeWithText("次 v").assertDoesNotExist()
+    }
+
+    @Test
+    fun readsHeldBriefAndButtonForScreenReader() {
+        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
+
+        // 隠していることと理由は 1 つの見出しとして読み, ボタンは押せる物として読む
+        composeRule.onNode(hasText("結論を出していません", substring = true))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("承知の上で結論を見る")
+            .assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        // 結果の札の名前は見出し
+        composeRule.onNodeWithText("一式 v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test
