@@ -1,0 +1,162 @@
+package io.github.victor_von_pooh.mlmobile.widget
+
+import io.github.victor_von_pooh.mlmobile.data.Connection
+import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.StudioApi
+import io.github.victor_von_pooh.mlmobile.data.StudioClient
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
+import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** ウィジェットの読み直し ([TrainingWidgetUpdater]) の, 忘れる条件と, 選び替えの競合を確かめる. */
+class TrainingWidgetUpdaterTest {
+    private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
+    private val other = Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
+    private val trainingJson = """{"items": [{"job": "j1", "state": "running", "epoch": {"current": 3, "total": 10}}]}"""
+
+    private class Fixture(val trainingJson: String, val status: HttpStatusCode = HttpStatusCode.OK) {
+        val cipher = FakeTokenCipher()
+        val connectionStore = ConnectionStore(MemoryDataStore(), cipher)
+        val widgetStore = WidgetStore(MemoryDataStore())
+        val requested = mutableListOf<String>()
+        var redraws = 0
+        val engine = MockEngine { request ->
+            requested += request.url.encodedPath
+            respond(trainingJson, status, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        fun updater(scope: kotlinx.coroutines.CoroutineScope) = TrainingWidgetUpdater(
+            client = StudioClient(connectionStore, StudioApi(engine)),
+            connectionStore = connectionStore,
+            store = widgetStore,
+            scope = scope,
+            isPlaced = { true },
+            redraw = { redraws++ },
+            now = { 5_000L },
+        )
+    }
+
+    @Test
+    fun forgetsProblemAndStateWhenConnectionIsCleared() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+        updater.load()
+        assertTrue(f.widgetStore.snapshot()?.state is WidgetState.Job)
+
+        f.connectionStore.clear()
+        val snapshot = updater.load()
+
+        assertEquals(WidgetState.NotConnected, snapshot?.state)
+        assertNull(f.widgetStore.problem())
+    }
+
+    @Test
+    fun forgetsOldProblemWhenConnectedToAnotherStudio() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        f.connectionStore.save(other)
+
+        assertEquals(WidgetState.NoProblem, updater.load()?.state)
+        assertNull(f.widgetStore.problem())
+    }
+
+    @Test
+    fun savingProblemDropsOldSnapshot() = runTest {
+        val f = Fixture(trainingJson)
+        f.widgetStore.saveSnapshot(WidgetSnapshot(WidgetState.NoProblem, 1L), forProblem = null)
+
+        f.widgetStore.saveProblem(WidgetProblem("p2", "別の問題", 1))
+
+        assertNull(f.widgetStore.snapshot())
+    }
+
+    @Test
+    fun doesNotSaveSnapshotOfAnotherProblem() = runTest {
+        val f = Fixture(trainingJson)
+        val first = WidgetProblem("p1", "A", 1)
+        f.widgetStore.saveProblem(WidgetProblem("p2", "B", 1))
+
+        // 読み始めたときの問題 (p1) が, 書く前に p2 へ替わっていた
+        val written = f.widgetStore.saveSnapshot(WidgetSnapshot(WidgetState.NoProblem, 1L), forProblem = first)
+
+        assertEquals(false, written)
+        assertNull(f.widgetStore.snapshot())
+    }
+
+    @Test
+    fun reselectingSameProblemDoesNothing() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        updater.onProblemSelected(SelectedProblem("p1", "解約の引き止め"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, f.requested.size)
+        assertEquals(0, f.redraws)
+    }
+
+    @Test
+    fun keepsPreviousStateWhenReadingFails() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+        updater.load()
+
+        val failing = Fixture("{}", HttpStatusCode.BadGateway)
+        // 同じ保存で, 失敗する網に替えた読み直しをする
+        val updater2 = TrainingWidgetUpdater(
+            client = StudioClient(f.connectionStore, StudioApi(failing.engine)),
+            connectionStore = f.connectionStore,
+            store = f.widgetStore,
+            scope = backgroundScope,
+            isPlaced = { true },
+            redraw = {},
+            now = { 9_000L },
+        )
+        val snapshot = updater2.load()
+
+        assertEquals(WidgetFailure.Unreadable, snapshot?.failure)
+        assertEquals(5_000L, snapshot?.updatedAtMillis)
+        assertTrue(snapshot?.state is WidgetState.Job)
+    }
+
+    @Test
+    fun keepsProblemWhenConnectionIsTemporarilyUnreadable() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        val problem = WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url))
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(problem)
+        updater.load()
+
+        // Keystore の一時の失敗: connection は null を流すが, つなぐ先は消えていない
+        f.cipher.decryptFailsTemporarily = true
+        val requestsBefore = f.requested.size
+        updater.refresh()
+
+        assertEquals(problem, f.widgetStore.problem())
+        assertTrue(f.widgetStore.snapshot()?.state is WidgetState.Job)
+        assertEquals(requestsBefore, f.requested.size)
+
+        // 戻ったら, 問題を選び直さなくても読める
+        f.cipher.decryptFailsTemporarily = false
+        assertTrue(updater.load()?.state is WidgetState.Job)
+    }
+}

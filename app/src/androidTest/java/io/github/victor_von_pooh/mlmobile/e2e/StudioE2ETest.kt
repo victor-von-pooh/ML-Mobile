@@ -36,7 +36,7 @@ import java.net.InetAddress
  *
  * エミュレータは Mac の 127.0.0.1 に `10.0.2.2` で届く. アプリは平文の http を `*.ts.net` の名前にだけ
  * 許す (network_security_config) ので, 名前は QR コードと同じ [STUDIO_HOST] のまま, 名前の引き方だけを
- * この試験で `10.0.2.2` に替える. アプリの設定や接続先の検査は緩めない.
+ * このテストで `10.0.2.2` に替える. アプリの設定や接続先の検査は緩めない.
  *
  * 学習と推論は回さない. 学習のタブと結果のタブと写真のタブは, 問題を作っただけの ML-Studio の「まだ無い」
  * 状態の一覧が, 誤りを出さずに出ることを見る (本物の学習は重く, 写真の推論の通しは手元の Pixel 8 で確認する).
@@ -72,7 +72,7 @@ class StudioE2ETest {
             }
         }
         container = AppContainer(context, engine)
-        // 前の試験が覚えたつなぐ先を消す
+        // 前のテストが覚えたつなぐ先を消す
         runBlocking { container.connectionStore.clear() }
     }
 

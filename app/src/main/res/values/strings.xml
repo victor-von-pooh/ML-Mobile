@@ -200,6 +200,24 @@
     <string name="notification_permission_channel_off">「学習の終わり」の通知が切られているので, 学習が終わっても知らせられません. オンにするまでに終わった学習は, 後から知らせられません. 端末の設定で通知をオンにしてください</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
 
+    <!-- ホーム画面のウィジェット (widget/) -->
+    <string name="widget_label">学習の進み</string>
+    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します</string>
+    <string name="widget_problem">問題: %1$s</string>
+    <string name="widget_not_connected">ML-Studio につないでいません. アプリでつないでください</string>
+    <string name="widget_no_problem">アプリで問題を選んでください</string>
+    <string name="widget_no_training">この問題の学習はまだありません</string>
+    <string name="widget_reconnect">ML-Studio につなぎ直してください. アプリで QR コードを読んでください</string>
+    <string name="widget_unreadable">学習の様子を読めませんでした. 更新を押してやり直してください</string>
+    <string name="widget_running_current">実行中 %1$d</string>
+    <string name="widget_running_of">実行中 %1$d / %2$d</string>
+    <string name="widget_running_spoken">実行中 %2$d エポック中 %1$d</string>
+    <string name="widget_notice_unreadable">最新の様子は読めませんでした</string>
+    <string name="widget_updated">更新 %1$s</string>
+    <string name="widget_never_updated">まだ更新していません</string>
+    <string name="widget_refresh">更新</string>
+    <string name="widget_refresh_spoken">学習の様子を更新する</string>
+    <string name="widget_open_spoken">学習のタブを開く</string>
     <!-- 設定の画面 -->
     <string name="settings_title">設定</string>
     <string name="settings_back">戻る</string>
