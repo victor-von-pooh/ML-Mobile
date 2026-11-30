@@ -266,7 +266,7 @@ class ConnectViewModel(
                     ConnectViewModel(
                         container.connectionStore,
                         container.studioApi,
-                        container.deviceNameReader::read,
+                        deviceName = container.deviceNameReader::read,
                     )
                 }
             }
