@@ -2,20 +2,44 @@
 
 [ML-Studio](https://github.com/victor-von-pooh/ML-Studio) をスマホから使う Android のアプリ. Mac で動く ML-Studio に家の中や外からつなぎ, 問題の進みや学習の進み具合, 結果の要約を見たり, 写真で推論を試したりする. 問題の設定やモデルの組み立てのような作る作業は Mac の ML-Studio で行う.
 
-アプリの画面に出る名前は「ML-Mobile」. アプリは ML-Studio とスマホ用の版付きの API でつなぎ, つなぐ道は Tailscale (VPN) を前提にする (ML-Studio をインターネットに直に出さないため). 設計は [docs/DESIGN.md](docs/DESIGN.md) にまとめる.
+アプリの画面に出る名前は「ML-Mobile」. アプリは ML-Studio とスマホ用の版付きの API でつなぎ, つなぐ道は Tailscale (VPN) を前提にする (ML-Studio をインターネットに直に出さないため). 外のサーバーを通す通知と Play ストアは使わない.
 
-## 必要なもの
+## できること
 
-- Android Studio (今の安定版). Android SDK の Platform 37 (Android 17) は組み立ての最初に自動で入る
-- JDK 17 以上. Android Studio に入っている JDK (JetBrains Runtime) をそのまま使える
-- Android 10 以上の Android の端末 (試している端末は Google Pixel 8) と, Mac とつなぐ USB のケーブル
+- **4 つのタブ**: 下のタブで「問題」「学習」「結果」「写真」を切り替える. 4 つとも, 画面を下に引くと読み直す
+    - 問題: ML-Studio の問題の一覧と, 5 つの段階 (問題の設定, データの分析, モデルの作成・選定, 学習・評価, 推論) の進みを見る. 押して選んだ問題が, 他のタブにも使われる
+    - 学習: 選んだ問題の学習のジョブの状態, エポック, 経過時間と残り時間, 損失の曲線を見る. 動いている学習は確認の後に止められる
+    - 結果: 推論の結果の要約 (決めたこと, 確かさ, 次の手) と, 元の実験の判定を見る. 判定が赤の結果は, 結論を隠して理由を出す
+    - 写真: カメラで撮るかギャラリーで選んだ写真を ML-Studio に送り, 推論の結果 (確からしさの高い種類と結論) を見る
+- **学習の終わりの通知**: 学習が完了, 中断, 失敗したときに, 問題の名前を付けた通知で知らせる. 通知はスマホが ML-Studio へ直に問い合わせて出す
+- **ホーム画面のウィジェット**: 「学習の進み」のウィジェットで, 選んでいる問題の学習の状態とエポックをホーム画面で見る
+- **設定**: 上の帯の歯車から, 学習の終わりの通知の入り切り, 確認の間隔, 接続の解除, アプリの版を扱う
+- **暗い表示と TalkBack**: 端末の暗い表示に合わせ, 色だけに頼らず印の形と文でも示す. TalkBack (読み上げ) で, 見出し, 札, 損失の曲線の要約を読める
+
+## 使い方
+
+### 必要なもの
+
+- Android 10 以上の Android の端末 (試している端末は Google Pixel 8)
+- Mac と端末の両方に入れた [Tailscale](https://tailscale.com/) (同じアカウントでログインし, Tailscale の管理画面で MagicDNS を入れる)
+- Mac で動く ML-Studio. `--mobile` を付けた起動の仕方は, ML-Studio の [操作ガイドの「スマホとつなぐ」](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある
+
+### 入れ方
+
+入れ方は 2 つある. 普段使うには, 署名した APK を入れる道が手軽.
+
+- Release の APK を入れる: 下の「Pixel に Release の APK を入れる」
+- 手元で組み立てて入れる: 下の「手元の Pixel への入れ方」. 組み立てには次の物が要る
+    - Android Studio (今の安定版). Android SDK の Platform 37 (Android 17) は組み立ての最初に自動で入る
+    - JDK 17 以上. Android Studio に入っている JDK (JetBrains Runtime) をそのまま使える
+    - Mac とつなぐ USB のケーブル
 
 ターミナルから Gradle を動かすときは, 次のどちらかで SDK の場所と JDK を教える.
 
 - SDK の場所: 環境変数 `ANDROID_HOME` に SDK のフォルダを入れるか, リポジトリの根に `local.properties` を作って `sdk.dir=<SDK のフォルダ>` と書く (Android Studio で一度開くと自動で作られる. 人ごとに違うので git には入れない)
 - JDK: 環境変数 `JAVA_HOME` に JDK のフォルダを入れる. Android Studio の JDK は macOS では `Android Studio.app/Contents/jbr/Contents/Home` にある
 
-## 手元の Pixel への入れ方
+### 手元の Pixel への入れ方
 
 1. Pixel の 設定 > デバイス情報 で「ビルド番号」を 7 回押し, 開発者向けオプションを出す
 2. 設定 > システム > 開発者向けオプション で「USB デバッグ」を入れる
@@ -25,7 +49,47 @@
     - Android Studio でこのリポジトリを開き, 上の帯の端末の欄で Pixel を選んで Run (緑の三角) を押す
     - ターミナルで `./gradlew installDebug` を動かす
 
-入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. 消すときは, 他のアプリと同じにアイコンを長押しして消す.
+消すときは, 他のアプリと同じにアイコンを長押しして消す.
+
+### Pixel に Release の APK を入れる
+
+Release に APK が上がっていれば, 次の手順で入れる.
+
+1. Pixel のブラウザーで GitHub の Releases を開き, APK と `.sha256` をダウンロードする (Mac で確かめるなら, 同じフォルダで `shasum -a 256 -c ML-Mobile-v1.2.3.apk.sha256`)
+2. ダウンロードした APK を開く. 初めてのときは「提供元不明のアプリ」の許可を求められるので, ダウンロードしたブラウザー (またはファイル) のアプリに許可を出す. 入れた後は許可を戻してよい
+3. 同じ鍵の署名なので, 前の版の上に上書きで入る. 手元の USB デバッグで入れた debug の版とは署名が違うため, 先に消してから入れる
+
+### つなぐ
+
+入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し, 端末に出た QR コードをアプリの「QR コードを読む」で読むとつながる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
+
+## 文書
+
+| ファイル | 中身 |
+| --- | --- |
+| [docs/GUIDE.md](docs/GUIDE.md) | 画面の順の操作ガイド. つなぐところから, 4 つのタブ, 通知とウィジェット, 設定まで. 最後の章が「困ったとき」 |
+| [docs/DESIGN.md](docs/DESIGN.md) | 今の設計と決まり |
+| [TODO.md](TODO.md) | まだやっていないこと |
+| [CLAUDE.md](CLAUDE.md) | 進め方と書き方の決まり |
+
+## 開発
+
+```sh
+# 検査 (Android lint), 単体テスト, 組み立て (CI と同じ)
+./gradlew lint testDebugUnitTest assembleDebug
+
+# 画面のテスト (つないだ端末かエミュレータの上で動く. CI の android-ui も同じ物を回す)
+./gradlew connectedDebugAndroidTest
+```
+
+- 版は `gradle/libs.versions.toml` にまとめる
+- 単体テストは `app/src/test`, 画面のテストは `app/src/androidTest` に置く
+- 進め方と決まりは [CLAUDE.md](CLAUDE.md), まだやっていないことは [TODO.md](TODO.md) に置く
+
+CI (GitHub Actions) は次のジョブで動く.
+
+- android: Android lint, 単体テスト, debug の版の組み立て. 画面のテストは組み立てまで行う
+- android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を回す. カメラと Tailscale のように端末でしか見られない物は含まない
 
 ## 署名した版を配る (Release)
 
@@ -68,34 +132,6 @@ git push origin v0.1.0
 - 鍵が登録されていないと, 「署名の鍵が登録されていません」と出て止まる
 - Actions の画面から手で動かす (workflow_dispatch) と, secrets が揃っているかの確認だけが動く. 鍵を使う step はタグのときだけ動く
 - 進み具合は GitHub の Actions で見る. 終わると Releases に APK (`ML-Mobile-v1.2.3.apk`) と SHA-256 の値 (`.sha256`) が並ぶ
-
-### Pixel に Release の APK を入れる
-
-1. Pixel のブラウザーで GitHub の Releases を開き, APK と `.sha256` をダウンロードする (Mac で確かめるなら, 同じフォルダで `shasum -a 256 -c ML-Mobile-v1.2.3.apk.sha256`)
-2. ダウンロードした APK を開く. 初めてのときは「提供元不明のアプリ」の許可を求められるので, ダウンロードしたブラウザー (またはファイル) のアプリに許可を出す. 入れた後は許可を戻してよい
-3. 同じ鍵の署名なので, 前の版の上に上書きで入る. 手元の USB デバッグで入れた debug の版とは署名が違うため, 先に消してから入れる
-
-## ML-Studio とつなぐ
-
-1. Mac と Pixel に Tailscale を入れて同じ tailnet につなぎ, Tailscale の管理画面で MagicDNS を入れる
-2. Mac で ML-Studio を `ml-studio --mobile --host <Mac の Tailscale の IP> --mobile-host <Mac の MagicDNS の名前>` で起動する. 端末に QR コードが出る
-3. ML-Mobile の「QR コードを読む」で, 端末の QR コードを読む. つながると ML-Studio の名前と版が出るので, 「問題を見る」で進む
-
-QR コードには, 5 分で切れて 1 回だけ使える接続コードが入っている (スマホ用のトークンは載らない). ML-Mobile は接続コードをトークンと交換し, つながったときにトークンを覚える. 期限が切れたときや, 「QR コードの中の接続コードが使えません」と出たときは, Mac の端末で Enter を押して QR コードを出し直し, 読み直す. Enter が効かないときは ML-Studio を起動し直す. ML-Studio を起動し直した後も, 新しい QR コードを読み直す. 細かい決まりは ML-Studio の docs/DESIGN.md の「スマホ用の API」の「起動と QR コード」にある.
-
-## 開発
-
-```sh
-# 検査 (Android lint), 単体テスト, 組み立て (CI と同じ)
-./gradlew lint testDebugUnitTest assembleDebug
-
-# 画面のテスト (つないだ端末かエミュレータの上で動く. CI では回さない)
-./gradlew connectedDebugAndroidTest
-```
-
-- 版は `gradle/libs.versions.toml` にまとめる
-- 単体テストは `app/src/test`, 画面のテストは `app/src/androidTest` に置く
-- 進め方と決まりは [CLAUDE.md](CLAUDE.md), まだやっていないことは [TODO.md](TODO.md) に置く
 
 ## ライセンス
 
