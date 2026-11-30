@@ -32,6 +32,27 @@
     <string name="training_title">学習の進み具合</string>
     <string name="results_title">結果の要約</string>
     <string name="photo_title">写真で推論</string>
+    <string name="main_selected_problem">問題: %1$s</string>
+    <string name="main_no_problem">問題のタブで問題を選んでください</string>
+
+    <!-- 問題の一覧と進みの画面. 段階の名前と状態の名前は ML-Studio と同じ語 -->
+    <string name="problems_hint">問題を押して選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
+    <string name="problems_empty">問題がありません. Mac の ML-Studio の問題の設定の段階で問題を作ってください</string>
+    <string name="problems_selected">選択中</string>
+    <string name="stage_problem">問題の設定</string>
+    <string name="stage_data">データの分析</string>
+    <string name="stage_model">モデルの作成・選定</string>
+    <string name="stage_train">学習・評価</string>
+    <string name="stage_infer">推論</string>
+    <string name="state_skip">不要</string>
+    <string name="state_blocked">前提が不足</string>
+    <string name="state_running">実行中</string>
+    <string name="state_stale">古い</string>
+    <string name="state_done">済み</string>
+    <string name="state_none">未着手</string>
+    <string name="state_unknown">不明</string>
+    <!-- 値が無い (読めない段階) ときの表示 -->
+    <string name="value_none">-</string>
 
     <!-- 殻から読む画面に共通の物 (ui/common/) -->
     <string name="common_loading">殻から読んでいます…</string>

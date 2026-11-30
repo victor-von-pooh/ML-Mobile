@@ -1,0 +1,37 @@
+package io.github.victor_von_pooh.mlmobile.ui.problems
+
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.ProgressState
+import io.github.victor_von_pooh.mlmobile.data.Stage
+import io.github.victor_von_pooh.mlmobile.data.StageProgress
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** 段階と状態から画面の文への振り分けを確かめる. */
+class ProblemLabelsTest {
+    @Test
+    fun namesEveryStage() {
+        assertEquals(
+            listOf(R.string.stage_problem, R.string.stage_data, R.string.stage_model, R.string.stage_train, R.string.stage_infer),
+            Stage.entries.map(::stageName),
+        )
+    }
+
+    @Test
+    fun namesEveryState() {
+        assertEquals(R.string.state_skip, stateName(ProgressState.Skip))
+        assertEquals(R.string.state_blocked, stateName(ProgressState.Blocked))
+        assertEquals(R.string.state_running, stateName(ProgressState.Running))
+        assertEquals(R.string.state_stale, stateName(ProgressState.Stale))
+        assertEquals(R.string.state_done, stateName(ProgressState.Done))
+        assertEquals(R.string.state_none, stateName(ProgressState.None))
+        assertEquals(R.string.state_unknown, stateName(ProgressState.Unknown))
+    }
+
+    @Test
+    fun showsDashForUnreadableStage() {
+        assertEquals(R.string.value_none, progressValue(null))
+        assertEquals(R.string.state_done, progressValue(StageProgress("done")))
+        assertEquals(R.string.state_unknown, progressValue(StageProgress("paused")))
+    }
+}

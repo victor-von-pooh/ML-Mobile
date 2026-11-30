@@ -1,12 +1,19 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.platform.LocalContext
@@ -15,7 +22,11 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,14 +39,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainScreenTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    // createAndroidComposeRule は, 画面を載せる Activity をテストから扱える形 (作り直しを起こすため)
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var openedConnect = 0
 
-    private fun show() {
+    /** 画面が使う物. 覚えたつなぐ先が無ければ, 問題のタブは「つなぐ先がありません」を出す. */
+    private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    private fun show(mainViewModel: MainViewModel = MainViewModel(SavedStateHandle())) {
         composeRule.setContent {
             MLMobileTheme {
-                MainScreen(onOpenConnect = { openedConnect++ })
+                MainScreen(container = container, onOpenConnect = { openedConnect++ }, mainViewModel = mainViewModel)
             }
         }
     }
@@ -83,7 +98,7 @@ class MainScreenTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             MLMobileTheme {
-                MainScreen(onOpenConnect = {}, navController = navController)
+                MainScreen(container = container, onOpenConnect = {}, navController = navController)
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -100,6 +115,70 @@ class MainScreenTest {
                 assertTrue(previous!!.destination.hasRoute<ProblemsRoute>())
             }
         }
+    }
+
+    @Test
+    fun sharesSelectedProblemWithOtherTabs() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel)
+
+        // 選ぶ前は, 問題のタブで選ぶように案内する
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+
+        // 問題のタブで選んだ問題 (ここでは ViewModel に直に選ばせる) を, 他のタブが名前で出す
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+        for (tab in listOf("学習", "結果", "写真")) {
+            composeRule.onNodeWithText(tab).performClick()
+            composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+        }
+    }
+
+    /** 決まった一覧を返す問題のタブの ViewModel の作り方 (ML-Studio につながずに札を押すため). */
+    private val fakeProblems = viewModelFactory {
+        initializer {
+            ProblemsViewModel { ApiResult.Ok(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))) }
+        }
+    }
+
+    /**
+     * Activity [activity] に, 決まった一覧を読むつながった後の画面を載せる.
+     * 選んだ問題の ViewModel は既定のまま Activity から受け取る (作り直しの後も残るかを確かめるため).
+     */
+    private fun showWithProblems(activity: ComponentActivity) {
+        activity.setContent {
+            MLMobileTheme {
+                MainScreen(container = container, onOpenConnect = {}, problemsViewModelFactory = fakeProblems)
+            }
+        }
+    }
+
+    @Test
+    fun selectsProblemByCardAndShowsItInOtherTabs() {
+        composeRule.activityRule.scenario.onActivity(::showWithProblems)
+
+        // 問題の札を押して選ぶ
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+
+        for (tab in listOf("学習", "結果", "写真")) {
+            composeRule.onNodeWithText(tab).performClick()
+            composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun keepsSelectedProblemAfterRecreate() {
+        composeRule.activityRule.scenario.onActivity(::showWithProblems)
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+
+        // 画面の回転と同じに Activity を作り直す. 中身は作り直した Activity に載せ直す
+        composeRule.activityRule.scenario.recreate()
+        composeRule.activityRule.scenario.onActivity(::showWithProblems)
+
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
     }
 
     @Test

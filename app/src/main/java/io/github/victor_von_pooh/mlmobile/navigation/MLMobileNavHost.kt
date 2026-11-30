@@ -38,7 +38,7 @@ fun MLMobileNavHost(container: AppContainer) {
             )
         }
         composable<MainRoute> {
-            MainScreen(onOpenConnect = navController::openConnect)
+            MainScreen(container = container, onOpenConnect = navController::openConnect)
         }
     }
 }
