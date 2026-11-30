@@ -39,6 +39,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -361,6 +364,7 @@ private fun ColumnScope.ConclusionLines(conclusion: String) {
 private fun ClassRow(item: PhotoClass) {
     val percent = percentText(item.probability)
     val spoken = stringResource(R.string.photo_class_spoken, item.name, percent)
+    val percentLabel = stringResource(R.string.photo_percent, percent)
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
@@ -372,10 +376,15 @@ private fun ClassRow(item: PhotoClass) {
                 modifier = Modifier.weight(1f).clearAndSetSemantics {},
             )
             Text(
-                text = stringResource(R.string.photo_percent, percent),
+                text = percentLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clearAndSetSemantics {},
+                // 読み上げは上の contentDescription (名前と値) に任せ, この文字は読ませない.
+                // 画面のテストが見える文字を確認できるよう, testTag と text だけを残す
+                modifier = Modifier.clearAndSetSemantics {
+                    testTag = "photo_percent"
+                    text = AnnotatedString(percentLabel)
+                },
             )
         }
         LinearProgressIndicator(

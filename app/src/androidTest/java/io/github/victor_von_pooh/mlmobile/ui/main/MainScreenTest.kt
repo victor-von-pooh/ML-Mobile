@@ -36,6 +36,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -327,6 +328,43 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
         composeRule.waitUntil(5_000) { "p2" in loadedFor }
         composeRule.onNodeWithText("一式 p2").assertIsDisplayed()
+    }
+
+    @Test
+    fun loadsTrainingJobsPerSelectedProblem() {
+        val loadedFor = java.util.concurrent.CopyOnWriteArrayList<String>()
+        // 問題ごとに呼ばれたことを記録する学習のタブの ViewModel の作り方
+        val fakeTraining: (String) -> ViewModelProvider.Factory = { problem ->
+            viewModelFactory {
+                initializer {
+                    TrainingViewModel(
+                        loadJobs = {
+                            loadedFor += problem
+                            ApiResult.Ok(emptyList())
+                        },
+                        stopJob = { error("止めない") },
+                    )
+                }
+            }
+        }
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = {},
+                    mainViewModel = mainViewModel,
+                    trainingViewModelFactory = fakeTraining,
+                )
+            }
+        }
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
+        composeRule.waitUntil(5_000) { "p1" in loadedFor }
+
+        // 学習のタブを開いたまま問題を選び替えても (通知から別の問題へ移る場合), 別の問題のジョブを読み直す
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.waitUntil(5_000) { "p2" in loadedFor }
     }
 
     /** 判定が赤の結果 1 件を返す結果のタブの ViewModel の作り方. */

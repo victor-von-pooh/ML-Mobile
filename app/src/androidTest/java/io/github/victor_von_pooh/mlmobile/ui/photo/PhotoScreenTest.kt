@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -140,8 +142,10 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("推論の結果")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         // 種類と確からしさは割合でなく百分率. 読み上げは名前と値をつなげて読む
-        // 百分率の文字は読み上げから外してあり (clearAndSetSemantics), 文字では探せない. 名前と値をまとめた読み上げの文で探す.
-        // 画面の高さに収まらない端末があるので, 下へ送ってから確認する
+        // 百分率の文字は読み上げから外してあり, testTag で探す. 画面の高さに収まらない端末があるので, 下へ送ってから確認する
+        composeRule.onAllNodesWithTag("photo_percent")[0].performScrollTo().assertIsDisplayed().assertTextEquals("87.3%")
+        composeRule.onAllNodesWithTag("photo_percent")[1].performScrollTo().assertIsDisplayed().assertTextEquals("12.7%")
+        // 読み上げは名前と値をつなげて読む
         composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("四角 12.7%")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("丸の可能性が高いです").performScrollTo().assertIsDisplayed()
@@ -153,7 +157,7 @@ class PhotoScreenTest {
     fun hidesConclusionWhenEmpty() {
         show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
 
-        composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("photo_percent")[0].performScrollTo().assertIsDisplayed().assertTextEquals("87.3%")
         composeRule.onNodeWithText("結論").assertDoesNotExist()
     }
 

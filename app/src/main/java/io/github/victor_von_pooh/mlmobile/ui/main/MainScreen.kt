@@ -193,17 +193,21 @@ fun MainScreen(
                             // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
                             TabPlaceholder(MainTab.Training, null)
                         } else {
-                            // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
-                            val trainingViewModel: TrainingViewModel = viewModel(
-                                key = "training-${problem.id}",
-                                factory = trainingViewModelFactory(problem.id),
-                            )
-                            TrainingScreen(
-                                viewModel = trainingViewModel,
-                                problemName = problem.name,
-                                curveViewModelFactory = curveViewModelFactory,
-                                onOpenConnect = onOpenConnect,
-                            )
+                            // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
+                            // 替えても (すでに RESUMED なので) 読み直しの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
+                            key(problem.id) {
+                                // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
+                                val trainingViewModel: TrainingViewModel = viewModel(
+                                    key = "training-${problem.id}",
+                                    factory = trainingViewModelFactory(problem.id),
+                                )
+                                TrainingScreen(
+                                    viewModel = trainingViewModel,
+                                    problemName = problem.name,
+                                    curveViewModelFactory = curveViewModelFactory,
+                                    onOpenConnect = onOpenConnect,
+                                )
+                            }
                         }
                     }
                 }
@@ -213,17 +217,19 @@ fun MainScreen(
                 if (problem == null) {
                     TabPlaceholder(MainTab.Results, null)
                 } else {
-                    // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
-                    val resultsViewModel: ResultsViewModel = viewModel(
-                        key = "results-${problem.id}",
-                        factory = resultsViewModelFactory(problem.id),
-                    )
-                    SideEffect { resultsHolder[0] = resultsViewModel }
-                    ResultsScreen(
-                        viewModel = resultsViewModel,
-                        problemName = problem.name,
-                        onOpenConnect = onOpenConnect,
-                    )
+                    // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
+                    key(problem.id) {
+                        val resultsViewModel: ResultsViewModel = viewModel(
+                            key = "results-${problem.id}",
+                            factory = resultsViewModelFactory(problem.id),
+                        )
+                        SideEffect { resultsHolder[0] = resultsViewModel }
+                        ResultsScreen(
+                            viewModel = resultsViewModel,
+                            problemName = problem.name,
+                            onOpenConnect = onOpenConnect,
+                        )
+                    }
                 }
             }
             composable<PhotoRoute> {
@@ -231,7 +237,7 @@ fun MainScreen(
                 if (problem == null) {
                     TabPlaceholder(MainTab.Photo, null)
                 } else {
-                    // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME で一式を読むため, 同じ組み立てのまま
+                    // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME で一式を読むため, 同じ構成のまま
                     // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題の一式を読まない
                     key(problem.id) {
                         // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする

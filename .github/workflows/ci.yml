@@ -12,6 +12,7 @@ jobs:
   # Android lint, 単体テスト, debug の版の組み立て (画面のテストは組み立てまで. 動かすのは下の android-ui)
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -32,8 +33,9 @@ jobs:
     # エミュレータの起動が止まったときに, 6 時間待たず早く落とす
     timeout-minutes: 40
     env:
-      # API 35 (Android 15) を使う. minSdk は 29, targetSdk は 37 で, 35 は画面の端まで描く表示 (edge-to-edge) が
-      # 初めて強制される版なので, 古い版と新しい版の間の挙動を 1 つで見られる. x86_64 の image があり, KVM で速く動く
+      # API 35 (Android 15) を使う. minSdk は 29, targetSdk は 37. targetSdk と同じ 37 にしないのは, 35 が画面の端まで
+      # 描く表示 (edge-to-edge) を初めて強制する版で, 古い版の挙動も含めて見られ, 安定した x86_64 の image が揃っているため.
+      # 新しい版は image の入れ替わりが多く, 起動が不安定になりやすい
       EMULATOR_API: "35"
       # 画面の大きさは Pixel 6 と同じ (1080x2400). 既定の小さい画面だと, 画面の外に出た部品を「表示されていない」と見なして落ちる
       EMULATOR_PROFILE: pixel_6
@@ -44,7 +46,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
-      # ランナーでエミュレータを速く動かすには KVM が要る. 一般ユーザーにも使えるよう権限の規則を足す
+      # ランナーでエミュレータを速く動かすには KVM が要る. udev の規則で /dev/kvm を全てのユーザーが使えるようにする
       - name: KVM を有効にする
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -55,10 +57,9 @@ jobs:
         id: avd-cache
         uses: actions/cache@v6.1.0
         with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api-${{ env.EMULATOR_API }}-${{ env.EMULATOR_PROFILE }}-x86_64
+          path: ~/.android/avd/*
+          # この workflow を直したら (API, 画面, 起動の設定) AVD を作り直す
+          key: avd-${{ hashFiles('.github/workflows/ci.yml') }}
       # cache が無いときだけ AVD を作り, 起動して snapshot を保存する (テストは回さない)
       - name: AVD を作って snapshot を保存する
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -88,5 +89,8 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: android-test-reports
-          path: app/build/reports/androidTests
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results/connected
+          retention-days: 14
           if-no-files-found: ignore
