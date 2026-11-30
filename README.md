@@ -27,6 +27,51 @@
 
 入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. 消すときは, 他のアプリと同じにアイコンを長押しして消す.
 
+## 署名した版を配る (Release)
+
+タグ (`v1.2.3` の形) を push すると, GitHub Actions が署名した APK を組み立てて GitHub Release に上げる. 手元の `assembleDebug` と CI は署名の鍵なしで動く. 鍵が要るのは Release を作るときだけ.
+
+### 署名の鍵を作って登録する (最初の 1 回)
+
+1. 鍵を作る. 名前や所属は仮の値でよい. 合言葉は自分で決めて控える
+
+    ```sh
+    keytool -genkeypair -v -keystore release.keystore -alias mlmobile \
+      -keyalg RSA -keysize 4096 -validity 10000 \
+      -dname "CN=ML-Mobile, O=Example"
+    ```
+
+2. 鍵のファイル (`release.keystore`) と合言葉は, パスワード管理アプリなど git の外に控える. 鍵を無くすと, 同じアプリとして更新できなくなる (署名が違う APK は上書きで入れられず, 消して入れ直すことになり, アプリのデータも消える). `*.keystore` と `*.jks` は `.gitignore` に入れてあるが, リポジトリに入れないよう気を付ける
+3. 鍵を base64 の 1 行にして, GitHub の secrets に登録する (`gh` はログイン済みにしておく)
+
+    ```sh
+    base64 -i release.keystore | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64
+    gh secret set ANDROID_KEYSTORE_PASSWORD   # 鍵のファイルの合言葉を入力する
+    gh secret set ANDROID_KEY_ALIAS           # 上の例では mlmobile
+    gh secret set ANDROID_KEY_PASSWORD        # 鍵の合言葉 (keytool で聞かれたもの)
+    ```
+
+4. 登録後, ファイルの `release.keystore` は控えを残した上で作業の場所から消す
+
+### Release を作る
+
+```sh
+git switch main && git pull
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+- タグは `v` の後ろに `主.副.修` の 3 つの数 (副と修は 99 以下) を付ける. 形が違うと workflow は止まる
+- 版の名前はタグから決まる (`v1.2.3` は `1.2.3`). 版の番号 (versionCode) は `主 × 10000 + 副 × 100 + 修` で, 新しいタグほど大きくなる
+- 鍵が登録されていないと, 「署名の鍵が登録されていません」と出て止まる
+- 進み具合は GitHub の Actions で見る. 終わると Releases に APK (`ML-Mobile-v1.2.3.apk`) と SHA-256 の値 (`.sha256`) が並ぶ
+
+### Pixel に Release の APK を入れる
+
+1. Pixel のブラウザーで GitHub の Releases を開き, APK を落とす (`.sha256` と見比べるなら Mac で `shasum -a 256` の値と照らす)
+2. 落とした APK を開く. 初めてのときは「提供元不明のアプリ」の許可を求められるので, 落としたブラウザー (またはファイル) のアプリに許可を出す. 入れた後は許可を戻してよい
+3. 同じ鍵の署名なので, 前の版の上に上書きで入る. 手元の USB デバッグで入れた debug の版とは署名が違うため, 先に消してから入れる
+
 ## ML-Studio とつなぐ
 
 1. Mac と Pixel に Tailscale を入れて同じ tailnet につなぎ, Tailscale の管理画面で MagicDNS を入れる
