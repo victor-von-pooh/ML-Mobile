@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,9 +25,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -179,6 +182,53 @@ class MainScreenTest {
 
         composeRule.onNodeWithText("学習").performClick()
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+    }
+
+    @Test
+    fun reloadsResultsEveryTimeTabIsOpened() {
+        var loads = 0
+        // 決まった結果を返す結果のタブの ViewModel の作り方. 読んだ回数を数える
+        val fakeResults: (String) -> ViewModelProvider.Factory = {
+            viewModelFactory {
+                initializer {
+                    ResultsViewModel {
+                        loads++
+                        ApiResult.Ok(listOf(InferenceResult(id = "r1", bundle = "解約の予測")))
+                    }
+                }
+            }
+        }
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = {},
+                    mainViewModel = mainViewModel,
+                    resultsViewModelFactory = fakeResults,
+                )
+            }
+        }
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.waitUntil { loads == 1 }
+        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+
+        // 他のタブへ移って戻ると, 読み直す
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.waitUntil { loads == 2 }
+    }
+
+    @Test
+    fun guidesToProblemTabWhenNoProblemSelectedInResultsTab() {
+        show()
+
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
     }
 
     @Test

@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,12 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -42,6 +38,7 @@ import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -290,33 +287,6 @@ private fun JobCard(
                 }
             }
         }
-    }
-}
-
-/** 札の 1 行. 項目の名前を左に, 値を右に太字で出す. [value] は文の番号と入れる値. */
-@Composable
-private fun InfoRow(@StringRes label: Int, value: Message) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        val labelText = stringResource(label)
-        val valueText = stringResource(value.id, *value.args.toTypedArray())
-        // 読み上げでは, 項目の名前と値を 1 つにつなげて読む (「エポック 3 / 20」). 値が無いときの「-」は
-        // 記号として読まれてしまうので「なし」と読ませる. 名前の文字は値に含めるので, 名前だけを別に読ませない
-        val spoken = if (value.id == R.string.value_none) {
-            stringResource(R.string.training_spoken_none, labelText)
-        } else {
-            stringResource(R.string.training_spoken, labelText, valueText)
-        }
-        Text(
-            text = labelText,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f).clearAndSetSemantics {},
-        )
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { contentDescription = spoken },
-        )
     }
 }
 

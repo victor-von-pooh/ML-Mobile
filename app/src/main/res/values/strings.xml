@@ -92,9 +92,23 @@
     <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>
     <string name="curve_description">損失の曲線のグラフ. 横はエポック, 縦は損失</string>
     <string name="curve_series_single">%1$s: エポック %2$s の値は %3$s</string>
-    <string name="training_spoken">%1$s %2$s</string>
-    <string name="training_spoken_none">%1$s なし</string>
+    <string name="value_spoken">%1$s %2$s</string>
+    <string name="value_spoken_none">%1$s なし</string>
     <string name="curve_series_description">%1$s: エポック %2$s から %3$s まで, 最初は %4$s, 最後は %5$s</string>
+
+    <!-- 結果の要約の画面 (ui/results/). 確かさの言葉と見出しは ML-Provide の結果の画面と同じ語 -->
+    <string name="results_empty">この問題の推論の結果はまだありません. Mac の ML-Studio の推論の段階で推論すると, ここに出ます</string>
+    <string name="results_kind">一式の種類</string>
+    <string name="results_created">作った時刻</string>
+    <string name="results_brief">要約</string>
+    <string name="results_decided">決めたこと</string>
+    <string name="results_verdict">確かさ</string>
+    <string name="results_next">次の手</string>
+    <string name="kind_image">学習した画像の一式</string>
+    <string name="kind_ready">既製のモデルの一式</string>
+    <string name="verdict_reliable">当てになります</string>
+    <string name="verdict_unreliable">当てになりません</string>
+    <string name="verdict_unknown">確認できません</string>
 
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
