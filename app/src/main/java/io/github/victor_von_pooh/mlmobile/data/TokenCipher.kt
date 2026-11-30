@@ -34,8 +34,18 @@ class SealedToken(val iv: ByteArray, val cipherText: ByteArray) {
     }
 }
 
-/** 暗号にできなかった, または復号できなかった. 鍵が無い, 暗号文が壊れている, などをまとめて表す. */
-class TokenCipherException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/**
+ * 暗号にできなかった, または復号できなかった.
+ *
+ * @property permanent 読み直しても同じ結果になる失敗か. 鍵が無い, 鍵が使えなくなった, 暗号文が書き換わっている,
+ *   は真 (覚えた物を消して QR コードを読み直してもらう). Keystore の一時の不具合などは偽
+ *   (消さずに今回だけ読めなかったことにして, 次に読むときにやり直す)
+ */
+class TokenCipherException(
+    message: String,
+    val permanent: Boolean,
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
 /**
  * トークンの暗号と復号.
@@ -48,6 +58,6 @@ interface TokenCipher {
     /** [plainText] を暗号にする. IV は呼ぶたびに新しく作る. 暗号にできなければ [TokenCipherException]. */
     fun encrypt(plainText: String): SealedToken
 
-    /** [sealed] を元の文字に戻す. 鍵が無いか, 戻せなければ [TokenCipherException]. */
+    /** [sealed] を元の文字に戻す. 鍵が無いか, 戻せなければ [TokenCipherException] (恒久の失敗か一時の失敗かは `permanent`). */
     fun decrypt(sealed: SealedToken): String
 }

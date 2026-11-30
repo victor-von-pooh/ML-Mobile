@@ -353,7 +353,7 @@ class ConnectViewModelTest {
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
 
-        // 鍵が作り直された後に QR コードを読み直す
+        // 鍵が戻った後に QR コードを読み直す
         cipher.keyLost = false
         viewModel.onScanned(link)
         advanceUntilIdle()

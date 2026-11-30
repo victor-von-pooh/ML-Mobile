@@ -148,6 +148,47 @@ class ConnectionStoreTest {
     }
 
     @Test
+    fun keepsEverythingWhenDecryptionFailsOnlyTemporarily() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(dataStore, cipher)
+        val connection = Connection(url, "secret-token")
+        store.save(connection)
+
+        // 一時の不具合: 今回は読めないが, 消さない
+        cipher.decryptFailsTemporarily = true
+        assertNull(store.connection.first())
+        assertFalse(store.wasDiscarded())
+        assertNotNull(raw(dataStore)[stringPreferencesKey("token_encrypted")])
+        assertNotNull(raw(dataStore)[stringPreferencesKey("url")])
+
+        // 直れば次の読みで読める
+        cipher.decryptFailsTemporarily = false
+        assertEquals(connection, store.connection.first())
+    }
+
+    @Test
+    fun discardsAPlainTokenAfterThreeFailedMigrations() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        dataStore.edit {
+            it[stringPreferencesKey("url")] = url
+            it[stringPreferencesKey("token")] = "old-plain-token"
+        }
+        val store = ConnectionStore(dataStore, FakeTokenCipher().apply { failEncrypt = true })
+
+        // 1 回目と 2 回目は平文のまま使う
+        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+        assertFalse(store.wasDiscarded())
+
+        // 3 回目で消して, 読み直しを案内する
+        assertNull(store.connection.first())
+        assertTrue(store.wasDiscarded())
+        assertNull(raw(dataStore)[stringPreferencesKey("token")])
+        assertNull(raw(dataStore)[stringPreferencesKey("url")])
+    }
+
+    @Test
     fun discardsABrokenCipherText() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
         val store = ConnectionStore(dataStore, FakeTokenCipher())

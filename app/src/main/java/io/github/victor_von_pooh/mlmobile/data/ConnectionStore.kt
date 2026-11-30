@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +43,8 @@ class ConnectionStore(
     /**
      * 覚えたつなぐ先. 覚えていなければ null.
      *
-     * 読むたびにトークンを復号する. 復号できなければ ([discardUnreadable]) 覚えた物を消して null にする.
+     * 読むたびにトークンを復号する. 読み直しても戻らない失敗 (鍵が無い, 暗号文が壊れているなど) なら
+     * ([discardUnreadable]) 覚えた物を消して null にする. 一時の失敗なら消さずに null を返し, 次に読むときにやり直す.
      * 暗号にする前の形 (平文) で覚えた値が残っていれば, そのまま使い, 暗号にして書き直す ([migrate]).
      */
     val connection: Flow<Connection?> = dataStore.data.map { preferences ->
@@ -51,19 +53,17 @@ class ConnectionStore(
         val legacyToken = preferences[TOKEN]
         when {
             url == null -> null
-            encrypted != null -> {
-                val token = decrypt(encrypted)
-                if (token == null) {
+            encrypted != null -> when (val result = decrypt(encrypted)) {
+                is Decrypted.Token -> Connection(url, result.value)
+                // 読み直しても戻らない失敗だけ消す
+                Decrypted.Permanent -> {
                     discardUnreadable(encrypted)
                     null
-                } else {
-                    Connection(url, token)
                 }
+                // 一時の失敗は消さず, 今回は読めなかったことにする (次に読むときにやり直す)
+                Decrypted.Temporary -> null
             }
-            legacyToken != null -> {
-                migrate(legacyToken)
-                Connection(url, legacyToken)
-            }
+            legacyToken != null -> if (migrate(legacyToken)) Connection(url, legacyToken) else null
             else -> null
         }
     }
@@ -95,6 +95,7 @@ class ConnectionStore(
             preferences[ENCRYPTED_TOKEN] = encrypted
             preferences.remove(TOKEN)
             preferences.remove(DISCARDED)
+            preferences.remove(MIGRATION_FAILURES)
         }
     }
 
@@ -106,6 +107,7 @@ class ConnectionStore(
             preferences.remove(ENCRYPTED_TOKEN)
             preferences.remove(EVENTS_SINCE)
             preferences.remove(DISCARDED)
+            preferences.remove(MIGRATION_FAILURES)
         }
     }
 
@@ -134,36 +136,68 @@ class ConnectionStore(
 
     /** 覚えているトークンを平文で返す (暗号なら復号する). 無いか読めなければ null. */
     private fun storedToken(preferences: Preferences): String? =
-        preferences[ENCRYPTED_TOKEN]?.let { decrypt(it) } ?: preferences[TOKEN]
+        preferences[ENCRYPTED_TOKEN]?.let { (decrypt(it) as? Decrypted.Token)?.value } ?: preferences[TOKEN]
 
-    /** 保存した形 [encoded] のトークンを復号する. 形が崩れているか復号できなければ null. */
-    private fun decrypt(encoded: String): String? {
-        val sealed = SealedToken.decode(encoded) ?: return null
+    /** 復号の結果. 失敗は, 読み直しても戻らない物 ([Permanent]) と一時の物 ([Temporary]) に分ける. */
+    private sealed interface Decrypted {
+        data class Token(val value: String) : Decrypted
+        data object Permanent : Decrypted
+        data object Temporary : Decrypted
+    }
+
+    /** 保存した形 [encoded] のトークンを復号する. 形が崩れていれば恒久の失敗とする. */
+    private fun decrypt(encoded: String): Decrypted {
+        val sealed = SealedToken.decode(encoded) ?: return Decrypted.Permanent
         return try {
-            cipher.decrypt(sealed)
-        } catch (_: TokenCipherException) {
-            null
+            Decrypted.Token(cipher.decrypt(sealed))
+        } catch (e: TokenCipherException) {
+            if (e.permanent) Decrypted.Permanent else Decrypted.Temporary
         }
     }
 
     /**
      * 暗号にする前の形で覚えた [legacyToken] を, 暗号にして書き直す.
      *
-     * 暗号にできなくても読む側は止めない (今回は平文のまま使い, 次に読んだときにまたやり直す).
+     * 暗号にできなくても読む側は止めない (今回は平文のまま使い, 次に読んだときにまたやり直す). ただし平文のまま
+     * 使い続けないよう, 続けて [MAX_MIGRATION_FAILURES] 回できなければ覚えた物を消し, QR コードの読み直しを案内する.
      * 書く前に, 覚えているトークンが読んだときのままか確かめる (その間に [save] で替わっていたら書き直さない).
+     *
+     * @return 今回の読みで [legacyToken] を使ってよければ true. 回数の上限で消したら false
      */
-    private suspend fun migrate(legacyToken: String) {
+    private suspend fun migrate(legacyToken: String): Boolean {
         val encrypted = try {
             cipher.encrypt(legacyToken).encode()
         } catch (_: TokenCipherException) {
-            return
+            return recordMigrationFailure(legacyToken)
         }
         dataStore.edit { preferences ->
             if (preferences[TOKEN] == legacyToken && preferences[ENCRYPTED_TOKEN] == null) {
                 preferences[ENCRYPTED_TOKEN] = encrypted
                 preferences.remove(TOKEN)
+                preferences.remove(MIGRATION_FAILURES)
             }
         }
+        return true
+    }
+
+    /** 暗号にできなかった回数を 1 つ増やし, 上限に届いたら消す. 使ってよければ true. */
+    private suspend fun recordMigrationFailure(legacyToken: String): Boolean {
+        var usable = true
+        dataStore.edit { preferences ->
+            if (preferences[TOKEN] != legacyToken) return@edit
+            val failures = (preferences[MIGRATION_FAILURES] ?: 0) + 1
+            if (failures >= MAX_MIGRATION_FAILURES) {
+                preferences.remove(URL)
+                preferences.remove(TOKEN)
+                preferences.remove(EVENTS_SINCE)
+                preferences.remove(MIGRATION_FAILURES)
+                preferences[DISCARDED] = true
+                usable = false
+            } else {
+                preferences[MIGRATION_FAILURES] = failures
+            }
+        }
+        return usable
     }
 
     /**
@@ -184,6 +218,9 @@ class ConnectionStore(
     }
 
     private companion object {
+        /** 平文のトークンを暗号にできなくても使い続ける回数の上限 (これに届いた読みで消す). */
+        const val MAX_MIGRATION_FAILURES = 3
+
         val URL = stringPreferencesKey("url")
 
         /** 暗号にする前の形のトークン. 以前の版が書いた物を読むためだけに残す. 今の版は書かない. */
@@ -192,6 +229,9 @@ class ConnectionStore(
         /** 暗号にしたトークン (`<IV>:<暗号文>`. [SealedToken.encode]). */
         val ENCRYPTED_TOKEN = stringPreferencesKey("token_encrypted")
         val EVENTS_SINCE = stringPreferencesKey("events_since")
+
+        /** 平文のトークンを暗号にできなかった回数. */
+        val MIGRATION_FAILURES = intPreferencesKey("token_migration_failures")
 
         /** トークンを読めなくて消した印. */
         val DISCARDED = booleanPreferencesKey("token_discarded")

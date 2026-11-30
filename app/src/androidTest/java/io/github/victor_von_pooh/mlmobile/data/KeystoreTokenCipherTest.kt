@@ -59,4 +59,18 @@ class KeystoreTokenCipherTest {
         // 復号が鍵を作り直してしまうと, 後で別の鍵で読めなくなるので, 作り直さないことも確かめる
         assertFalse(KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(alias))
     }
+
+    @Test
+    fun concurrentFirstUseCreatesOnlyOneKey() {
+        // 鍵が無い状態で, 複数の糸が同時に暗号にする. lock が無いと別々の鍵ができ, 先の暗号文が読めなくなる
+        deleteKey()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        try {
+            val sealed = (1..16).map { n -> pool.submit<SealedToken> { cipher.encrypt("token-$n") } }.map { it.get() }
+
+            sealed.forEachIndexed { index, s -> assertEquals("token-${index + 1}", cipher.decrypt(s)) }
+        } finally {
+            pool.shutdown()
+        }
+    }
 }
