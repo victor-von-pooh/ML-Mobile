@@ -8,6 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
@@ -38,6 +39,16 @@ fun timeMessage(iso: String?): Message {
     val time = formatTime(iso) ?: return Message(R.string.value_none)
     return Message(R.string.training_time, listOf(time))
 }
+
+/** 時刻の文字 [iso] を, 年を含む「2026/11/30 21:05」の文にする (詳細の画面用). 無いか読めなければ「-」. */
+fun fullTimeMessage(iso: String?): Message {
+    val time = formatFullTime(iso) ?: return Message(R.string.value_none)
+    return Message(R.string.training_time, listOf(time))
+}
+
+/** 結果の一覧 [results] から識別子 [id] の結果を探す. 一覧が読めていないか, 読み直しで消えていれば null. */
+fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
+    results?.firstOrNull { it.id == id }
 
 /**
  * 確かさの理由 [reason] の, 確かさの言葉 [head] より後ろの文字を返す.
