@@ -150,9 +150,11 @@ private fun HistoryRow(
 ) {
     val top = historyTopClassText(entry) ?: stringResource(R.string.photo_history_no_result)
     val bundleName = entry.bundleName?.takeUnless { it.isBlank() }
-    val sub = stringResource(R.string.photo_history_row_sub, historyTimeText(entry), bundleName ?: "-")
-    // 一式の名前が無いときの「-」は, 読み上げでは「なし」と読む
-    val spokenSub = stringResource(R.string.photo_history_row_sub, historyTimeText(entry), bundleName ?: stringResource(R.string.value_none_spoken))
+    val none = stringResource(R.string.value_none_spoken)
+    val time = historyTimeText(entry)
+    val sub = stringResource(R.string.photo_history_row_sub, time, bundleName ?: "-")
+    // 時刻や一式の名前が無いときの「-」は, 読み上げでは「なし」と読む
+    val spokenSub = stringResource(R.string.photo_history_row_sub, if (time == "-") none else time, bundleName ?: none)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -242,7 +244,12 @@ private fun HistoryDetailDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 HistoryImage(entry, loadThumbnail, description = description, size = 256, detail = true)
-                Text(stringResource(R.string.photo_history_time, historyTimeText(entry)))
+                val time = historyTimeText(entry)
+                val spokenTime = stringResource(R.string.photo_history_time, if (time == "-") stringResource(R.string.value_none_spoken) else time)
+                Text(
+                    text = stringResource(R.string.photo_history_time, time),
+                    modifier = Modifier.semantics { contentDescription = spokenTime },
+                )
                 val bundleName = entry.bundleName?.takeUnless { it.isBlank() }
                 val spokenBundle = stringResource(R.string.photo_history_bundle, bundleName ?: stringResource(R.string.value_none_spoken))
                 Text(

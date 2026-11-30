@@ -211,4 +211,32 @@ class PhotoHistoryStoreTest {
         assertTrue(reopened.observe("p1").first().isEmpty())
         assertFalse(File(dir, "clear.pending").exists())
     }
+
+    @Test
+    fun clearAllAlsoRemovesQuarantinedIndex() = runTest {
+        dir.mkdirs()
+        File(dir, "index.json").writeText("壊れた")
+        val store = store()
+        store.observe("p1").first()
+        assertTrue(File(dir, "index.json.broken").exists())
+
+        store.clearAll()
+
+        assertFalse(File(dir, "index.json.broken").exists())
+        assertFalse(File(dir, "clear.pending").exists())
+    }
+
+    @Test
+    fun observeEmitsEmptyWhenLoadFailsTemporarily() = runTest {
+        store().add(entry(at = 1), jpeg)
+        val index = File(dir, "index.json")
+        index.setReadable(false)
+        assumeFalse(index.canRead())
+        try {
+            // 読めなくても待ち続けず, 空の履歴を流す
+            assertTrue(store().observe("p1").first().isEmpty())
+        } finally {
+            index.setReadable(true)
+        }
+    }
 }

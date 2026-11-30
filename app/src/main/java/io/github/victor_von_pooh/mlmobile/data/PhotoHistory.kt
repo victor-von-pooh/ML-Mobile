@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
@@ -79,7 +78,8 @@ class PhotoHistoryStore(
     /** 問題 [problemId] の履歴を新しい順に流す. 最初に使うとき, 保存場所から読み込む. */
     fun observe(problemId: String): Flow<List<PhotoHistoryEntry>> =
         all.onStart { load() }
-            .filterNotNull()
+            // 読み込みに失敗した (一時の入出力の失敗) ときは, 待ち続けずに空の履歴として出す. 読めたら続きを流す
+            .map { it ?: emptyList() }
             .map { list -> list.filter { it.problemId == problemId }.reversed().sortedByDescending { it.savedAtMillis } }
 
     /**
@@ -144,7 +144,7 @@ class PhotoHistoryStore(
         fun clearEverything() {
             directory.mkdirs()
             try {
-                File(directory, CLEAR_MARKER).writeText("")
+                writeDurably(File(directory, CLEAR_MARKER), "")
             } catch (_: IOException) {
                 // 印を置けなくても, 消せるところまで消す
             }
@@ -232,7 +232,8 @@ class PhotoHistoryStore(
     private fun finishClear() {
         val files = directory.listFiles().orEmpty()
         // 縮小画像を先に消す (一時のファイルが消せなくても, 画像は消えているように)
-        (files.filter { it.name.endsWith(".jpg") } + files.filter { it.name.endsWith(".tmp") }).forEach {
+        // 壊れて退避した索引 (古い ML-Studio の問題名や結論を含みうる) も消す
+        (files.filter { it.name.endsWith(".jpg") } + files.filter { it.name.endsWith(".tmp") || it.name == BROKEN_NAME }).forEach {
             if (!it.delete() && it.exists()) throw IOException("履歴のファイルを消せません")
         }
         writeIndex(emptyList())
@@ -244,13 +245,18 @@ class PhotoHistoryStore(
         val temp = File(directory, "$INDEX_NAME.tmp")
         val text = json.encodeToString(PhotoHistoryIndex.serializer(), PhotoHistoryIndex(entries = entries))
         // 置き換える前に中身を端末の記憶に確実に書き込む (電源が落ちても空や半端な索引にならないため)
-        FileOutputStream(temp).use { out ->
-            out.write(text.toByteArray())
-            out.fd.sync()
-        }
+        writeDurably(temp, text)
         if (!temp.renameTo(indexFile())) {
             temp.delete()
             throw IOException("履歴の索引を書けません")
+        }
+    }
+
+    /** [text] を [file] に書き, 端末の記憶に確実に書き込んでから戻る. */
+    private fun writeDurably(file: File, text: String) {
+        FileOutputStream(file).use { out ->
+            out.write(text.toByteArray())
+            out.fd.sync()
         }
     }
 
