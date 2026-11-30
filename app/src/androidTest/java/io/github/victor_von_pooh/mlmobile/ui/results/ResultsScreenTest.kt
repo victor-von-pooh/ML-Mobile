@@ -267,6 +267,8 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
+            // 読み上げには一式の名前を添える (札が複数あっても何の結論か分かるため)
+            .assert(hasContentDescription("承知の上で結論を見る: 一式 v"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         // 結果の札の名前は見出し
         composeRule.onNodeWithText("一式 v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))

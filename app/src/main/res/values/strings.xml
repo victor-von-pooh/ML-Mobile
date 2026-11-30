@@ -115,6 +115,7 @@
     <string name="results_held_title">結論はまだ出していません</string>
     <string name="results_held_body">この推論の一式は, 学習の評価で比べる相手を明らかに下回った実験から作ったため, 結論を出していません.</string>
     <string name="results_held_show">承知の上で結論を見る</string>
+    <string name="results_held_show_spoken">承知の上で結論を見る: %1$s</string>
     <string name="kind_image">画像</string>
     <string name="kind_ready">既製のモデル</string>
     <string name="kind_unknown">不明</string>

@@ -27,6 +27,10 @@ class TrainingLabelsTest {
     fun formatsEpoch() {
         assertEquals(Message(R.string.training_epoch_of, listOf(3, 20)), epochMessage(EpochProgress(3.0, 20.0)))
         assertEquals(Message(R.string.training_epoch_current, listOf(3)), epochMessage(EpochProgress(3.0, null)))
+        // 全体が 0 以下, 有限でない, 今のエポックより小さいときは, 全体が分からないのと同じ
+        listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, 2.0).forEach {
+            assertEquals(Message(R.string.training_epoch_current, listOf(3)), epochMessage(EpochProgress(3.0, it)))
+        }
         assertEquals(Message(R.string.value_none), epochMessage(EpochProgress(null, 20.0)))
         assertEquals(Message(R.string.value_none), epochMessage(null))
     }
@@ -63,6 +67,16 @@ class TrainingLabelsTest {
         assertEquals(
             Message(R.string.curve_series_description_of, listOf("train/loss", "1", "3", "0.900", "0.310", "20")),
             curveSeriesMessage(series, totalEpochs = 20.0),
+        )
+        // 全体が 0 以下, 有限でない, 最後のエポックより小さいときは, 分からないときと同じ形
+        val unknown = Message(R.string.curve_series_description, listOf("train/loss", "1", "3", "0.900", "0.310"))
+        listOf(0.0, -5.0, Double.NaN, Double.POSITIVE_INFINITY, 2.0).forEach {
+            assertEquals(unknown, curveSeriesMessage(series, totalEpochs = it))
+        }
+        // 最後のエポックと同じなら範囲の中
+        assertEquals(
+            Message(R.string.curve_series_description_of, listOf("train/loss", "1", "3", "0.900", "0.310", "3")),
+            curveSeriesMessage(series, totalEpochs = 3.0),
         )
         assertNull(curveSeriesMessage(CurveSeries("valid/loss")))
         // 点が 1 つなら値を 1 度だけ読む

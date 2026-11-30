@@ -31,7 +31,9 @@ fun jobStateName(state: JobState): Int =
  */
 fun epochMessage(epoch: EpochProgress?): Message {
     val current = epoch?.current ?: return Message(R.string.value_none)
-    val total = epoch.total ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
+    // 全体が 0 以下, 有限でない, 今のエポックより小さいときは分からないのと同じ (「3 / 0」を出さないため)
+    val total = epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
+        ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
     return Message(R.string.training_epoch_of, listOf(current.toWhole(), total.toWhole()))
 }
 
@@ -115,6 +117,9 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Messag
         formatEpoch(first.epoch), formatEpoch(last.epoch),
         formatValue(first.value), formatValue(last.value),
     )
-    if (totalEpochs == null) return Message(R.string.curve_series_description, args)
+    // 全体が 0 以下, 有限でない, 最後のエポックより小さいときは, 分からないときと同じ形にする
+    if (totalEpochs == null || !totalEpochs.isFinite() || totalEpochs <= 0 || totalEpochs < last.epoch) {
+        return Message(R.string.curve_series_description, args)
+    }
     return Message(R.string.curve_series_description_of, args + formatEpoch(totalEpochs))
 }

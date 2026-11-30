@@ -284,13 +284,14 @@ private fun JobCard(
                     ) {
                         Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
                     }
-                    if (stopRequested) {
-                        Text(
-                            text = stringResource(R.string.training_stop_requested),
-                            style = MaterialTheme.typography.bodyMedium,
-                            // 頼みが通ったことを読み上げで知らせる
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+                    // 頼みが通ったことを読み上げで知らせる. 後から出る文でなく, 常に在る入れ物に liveRegion を付ける
+                    Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        if (stopRequested) {
+                            Text(
+                                text = stringResource(R.string.training_stop_requested),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
             }
@@ -319,8 +320,10 @@ private fun CurveSection(
         val curve = state.value
         if (curve != null) {
             CurveChart(curve, totalEpochs = totalEpochs)
-        } else if (state.loading) {
-            Text(stringResource(R.string.common_loading), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        } else {
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (state.loading) Text(stringResource(R.string.common_loading))
+            }
         }
     }
 }

@@ -162,7 +162,7 @@ private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowl
             val brief = result.brief
             when {
                 brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
-                holdsBrief(result) && !acknowledged -> HeldBrief(onShow = onAcknowledge)
+                holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
                 else -> BriefLines(brief)
             }
         }
@@ -232,9 +232,9 @@ private fun experimentColor(level: VerdictLevel): Color =
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [onShow] は押したとき. */
+/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [bundleName] は一式の名前 (無ければ null), [onShow] は押したとき. */
 @Composable
-private fun HeldBrief(onShow: () -> Unit) {
+private fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // 隠した理由の見出しと本文を 1 つにまとめて読む (隠していることとその理由を続けて伝えるため).
         // heading() は, 読み上げの見出しの移動で止まれる印
@@ -248,7 +248,10 @@ private fun HeldBrief(onShow: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        OutlinedButton(onClick = onShow) {
+        // 札が複数あっても何の結論か分かるよう, 読み上げには一式の名前を添える (見た目の文字は変えない)
+        val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
+        val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)
+        OutlinedButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showSpoken }) {
             Text(stringResource(R.string.results_held_show))
         }
     }

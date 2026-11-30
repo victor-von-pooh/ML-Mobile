@@ -220,7 +220,10 @@ fun PhotoContent(
                 Text(stringResource(R.string.photo_pick))
             }
             cameraGate()
-            SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+            // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+            }
         }
     }
 }
@@ -294,13 +297,12 @@ private fun SendStatus(send: PhotoSend, onOpenConnect: () -> Unit, onResend: () 
     }
 }
 
-/** 回る印と文. 読み上げで進みを知らせる. */
+/** 回る印と文. 読み上げの知らせは, 呼ぶ側の常に在る入れ物 (liveRegion) が受け持つ. */
 @Composable
 private fun Progress(messageId: Int) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
         Text(stringResource(messageId))
@@ -321,11 +323,7 @@ private fun PredictionCard(prediction: PhotoPrediction) {
             Text(
                 text = stringResource(R.string.photo_result_heading),
                 style = MaterialTheme.typography.titleMedium,
-                // 結果が出たことを読み上げで知らせ, 見出しの移動でも止まれるようにする
-                modifier = Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier = Modifier.semantics { heading() },
             )
             prediction.bundle?.takeUnless { it.isBlank() }?.let {
                 Text(text = it, style = MaterialTheme.typography.bodyMedium)

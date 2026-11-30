@@ -122,15 +122,18 @@ fun <T> LoadableColumn(
         val value = state.value
         if (value != null) {
             content(value)
-        } else if (state.loading) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                // 読み込み中を読み上げで知らせる. 回る印は文と別に読まれないよう, 文だけをまとめて読む
-                modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                Text(stringResource(R.string.common_loading))
+        } else {
+            // 読み込み中を読み上げで知らせる. 後から出る行でなく, 常に在る入れ物に liveRegion を付ける
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (state.loading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Text(stringResource(R.string.common_loading))
+                    }
+                }
             }
         }
     }
