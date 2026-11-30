@@ -9,7 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -114,11 +114,12 @@ class ResultDetailScreenTest {
     }
 
     @Test
-    fun backButtonIsAtLeast48dpAndCallsBack() {
+    fun backButtonHas48dpTouchTargetAndCallsBack() {
         show(green)
 
         composeRule.onNodeWithText("結果の一覧へ戻る")
-            .assertHeightIsAtLeast(48.dp)
+            // 見た目の高さは 40dp でも, 押せる範囲 (touch) は Material 3 が 48dp にそろえる
+            .assertTouchHeightIsEqualTo(48.dp)
             .performClick()
 
         assertEquals(1, backed)
