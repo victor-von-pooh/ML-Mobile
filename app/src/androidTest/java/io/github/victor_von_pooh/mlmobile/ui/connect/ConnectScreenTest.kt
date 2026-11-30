@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -96,8 +97,8 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("つながりました").assertIsDisplayed()
         composeRule.onNodeWithText("ML Studio 殻").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
-        // Mac の名前が無いときは「-」
-        composeRule.onNodeWithText("-").assertIsDisplayed()
+        // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確かめる
+        composeRule.onNode(hasText("Mac の名前") and hasText("-")).assertIsDisplayed()
         composeRule.onNodeWithText("http://mac.example.ts.net:8000").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
 

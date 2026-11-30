@@ -62,14 +62,27 @@ object ConnectLink {
 
         val url = query["url"]
         val token = query["token"]
-        if (url.isNullOrEmpty() || token.isNullOrEmpty() || !isHeaderSafe(token)) {
+        if (url == null || token == null) {
             return LinkResult.Failed(ConnectProblem.BrokenLink)
         }
-        if (!isTailscaleAddress(url)) {
-            return LinkResult.Failed(ConnectProblem.NotTailscaleAddress(url))
-        }
-        return LinkResult.Ok(Connection(url = url, token = token))
+        val connection = Connection(url = url, token = token)
+        val problem = problemOf(connection)
+        return if (problem == null) LinkResult.Ok(connection) else LinkResult.Failed(problem)
     }
+
+    /**
+     * つなぐ先 [connection] の宛先とトークンの形を確かめる. 合えば null, 合わなければ理由を返す.
+     *
+     * QR コードを解いたときに加えて, 覚えた値を読み戻したときと, 殻に送る直前にも使う
+     * (覚えた値がどこかで書き換わっていても, ts.net の外にトークンを送らないため).
+     */
+    fun problemOf(connection: Connection): ConnectProblem? =
+        when {
+            connection.url.isEmpty() || connection.token.isEmpty() || !isHeaderSafe(connection.token) ->
+                ConnectProblem.BrokenLink
+            !isTailscaleAddress(connection.url) -> ConnectProblem.NotTailscaleAddress(connection.url)
+            else -> null
+        }
 
     /**
      * 宛先 [url] が `http://<名前>.ts.net:<ポート>` の形かを確かめる.

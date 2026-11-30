@@ -5,8 +5,11 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -52,6 +55,9 @@ class StudioApi(engine: HttpClientEngine) {
     private val client = HttpClient(engine) {
         // 誤りの番号 (401 など) でも例外にせず答えを返させ, 番号を見て自分で振り分ける
         expectSuccess = false
+        // 移れ (3xx) の答えに付いて行かない. 付いて行くと, トークンのヘッダーを付けたまま
+        // ts.net の外の宛先に送ってしまうことがあるため. 3xx は思わない答えとして出す
+        followRedirects = false
         install(HttpTimeout) {
             // Tailscale の道が切れているときに長く待たせない
             connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
@@ -69,6 +75,9 @@ class StudioApi(engine: HttpClientEngine) {
      * 呼ぶのはコルーチンの中 (ViewModel の viewModelScope.launch など) から.
      */
     suspend fun fetchInfo(connection: Connection): InfoResult {
+        // 送る前に宛先とトークンの形をもう一度確かめる (ts.net の外にトークンを送らないため)
+        ConnectLink.problemOf(connection)?.let { return InfoResult.Failed(it) }
+
         val response = try {
             client.get("${connection.url}$BASE_PATH/info") {
                 header(TOKEN_HEADER, connection.token)
@@ -87,8 +96,23 @@ class StudioApi(engine: HttpClientEngine) {
         }
         if (problem != null) return InfoResult.Failed(problem)
 
+        // 答えの大きさに上限を置く (思わない大きな答えで端末の記憶を食い潰さないため).
+        // 宣言された大きさ (Content-Length) が上限を超えれば読まず, 宣言が無くても上限の 1 つ先までしか読まない
+        val declared = response.contentLength()
+        if (declared != null && declared > MAX_BODY_BYTES) {
+            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+        }
+        val bytes = try {
+            response.bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
+        } catch (_: IOException) {
+            return InfoResult.Failed(ConnectProblem.Unreachable)
+        }
+        if (bytes.size > MAX_BODY_BYTES) {
+            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+        }
+
         val info = try {
-            json.decodeFromString<StudioInfo>(response.bodyAsText())
+            json.decodeFromString<StudioInfo>(bytes.decodeToString())
         } catch (_: SerializationException) {
             return InfoResult.Failed(ConnectProblem.UnreadableBody)
         } catch (_: IllegalArgumentException) {
@@ -112,6 +136,9 @@ class StudioApi(engine: HttpClientEngine) {
 
         /** スマホ用のトークンを入れるヘッダー. */
         const val TOKEN_HEADER = "x-studio-token"
+
+        /** 答えの本文の大きさの上限 (64 KiB). `GET /info` の答えは 1 KiB にも満たない. */
+        const val MAX_BODY_BYTES = 64L * 1024
 
         private const val CONNECT_TIMEOUT_MILLIS = 5_000L
         private const val REQUEST_TIMEOUT_MILLIS = 10_000L

@@ -106,6 +106,49 @@ class StudioApiTest {
         assertEquals(InfoResult.Failed(ConnectProblem.Unreachable), api.fetchInfo(connection))
     }
 
+    @Test
+    fun doesNotFollowRedirects() = runTest {
+        // 殻を名乗る相手が別の宛先へ移れと答えても, 付いて行かない (トークンを他所へ送らない)
+        val engine = MockEngine { request ->
+            if (request.url.host == "mac.example.ts.net") {
+                respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "http://evil.example.com/steal"),
+                )
+            } else {
+                respond("""{"name": "x", "versions": [1]}""")
+            }
+        }
+
+        val result = StudioApi(engine).fetchInfo(connection)
+
+        assertEquals(InfoResult.Failed(ConnectProblem.UnexpectedStatus(302)), result)
+        // 送ったのは殻の宛先への 1 つだけ
+        assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
+    }
+
+    @Test
+    fun refusesTooLargeBody() = runTest {
+        // 上限を超える本文は読まない. 宣言された大きさが上限を超える場合と, 読んだ量が超える場合
+        val large = """{"name": "${"a".repeat(StudioApi.MAX_BODY_BYTES.toInt())}", "versions": [1]}"""
+        val api = api { json(large) }
+
+        assertEquals(InfoResult.Failed(ConnectProblem.UnreadableBody), api.fetchInfo(connection))
+    }
+
+    @Test
+    fun doesNotSendOutsideTailscale() = runTest {
+        // 覚えた値が書き換わっていても, ts.net の外の宛先には送らない
+        val engine = MockEngine { json(infoJson) }
+        val outside = Connection("http://evil.example.com:8000", "secret-token")
+
+        val result = StudioApi(engine).fetchInfo(outside)
+
+        assertEquals(InfoResult.Failed(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000")), result)
+        assertEquals(0, engine.requestHistory.size)
+    }
+
     /** [handler] で答える MockEngine を下の層にした StudioApi を作る. */
     private fun api(handler: MockRequestHandler) = StudioApi(MockEngine(handler))
 

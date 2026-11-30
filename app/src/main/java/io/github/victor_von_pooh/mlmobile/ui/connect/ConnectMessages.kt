@@ -26,7 +26,7 @@ fun problemMessage(problem: ConnectProblem): Message =
             Message(R.string.problem_unsupported_link_version, listOf(problem.version.ifEmpty { "-" }))
         ConnectProblem.BrokenLink -> Message(R.string.problem_broken_link)
         is ConnectProblem.NotTailscaleAddress ->
-            Message(R.string.problem_not_tailscale_address, listOf(problem.url))
+            Message(R.string.problem_not_tailscale_address, listOf(displayable(problem.url)))
         ConnectProblem.Unauthorized -> Message(R.string.problem_unauthorized)
         ConnectProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ConnectProblem.Unreachable -> Message(R.string.problem_unreachable)
@@ -43,6 +43,23 @@ fun problemMessage(problem: ConnectProblem): Message =
             Message(R.string.problem_unexpected_status, listOf(problem.status))
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
     }
+
+/** 画面に出す断った宛先の長さの上限. */
+const val MAX_SHOWN_URL_LENGTH = 80
+
+/**
+ * 断った宛先 [url] を画面に出せる形にする.
+ *
+ * QR コードの中身は誰でも作れるので, 制御文字 (改行や文字の向きを変える印など) を外し,
+ * 長い物は切り詰めて末尾に「…」を付ける (画面を崩したり, 別の文に見せかけたりさせないため).
+ */
+fun displayable(url: String): String {
+    // Cc は制御文字, Cf は見えない書式の文字 (文字の向きを変える印など)
+    val visible = url.filterNot {
+        Character.getType(it) == Character.CONTROL.toInt() || Character.getType(it) == Character.FORMAT.toInt()
+    }
+    return if (visible.length > MAX_SHOWN_URL_LENGTH) visible.take(MAX_SHOWN_URL_LENGTH) + "…" else visible
+}
 
 /**
  * 「もう一度つなぐ」を出すか.

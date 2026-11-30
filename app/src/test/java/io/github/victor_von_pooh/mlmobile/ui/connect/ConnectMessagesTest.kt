@@ -37,6 +37,22 @@ class ConnectMessagesTest {
     }
 
     @Test
+    fun makesRefusedAddressDisplayable() {
+        // 改行, 文字の向きを変える印 (U+202E) を外す
+        assertEquals("http://a.example.com:1", displayable("http://a.\nexample\u202E.com:1"))
+        // 長い物は切り詰めて「…」を付ける
+        val long = "http://" + "a".repeat(200)
+        val shown = displayable(long)
+        assertEquals(MAX_SHOWN_URL_LENGTH + 1, shown.length)
+        assertTrue(shown.endsWith("…"))
+        // 振り分けでも切り詰めた物を使う
+        assertEquals(
+            Message(R.string.problem_not_tailscale_address, listOf(shown)),
+            problemMessage(ConnectProblem.NotTailscaleAddress(long)),
+        )
+    }
+
+    @Test
     fun offersRetryOnlyForShellProblems() {
         // QR コードの中身かトークンが合わないときは, 試し直しても同じなので「もう一度つなぐ」を出さない
         assertFalse(canRetry(ConnectProblem.NotConnectLink))

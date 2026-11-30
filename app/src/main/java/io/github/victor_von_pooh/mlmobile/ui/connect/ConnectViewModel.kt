@@ -91,7 +91,7 @@ class ConnectViewModel(
             if (saved == null) {
                 _state.update { it.copy(status = ConnectStatus.NoConnection) }
             } else {
-                check(saved)
+                connectSaved(saved)
             }
         }
     }
@@ -115,13 +115,13 @@ class ConnectViewModel(
                 checkJob?.cancel()
                 _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }
             }
-            is LinkResult.Ok -> check(result.connection)
+            is LinkResult.Ok -> connect(result.connection)
         }
     }
 
     /** 最後に試したつなぐ先に, もう一度つなぐ. */
     fun retry() {
-        tried?.let { check(it) }
+        tried?.let { connect(it) }
     }
 
     /** 覚えたつなぐ先を消す. */
@@ -133,11 +133,27 @@ class ConnectViewModel(
     }
 
     /**
+     * 覚えたつなぐ先 [saved] につなぐ. 形が合わなければ, つながずに覚えた物を消す
+     * (覚えた値がどこかで書き換わっていても, ts.net の外にトークンを送らないため).
+     */
+    private suspend fun connectSaved(saved: Connection) {
+        val problem = ConnectLink.problemOf(saved)
+        if (problem == null) {
+            connect(saved)
+        } else {
+            store.clear()
+            _state.update { it.copy(status = ConnectStatus.Failed(problem)) }
+        }
+    }
+
+    /**
      * [connection] の殻に問い合わせる. つながったら覚える.
+     *
+     * 名前を `check` にしないのは, Kotlin の標準の関数 `check` (条件を確かめる物) と紛れるため.
      *
      * つながったときだけ覚えるのは, 誤ったトークンや合わない版の殻を次の起動で使わないため.
      */
-    private fun check(connection: Connection) {
+    private fun connect(connection: Connection) {
         tried = connection
         checkJob?.cancel()
         _state.update { it.copy(status = ConnectStatus.Checking, url = connection.url) }

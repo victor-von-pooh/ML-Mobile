@@ -121,6 +121,19 @@ class ConnectLinkTest {
     }
 
     @Test
+    fun checksSavedConnection() {
+        assertEquals(null, ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", token)))
+        assertEquals(
+            ConnectProblem.NotTailscaleAddress("http://mac.example.com:8000"),
+            ConnectLink.problemOf(Connection("http://mac.example.com:8000", token)),
+        )
+        assertEquals(
+            ConnectProblem.BrokenLink,
+            ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", "a b")),
+        )
+    }
+
+    @Test
     fun hidesTokenInToString() {
         val text = Connection("http://mac.example.ts.net:8000", token).toString()
 

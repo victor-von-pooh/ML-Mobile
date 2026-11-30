@@ -14,8 +14,20 @@ import io.ktor.client.engine.okhttp.OkHttp
  * 箱は [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
  */
 class AppContainer(context: Context) {
-    /** 殻のスマホ用の API. 下の層は OkHttp. */
-    val studioApi = StudioApi(OkHttp.create())
+    /**
+     * 殻のスマホ用の API. 下の層は OkHttp.
+     *
+     * Ktor の側に加えて OkHttp の側でも移れ (3xx) に付いて行かないようにする
+     * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
+     */
+    val studioApi = StudioApi(
+        OkHttp.create {
+            config {
+                followRedirects(false)
+                followSslRedirects(false)
+            }
+        },
+    )
 
     /** つなぐ先 (宛先とトークン) の保存. */
     val connectionStore = ConnectionStore(context.connectionDataStore)
