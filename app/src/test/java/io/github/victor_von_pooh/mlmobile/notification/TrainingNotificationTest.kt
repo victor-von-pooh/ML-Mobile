@@ -1,0 +1,72 @@
+package io.github.victor_von_pooh.mlmobile.notification
+
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.isFinished
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 通知の文の振り分けと, 通知を押したときの頼みの作り方・預け方を確かめる. */
+class TrainingNotificationTest {
+    @Test
+    fun titleForEachFinishedState() {
+        assertEquals(R.string.notification_training_completed, finishedTitle(JobState.Completed))
+        assertEquals(R.string.notification_training_stopped, finishedTitle(JobState.Stopped))
+        assertEquals(R.string.notification_training_failed, finishedTitle(JobState.Failed))
+    }
+
+    @Test
+    fun noTitleForUnfinishedStates() {
+        for (state in listOf(JobState.Running, JobState.Finishing, JobState.Unknown)) {
+            assertNull(finishedTitle(state))
+            assertFalse(state.isFinished)
+        }
+        // 題のある状態と, 知らせる状態は同じ
+        for (state in JobState.entries) assertEquals(state.isFinished, finishedTitle(state) != null)
+        assertTrue(JobState.Completed.isFinished)
+    }
+
+    @Test
+    fun requestKeepsValidIdAndTrimmedName() {
+        assertEquals(
+            TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め"),
+            trainingOpenRequestOf("a1b2c3d4e5f6", "  解約の引き止め "),
+        )
+        assertEquals(TrainingOpenRequest("a1b2c3d4e5f6", null), trainingOpenRequestOf("a1b2c3d4e5f6", null))
+        assertEquals(TrainingOpenRequest("a1b2c3d4e5f6", null), trainingOpenRequestOf("a1b2c3d4e5f6", "   "))
+        // 長すぎる名前は 80 字で切る
+        assertEquals(80, trainingOpenRequestOf("a1", "あ".repeat(500))!!.problemName!!.length)
+    }
+
+    @Test
+    fun requestRejectsBadIds() {
+        for (id in listOf(null, "", "../etc", "a/b", "a b", "a?b", "あ", "x".repeat(129))) {
+            assertNull("id=$id", trainingOpenRequestOf(id, "名前"))
+        }
+    }
+
+    @Test
+    fun requestsAreHeldUntilConsumed() = runTest {
+        val requests = TrainingOpenRequests()
+        assertNull(requests.request.value)
+
+        val first = TrainingOpenRequest("p1", "A")
+        requests.post(first)
+        assertEquals(first, requests.request.value)
+
+        // 受けたら空になる
+        requests.consume(first)
+        assertNull(requests.request.value)
+
+        // 受ける前に別の頼みが来ていたら, 古い頼みを受けても新しい頼みは残る
+        val second = TrainingOpenRequest("p2", null)
+        requests.post(first)
+        requests.post(second)
+        requests.consume(first)
+        assertEquals(second, requests.request.value)
+    }
+}

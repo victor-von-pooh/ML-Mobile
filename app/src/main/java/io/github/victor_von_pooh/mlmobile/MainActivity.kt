@@ -1,10 +1,13 @@
 package io.github.victor_von_pooh.mlmobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import io.github.victor_von_pooh.mlmobile.notification.trainingOpenRequestOf
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -19,10 +22,32 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // アプリ全体で 1 つずつ使う物 (MLMobileApplication が持つ)
         val container = (application as MLMobileApplication).container
+        // 通知を押して開いたときは, 学習のタブでその問題を選ぶ. 画面の回転で作り直されたときは同じ Intent が
+        // 残っていて選び直してしまうので, 新しく開いたとき (savedInstanceState が null) だけ読む
+        if (savedInstanceState == null) postOpenRequest(intent)
         setContent {
             MLMobileTheme {
                 MLMobileNavHost(container = container)
             }
         }
+    }
+
+    /**
+     * 開いている間に通知を押されたとき, 新しい画面を作らずここに届く (AndroidManifest の `launchMode="singleTop"` のため).
+     * [setIntent] で今の Intent を差し替えておく (差し替えないと, 後から読む `intent` が古いままになる).
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        postOpenRequest(intent)
+    }
+
+    /** 通知の Intent に問題の識別子があれば, 学習のタブで開く頼みとして預ける. 形が合わない物は預けない. */
+    private fun postOpenRequest(intent: Intent?) {
+        val request = trainingOpenRequestOf(
+            problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
+            problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
+        ) ?: return
+        (application as MLMobileApplication).container.trainingOpenRequests.post(request)
     }
 }

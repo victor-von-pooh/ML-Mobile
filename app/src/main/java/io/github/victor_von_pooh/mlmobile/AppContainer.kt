@@ -6,6 +6,9 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
+import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.ktor.client.engine.okhttp.OkHttp
 
@@ -38,6 +41,9 @@ class AppContainer(context: Context) {
 
     /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)
+
+    /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
+    val trainingOpenRequests = TrainingOpenRequests()
 }
 
 /**
@@ -54,5 +60,9 @@ class MLMobileApplication : Application() {
         super.onCreate()
         // 前の起動で縮める前に終わって残った, 撮った写真を消す
         PhotoCapture.clear(this)
+        // 通知のチャネルを作る (作ってあれば何も起きない). 通知の許可を求める前に作ると, 端末の設定に項目が出る
+        TrainingNotifier.createChannel(this)
+        // 学習の終わりの確認を登録する. 知らせを止める設定を足すときは, 設定の値をこの引数に渡す
+        TrainingEventsScheduler.setEnabled(this, enabled = true)
     }
 }
