@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
@@ -22,6 +23,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 
 /**
  * 殻の `GET /api/mobile/v1/info` の答え.
@@ -131,15 +135,23 @@ class StudioApi(engine: HttpClientEngine) {
 
         // encodeToString は, 型の値を JSON の文字に書き出す
         val body = json.encodeToString(PairRequest.serializer(), PairRequest(link.code))
-        val result = send(link.url, PAIR_PATH, PairResponse.serializer()) {
-            method = HttpMethod.Post
-            // TextContent は, 文字の体とその種類 (Content-Type) を組にした物
-            setBody(TextContent(body, ContentType.Application.Json))
+        val result = try {
+            sendOrThrow(link.url, PAIR_PATH, PairResponse.serializer()) {
+                method = HttpMethod.Post
+                // TextContent は, 文字の体とその種類 (Content-Type) を組にした物
+                setBody(TextContent(body, ContentType.Application.Json))
+            }
+        } catch (e: IOException) {
+            // 送る前に失敗したなら接続コードはまだ使われていないので, 同じ接続コードで試し直せる.
+            // 送った後に切れたなら ML-Studio が交換を済ませたかもしれない (接続コードは 1 回で消える) ので,
+            // 試し直さずに QR コードを出し直してもらう
+            val problem = if (failedBeforeSending(e)) ConnectProblem.Unreachable else ConnectProblem.PairInterrupted
+            return PairResult.Failed(problem)
         }
         return when (result) {
             is ApiResult.Ok -> {
                 val connection = Connection(url = link.url, token = result.value.token)
-                // 受け取ったトークンがヘッダーに入れられない形なら, 答えが読めないとして使わない
+                // 受け取ったトークンがヘッダーに入れられない形か長すぎるなら, 答えが読めないとして使わない
                 if (ConnectLink.problemOf(connection) == null) {
                     PairResult.Ok(connection)
                 } else {
@@ -212,15 +224,38 @@ class StudioApi(engine: HttpClientEngine) {
         build: HttpRequestBuilder.() -> Unit,
     ): ApiResult<T> =
         try {
-            // prepareRequest(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) などは本文を全て読んでから
-            // 返すので, 大きな本文でも記憶に溜めてしまう. execute の中で上限の 1 つ先までだけを読み,
-            // 抜けたら残りを読まずに捨てる (思わない大きな答えで端末の記憶を食い潰さないため)
-            client.prepareRequest("$url$BASE_PATH$path", build).execute { response -> read(response, deserializer) }
+            sendOrThrow(url, path, deserializer, build)
         } catch (_: IOException) {
             // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた
             // (Ktor の時間切れの例外も IOException の仲間)
             ApiResult.Failed(ApiProblem.Unreachable)
         }
+
+    /**
+     * [send] と同じだが, 網の誤り (IOException) を受け止めずに呼んだ側へ投げる.
+     * [pair] は, 送る前の失敗か送った後の失敗かを例外の種類で分けるので, こちらを使う.
+     */
+    private suspend fun <T> sendOrThrow(
+        url: String,
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+        build: HttpRequestBuilder.() -> Unit,
+    ): ApiResult<T> =
+        // prepareRequest(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) などは本文を全て読んでから
+        // 返すので, 大きな本文でも記憶に溜めてしまう. execute の中で上限の 1 つ先までだけを読み,
+        // 抜けたら残りを読まずに捨てる (思わない大きな答えで端末の記憶を食い潰さないため)
+        client.prepareRequest("$url$BASE_PATH$path", build).execute { response -> read(response, deserializer) }
+
+    /**
+     * 網の誤り [e] が, 要求を送る前 (ML-Studio とつながる前) に起きた物か.
+     *
+     * 名前が引けない, つながらない, つながるまでに時間切れ, の 3 つは何も送っていない.
+     * 他 (答えを待つ間の時間切れ, 途中で切れた) は, 送った後かもしれないので偽を返す.
+     * `is` は「この型 (かその仲間) か」を調べる書き方.
+     */
+    private fun failedBeforeSending(e: IOException): Boolean =
+        e is UnknownHostException || e is ConnectException || e is NoRouteToHostException ||
+            e is ConnectTimeoutException
 
     /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {

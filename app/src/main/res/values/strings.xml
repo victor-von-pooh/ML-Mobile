@@ -73,21 +73,21 @@
     <string name="problem_unsupported_link_version">QR コードの形の版 (%1$s) にこのアプリは対応していません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
     <string name="problem_broken_link">QR コードの中の ML-Studio の宛先か接続コードが読めません. Mac の端末に出た QR コードを読み直してください</string>
     <string name="problem_not_tailscale_address" tools:ignore="TypographyDashes">QR コードの宛先 (%1$s) が Tailscale の名前 (….ts.net) でないので, つなぎません. Tailscale の管理画面で MagicDNS を入れ, Mac の ML-Studio を --mobile-host にこの Mac の MagicDNS の名前を渡して起動し直してから, QR コードを読み直してください</string>
-    <string name="problem_code_rejected">接続コードが使えません (期限切れか使用済み). Mac の ML-Studio の端末で Enter を押して QR コードを出し直し, 読み直してください</string>
-    <string name="problem_code_too_large">接続コードが大きすぎるため, ML-Studio が受け付けませんでした (413). Mac の ML-Studio の端末で Enter を押して QR コードを出し直し, 読み直してください</string>
-    <string name="problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, QR コードを読み直してください</string>
-    <string name="problem_too_many_failures">失敗が続いたので, ML-Studio がこの端末からの要求を 60 秒止めています (429). 60 秒待ってから, もう一度つなぐか QR コードを読み直してください</string>
+    <string name="problem_code_rejected">QR コードの中の接続コードが使えません (合わないか, 期限切れか, 使用済みです). Mac の端末で Enter を押して QR コードを出し直し, 読み直してください. Enter が効かないときは ML-Studio を起動し直してください</string>
+    <string name="problem_code_too_large">ML-Studio が送った内容を受け付けませんでした. Mac の端末で Enter を押して QR コードを出し直し, 読み直してください. それでも直らないときは ML-Studio を起動し直してください</string>
+    <string name="problem_pair_interrupted">接続コードを送った後に ML-Studio との通信が切れました. Mac の端末で Enter を押して QR コードを出し直し, 読み直してください</string>
+    <string name="problem_unauthorized">ML-Studio との接続が切れました. Mac の端末に出た QR コードを読み直してください</string>
+    <string name="problem_too_many_failures">失敗が続いたので, 60 秒の間は受け付けていません. 60 秒待ってからもう一度試してください</string>
     <string name="problem_unreachable">ML-Studio につながりません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確かめてください</string>
-    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません (404). Mac の ML-Studio を --mobile を付けて起動し直してください</string>
+    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません. Mac の ML-Studio を --mobile を付けて起動し直してください</string>
     <string name="problem_unsupported_api_version">ML-Studio のスマホ用の API の版がこのアプリと合いません (ML-Studio: %1$s, アプリ: %2$d). Mac の ML-Studio を新しい版に上げてください</string>
-    <string name="problem_unexpected_status">ML-Studio から思わない答えが返りました (%1$d). Mac の ML-Studio の端末の表示を確かめてください</string>
+    <string name="problem_unexpected_status">ML-Studio から想定外の応答がありました. Mac の ML-Studio の端末の表示を確認してください</string>
     <string name="problem_unreadable_body">ML-Studio の答えが読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
 
-    <!-- ML-Studio を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 思わない答え, 読めない答えは上の文を使う) -->
+    <!-- ML-Studio を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 429, 思わない答え, 読めない答えは上の文を使う) -->
     <string name="api_problem_no_connection">つなぐ先がありません. ML-Studio との接続の画面で QR コードを読んでください</string>
     <string name="api_problem_bad_connection">覚えたつなぐ先が使えません. ML-Studio との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, ML-Studio との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_too_many_failures">失敗が続いたので, ML-Studio がこの端末からの要求を 60 秒止めています (429). 60 秒待ってから, もう一度読んでください</string>
-    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読む物が ML-Studio にありません (404). Mac の ML-Studio を --mobile を付けて起動しているかを確かめてから, もう一度読んでください</string>
-    <string name="api_problem_server_error">ML-Studio が答えを返せませんでした (%1$d). 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確かめてください</string>
+    <string name="api_problem_unauthorized">ML-Studio との接続が切れました. ML-Studio との接続の画面で QR コードを読み直してください</string>
+    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読む物が ML-Studio にありません. Mac の ML-Studio を --mobile を付けて起動しているかを確認してから, もう一度読んでください</string>
+    <string name="api_problem_server_error">ML-Studio が応答を返せませんでした. 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確認してください</string>
 </resources>

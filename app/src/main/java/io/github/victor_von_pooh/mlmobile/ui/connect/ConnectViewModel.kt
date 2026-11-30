@@ -94,8 +94,9 @@ class ConnectViewModel(
     private var tried: Connection? = null
 
     /**
-     * まだ交換できていない接続コード. 交換の途中で失敗したとき (つながらないなど), 「もう一度つなぐ」で
+     * まだ使っていない接続コード. 交換の要求を送る前に失敗したとき (つながらないなど), 「もう一度つなぐ」で
      * 同じ接続コードの交換からやり直すのに使う. 交換できたら消す (接続コードは 1 回で使えなくなるため).
+     * 送った後に切れたときは [ConnectProblem.PairInterrupted] になり, 「もう一度つなぐ」を出さない.
      */
     private var triedLink: PairingLink? = null
 
@@ -144,13 +145,17 @@ class ConnectViewModel(
         }
     }
 
-    /**
-     * 最後に試したつなぐ先に, もう一度つなぐ. トークンを持っていればそれで, まだなら接続コードの交換から.
-     *
-     * `?:` は, 左が null のときに右を使う書き方 (エルビス演算子).
-     */
+    /** 最後に試したつなぐ先に, もう一度つなぐ. トークンを持っていればそれで, まだなら接続コードの交換から. */
     fun retry() {
-        tried?.let { connect(it) } ?: triedLink?.let { pair(it) }
+        // tried と triedLink は var なので, 読んだ値をいったん val に入れてから使う
+        // (val に入れると, null でないと調べた後に別の値に変わらないとコンパイラが分かるため)
+        val connection = tried
+        val link = triedLink
+        if (connection != null) {
+            connect(connection)
+        } else if (link != null) {
+            pair(link)
+        }
     }
 
     /** 覚えたつなぐ先を消す. */
@@ -194,7 +199,12 @@ class ConnectViewModel(
                     tried = result.connection
                     fetchAndSave(result.connection)
                 }
-                is PairResult.Failed -> _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }
+                is PairResult.Failed -> {
+                    // 試し直しても変わらない失敗 (送った後に切れた, 接続コードが使えないなど) では,
+                    // 接続コードを手放す (「もう一度つなぐ」で使い済みかもしれない接続コードを送り直さないため)
+                    if (!canRetry(result.problem)) triedLink = null
+                    _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }
+                }
             }
         }
     }

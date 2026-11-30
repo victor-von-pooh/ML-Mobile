@@ -28,12 +28,12 @@ class ApiMessagesTest {
             Message(R.string.api_problem_no_connection),
             Message(R.string.api_problem_bad_connection),
             Message(R.string.api_problem_unauthorized),
-            Message(R.string.api_problem_too_many_failures),
+            Message(R.string.problem_too_many_failures),
             // 殻との接続の画面と同じ失敗は, 同じ文を使う
             Message(R.string.problem_unreachable),
             Message(R.string.api_problem_not_found),
-            Message(R.string.api_problem_server_error, listOf(502)),
-            Message(R.string.problem_unexpected_status, listOf(302)),
+            Message(R.string.api_problem_server_error),
+            Message(R.string.problem_unexpected_status),
             Message(R.string.problem_unreadable_body),
         )
         assertEquals(expected, all.map(::apiProblemMessage))

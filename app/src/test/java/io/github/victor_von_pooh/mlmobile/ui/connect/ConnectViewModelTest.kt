@@ -34,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.net.ConnectException
 
 /**
  * ML-Studio との接続の画面の動き (ViewModel) を調べる.
@@ -147,12 +148,12 @@ class ConnectViewModelTest {
 
     @Test
     fun retriesPairingWhenItDidNotReach() = runTest {
-        // 交換が届かなかったときは, 同じ接続コードの交換からやり直す
+        // 交換の要求を送る前に失敗したとき (つながらない) は, 同じ接続コードの交換からやり直す
         var pairReachable = false
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
-            studio(request, pair = { if (pairReachable) json(pairJson) else throw IOException("つながらない") })
+            studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("つながらない") })
         }
         val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
         viewModel.onScanned(link)
@@ -165,6 +166,25 @@ class ConnectViewModelTest {
 
         assertTrue(viewModel.state.value.status is ConnectStatus.Connected)
         assertEquals(listOf("/api/mobile/v1/pair", "/api/mobile/v1/pair", "/api/mobile/v1/info"), paths)
+    }
+
+    @Test
+    fun doesNotRetryPairingAfterSending() = runTest {
+        // 送った後に切れたときは, 接続コードが消えたかもしれないので「もう一度つなぐ」で交換し直さない
+        val paths = mutableListOf<String>()
+        val engine = mockEngine { request ->
+            paths += request.url.encodedPath
+            studio(request, pair = { throw IOException("途中で切れた") })
+        }
+        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+        assertEquals(ConnectStatus.Failed(ConnectProblem.PairInterrupted), viewModel.state.value.status)
+
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals(listOf("/api/mobile/v1/pair"), paths)
     }
 
     @Test

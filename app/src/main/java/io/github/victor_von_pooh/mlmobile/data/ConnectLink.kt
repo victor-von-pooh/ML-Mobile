@@ -20,7 +20,7 @@ data class Connection(val url: String, val token: String) {
  * 返ってきたトークンで [Connection] を作る (QR コードを見られても, 後からつなげないようにするため).
  *
  * @property url ML-Studio の宛先. `http://<名前>.ts.net:<ポート>` の形
- * @property code 接続コード. 5 分で切れ, 1 回使うと消える
+ * @property code 接続コード. 5 分を過ぎた後や一度使われた後は, ML-Studio が受け付けない
  */
 data class PairingLink(val url: String, val code: String) {
     /** 接続コードを記録や画面に出さないように, toString から外す. */
@@ -60,6 +60,12 @@ object ConnectLink {
      * ML-Studio が作るのは 16 字. 文字を絞るのは, そのまま JSON の文字列に入れても崩れないようにするため.
      */
     private val CODE = Regex("""^[A-Za-z0-9_-]{1,64}$""")
+
+    /**
+     * トークンの長さの上限. ML-Studio が作るトークンは 32 字で, 決めて渡すトークンも 24 字以上.
+     * 上限を置くのは, 交換で受け取った長すぎる値を覚えたり, ヘッダーに入れて送ったりしないため.
+     */
+    const val MAX_TOKEN_LENGTH = 256
 
     /**
      * Tailscale の MagicDNS の名前の宛先の形.
@@ -122,7 +128,10 @@ object ConnectLink {
      */
     fun problemOf(connection: Connection): ConnectProblem? =
         when {
-            connection.url.isEmpty() || connection.token.isEmpty() || !isHeaderSafe(connection.token) ->
+            connection.url.isEmpty() ||
+                connection.token.isEmpty() ||
+                connection.token.length > MAX_TOKEN_LENGTH ||
+                !isHeaderSafe(connection.token) ->
                 ConnectProblem.BrokenLink
             !isTailscaleAddress(connection.url) -> ConnectProblem.NotTailscaleAddress(connection.url)
             else -> null

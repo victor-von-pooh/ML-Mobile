@@ -19,6 +19,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 
 /**
  * 殻への問い合わせと, 答えから理由への振り分けを確かめる.
@@ -201,7 +203,8 @@ class StudioApiTest {
     @Test
     fun pairRefusesUnusableToken() = runTest {
         // トークンが無い, ヘッダーに入れられない文字を含む, JSON でない
-        for (body in listOf("""{"detail": "x"}""", """{"token": "a b"}""", """{"token": ""}""", "<html></html>")) {
+        val tooLong = "a".repeat(ConnectLink.MAX_TOKEN_LENGTH + 1)
+        for (body in listOf("""{"detail": "x"}""", """{"token": "a b"}""", """{"token": ""}""", """{"token": "$tooLong"}""", "<html></html>")) {
             val api = api { json(body) }
 
             assertEquals(body, PairResult.Failed(ConnectProblem.UnreadableBody), api.pair(link))
@@ -209,10 +212,21 @@ class StudioApiTest {
     }
 
     @Test
-    fun pairReportsUnreachable() = runTest {
-        val api = api { throw IOException("つながらない") }
+    fun pairReportsUnreachableBeforeSending() = runTest {
+        // 名前が引けない, つながらない: 接続コードはまだ送っていない
+        for (error in listOf(UnknownHostException("x"), ConnectException("x"))) {
+            val api = api { throw error }
 
-        assertEquals(PairResult.Failed(ConnectProblem.Unreachable), api.pair(link))
+            assertEquals(error.toString(), PairResult.Failed(ConnectProblem.Unreachable), api.pair(link))
+        }
+    }
+
+    @Test
+    fun pairReportsInterruptedAfterSending() = runTest {
+        // 答えを待つ間に切れた: ML-Studio が交換を済ませたかもしれない
+        val api = api { throw IOException("途中で切れた") }
+
+        assertEquals(PairResult.Failed(ConnectProblem.PairInterrupted), api.pair(link))
     }
 
     @Test

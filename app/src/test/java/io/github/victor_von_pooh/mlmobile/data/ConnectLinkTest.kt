@@ -146,6 +146,13 @@ class ConnectLinkTest {
             ConnectProblem.BrokenLink,
             ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", "a b")),
         )
+        // トークンは 256 字まで
+        val longest = "a".repeat(ConnectLink.MAX_TOKEN_LENGTH)
+        assertEquals(null, ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", longest)))
+        assertEquals(
+            ConnectProblem.BrokenLink,
+            ConnectLink.problemOf(Connection("http://mac.example.ts.net:8000", longest + "a")),
+        )
     }
 
     @Test

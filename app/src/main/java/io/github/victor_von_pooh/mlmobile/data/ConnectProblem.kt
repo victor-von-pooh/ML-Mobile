@@ -30,8 +30,14 @@ sealed interface ConnectProblem {
 
     // ---- 殻に問い合わせて分かる物 ----
 
-    /** 接続コードが使えない (`POST /pair` の 401). 期限が切れたか, もう使われた. */
+    /** 接続コードが使えない (`POST /pair` の 401). 合わないか, 期限が切れたか, もう使われた. */
     data object CodeRejected : ConnectProblem
+
+    /**
+     * 接続コードを送った後に通信が切れた (答えを待つ間の時間切れなど). ML-Studio が交換を済ませて
+     * 接続コードが消えたかもしれないので, 同じ接続コードで試し直さず, QR コードを出し直してもらう.
+     */
+    data object PairInterrupted : ConnectProblem
 
     /** 接続コードを送った体が大きすぎて, ML-Studio が受け付けない (`POST /pair` の 413). */
     data object CodeTooLarge : ConnectProblem

@@ -69,7 +69,7 @@ class CommonPartsTest {
     fun showsServerError() {
         show(Loadable(problem = ApiProblem.ServerError(502)))
 
-        composeRule.onNodeWithText("ML-Studio が答えを返せませんでした (502)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio が応答を返せませんでした", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
     }
 
@@ -78,7 +78,7 @@ class CommonPartsTest {
         // 429 の文は ML-Studio との接続の画面と同じ言い方にそろえてある
         show(Loadable(problem = ApiProblem.TooManyFailures))
 
-        composeRule.onNodeWithText("60 秒止めています (429)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("60 秒の間は受け付けていません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
         composeRule.onNodeWithText("もう一度読む").performClick()
 
@@ -89,7 +89,7 @@ class CommonPartsTest {
     fun opensConnectWhenTokenIsWrong() {
         show(Loadable(problem = ApiProblem.Unauthorized))
 
-        composeRule.onNodeWithText("トークンが合いません (401)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
         // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, 殻との接続へ案内する
         composeRule.onNodeWithText("もう一度読む").assertDoesNotExist()
         composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()

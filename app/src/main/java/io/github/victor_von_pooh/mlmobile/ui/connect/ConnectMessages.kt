@@ -22,6 +22,7 @@ fun problemMessage(problem: ConnectProblem): Message =
             Message(R.string.problem_not_tailscale_address, listOf(displayable(problem.url)))
         ConnectProblem.CodeRejected -> Message(R.string.problem_code_rejected)
         ConnectProblem.CodeTooLarge -> Message(R.string.problem_code_too_large)
+        ConnectProblem.PairInterrupted -> Message(R.string.problem_pair_interrupted)
         ConnectProblem.Unauthorized -> Message(R.string.problem_unauthorized)
         ConnectProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ConnectProblem.Unreachable -> Message(R.string.problem_unreachable)
@@ -34,8 +35,8 @@ fun problemMessage(problem: ConnectProblem): Message =
                     StudioApi.API_VERSION,
                 ),
             )
-        is ConnectProblem.UnexpectedStatus ->
-            Message(R.string.problem_unexpected_status, listOf(problem.status))
+        // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
+        is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
     }
 
@@ -71,6 +72,7 @@ fun canRetry(problem: ConnectProblem): Boolean =
         is ConnectProblem.NotTailscaleAddress,
         ConnectProblem.CodeRejected,
         ConnectProblem.CodeTooLarge,
+        ConnectProblem.PairInterrupted,
         ConnectProblem.Unauthorized,
         -> false
         else -> true
