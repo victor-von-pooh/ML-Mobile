@@ -203,7 +203,7 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("元の実験の判定: 差があるとは言えません")).assertIsDisplayed()
         // 知らない段階は灰と同じ. 見出しは「判定できません」で, 段階の文は次の行に別の文で出す
         composeRule.onNode(hasContentDescription("元の実験の判定: 判定できません")).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("新しい段階の文").assertIsDisplayed()
+        composeRule.onNodeWithText("新しい段階の文").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("灰", substring = true).assertDoesNotExist()
         // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も出さない
