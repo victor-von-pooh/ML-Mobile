@@ -74,11 +74,10 @@ sealed interface InfoResult {
 /**
  * `POST /pair` に送る体 `{"code": "<接続コード>", "name": "<スマホの名前>"}`.
  *
- * `name` は任意. 既定の値 (null) のままなら, kotlinx.serialization は体に書き出さない
- * (`encodeDefaults` を付けない既定の動き).
+ * `name` は任意. null (既定の値) なら体に書き出さない.
  */
 @Serializable
-internal data class PairRequest(val code: String, val name: String? = null)
+private data class PairRequest(val code: String, val name: String? = null)
 
 /** `POST /pair` の答え `{"token": "<スマホ用のトークン>"}`. */
 @Serializable

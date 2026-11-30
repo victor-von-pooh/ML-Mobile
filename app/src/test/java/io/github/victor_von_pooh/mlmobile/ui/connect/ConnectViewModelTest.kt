@@ -14,6 +14,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,16 @@ class ConnectViewModelTest {
     private val infoJson = """{"name": "ML-Studio", "version": "0.4.0", "api_version": 1, "versions": [1]}"""
     private val pairJson = """{"token": "$token"}"""
 
+    /**
+     * 名前の読み出しを, テストの時間に従う糸で動かす ConnectViewModel を作る
+     * (本物の `Dispatchers.IO` だと `advanceUntilIdle` が待たないため).
+     */
+    private fun viewModelOf(
+        store: ConnectionStore,
+        api: StudioApi,
+        deviceName: () -> String? = { null },
+    ) = ConnectViewModel(store, api, UnconfinedTestDispatcher(), deviceName)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -64,7 +75,7 @@ class ConnectViewModelTest {
     @Test
     fun savesOnlyWhenConnected() = runTest {
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(store, api { request -> studio(request) })
+        val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
         assertEquals(ConnectStatus.NoConnection, viewModel.state.value.status)
 
@@ -79,20 +90,35 @@ class ConnectViewModelTest {
     @Test
     fun sendsDeviceNameWhenPairing() = runTest {
         val engine = mockEngine { request -> studio(request) }
-        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { "Pixel 8" }
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { "Pixel 8" }
 
         viewModel.onScanned(link)
         advanceUntilIdle()
 
-        val body = (engine.requestHistory.first().body as io.ktor.http.content.TextContent).text
-        assertEquals(true, body.contains(""""name":"Pixel 8""""))
+        val body = (engine.requestHistory.first().body as TextContent).text
+        val expected = """{"code":"$code","name":"Pixel 8"}"""
+        assertEquals(expected, body)
+    }
+
+    @Test
+    fun pairsWithoutNameWhenNameIsNull() = runTest {
+        val engine = mockEngine { request -> studio(request) }
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { null }
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        val body = (engine.requestHistory.first().body as TextContent).text
+        val expected = """{"code":"$code"}"""
+        assertEquals(expected, body)
+        assertEquals(true, viewModel.state.value.status is ConnectStatus.Connected)
     }
 
     @Test
     fun pairsBeforeSendingToken() = runTest {
         // 先に接続コードをトークン無しで送り, 受け取ったトークンで /info を読む
         val engine = mockEngine { request -> studio(request) }
-        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -105,7 +131,7 @@ class ConnectViewModelTest {
     fun doesNotSaveWhenCodeIsRejected() = runTest {
         val store = ConnectionStore(MemoryDataStore())
         val engine = mockEngine { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }
-        val viewModel = ConnectViewModel(store, StudioApi(engine))
+        val viewModel = viewModelOf(store, StudioApi(engine))
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -120,7 +146,7 @@ class ConnectViewModelTest {
     fun doesNotSaveWhenInfoIsRefused() = runTest {
         // 交換できても, /info が読めなければ覚えない
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(
+        val viewModel = viewModelOf(
             store,
             api { request -> studio(request, info = { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }) },
         )
@@ -144,7 +170,7 @@ class ConnectViewModelTest {
             studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("つながらない") })
         }
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(store, StudioApi(engine))
+        val viewModel = viewModelOf(store, StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
         assertEquals(ConnectStatus.Failed(ConnectProblem.Unreachable), viewModel.state.value.status)
@@ -167,7 +193,7 @@ class ConnectViewModelTest {
             paths += request.url.encodedPath
             studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("つながらない") })
         }
-        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
         assertEquals(ConnectStatus.Failed(ConnectProblem.Unreachable), viewModel.state.value.status)
@@ -188,7 +214,7 @@ class ConnectViewModelTest {
             paths += request.url.encodedPath
             studio(request, pair = { throw IOException("途中で切れた") })
         }
-        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
         assertEquals(ConnectStatus.Failed(ConnectProblem.PairInterrupted), viewModel.state.value.status)
@@ -202,7 +228,7 @@ class ConnectViewModelTest {
     @Test
     fun doesNotAskStudioWhenLinkIsOld() = runTest {
         val engine = mockEngine { json(infoJson) }
-        val viewModel = ConnectViewModel(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
 
         viewModel.onScanned("mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token")
         advanceUntilIdle()
@@ -216,7 +242,7 @@ class ConnectViewModelTest {
         // 殻の答えを止めておき, 答える前に「つなぐ先を消す」を押す
         val answer = CompletableDeferred<Unit>()
         val store = ConnectionStore(MemoryDataStore())
-        val viewModel = ConnectViewModel(
+        val viewModel = viewModelOf(
             store,
             api { request ->
                 answer.await()
@@ -241,7 +267,7 @@ class ConnectViewModelTest {
         val store = ConnectionStore(MemoryDataStore())
         store.save(Connection(url, token))
 
-        val viewModel = ConnectViewModel(store, api { json(infoJson) })
+        val viewModel = viewModelOf(store, api { json(infoJson) })
         advanceUntilIdle()
 
         assertEquals("ML-Studio", (viewModel.state.value.status as ConnectStatus.Connected).info.name)
@@ -252,7 +278,7 @@ class ConnectViewModelTest {
         // アプリを開いて覚えたつなぐ先でつながったら, つながった後の画面へ進む
         val store = ConnectionStore(MemoryDataStore())
         store.save(Connection(url, token))
-        val viewModel = ConnectViewModel(store, api { request -> studio(request) })
+        val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.restored)
@@ -272,7 +298,7 @@ class ConnectViewModelTest {
     fun doesNotOpenMainWhenSavedIsRefused() = runTest {
         val store = ConnectionStore(MemoryDataStore())
         store.save(Connection(url, token))
-        val viewModel = ConnectViewModel(store, api { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) })
+        val viewModel = viewModelOf(store, api { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) })
         advanceUntilIdle()
 
         assertEquals(ConnectStatus.Failed(ConnectProblem.Unauthorized), viewModel.state.value.status)
@@ -286,7 +312,7 @@ class ConnectViewModelTest {
         store.save(Connection("http://evil.example.com:8000", token))
         val engine = mockEngine { json(infoJson) }
 
-        val viewModel = ConnectViewModel(store, StudioApi(engine))
+        val viewModel = viewModelOf(store, StudioApi(engine))
         advanceUntilIdle()
 
         assertEquals(

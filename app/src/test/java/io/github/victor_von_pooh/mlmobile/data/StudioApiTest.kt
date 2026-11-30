@@ -203,7 +203,9 @@ class StudioApiTest {
             json("""{"token": "secret-token"}""")
         }
 
-        StudioApi(engine).pair(link, deviceName = " Pixel\n 8\u0000 ")
+        val result = StudioApi(engine).pair(link, deviceName = " Pixel\n 8\u0000 ")
+
+        assertEquals(PairResult.Ok(Connection("http://mac.example.ts.net:8000", "secret-token")), result)
     }
 
     @Test

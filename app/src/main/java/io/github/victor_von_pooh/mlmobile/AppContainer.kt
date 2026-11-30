@@ -41,7 +41,7 @@ class AppContainer(context: Context) {
     val connectionStore = ConnectionStore(context.connectionDataStore)
 
     /** 接続コードの交換で伝えるスマホの名前を読む物. */
-    val deviceNameReader = DeviceNameReader(context.contentResolver)
+    val deviceNameReader = DeviceNameReader.create(context.contentResolver)
 
     /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)

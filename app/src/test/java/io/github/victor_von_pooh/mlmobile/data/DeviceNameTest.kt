@@ -7,7 +7,7 @@ import org.junit.Test
 class DeviceNameTest {
     @Test
     fun keepsPlainName() {
-        assertEquals("Hiroki の Pixel", DeviceName.tidy("Hiroki の Pixel"))
+        assertEquals("Taro の Pixel", DeviceName.tidy("Taro の Pixel"))
     }
 
     @Test
@@ -18,6 +18,13 @@ class DeviceNameTest {
     @Test
     fun removesControlCharacters() {
         assertEquals("Pixel8", DeviceName.tidy("Pi\u0000xel\n\t8\u007f"))
+    }
+
+    @Test
+    fun removesNonPrintableCategories() {
+        // 書式文字 (ゼロ幅の接合子), 私用領域, 未割り当て, 行の区切り, 全角空白, 単独のサロゲートを外し, 半角空白は残す
+        assertEquals("a b", DeviceName.tidy("a\u200d \uE000b\u2028\u3000\uD800"))
+        assertEquals("ab", DeviceName.tidy("a\u0378b"))
     }
 
     @Test
@@ -43,7 +50,7 @@ class DeviceNameTest {
 
     @Test
     fun choosesDeviceNameFirst() {
-        assertEquals("Hiroki の Pixel", DeviceName.choose("Hiroki の Pixel", "Google", "Pixel 8"))
+        assertEquals("Taro の Pixel", DeviceName.choose("Taro の Pixel", "Google", "Pixel 8"))
     }
 
     @Test

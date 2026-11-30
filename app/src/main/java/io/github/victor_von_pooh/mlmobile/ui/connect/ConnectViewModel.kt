@@ -17,12 +17,15 @@ import io.github.victor_von_pooh.mlmobile.data.PairingLink
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 殻との接続の今の様子. */
 sealed interface ConnectStatus {
@@ -78,11 +81,13 @@ fun shouldOpenMain(state: ConnectUiState, autoOpen: Boolean): Boolean =
  *
  * @param store つなぐ先の保存
  * @param api 殻のスマホ用の API
+ * @param ioDispatcher 名前の読み出しを動かす糸 (単体テストでは, テストの時間に従う物に替える)
  * @param deviceName 接続コードの交換で伝えるスマホの名前を読む関数 (読めなければ null. 名前は任意)
  */
 class ConnectViewModel(
     private val store: ConnectionStore,
     private val api: StudioApi,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val deviceName: () -> String? = { null },
 ) : ViewModel() {
     // 書けるのはこの型の中だけ (MutableStateFlow). 外には読むだけの形 (StateFlow) で見せる
@@ -194,7 +199,9 @@ class ConnectViewModel(
         checkJob?.cancel()
         _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
         checkJob = viewModelScope.launch {
-            when (val result = api.pair(link, deviceName())) {
+            // 名前の読み出しは端末の設定を引くので, 画面を動かす main のスレッドから外す
+            val name = withContext(ioDispatcher) { deviceName() }
+            when (val result = api.pair(link, name)) {
                 is PairResult.Ok -> {
                     // 接続コードはもう使えないので, この後の「もう一度つなぐ」は受け取ったトークンで試す
                     triedLink = null
