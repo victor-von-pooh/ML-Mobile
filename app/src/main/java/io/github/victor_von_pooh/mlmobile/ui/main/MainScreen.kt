@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -100,6 +101,7 @@ enum class MainTab(
  *
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
+ * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
  * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
@@ -118,6 +120,7 @@ enum class MainTab(
 fun MainScreen(
     container: AppContainer,
     onOpenConnect: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
@@ -162,6 +165,13 @@ fun MainScreen(
                 actions = {
                     TextButton(onClick = onOpenConnect) {
                         Text(stringResource(R.string.main_open_connect))
+                    }
+                    // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            painterResource(R.drawable.ic_settings),
+                            contentDescription = stringResource(R.string.main_open_settings),
+                        )
                     }
                 },
             )

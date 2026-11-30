@@ -20,15 +20,35 @@ android {
         // Android 10 (API 29) 以上で動かす
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // 手元の組み立ては下の既定の値. Release の workflow はタグから決めた値を -PversionName と -PversionCode で渡す
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 署名の鍵は環境変数で受け取る (鍵と合言葉をリポジトリに入れないため). 4 つとも無い手元と CI では署名せず,
+    // assembleDebug と assembleRelease は今まで通り動く (release は署名の無い APK になる)
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val releaseSigning = if (!keystorePath.isNullOrEmpty()) {
+        // パスだけあって他が無いと署名の途中で分かりにくく落ちるので, 先に分かる文で止める
+        val missing = listOf("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
+            .filter { System.getenv(it).isNullOrEmpty() }
+        check(missing.isEmpty()) { "署名の環境変数が足りません: ${missing.joinToString()}" }
+        signingConfigs.create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    } else {
+        null
+    }
+
     buildTypes {
         release {
-            // 配る版を作るときに縮める設定. 今は手元の debug の版だけを使う
+            signingConfig = releaseSigning
+            // 配る版 (Release の workflow が組み立てる版) を縮める設定. 今は縮めない
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

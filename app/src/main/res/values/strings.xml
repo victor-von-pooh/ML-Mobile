@@ -24,6 +24,7 @@
 
     <!-- つながった後の画面 (上の帯と下のタブ) -->
     <string name="main_open_connect">ML-Studio との接続</string>
+    <string name="main_open_settings">設定を開く</string>
     <string name="tab_problems">問題</string>
     <string name="tab_training">学習</string>
     <string name="tab_results">結果</string>
@@ -204,4 +205,26 @@
     <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても知らせられません. 許可するまでに終わった学習は, 後から知らせられません. 端末の設定で通知を許可してください</string>
     <string name="notification_permission_channel_off">「学習の終わり」の通知が切られているので, 学習が終わっても知らせられません. オンにするまでに終わった学習は, 後から知らせられません. 端末の設定で通知をオンにしてください</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
+
+    <!-- 設定の画面 -->
+    <string name="settings_title">設定</string>
+    <string name="settings_back">戻る</string>
+    <string name="settings_section_notifications">学習の終わりの知らせ</string>
+    <string name="settings_notifications_switch">学習の終わりを通知で知らせる</string>
+    <string name="settings_notifications_summary">切ると, 学習が終わっても知らせません</string>
+    <string name="settings_section_interval">確認の間隔</string>
+    <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く知らせますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
+    <string name="settings_interval_15_minutes">15 分</string>
+    <string name="settings_interval_30_minutes">30 分</string>
+    <string name="settings_interval_1_hour">1 時間</string>
+    <string name="settings_interval_3_hours">3 時間</string>
+    <string name="settings_section_connection">接続先</string>
+    <string name="settings_no_connection">つないでいる ML-Studio はありません</string>
+    <string name="settings_disconnect">接続を解除する</string>
+    <string name="settings_disconnect_title">接続を解除しますか</string>
+    <string name="settings_disconnect_message">この端末が覚えている ML-Studio との接続を消します. 解除すると, 学習の終わりの知らせも届かなくなります. 使い続けるには, QR コードを読み直してください</string>
+    <string name="settings_disconnect_confirm">解除する</string>
+    <string name="settings_section_about">アプリ</string>
+    <string name="settings_version">版</string>
+    <string name="settings_value">%1$s</string>
 </resources>
