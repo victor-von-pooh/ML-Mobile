@@ -30,6 +30,8 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
+import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
+import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
@@ -55,10 +57,18 @@ class MainScreenTest {
     /** 画面が使う物. 覚えたつなぐ先が無ければ, 問題のタブは「つなぐ先がありません」を出す. */
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
 
-    private fun show(mainViewModel: MainViewModel = MainViewModel(SavedStateHandle())) {
+    private fun show(
+        mainViewModel: MainViewModel = MainViewModel(SavedStateHandle()),
+        openRequests: TrainingOpenRequests = TrainingOpenRequests(),
+    ) {
         composeRule.setContent {
             MLMobileTheme {
-                MainScreen(container = container, onOpenConnect = { openedConnect++ }, mainViewModel = mainViewModel)
+                MainScreen(
+                    container = container,
+                    onOpenConnect = { openedConnect++ },
+                    openRequests = openRequests,
+                    mainViewModel = mainViewModel,
+                )
             }
         }
     }
@@ -140,6 +150,36 @@ class MainScreenTest {
             composeRule.onNodeWithText(tab).performClick()
             composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun opensTrainingTabForNotificationRequest() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, requests)
+        composeRule.onNodeWithText("問題").assertIsSelected()
+
+        // 通知を押したときの頼み. 問題を選んで学習のタブへ移り, 頼みは空になる
+        val request = TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め")
+        composeRule.runOnIdle { requests.post(request) }
+
+        composeRule.waitUntil { mainViewModel.selected.value != null }
+        composeRule.onNodeWithText("学習").assertIsSelected()
+        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+        composeRule.waitUntil { requests.request.value == null }
+    }
+
+    @Test
+    fun usesIdAsNameWhenNotificationHasNoName() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, requests)
+
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
+
+        composeRule.waitUntil { mainViewModel.selected.value != null }
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "a1b2c3d4e5f6"), mainViewModel.selected.value)
     }
 
     /** 決まった一覧を返す問題のタブの ViewModel の作り方 (ML-Studio につながずに札を押すため). */

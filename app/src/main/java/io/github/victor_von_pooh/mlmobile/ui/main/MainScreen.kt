@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,8 @@ import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
+import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
@@ -89,6 +92,7 @@ enum class MainTab(
  *
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
+ * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
  * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
  *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
@@ -105,6 +109,7 @@ fun MainScreen(
     container: AppContainer,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
@@ -114,6 +119,16 @@ fun MainScreen(
     photoViewModelFactory: (String) -> ViewModelProvider.Factory = { PhotoViewModel.factory(container, it) },
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
+
+    // 通知を押して開いたときは, 通知の問題を選んで学習のタブへ移る. 頼みは受けたら空にする (同じ頼みを繰り返さないため).
+    // 名前が通知に無ければ識別子を名前の代わりにする (問題のタブを開けば本当の名前に直る)
+    val openRequest by openRequests.request.collectAsStateWithLifecycle()
+    LaunchedEffect(openRequest) {
+        val request = openRequest ?: return@LaunchedEffect
+        mainViewModel.select(SelectedProblem(request.problemId, request.problemName ?: request.problemId))
+        navController.openTab(MainTab.Training)
+        openRequests.consume(request)
+    }
 
     // 結果のタブを離れたとき, 承知の上で見た状態を空にする (ML-Provide が別の結果に移ると戻すのと合わせるため).
     // タブの様子は saveState で覚えるので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
@@ -158,22 +173,29 @@ fun MainScreen(
                 )
             }
             composable<TrainingRoute> {
-                val problem = selected
-                if (problem == null) {
-                    // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
-                    TabPlaceholder(MainTab.Training, null)
-                } else {
-                    // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
-                    val trainingViewModel: TrainingViewModel = viewModel(
-                        key = "training-${problem.id}",
-                        factory = trainingViewModelFactory(problem.id),
-                    )
-                    TrainingScreen(
-                        viewModel = trainingViewModel,
-                        problemName = problem.name,
-                        curveViewModelFactory = curveViewModelFactory,
-                        onOpenConnect = onOpenConnect,
-                    )
+                // 学習のタブの上に通知の許可の部品を置く. 許されていれば何も出ない
+                Column {
+                    NotificationPermissionGate()
+                    // weight(1f) は, 上の部品が使った残りの高さを全て使う印 (学習の一覧が引いて読み直せる高さを持つため)
+                    Box(modifier = Modifier.weight(1f)) {
+                        val problem = selected
+                        if (problem == null) {
+                            // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
+                            TabPlaceholder(MainTab.Training, null)
+                        } else {
+                            // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
+                            val trainingViewModel: TrainingViewModel = viewModel(
+                                key = "training-${problem.id}",
+                                factory = trainingViewModelFactory(problem.id),
+                            )
+                            TrainingScreen(
+                                viewModel = trainingViewModel,
+                                problemName = problem.name,
+                                curveViewModelFactory = curveViewModelFactory,
+                                onOpenConnect = onOpenConnect,
+                            )
+                        }
+                    }
                 }
             }
             composable<ResultsRoute> {

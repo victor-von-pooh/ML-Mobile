@@ -1,0 +1,256 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** 学習の終わりの確認 ([TrainingEventsPoller]) の, since の扱い, 重複しないこと, 問題の名前の引き方を確かめる. */
+class TrainingEventsPollerTest {
+    private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
+
+    private val infoJson = """{"name": "ML-Studio", "versions": [1], "now": "2026-12-01T10:00:00+09:00"}"""
+
+    private val problemsJson = """
+        {"items": [
+          {"id": "p1", "name": "解約の引き止め", "progress": {}},
+          {"id": "p2", "name": " ", "progress": {}}
+        ]}
+    """.trimIndent()
+
+    private fun eventsJson(now: String, vararg items: String) =
+        """{"now": "$now", "items": [${items.joinToString(",")}]}"""
+
+    private fun item(job: String, problem: String?, state: String) =
+        """{"job": "$job", "problem": ${problem?.let { "\"$it\"" }}, "state": "$state", "finished_at": "2026-12-01T10:05:00+09:00"}"""
+
+    /** 経路ごとに決めた答えを返す網の代わり. 答えの番号は経路ごとに替えられる. */
+    private class Fixture(
+        val bodies: MutableMap<String, String>,
+        val statuses: MutableMap<String, HttpStatusCode> = mutableMapOf(),
+    ) {
+        val shown = mutableListOf<List<FinishedTraining>>()
+        val store = ConnectionStore(MemoryDataStore())
+        val engine = MockEngine { request ->
+            // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
+            val path = request.url.encodedPath.removePrefix(StudioApi.BASE_PATH)
+            respond(
+                bodies[path] ?: "{}",
+                statuses[path] ?: HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store) { shown += it }
+
+        fun requested(path: String) =
+            engine.requestHistory.filter { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) == path }
+    }
+
+    private suspend fun fixture(vararg bodies: Pair<String, String>): Fixture =
+        Fixture(mutableMapOf(*bodies)).also { it.store.save(connection) }
+
+    @Test
+    fun doesNothingWithoutConnection() = runTest {
+        val f = Fixture(mutableMapOf())
+
+        assertEquals(PollResult.NoConnection, f.poller.poll())
+        assertEquals(0, f.engine.requestHistory.size)
+    }
+
+    @Test
+    fun firstRunSavesInfoNowAndDoesNotNotify() = runTest {
+        val f = fixture("/info" to infoJson, "/events" to eventsJson("x", item("j1", "p1", "completed")))
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+        assertEquals(emptyList<Any>(), f.shown)
+        // 最初の回は /events を呼ばない
+        assertEquals(0, f.requested("/events").size)
+    }
+
+    @Test
+    fun firstRunWithoutNowKeepsSinceEmpty() = runTest {
+        val f = fixture("/info" to """{"name": "ML-Studio", "versions": [1]}""")
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertNull(f.store.eventsSince())
+    }
+
+    @Test
+    fun sendsSinceEncodedAndSavesResponseNow() = runTest {
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00"))
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Checked(0), f.poller.poll())
+
+        // 時差の + は URL の中で空白に読まれるので %2B で送る
+        assertEquals("since=2026-12-01T10%3A00%3A00%2B09%3A00", f.requested("/events").single().url.encodedQuery)
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+        assertEquals(0, f.requested("/problems").size)
+    }
+
+    @Test
+    fun notifiesFinishedJobsWithProblemNames() = runTest {
+        val f = fixture(
+            "/events" to eventsJson(
+                "2026-12-01T10:15:00+09:00",
+                item("j1", "p1", "completed"),
+                item("j2", "p1", "stopped"),
+                item("j3", "p2", "failed"),
+                item("j4", null, "completed"),
+                item("j5", "unknown-problem", "completed"),
+            ),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Checked(5), f.poller.poll())
+
+        val shown = f.shown.single()
+        assertEquals(
+            listOf(
+                FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed),
+                FinishedTraining("j2", "p1", "解約の引き止め", JobState.Stopped),
+                // 名前が空白だけの問題と, 問題の無いジョブと, 一覧に無い問題は名前が null (画面は「-」)
+                FinishedTraining("j3", "p2", null, JobState.Failed),
+                FinishedTraining("j4", null, null, JobState.Completed),
+                FinishedTraining("j5", "unknown-problem", null, JobState.Completed),
+            ),
+            shown,
+        )
+    }
+
+    @Test
+    fun usesNullNamesWhenProblemsCannotBeRead() = runTest {
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed")))
+        f.statuses["/problems"] = HttpStatusCode.InternalServerError
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Checked(1), f.poller.poll())
+
+        assertEquals(listOf(FinishedTraining("j1", "p1", null, JobState.Completed)), f.shown.single())
+    }
+
+    @Test
+    fun skipsStatesThatAreNotFinished() = runTest {
+        val f = fixture(
+            "/events" to eventsJson(
+                "2026-12-01T10:15:00+09:00",
+                item("j1", "p1", "running"),
+                item("j2", "p1", "finishing"),
+                item("j3", "p1", "something-new"),
+                // 識別子の形に合わないジョブは経路や通知の印に使えないので知らせない
+                item("bad/job", "p1", "completed"),
+            ),
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Checked(0), f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyTheSameJobTwice() = runTest {
+        val f = fixture(
+            "/events" to eventsJson(
+                "2026-12-01T10:15:00+09:00",
+                item("j1", "p1", "completed"),
+                // 同じ答えの中の同じジョブは 1 度だけ
+                item("j1", "p1", "completed"),
+            ),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        f.poller.poll()
+        assertEquals(listOf("j1"), f.shown.single().map { it.job })
+
+        // 次の回は, 前の答えの now を since に送る. ML-Studio はそれより後のジョブだけを返す
+        f.bodies["/events"] = eventsJson("2026-12-01T10:30:00+09:00")
+        f.poller.poll()
+
+        assertEquals("since=2026-12-01T10%3A15%3A00%2B09%3A00", f.requested("/events").last().url.encodedQuery)
+        assertEquals(1, f.shown.size)
+        assertEquals("2026-12-01T10:30:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun notifiesAtMostTenNewestAndStillAdvancesSince() = runTest {
+        val jobs = (1..12).map { item("j$it", "p1", "completed") }.toTypedArray()
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *jobs), "/problems" to problemsJson)
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Checked(10), f.poller.poll())
+
+        assertEquals((3..12).map { "j$it" }, f.shown.single().map { it.job })
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun keepsSinceAndDoesNotNotifyOnFailures() = runTest {
+        val cases = mapOf(
+            HttpStatusCode.Unauthorized to ApiProblem.Unauthorized,
+            HttpStatusCode.TooManyRequests to ApiProblem.TooManyFailures,
+            HttpStatusCode.BadGateway to ApiProblem.ServerError(502),
+            HttpStatusCode.NotFound to ApiProblem.NotFound,
+        )
+        for ((status, problem) in cases) {
+            val f = fixture("/events" to "{}")
+            f.statuses["/events"] = status
+            f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+            assertEquals(PollResult.Failed(problem), f.poller.poll())
+
+            assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+            assertEquals(emptyList<Any>(), f.shown)
+        }
+    }
+
+    @Test
+    fun unreachableKeepsSince() = runTest {
+        val f = fixture()
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        val failing = TrainingEventsPoller(
+            StudioClient(f.store, StudioApi(MockEngine { throw java.net.ConnectException("down") })),
+            f.store,
+        ) { f.shown += it }
+
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), failing.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun badRequestResetsSinceSoNextRunStartsOver() = runTest {
+        val f = fixture("/info" to infoJson)
+        f.statuses["/events"] = HttpStatusCode.BadRequest
+        f.store.saveEventsSince(connection, "broken")
+
+        assertEquals(PollResult.Failed(ApiProblem.UnexpectedStatus(400)), f.poller.poll())
+        assertNull(f.store.eventsSince())
+
+        // 次の回は最初の回と同じに /info の now から始める
+        assertEquals(PollResult.Started, f.poller.poll())
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun unreadableAnswerKeepsSince() = runTest {
+        val f = fixture("/events" to "not json")
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        assertEquals(PollResult.Failed(ApiProblem.UnreadableBody), f.poller.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+}

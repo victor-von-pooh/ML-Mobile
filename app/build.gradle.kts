@@ -82,6 +82,9 @@ dependencies {
     // 端末に覚える値 (殻の宛先とトークン)
     implementation(libs.androidx.datastore.preferences)
 
+    // 学習の終わりを決まった間隔で確認する仕事 (WorkManager)
+    implementation(libs.androidx.work.runtime)
+
     // カメラの映像と QR コードを読む道具
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

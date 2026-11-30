@@ -9,6 +9,8 @@
     <!-- QR コードを読むのと写真を撮るためのカメラの許可. 使うときに利用者に聞く (ui/camera/CameraPermission.kt).
          この許可を宣言したアプリは, 許可を持たないままカメラのアプリを呼ぶと落ちるので, 呼ぶ前に必ず聞く -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 学習の終わりを通知で知らせる許可 (Android 13 以降). 使うとき (学習のタブ) に理由を書いてから利用者に聞く -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- カメラの無い端末にも入れられるようにする (カメラが無くても入れること自体は断らない) -->
     <uses-feature
         android:name="android.hardware.camera.any"
@@ -28,7 +30,8 @@
         android:theme="@style/Theme.MLMobile">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <!-- アプリの一覧から開く口だけを登録する. mlstudio:// は登録しない
                  (他のアプリやブラウザのリンクから, 知らない殻の宛先とトークンを渡されないため) -->
             <intent-filter>

@@ -1,0 +1,178 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * 終わった学習のジョブ 1 つ (`GET /events` の `items` の 1 件).
+ *
+ * 状態は文字のまま受け取り, 読むときに [jobState] で型にする ([TrainingJob] と同じ考え).
+ * 問題の名前は答えに含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から引く.
+ *
+ * @property job ジョブの識別子
+ * @property problem 問題の識別子. ML-Studio が分からなければ null
+ * @property state 終わったときの状態の値 (`completed`, `stopped`, `failed`)
+ * @property finishedAt 終わった時刻 (時差付きの ISO 8601)
+ */
+@Serializable
+data class TrainingEvent(
+    val job: String,
+    val problem: String? = null,
+    val state: String? = null,
+    @SerialName("finished_at") val finishedAt: String? = null,
+) {
+    /** 状態を型にした物. */
+    val jobState: JobState get() = JobState.of(state)
+}
+
+/**
+ * `GET /events` の答え.
+ *
+ * @property now ML-Studio が数えた「ここまでを読んだ」時刻. 次に問い合わせるときの `since` にする
+ * @property items `since` より後に終わったジョブ. 終わった時刻の古い順
+ */
+@Serializable
+data class EventsResponse(
+    val now: String? = null,
+    val items: List<TrainingEvent> = emptyList(),
+)
+
+/** 学習の終わりの経路. */
+const val EVENTS_PATH = "/events"
+
+/**
+ * [since] より後に終わったジョブを読む. 拡張関数の書き方は [fetchProblems] と同じ.
+ *
+ * 時差の `+` は URL の中で空白と読まれるので `%2B` に符号化して送る必要があるが,
+ * [StudioApi.get] が値を URL の形に符号化するので, ここでは気にしなくてよい.
+ */
+suspend fun StudioClient.fetchEvents(since: String): ApiResult<EventsResponse> =
+    get(EVENTS_PATH, EventsResponse.serializer(), query = mapOf("since" to since))
+
+/** ML-Studio の名前と今の時刻を読む (`GET /info`). 知らせの最初の `since` に使う. */
+suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
+    get("/info", StudioInfo.serializer())
+
+/**
+ * 知らせる学習の終わり 1 件.
+ *
+ * @property job ジョブの識別子. 同じジョブの知らせを重ねないための印に使う
+ * @property problemId 問題の識別子. 通知を押したときに選ぶ問題. 分からなければ null
+ * @property problemName 問題の名前. 分からなければ null (画面では「-」)
+ * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
+ */
+data class FinishedTraining(
+    val job: String,
+    val problemId: String?,
+    val problemName: String?,
+    val state: JobState,
+)
+
+/** 知らせる状態か. 終わった 3 つだけ (動いている途中と, 知らない値は知らせない). */
+val JobState.isFinished: Boolean
+    get() = this == JobState.Completed || this == JobState.Stopped || this == JobState.Failed
+
+/** 1 回の確認の結果. 主にテストで何が起きたかを見るために返す. */
+sealed interface PollResult {
+    /** つなぐ先を覚えていない. 何もしない. */
+    data object NoConnection : PollResult
+
+    /** 最初の回. 基準の時刻を覚えただけで, 知らせは出していない. */
+    data object Started : PollResult
+
+    /** 確認できた. [shown] は知らせた件数. */
+    data class Checked(val shown: Int) : PollResult
+
+    /** 確認できなかった. 次の回を待つ. */
+    data class Failed(val problem: ApiProblem) : PollResult
+}
+
+/**
+ * 学習の終わりを 1 回確認して, 終わったジョブを知らせる.
+ *
+ * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 知らせを出す部分 ([show]) は引数で受ける
+ * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を出す物を渡す).
+ * 殻への問い合わせは [StudioClient] を通す (宛先の確認, 時間切れ, 本文の上限などを他の画面と同じにするため).
+ *
+ * 同じジョブを 2 度知らせない作り:
+ * - ML-Studio は `since < finished_at <= now` のジョブだけを返し, 答えの `now` を次の `since` にすると重ならない
+ * - 知らせた後に `since` を書く. 書く前に止まっても, 同じジョブの通知は同じ印 (ジョブの識別子) で出すので置き換わるだけで重ならない
+ *
+ * @param client 覚えたつなぐ先の ML-Studio に問い合わせる層
+ * @param store つなぐ先と `since` の保存
+ * @param show 終わった学習を知らせる処理. 通知が許されていなければ何も出さなくてよい
+ */
+class TrainingEventsPoller(
+    private val client: StudioClient,
+    private val store: ConnectionStore,
+    private val show: (List<FinishedTraining>) -> Unit,
+) {
+    /**
+     * 確認を 1 回行う. つながらない, 401 などの失敗は知らせずに [PollResult.Failed] で返す (次の回を待つ).
+     */
+    suspend fun poll(): PollResult {
+        // first は Flow の最初の値を 1 つだけ読む
+        val connection = store.connection.first() ?: return PollResult.NoConnection
+
+        // since が無いのは最初の回 (つないだ直後と, つなぐ先を替えた後). 基準を決めるだけで知らせない
+        // (つなぐ前に終わった学習をまとめて知らせないため)
+        val since = store.eventsSince() ?: return start(connection)
+
+        val response = when (val result = client.fetchEvents(since)) {
+            is ApiResult.Ok -> result.value
+            is ApiResult.Failed -> {
+                // 400 は since を読めなかったとき. 同じ値で送り続けても直らないので, 基準を決め直す
+                if (result.problem == ApiProblem.UnexpectedStatus(400)) store.saveEventsSince(connection, null)
+                return PollResult.Failed(result.problem)
+            }
+        }
+
+        val finished = finishedOf(response.items)
+        if (finished.isNotEmpty()) show(finished.withNames())
+
+        // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
+        response.now?.let { store.saveEventsSince(connection, it) }
+        return PollResult.Checked(finished.size)
+    }
+
+    /** 最初の回. `GET /info` の `now` を基準の `since` にして覚える. */
+    private suspend fun start(connection: Connection): PollResult =
+        when (val result = client.fetchInfo()) {
+            is ApiResult.Ok -> {
+                result.value.now?.let { store.saveEventsSince(connection, it) }
+                PollResult.Started
+            }
+            is ApiResult.Failed -> PollResult.Failed(result.problem)
+        }
+
+    /**
+     * 答えの中の, 知らせる終わり. 終わった 3 つの状態だけを, 同じジョブは 1 度だけ,
+     * 多すぎるときは新しい [MAX_NOTIFICATIONS] 件だけ (通知が画面を埋めないため).
+     * 数えない分も `since` は進める.
+     */
+    private fun finishedOf(items: List<TrainingEvent>): List<TrainingEvent> =
+        items
+            .filter { it.jobState.isFinished && isIdentifier(it.job) }
+            .distinctBy { it.job }
+            .takeLast(MAX_NOTIFICATIONS)
+
+    /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
+    private suspend fun List<TrainingEvent>.withNames(): List<FinishedTraining> {
+        val names: Map<String, String?> = when (val result = client.fetchProblems()) {
+            // 名前が空の問題は null にする (画面は「-」を出す)
+            is ApiResult.Ok -> result.value.associate { it.id to it.name?.takeUnless { name -> name.isBlank() } }
+            is ApiResult.Failed -> emptyMap()
+        }
+        return map { event ->
+            // 問題の識別子は通知の中の行き先に入れるので, 形が合わなければ捨てる
+            val problem = event.problem?.takeIf { isIdentifier(it) }
+            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState)
+        }
+    }
+
+    companion object {
+        /** 1 回で知らせる件数の上限. */
+        const val MAX_NOTIFICATIONS = 10
+    }
+}
