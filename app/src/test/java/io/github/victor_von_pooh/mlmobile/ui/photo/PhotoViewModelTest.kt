@@ -4,10 +4,12 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -18,7 +20,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /** 写真で推論の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -235,5 +240,99 @@ class PhotoViewModelTest {
         // 2 枚目の間は, 前の結果でなく「送っている」を出す
         assertEquals(PhotoSend.Sending, viewModel.send.value)
         gate.complete(Unit)
+    }
+
+    // 履歴
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun historyStore() = PhotoHistoryStore(File(folder.root, "history"), limitPerProblem = 2, ioDispatcher = Dispatchers.Unconfined)
+
+    private fun withHistory(store: PhotoHistoryStore, upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction> = { _, _ -> ApiResult.Ok(prediction) }): PhotoViewModel {
+        val viewModel = PhotoViewModel(
+            loadBundles = { ApiResult.Ok(bundles) },
+            upload = upload,
+            problemId = "p1",
+            history = store,
+            makeThumbnail = { byteArrayOf(7, 7) },
+            now = { 1_000L },
+        )
+        viewModel.updateProblemName("図形の仕分け")
+        viewModel.refresh()
+        return viewModel
+    }
+
+    /** 今の履歴. 保存は呼んだ糸のまま動くので, 待たずに読める. */
+    private suspend fun awaitHistory(store: PhotoHistoryStore, count: Int) =
+        store.observe("p1").first().also { assertEquals(count, it.size) }
+
+    @Test
+    fun recordsHistoryAfterSuccessfulInference() = runTest {
+        val store = historyStore()
+        val viewModel = withHistory(store)
+
+        viewModel.submit { ready }
+
+        val entry = awaitHistory(store, 1).single()
+        assertEquals("p1", entry.problemId)
+        assertEquals("図形の仕分け", entry.problemName)
+        assertEquals("b1", entry.bundleId)
+        assertEquals("図形の分類", entry.bundleName)
+        assertEquals(1_000L, entry.savedAtMillis)
+        assertEquals(prediction.classes, entry.classes)
+        assertEquals("丸です", entry.conclusion)
+        assertTrue(byteArrayOf(7, 7).contentEquals(store.thumbnail(entry.id)))
+    }
+
+    @Test
+    fun keepsOnlyNewestWithinLimit() = runTest {
+        val store = historyStore()
+        val viewModel = withHistory(store)
+
+        repeat(3) {
+            viewModel.submit { ready }
+            awaitHistory(store, minOf(it + 1, 2))
+        }
+
+        assertEquals(2, store.observe("p1").first().size)
+    }
+
+    @Test
+    fun doesNotRecordFailures() = runTest {
+        val store = historyStore()
+        val viewModel = withHistory(store) { _, _ -> ApiResult.Failed(ApiProblem.Unreachable) }
+
+        viewModel.submit { ready }
+
+        assertTrue(viewModel.send.value is PhotoSend.Failed)
+        assertTrue(store.observe("p1").first().isEmpty())
+    }
+
+    @Test
+    fun deletesAndClearsHistory() = runTest {
+        val store = historyStore()
+        val viewModel = withHistory(store)
+        viewModel.submit { ready }
+        val saved = awaitHistory(store, 1).single()
+
+        viewModel.deleteHistory(saved.id)
+        awaitHistory(store, 0)
+
+        viewModel.submit { ready }
+        awaitHistory(store, 1)
+        viewModel.clearHistory()
+        awaitHistory(store, 0)
+    }
+
+    @Test
+    fun showsResultEvenWhenHistoryCannotBeWritten() = runTest {
+        // 履歴の置き場所をファイルにして, 書けないようにする
+        val blocked = folder.newFile("blocked")
+        val viewModel = withHistory(PhotoHistoryStore(File(blocked, "history"), ioDispatcher = Dispatchers.Unconfined))
+
+        viewModel.submit { ready }
+
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
     }
 }

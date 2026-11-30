@@ -348,4 +348,23 @@ class ConnectionStoreTest {
 
         assertNull(store.eventsSince())
     }
+
+    @Test
+    fun callsOnForgetWhenClearedOrWhenHostChanges() = runTest {
+        var forgotten = 0
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("forget.preferences_pb") }
+        val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { forgotten++ })
+
+        // 初めて覚えるときと, 同じ宛先で覚え直すときは呼ばない
+        store.save(Connection(url, "token-a"))
+        store.save(Connection(url, "token-b"))
+        assertEquals(0, forgotten)
+
+        // 別の宛先 (別の ML-Studio) に替えたら呼ぶ
+        store.save(Connection("http://other.example.ts.net:8000", "token-c"))
+        assertEquals(1, forgotten)
+
+        store.clear()
+        assertEquals(2, forgotten)
+    }
 }

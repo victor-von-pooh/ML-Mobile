@@ -42,6 +42,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -87,6 +94,10 @@ fun PhotoScreen(
     val bundles by viewModel.bundles.collectAsStateWithLifecycle()
     val selectedBundle by viewModel.selectedBundle.collectAsStateWithLifecycle()
     val send by viewModel.send.collectAsStateWithLifecycle()
+    val history by viewModel.historyEntries.collectAsStateWithLifecycle()
+
+    // 履歴に残す問題の名前を ViewModel に伝える (問題の名前は画面が知っているため)
+    LaunchedEffect(problemName) { viewModel.updateProblemName(problemName) }
 
     // 画面が前に出るたびに一式の一覧を読み直す. カメラやギャラリーから戻ったときにも起きる (読み直しは重ならない)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
@@ -142,6 +153,15 @@ fun PhotoScreen(
         },
         onResend = viewModel::resend,
         modifier = modifier,
+        history = history,
+        loadThumbnail = { id ->
+            // 画像の読み出しと復号は重いので, 描く糸から外す
+            withContext(Dispatchers.Default) {
+                viewModel.thumbnail(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            }
+        },
+        onDeleteHistory = viewModel::deleteHistory,
+        onClearHistory = viewModel::clearHistory,
         cameraGate = {
             if (askingCamera) {
                 CameraPermissionGate(onCancel = { askingCamera = false }) {
@@ -178,6 +198,11 @@ fun PhotoScreen(
  * @param onPickPhoto 「ギャラリーから選ぶ」を押したとき
  * @param onResend 「もう一度送る」を押したとき
  * @param cameraGate カメラの許可を聞く流れを出す場所. ボタンの下に置く
+ * @param history 今の問題の履歴 (新しい順)
+ * @param historyLimit 問題ごとに残す履歴の件数の上限 (注意書きに出す)
+ * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
+ * @param onDeleteHistory 履歴を 1 件消すとき (識別子)
+ * @param onClearHistory 今の問題の履歴を全て消すとき
  */
 @Composable
 fun PhotoContent(
@@ -193,6 +218,11 @@ fun PhotoContent(
     onResend: () -> Unit,
     modifier: Modifier = Modifier,
     cameraGate: @Composable () -> Unit = {},
+    history: List<PhotoHistoryEntry> = emptyList(),
+    historyLimit: Int = PhotoHistoryStore.DEFAULT_LIMIT,
+    loadThumbnail: suspend (String) -> ImageBitmap? = { null },
+    onDeleteHistory: (String) -> Unit = {},
+    onClearHistory: () -> Unit = {},
 ) {
     LoadableColumn(
         title = stringResource(R.string.photo_title),
@@ -228,6 +258,14 @@ fun PhotoContent(
                 SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
             }
         }
+        // 履歴は一式の有無によらず出す (前に推論した結果を見返せるように)
+        PhotoHistorySection(
+            history = history,
+            limit = historyLimit,
+            loadThumbnail = loadThumbnail,
+            onDelete = onDeleteHistory,
+            onClear = onClearHistory,
+        )
     }
 }
 
@@ -347,7 +385,7 @@ private fun PredictionCard(prediction: PhotoPrediction) {
 
 /** 結論の文. 見出しの文字と本文を 1 つにつなげずに並べる. */
 @Composable
-private fun ColumnScope.ConclusionLines(conclusion: String) {
+internal fun ColumnScope.ConclusionLines(conclusion: String) {
     Text(
         text = stringResource(R.string.photo_result_conclusion),
         style = MaterialTheme.typography.labelMedium,
@@ -361,7 +399,7 @@ private fun ColumnScope.ConclusionLines(conclusion: String) {
  * (数を文字で持つので, 棒の長さだけで伝わる情報を作らないため).
  */
 @Composable
-private fun ClassRow(item: PhotoClass) {
+internal fun ClassRow(item: PhotoClass) {
     val percent = percentText(item.probability)
     val spoken = stringResource(R.string.photo_class_spoken, item.name, percent)
     val percentLabel = stringResource(R.string.photo_percent, percent)
