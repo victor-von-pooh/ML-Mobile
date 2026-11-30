@@ -140,12 +140,11 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("推論の結果")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         // 種類と確からしさは割合でなく百分率. 読み上げは名前と値をつなげて読む
+        // 百分率の文字は読み上げから外してあり (clearAndSetSemantics), 文字では探せない. 名前と値をまとめた読み上げの文で探す.
         // 画面の高さに収まらない端末があるので, 下へ送ってから確認する
-        composeRule.onNodeWithText("87.3%", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("12.7%", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("丸 87.3%")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("四角 12.7%")).assertIsDisplayed()
-        composeRule.onNodeWithText("丸の可能性が高いです").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("四角 12.7%")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("丸の可能性が高いです").performScrollTo().assertIsDisplayed()
         // 結果が出た後は次の写真を選べる
         composeRule.onNodeWithText("写真を撮る").assertIsEnabled()
     }
@@ -154,7 +153,7 @@ class PhotoScreenTest {
     fun hidesConclusionWhenEmpty() {
         show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
 
-        composeRule.onNodeWithText("87.3%", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("結論").assertDoesNotExist()
     }
 
