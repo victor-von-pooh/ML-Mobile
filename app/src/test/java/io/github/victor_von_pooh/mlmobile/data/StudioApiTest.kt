@@ -6,8 +6,14 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
@@ -146,6 +152,118 @@ class StudioApiTest {
         val result = StudioApi(engine).fetchInfo(outside)
 
         assertEquals(InfoResult.Failed(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000")), result)
+        assertEquals(0, engine.requestHistory.size)
+    }
+
+    /** 一覧の答えの 1 件の見本の型. */
+    @Serializable
+    private data class Item(val id: String)
+
+    @Test
+    fun getReadsItemsWithQuery() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals("/api/mobile/v1/events", request.url.encodedPath)
+            // 値は URL の形に符号化して送られ, 殻の側で元の値に戻る
+            assertEquals("2026-11-30T21:00:00+09:00", request.url.parameters["since"])
+            assertEquals("secret-token", request.headers["x-studio-token"])
+            json("""{"items": [{"id": "a", "added": 1}, {"id": "b"}], "now": "x"}""")
+        }
+
+        val result = StudioApi(engine).get(
+            connection,
+            "/events",
+            ItemList.serializer(Item.serializer()),
+            query = mapOf("since" to "2026-11-30T21:00:00+09:00"),
+        )
+
+        assertEquals(ApiResult.Ok(ItemList(listOf(Item("a"), Item("b")))), result)
+    }
+
+    @Test
+    fun getSortsStatusIntoProblems() = runTest {
+        val cases = mapOf(
+            HttpStatusCode.Unauthorized to ApiProblem.Unauthorized,
+            HttpStatusCode.TooManyRequests to ApiProblem.TooManyFailures,
+            HttpStatusCode.NotFound to ApiProblem.NotFound,
+            HttpStatusCode.InternalServerError to ApiProblem.ServerError(500),
+            HttpStatusCode.BadGateway to ApiProblem.ServerError(502),
+            HttpStatusCode.ServiceUnavailable to ApiProblem.ServerError(503),
+            HttpStatusCode.BadRequest to ApiProblem.UnexpectedStatus(400),
+            HttpStatusCode.Found to ApiProblem.UnexpectedStatus(302),
+        )
+        for ((status, problem) in cases) {
+            val api = api { json("""{"detail": "x"}""", status) }
+
+            assertEquals(status.toString(), ApiResult.Failed(problem), api.get(connection, "/problems", Item.serializer()))
+        }
+    }
+
+    @Test
+    fun getReportsUnreachableAndUnreadable() = runTest {
+        assertEquals(
+            ApiResult.Failed(ApiProblem.Unreachable),
+            api { throw IOException("つながらない") }.get(connection, "/problems", Item.serializer()),
+        )
+        assertEquals(
+            ApiResult.Failed(ApiProblem.UnreadableBody),
+            api { json("""{"items": 1}""") }.get(connection, "/problems", ItemList.serializer(Item.serializer())),
+        )
+    }
+
+    @Test
+    fun stopsReadingTooLargeBody() = runTest {
+        // 大きさを宣言せずに 32 MiB を流し続ける答え. 上限の 1 つ先まで読んだら, 残りを読まずに捨てる
+        // (本文を全て読んでから返すと, 書き手が最後まで書き切ってしまう)
+        val chunk = ByteArray(8 * 1024) { 'a'.code.toByte() }
+        val total = 32L * 1024 * 1024
+        var written = 0L
+        val engine = MockEngine {
+            val body = ByteChannel()
+            // 書き手は別の糸で動かす. 読み手が読むのをやめると, 書く途中で止められる
+            backgroundScope.launch(Dispatchers.Default) {
+                try {
+                    while (written < total) {
+                        body.writeFully(chunk)
+                        body.flush()
+                        written += chunk.size
+                    }
+                    body.close()
+                } catch (_: Throwable) {
+                    // 読み手が読むのをやめて閉じた
+                }
+            }
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+
+        val result = StudioApi(engine).get(connection, "/problems", Item.serializer())
+
+        assertEquals(ApiResult.Failed(ApiProblem.UnreadableBody), result)
+        // 書けたのは上限と通り道の溜め (数 MiB) の分だけで, 32 MiB の 4 分の 1 にも届かない
+        assertTrue("書けた量: $written", written < total / 4)
+    }
+
+    @Test
+    fun getDoesNotSendBadPath() = runTest {
+        // 識別子に `/` や `..` や `?` や `%` を混ぜて別の経路を呼ばせない. 殻と同じく 404 とし, 送らない
+        val engine = MockEngine { json("""{"id": "x"}""") }
+        val api = StudioApi(engine)
+        for (path in listOf("", "problems", "/", "/problems/../info", "/problems/a?b", "/problems/a%2Fb", "/problems//a", "/" + "a".repeat(129))) {
+            assertEquals(path, ApiResult.Failed(ApiProblem.NotFound), api.get(connection, path, Item.serializer()))
+        }
+        assertEquals(0, engine.requestHistory.size)
+    }
+
+    @Test
+    fun getDoesNotSendOutsideTailscale() = runTest {
+        val engine = MockEngine { json("""{"id": "x"}""") }
+        val outside = Connection("http://evil.example.com:8000", "secret-token")
+
+        val result = StudioApi(engine).get(outside, "/problems", Item.serializer())
+
+        assertEquals(
+            ApiResult.Failed(ApiProblem.BadConnection(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000"))),
+            result,
+        )
         assertEquals(0, engine.requestHistory.size)
     }
 

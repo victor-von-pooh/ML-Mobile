@@ -1,0 +1,130 @@
+package io.github.victor_von_pooh.mlmobile.ui.common
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.victor_von_pooh.mlmobile.R
+
+/**
+ * 画面の見出し. 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにするため).
+ */
+@Composable
+fun ScreenHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+/**
+ * 引いて読み直せる (pull to refresh) 縦の並び. つながった後の画面の中身を置く共通の入れ物.
+ *
+ * 上の端から下へ引くと [onRefresh] を呼び, [refreshing] の間は上に回る印を出す.
+ * 中身は縦にスクロールできる (引く操作は縦にスクロールできる物の上でしか効かないため.
+ * 文字を大きくする設定でも全てを読めるようにもする).
+ *
+ * 引く操作は読み上げやキーボードでは行えないので, 同じ読み直しを読み上げの操作「もう一度読む」にも置く
+ * (読めなかったときのボタンと同じ名前にするため).
+ *
+ * @param refreshing 読み直している途中か
+ * @param onRefresh 引いて読み直したとき
+ * @param content 中身. `ColumnScope.() -> Unit` は, 中で Column の中だけの書き方 (weight など) を使える部品の型
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefreshableColumn(
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val refreshLabel = stringResource(R.string.common_retry)
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = modifier
+            .fillMaxSize()
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(refreshLabel) {
+                        onRefresh()
+                        true
+                    },
+                )
+            },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+    }
+}
+
+/**
+ * 殻から読む画面の共通の形. 見出し, 読めなかったときの札, 読めた物の順に並べ, 引いて読み直せる.
+ *
+ * - 初めて読んでいる間は「読んでいます…」を出す
+ * - 読めなかったら [ProblemPanel] を出す. 前に読めた物があれば, その下に残す
+ * - 前に読めた物があるときの読み直しは, 上の回る印だけで知らせる
+ *
+ * @param title 画面の見出し
+ * @param state 殻から読む様子 (ViewModel の [Loader] の state)
+ * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
+ * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
+ * @param content 読めた物 [T] を描く部品
+ */
+@Composable
+fun <T> LoadableColumn(
+    title: String,
+    state: Loadable<T>,
+    onRefresh: () -> Unit,
+    onOpenConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(T) -> Unit,
+) {
+    RefreshableColumn(
+        refreshing = state.loading && state.value != null,
+        onRefresh = onRefresh,
+        modifier = modifier,
+    ) {
+        ScreenHeading(title)
+        state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
+        val value = state.value
+        if (value != null) {
+            content(value)
+        } else if (state.loading) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                Text(stringResource(R.string.common_loading))
+            }
+        }
+    }
+}

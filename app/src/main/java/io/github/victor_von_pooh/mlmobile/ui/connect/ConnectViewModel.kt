@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ConnectLink
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
@@ -46,13 +47,26 @@ sealed interface ConnectStatus {
  * @property url 今つなぐ先 (試している物か覚えた物). 無ければ null
  * @property hasSaved つなぐ先を覚えているか (「つなぐ先を消す」を出すか)
  * @property scanning カメラで QR コードを読んでいる途中か
+ * @property restored 今の様子が, アプリを開いたときに覚えたつなぐ先で問い合わせた物か
+ *   (QR コードを読んだ後や「もう一度つなぐ」の後は偽)
  */
 data class ConnectUiState(
     val status: ConnectStatus = ConnectStatus.Loading,
     val url: String? = null,
     val hasSaved: Boolean = false,
     val scanning: Boolean = false,
+    val restored: Boolean = false,
 )
+
+/**
+ * 殻との接続の画面から, つながった後の画面へそのまま進むか.
+ *
+ * アプリを開いたとき ([autoOpen] が真) に覚えたつなぐ先でつながったときだけ進む. QR コードを読んで
+ * つながったときは進まず, 「つながりました」と殻の名前を見せてから「問題を見る」で進ませる
+ * (読んだ殻が思った殻かを確かめられるようにするため).
+ */
+fun shouldOpenMain(state: ConnectUiState, autoOpen: Boolean): Boolean =
+    autoOpen && state.restored && state.status is ConnectStatus.Connected
 
 /**
  * 殻との接続の画面の動き.
@@ -139,7 +153,7 @@ class ConnectViewModel(
     private suspend fun connectSaved(saved: Connection) {
         val problem = ConnectLink.problemOf(saved)
         if (problem == null) {
-            connect(saved)
+            connect(saved, restored = true)
         } else {
             store.clear()
             _state.update { it.copy(status = ConnectStatus.Failed(problem)) }
@@ -152,11 +166,13 @@ class ConnectViewModel(
      * 名前を `check` にしないのは, Kotlin の標準の関数 `check` (条件を確かめる物) と紛れるため.
      *
      * つながったときだけ覚えるのは, 誤ったトークンや合わない版の殻を次の起動で使わないため.
+     *
+     * @param restored アプリを開いたときに覚えたつなぐ先で問い合わせるか
      */
-    private fun connect(connection: Connection) {
+    private fun connect(connection: Connection, restored: Boolean = false) {
         tried = connection
         checkJob?.cancel()
-        _state.update { it.copy(status = ConnectStatus.Checking, url = connection.url) }
+        _state.update { it.copy(status = ConnectStatus.Checking, url = connection.url, restored = restored) }
         checkJob = viewModelScope.launch {
             val status = when (val result = api.fetchInfo(connection)) {
                 is InfoResult.Ok -> {
@@ -175,10 +191,13 @@ class ConnectViewModel(
          *
          * ViewModel は画面が自分で `ConnectViewModel(...)` と作らず, Android に作らせる
          * (作った物を回転の後も渡し直してもらうため). 引数のある ViewModel は作り方をこの形で渡す.
+         *
+         * 作り方は [AppContainer] を 1 つ受け取り, 要る物を中から取り出す. ViewModel そのものは
+         * 要る物だけを引数に取る (単体テストで箱を作らずに, 記憶の中だけの保存などを渡せるようにするため).
          */
-        fun factory(store: ConnectionStore, api: StudioApi): ViewModelProvider.Factory =
+        fun factory(container: AppContainer): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { ConnectViewModel(store, api) }
+                initializer { ConnectViewModel(container.connectionStore, container.studioApi) }
             }
     }
 }

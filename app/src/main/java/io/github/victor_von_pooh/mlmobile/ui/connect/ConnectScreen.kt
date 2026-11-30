@@ -22,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,11 +49,25 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * 描く部品を ViewModel なしで画面のテストや下書き (Preview) で動かせるようにするため.
  */
 @Composable
-fun ConnectScreen(viewModel: ConnectViewModel, modifier: Modifier = Modifier) {
+fun ConnectScreen(
+    viewModel: ConnectViewModel,
+    autoOpen: Boolean,
+    onOpenMain: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // collectAsStateWithLifecycle は, 画面が裏に回っている間は読むのを止める (電池を使わないため)
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val openNow = shouldOpenMain(state, autoOpen)
+    // rememberUpdatedState は, 描き直しで渡された最新の onOpenMain を下の LaunchedEffect の中から読めるようにする
+    val currentOnOpenMain by rememberUpdatedState(onOpenMain)
+    // LaunchedEffect は, 鍵 (ここでは openNow) が変わったときに中の処理を 1 度だけ動かす.
+    // 画面を描く途中で画面を移ると描き直しのたびに移ろうとするので, 移る操作は描く処理の外に出す
+    LaunchedEffect(openNow) {
+        if (openNow) currentOnOpenMain()
+    }
     ConnectContent(
         state = state,
+        onOpenMain = onOpenMain,
         onStartScan = viewModel::startScan,
         onCancelScan = viewModel::cancelScan,
         onScanned = viewModel::onScanned,
@@ -70,6 +86,7 @@ fun ConnectScreen(viewModel: ConnectViewModel, modifier: Modifier = Modifier) {
 @Composable
 fun ConnectContent(
     state: ConnectUiState,
+    onOpenMain: () -> Unit,
     onStartScan: () -> Unit,
     onCancelScan: () -> Unit,
     onScanned: (String) -> Unit,
@@ -99,6 +116,7 @@ fun ConnectContent(
             } else {
                 ConnectBody(
                     state = state,
+                    onOpenMain = onOpenMain,
                     onStartScan = onStartScan,
                     onRetry = onRetry,
                     onForget = onForget,
@@ -147,6 +165,7 @@ private fun CameraScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
 @Composable
 private fun ConnectBody(
     state: ConnectUiState,
+    onOpenMain: () -> Unit,
     onStartScan: () -> Unit,
     onRetry: () -> Unit,
     onForget: () -> Unit,
@@ -176,6 +195,11 @@ private fun ConnectBody(
         // 問い合わせの途中は押せる物を出さない (同じ問い合わせを重ねないため)
         val busy = state.status == ConnectStatus.Loading || state.status == ConnectStatus.Checking
         if (!busy) {
+            if (state.status is ConnectStatus.Connected) {
+                Button(onClick = onOpenMain, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.connect_open_main))
+                }
+            }
             val failed = state.status as? ConnectStatus.Failed
             if (failed != null && canRetry(failed.problem)) {
                 Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
@@ -279,6 +303,7 @@ private fun ConnectContentPreview() {
                 url = "http://mac.example.ts.net:8000",
                 hasSaved = true,
             ),
+            onOpenMain = {},
             onStartScan = {},
             onCancelScan = {},
             onScanned = {},

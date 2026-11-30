@@ -3,13 +3,15 @@ package io.github.victor_von_pooh.mlmobile.data
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -39,7 +41,17 @@ data class StudioInfo(
     val now: String? = null,
 )
 
-/** 殻に問い合わせた結果. 読めたら [Ok], 読めなければ理由付きの [Failed]. */
+/**
+ * 殻の一覧の答えの形 `{"items": [...]}`.
+ *
+ * 殻は一覧を並びのまま返さず, この形に包む (並びの外に項目を足せるようにするため).
+ * 型の引数 `T` は 1 件の項目の型. 1 件の型が `Item` なら `ItemList.serializer(Item.serializer())` のように
+ * 1 件の型の読み方を渡して一覧の読み方を作る.
+ */
+@Serializable
+data class ItemList<T>(val items: List<T>)
+
+/** `GET /info` の結果. 読めたら [Ok], 読めなければ殻との接続の画面の理由付きの [Failed]. */
 sealed interface InfoResult {
     data class Ok(val info: StudioInfo) : InfoResult
     data class Failed(val problem: ConnectProblem) : InfoResult
@@ -55,7 +67,7 @@ class StudioApi(engine: HttpClientEngine) {
     private val client = HttpClient(engine) {
         // 誤りの番号 (401 など) でも例外にせず答えを返させ, 番号を見て自分で振り分ける
         expectSuccess = false
-        // 移れ (3xx) の答えに付いて行かない. 付いて行くと, トークンのヘッダーを付けたまま
+        // 転送 (3xx) の答えに付いて行かない. 付いて行くと, トークンのヘッダーを付けたまま
         // ts.net の外の宛先に送ってしまうことがあるため. 3xx は思わない答えとして出す
         followRedirects = false
         install(HttpTimeout) {
@@ -74,56 +86,87 @@ class StudioApi(engine: HttpClientEngine) {
      * `suspend` の関数は, 答えを待つ間に呼んだ側の糸 (画面を描く糸など) を止めずに休める.
      * 呼ぶのはコルーチンの中 (ViewModel の viewModelScope.launch など) から.
      */
-    suspend fun fetchInfo(connection: Connection): InfoResult {
+    suspend fun fetchInfo(connection: Connection): InfoResult =
+        when (val result = get(connection, "/info", StudioInfo.serializer())) {
+            is ApiResult.Ok ->
+                if (API_VERSION in result.value.versions) {
+                    InfoResult.Ok(result.value)
+                } else {
+                    InfoResult.Failed(ConnectProblem.UnsupportedApiVersion(result.value.versions))
+                }
+            is ApiResult.Failed -> InfoResult.Failed(result.problem.toConnectProblem())
+        }
+
+    /**
+     * 殻のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
+     * 答えの JSON を [deserializer] で読む. 全ての読む経路はこの 1 つの関数を通す
+     * (宛先の確かめ, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
+     *
+     * 名前は Ktor の `client.get` と同じだが, こちらは殻のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
+     *
+     * @param connection つなぐ先
+     * @param path 経路. `/` で区切った各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
+     * @param deserializer 答えの JSON の読み方. `@Serializable` の型の `serializer()` を渡す
+     * @param query 経路の後ろに付ける値 (`?since=...` など). 値は URL の形に符号化して送る
+     */
+    suspend fun <T> get(
+        connection: Connection,
+        path: String,
+        deserializer: DeserializationStrategy<T>,
+        query: Map<String, String> = emptyMap(),
+    ): ApiResult<T> {
         // 送る前に宛先とトークンの形をもう一度確かめる (ts.net の外にトークンを送らないため)
-        ConnectLink.problemOf(connection)?.let { return InfoResult.Failed(it) }
+        ConnectLink.problemOf(connection)?.let { return ApiResult.Failed(ApiProblem.BadConnection(it)) }
+        // 経路の形が合わなければ送らない. 殻も合わない識別子は段階を呼ばずに 404 にするので, 同じ 404 として返す
+        // (識別子は殻の答えから来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
+        if (!PATH.matches(path)) return ApiResult.Failed(ApiProblem.NotFound)
 
-        val response = try {
-            client.get("${connection.url}$BASE_PATH/info") {
+        return try {
+            // prepareGet(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) は本文を全て読んでから
+            // 返すので, 大きな本文でも記憶に溜めてしまう. execute の中で上限の 1 つ先までだけを読み,
+            // 抜けたら残りを読まずに捨てる (思わない大きな答えで端末の記憶を食い潰さないため)
+            client.prepareGet("${connection.url}$BASE_PATH$path") {
                 header(TOKEN_HEADER, connection.token)
-            }
+                // parameter は値を URL の形に符号化して `?名前=値` に足す
+                query.forEach { (name, value) -> parameter(name, value) }
+            }.execute { response -> read(response, deserializer) }
         } catch (_: IOException) {
-            // 名前が引けない, つながらない, 時間切れ (Ktor の時間切れの例外も IOException の仲間)
-            return InfoResult.Failed(ConnectProblem.Unreachable)
+            // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた
+            // (Ktor の時間切れの例外も IOException の仲間)
+            ApiResult.Failed(ApiProblem.Unreachable)
         }
+    }
 
-        val problem = when (response.status) {
-            HttpStatusCode.OK -> null
-            HttpStatusCode.Unauthorized -> ConnectProblem.Unauthorized
-            HttpStatusCode.TooManyRequests -> ConnectProblem.TooManyFailures
-            HttpStatusCode.NotFound -> ConnectProblem.NoMobileApi
-            else -> ConnectProblem.UnexpectedStatus(response.status.value)
+    /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
+    private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
+        val problem = when (val status = response.status.value) {
+            200 -> null
+            401 -> ApiProblem.Unauthorized
+            429 -> ApiProblem.TooManyFailures
+            404 -> ApiProblem.NotFound
+            in 500..599 -> ApiProblem.ServerError(status)
+            else -> ApiProblem.UnexpectedStatus(status)
         }
-        if (problem != null) return InfoResult.Failed(problem)
+        if (problem != null) return ApiResult.Failed(problem)
 
-        // 答えの大きさに上限を置く (思わない大きな答えで端末の記憶を食い潰さないため).
         // 宣言された大きさ (Content-Length) が上限を超えれば読まず, 宣言が無くても上限の 1 つ先までしか読まない
         val declared = response.contentLength()
         if (declared != null && declared > MAX_BODY_BYTES) {
-            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+            return ApiResult.Failed(ApiProblem.UnreadableBody)
         }
-        val bytes = try {
-            response.bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
-        } catch (_: IOException) {
-            return InfoResult.Failed(ConnectProblem.Unreachable)
-        }
+        val bytes = response.bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
         if (bytes.size > MAX_BODY_BYTES) {
-            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+            return ApiResult.Failed(ApiProblem.UnreadableBody)
         }
 
-        val info = try {
-            json.decodeFromString<StudioInfo>(bytes.decodeToString())
+        return try {
+            ApiResult.Ok(json.decodeFromString(deserializer, bytes.decodeToString()))
         } catch (_: SerializationException) {
-            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+            ApiResult.Failed(ApiProblem.UnreadableBody)
         } catch (_: IllegalArgumentException) {
             // JSON の形は合うが, 型の決まり (名前が無いなど) に合わない
-            return InfoResult.Failed(ConnectProblem.UnreadableBody)
+            ApiResult.Failed(ApiProblem.UnreadableBody)
         }
-
-        if (API_VERSION !in info.versions) {
-            return InfoResult.Failed(ConnectProblem.UnsupportedApiVersion(info.versions))
-        }
-        return InfoResult.Ok(info)
     }
 
     // `companion object` はこの型に 1 つだけある物を置く所 (Java の static に当たる)
@@ -139,6 +182,12 @@ class StudioApi(engine: HttpClientEngine) {
 
         /** 答えの本文の大きさの上限 (64 KiB). `GET /info` の答えは 1 KiB にも満たない. */
         const val MAX_BODY_BYTES = 64L * 1024
+
+        /**
+         * 経路の形. `/` で始まる区切りを 1 つ以上並べ, 各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
+         * (殻が `{problem}` などの識別子に受け付ける形と同じ).
+         */
+        private val PATH = Regex("""^(/[A-Za-z0-9_-]{1,128})+$""")
 
         private const val CONNECT_TIMEOUT_MILLIS = 5_000L
         private const val REQUEST_TIMEOUT_MILLIS = 10_000L

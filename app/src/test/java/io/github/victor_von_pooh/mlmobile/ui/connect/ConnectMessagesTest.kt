@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.connect
 
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

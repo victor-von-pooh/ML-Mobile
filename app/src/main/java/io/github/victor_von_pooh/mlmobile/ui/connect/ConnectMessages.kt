@@ -1,17 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.ui.connect
 
-import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
-
-/**
- * 画面に出す文の材料. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
- *
- * 文そのものでなく番号を返すのは, 文を引くには Android の Context が要り,
- * この振り分けを JVM の単体テストで確かめられるようにするため.
- */
-data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
 
 /**
  * つながらなかった理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.

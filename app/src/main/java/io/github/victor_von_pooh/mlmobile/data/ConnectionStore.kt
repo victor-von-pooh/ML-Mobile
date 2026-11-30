@@ -20,7 +20,8 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
 /**
  * つなぐ先の殻 (宛先とトークン) を覚える.
  *
- * DataStore は値を非同期に読み書きし, 変わるたびに新しい値を Flow で流す. 画面を描く糸を
+ * DataStore は値を非同期に読み書きし, 変わるたびに新しい値を Flow で流す.
+ * 画面を描く糸 (スレッド. 処理を 1 つずつ順に進める流れ. このアプリのコメントでは「糸」と呼ぶ) を
  * ファイルの読み書きで止めないため, SharedPreferences でなくこちらを使う.
  * 控え (backup) は切ってあるので, ここに書いた値はクラウドや新しい端末に写らない.
  */

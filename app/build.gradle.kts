@@ -101,6 +101,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // 行き先の履歴を確かめる navController (TestNavHostController)
+    androidTestImplementation(libs.androidx.navigation.testing)
     // 画面のテストが空の Activity を立てるための manifest. debug の版だけに入れる
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

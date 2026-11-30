@@ -1,0 +1,74 @@
+package io.github.victor_von_pooh.mlmobile.navigation
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.testing.TestNavHostController
+import androidx.navigation.toRoute
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 外の行き先 (殻との接続と, つながった後の画面) の移り方を確かめる.
+ *
+ * TestNavHostController は, 行き先の履歴をテストから読める navController.
+ * 本物の画面は殻に問い合わせるので, 行き先ごとに文字だけを出す画面を結び, 移り方 (openMain, openConnect) だけを確かめる.
+ */
+@RunWith(AndroidJUnit4::class)
+class NavigationTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var navController: TestNavHostController
+
+    private fun show() {
+        composeRule.setContent {
+            navController = TestNavHostController(LocalContext.current).apply {
+                // Compose の画面を行き先にする仕組みを足す (本物の NavHost は自分で足す)
+                navigatorProvider.addNavigator(ComposeNavigator())
+            }
+            NavHost(navController = navController, startDestination = ConnectRoute()) {
+                composable<ConnectRoute> { Text("接続の画面") }
+                composable<MainRoute> { Text("つながった後の画面") }
+            }
+        }
+    }
+
+    @Test
+    fun openMainLeavesOnlyMain() {
+        show()
+
+        composeRule.runOnIdle { navController.openMain() }
+
+        composeRule.onNodeWithText("つながった後の画面").assertIsDisplayed()
+        assertTrue(navController.currentDestination!!.hasRoute<MainRoute>())
+        // 戻る先が無い. 「戻る」でアプリが閉じ, 殻との接続の画面には戻らない
+        assertNull(navController.previousBackStackEntry)
+    }
+
+    @Test
+    fun openConnectLeavesOnlyConnectWithoutAutoOpen() {
+        show()
+        composeRule.runOnIdle { navController.openMain() }
+
+        composeRule.runOnIdle { navController.openConnect() }
+
+        composeRule.onNodeWithText("接続の画面").assertIsDisplayed()
+        val entry = navController.currentBackStackEntry!!
+        assertTrue(entry.destination.hasRoute<ConnectRoute>())
+        // つながった後の画面から来たときは, つながってもすぐには戻さない
+        assertEquals(ConnectRoute(autoOpen = false), entry.toRoute<ConnectRoute>())
+        assertNull(navController.previousBackStackEntry)
+    }
+}
