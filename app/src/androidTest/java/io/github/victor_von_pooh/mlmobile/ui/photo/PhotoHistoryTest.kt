@@ -114,7 +114,8 @@ class PhotoHistoryTest {
         }
         composeRule.onNode(hasContentDescription("推論した写真. 最も高い種類は 丸 87.3%")).assertIsDisplayed()
         composeRule.onNodeWithText("推論の一式: 図形の分類").assertIsDisplayed()
-        composeRule.onNodeWithText("丸の可能性が高いです").assertIsDisplayed()
+        // 結論は直前の推論の結果の札と詳細の窓の 2 か所に出る
+        assertEquals(2, composeRule.onAllNodesWithTextCount("丸の可能性が高いです"))
 
         composeRule.onNodeWithText("閉じる").performClick()
         composeRule.onNodeWithText("履歴の詳細").assertDoesNotExist()
