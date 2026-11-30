@@ -116,10 +116,13 @@ private fun ResultCard(result: InferenceResult) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val name = result.bundle?.takeUnless { it.isBlank() }
+            val noneSpoken = stringResource(R.string.value_none_spoken)
             Text(
-                // 名前が空なら「-」を出す
-                text = result.bundle?.takeUnless { it.isBlank() } ?: stringResource(R.string.value_none),
+                // 名前が空なら「-」を出し, 読み上げでは「なし」と読ませる
+                text = name ?: stringResource(R.string.value_none),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = if (name == null) Modifier.semantics { contentDescription = noneSpoken } else Modifier,
             )
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))

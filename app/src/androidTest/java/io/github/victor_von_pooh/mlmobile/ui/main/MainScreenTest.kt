@@ -219,6 +219,9 @@ class MainScreenTest {
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.waitUntil { loads == 2 }
+        // 余計な読み直しが無いことも確かめる
+        composeRule.waitForIdle()
+        assertEquals(2, loads)
     }
 
     @Test

@@ -56,10 +56,10 @@ data class Brief(
  * @property value 答えの JSON の中の値. [Unrecognized] は答えに出ない
  */
 enum class BundleKind(val value: String?) {
-    /** 学習した画像の一式. */
+    /** 画像. */
     Image("image"),
 
-    /** 既製のモデルの一式. */
+    /** 既製のモデル. */
     Ready("ready"),
 
     /** 種類が無いか, このアプリが知らない値. 画面は「不明」を出す. */

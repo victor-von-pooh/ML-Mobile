@@ -60,8 +60,8 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
-        composeRule.onNodeWithText("学習した画像の一式").assertIsDisplayed()
-        composeRule.onNodeWithText("既製のモデルの一式").assertIsDisplayed()
+        composeRule.onNodeWithText("画像").assertIsDisplayed()
+        composeRule.onNodeWithText("既製のモデル").assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30").assertIsDisplayed()
         // 項目の名前の文字は読み上げでは値とつなげて読むので, 名前と値のつながりで確かめる
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
@@ -80,7 +80,7 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("作った時刻 なし")).assertIsDisplayed()
         // 一式の種類が読めれば, 読み上げは名前と値をつなげる
-        composeRule.onNode(hasContentDescription("一式の種類 既製のモデルの一式")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論の一式の種類 既製のモデル")).assertIsDisplayed()
     }
 
     @Test
@@ -91,7 +91,7 @@ class ResultsScreenTest {
         )
         showContent(Loadable(value = listOf(odd)))
 
-        composeRule.onNode(hasContentDescription("一式の種類 不明")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論の一式の種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
         // 知らない確かさは「確認できません」と出す
         composeRule.onNodeWithText("確認できません").assertIsDisplayed()
@@ -99,11 +99,18 @@ class ResultsScreenTest {
     }
 
     @Test
+    fun readsEmptyBundleNameAsNone() {
+        showContent(Loadable(value = listOf(InferenceResult(id = "r9", bundle = " "))))
+
+        composeRule.onNode(hasContentDescription("なし")).assertIsDisplayed()
+    }
+
+    @Test
     fun showsEmptyMessage() {
         showContent(Loadable(value = emptyList()))
 
         composeRule.onNodeWithText(
-            "この問題の推論の結果はまだありません. Mac の ML-Studio の推論の段階で推論すると, ここに出ます",
+            "まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます",
         ).assertIsDisplayed()
     }
 

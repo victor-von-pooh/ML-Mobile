@@ -5,7 +5,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
-import io.github.victor_von_pooh.mlmobile.ui.training.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
 // (JVM の単体テストで振り分けを確かめられるようにするため. ui/training/TrainingLabels.kt と同じ考え).
