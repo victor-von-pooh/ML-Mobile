@@ -35,6 +35,9 @@ class ConnectMessagesTest {
                 Message(R.string.problem_unsupported_api_version, listOf("-", 1)),
             ConnectProblem.UnexpectedStatus(500) to Message(R.string.problem_unexpected_status),
             ConnectProblem.UnreadableBody to Message(R.string.problem_unreadable_body),
+            ConnectProblem.SavedTokenUnreadable to Message(R.string.problem_saved_token_unreadable),
+            ConnectProblem.SavedTokenTemporarilyUnreadable to Message(R.string.problem_saved_token_temporarily_unreadable),
+            ConnectProblem.CannotSaveToken to Message(R.string.problem_cannot_save_token),
         )
         for ((problem, message) in cases) {
             assertEquals(problem.toString(), message, problemMessage(problem))
@@ -71,5 +74,9 @@ class ConnectMessagesTest {
         assertTrue(canRetry(ConnectProblem.Unreachable))
         assertFalse(canRetry(ConnectProblem.Unauthorized))
         assertTrue(canRetry(ConnectProblem.TooManyFailures))
+        // 覚えた物は消えているので QR コードを読み直す. 覚えられなかったときは同じトークンで試し直せる
+        assertFalse(canRetry(ConnectProblem.SavedTokenUnreadable))
+        assertFalse(canRetry(ConnectProblem.SavedTokenTemporarilyUnreadable))
+        assertTrue(canRetry(ConnectProblem.CannotSaveToken))
     }
 }

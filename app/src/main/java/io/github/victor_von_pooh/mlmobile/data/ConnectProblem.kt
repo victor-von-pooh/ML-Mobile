@@ -60,6 +60,21 @@ sealed interface ConnectProblem {
     /** 上のどれでもない答えの番号 [status] が返った. */
     data class UnexpectedStatus(val status: Int) : ConnectProblem
 
+    /**
+     * 覚えていたトークンを読めなかった (鍵が無くなった, 暗号文が壊れた) ので, 覚えた物を消した.
+     * 接続の画面で QR コードを読み直してもらう.
+     */
+    data object SavedTokenUnreadable : ConnectProblem
+
+    /**
+     * 覚えたトークンを, 一時の不具合で今は読めない. 覚えた物は消していない.
+     * アプリを開き直してもらう.
+     */
+    data object SavedTokenTemporarilyUnreadable : ConnectProblem
+
+    /** つながったが, トークンを暗号にして端末に覚えられなかった. */
+    data object CannotSaveToken : ConnectProblem
+
     /** 答えは 200 だが, 中身の JSON を読めない. */
     data object UnreadableBody : ConnectProblem
 }

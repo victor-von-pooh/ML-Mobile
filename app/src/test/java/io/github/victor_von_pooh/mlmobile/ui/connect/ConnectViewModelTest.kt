@@ -4,6 +4,7 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -74,7 +75,7 @@ class ConnectViewModelTest {
 
     @Test
     fun savesOnlyWhenConnected() = runTest {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
         assertEquals(ConnectStatus.NoConnection, viewModel.state.value.status)
@@ -90,7 +91,7 @@ class ConnectViewModelTest {
     @Test
     fun sendsDeviceNameWhenPairing() = runTest {
         val engine = mockEngine { request -> studio(request) }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { "Pixel 8" }
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine)) { "Pixel 8" }
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -103,7 +104,7 @@ class ConnectViewModelTest {
     @Test
     fun pairsWithoutNameWhenNameIsNull() = runTest {
         val engine = mockEngine { request -> studio(request) }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine)) { null }
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine)) { null }
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -118,7 +119,7 @@ class ConnectViewModelTest {
     fun pairsBeforeSendingToken() = runTest {
         // 先に接続コードをトークン無しで送り, 受け取ったトークンで /info を読む
         val engine = mockEngine { request -> studio(request) }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
 
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -129,7 +130,7 @@ class ConnectViewModelTest {
 
     @Test
     fun doesNotSaveWhenCodeIsRejected() = runTest {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val engine = mockEngine { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }
         val viewModel = viewModelOf(store, StudioApi(engine))
 
@@ -145,7 +146,7 @@ class ConnectViewModelTest {
     @Test
     fun doesNotSaveWhenInfoIsRefused() = runTest {
         // 交換できても, /info が読めなければ覚えない
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(
             store,
             api { request -> studio(request, info = { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) }) },
@@ -169,7 +170,7 @@ class ConnectViewModelTest {
             paths += request.url.encodedPath
             studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("つながらない") })
         }
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(store, StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -193,7 +194,7 @@ class ConnectViewModelTest {
             paths += request.url.encodedPath
             studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("つながらない") })
         }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
         assertEquals(ConnectStatus.Failed(ConnectProblem.Unreachable), viewModel.state.value.status)
@@ -214,7 +215,7 @@ class ConnectViewModelTest {
             paths += request.url.encodedPath
             studio(request, pair = { throw IOException("途中で切れた") })
         }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         viewModel.onScanned(link)
         advanceUntilIdle()
         assertEquals(ConnectStatus.Failed(ConnectProblem.PairInterrupted), viewModel.state.value.status)
@@ -228,7 +229,7 @@ class ConnectViewModelTest {
     @Test
     fun doesNotAskStudioWhenLinkIsOld() = runTest {
         val engine = mockEngine { json(infoJson) }
-        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
 
         viewModel.onScanned("mlstudio://connect?v=1&url=http%3A%2F%2Fmac.example.ts.net%3A8000&token=$token")
         advanceUntilIdle()
@@ -241,7 +242,7 @@ class ConnectViewModelTest {
     fun forgetStopsChecking() = runTest {
         // 殻の答えを止めておき, 答える前に「つなぐ先を消す」を押す
         val answer = CompletableDeferred<Unit>()
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(
             store,
             api { request ->
@@ -264,7 +265,7 @@ class ConnectViewModelTest {
 
     @Test
     fun connectsSavedOnStart() = runTest {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection(url, token))
 
         val viewModel = viewModelOf(store, api { json(infoJson) })
@@ -276,7 +277,7 @@ class ConnectViewModelTest {
     @Test
     fun opensMainOnlyWhenSavedConnectsOnStart() = runTest {
         // アプリを開いて覚えたつなぐ先でつながったら, つながった後の画面へ進む
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection(url, token))
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
@@ -296,7 +297,7 @@ class ConnectViewModelTest {
 
     @Test
     fun doesNotOpenMainWhenSavedIsRefused() = runTest {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection(url, token))
         val viewModel = viewModelOf(store, api { json("""{"detail": "x"}""", HttpStatusCode.Unauthorized) })
         advanceUntilIdle()
@@ -308,7 +309,7 @@ class ConnectViewModelTest {
     @Test
     fun clearsSavedOutsideTailscale() = runTest {
         // 覚えた値が書き換わって ts.net の外を指していたら, 送らずに消す
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection("http://evil.example.com:8000", token))
         val engine = mockEngine { json(infoJson) }
 
@@ -321,6 +322,86 @@ class ConnectViewModelTest {
         )
         assertNull(store.connection.first())
         assertEquals(0, engine.requestHistory.size)
+    }
+
+    @Test
+    fun asksToReopenTheAppWhenSavedTokenIsTemporarilyUnreadable() = runTest {
+        // 一時の不具合で読めないときは, 消さず, 何も覚えていないのとは別の案内を出す
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        store.save(Connection(url, token))
+        cipher.decryptFailsTemporarily = true
+        val engine = mockEngine { json(infoJson) }
+
+        val viewModel = viewModelOf(store, StudioApi(engine))
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.SavedTokenTemporarilyUnreadable), viewModel.state.value.status)
+        assertEquals(0, engine.requestHistory.size)
+        // 覚えた物は消えていない
+        cipher.decryptFailsTemporarily = false
+        assertEquals(Connection(url, token), store.connection.first())
+    }
+
+    @Test
+    fun asksToScanAgainWhenSavedTokenCannotBeRead() = runTest {
+        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み直す案内を出す
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        store.save(Connection(url, token))
+        cipher.keyLost = true
+        val engine = mockEngine { json(infoJson) }
+
+        val viewModel = viewModelOf(store, StudioApi(engine))
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.SavedTokenUnreadable), viewModel.state.value.status)
+        assertFalse(viewModel.state.value.hasSaved)
+        assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = true))
+        // 読めないトークンで ML-Studio に問い合わせない
+        assertEquals(0, engine.requestHistory.size)
+        assertNull(store.connection.first())
+    }
+
+    @Test
+    fun savesAgainAfterTheTokenWasDiscarded() = runTest {
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        store.save(Connection(url, token))
+        cipher.keyLost = true
+        val viewModel = viewModelOf(store, api { request -> studio(request) })
+        advanceUntilIdle()
+
+        // 鍵が戻った後に QR コードを読み直す
+        cipher.keyLost = false
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.status is ConnectStatus.Connected)
+        assertEquals(Connection(url, token), store.connection.first())
+        assertFalse(store.wasDiscarded())
+    }
+
+    @Test
+    fun failsWhenTheTokenCannotBeEncrypted() = runTest {
+        // 暗号にできないときは, つながっても覚えられない. つながったことにはしない
+        val cipher = FakeTokenCipher().apply { failEncrypt = true }
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        val viewModel = viewModelOf(store, api { request -> studio(request) })
+        advanceUntilIdle()
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.CannotSaveToken), viewModel.state.value.status)
+        assertNull(store.connection.first())
+
+        // 直った後の「もう一度つなぐ」で覚えられる
+        cipher.failEncrypt = false
+        viewModel.retry()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.status is ConnectStatus.Connected)
+        assertEquals(Connection(url, token), store.connection.first())
     }
 
     /** テストの時計で動く MockEngine (網の答えを待つ間も仮の時間で進めるため). */

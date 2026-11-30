@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -30,7 +31,7 @@ class TrainingTest {
         action: suspend StudioClient.() -> T,
     ): Pair<T, MockEngine> {
         val engine = MockEngine { respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) }
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
         return StudioClient(store, StudioApi(engine)).action() to engine
     }

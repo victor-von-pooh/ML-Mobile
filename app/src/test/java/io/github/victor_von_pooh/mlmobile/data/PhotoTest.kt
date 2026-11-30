@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,7 +38,7 @@ class PhotoTest {
     ) = MockEngine { respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) }
 
     private suspend fun client(engine: MockEngine): StudioClient {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(connection)
         return StudioClient(store, StudioApi(engine))
     }
@@ -150,7 +151,7 @@ class PhotoTest {
     fun doesNotSendWithoutConnectionOrToOtherHosts() = runTest {
         // つなぐ先が無ければ送らない
         val engine = engine()
-        val empty = StudioClient(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val empty = StudioClient(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         assertEquals(ApiResult.Failed(ApiProblem.NoConnection), empty.uploadPhoto("b1", jpeg))
 
         // ts.net の外の宛先にはトークンも写真も送らない
