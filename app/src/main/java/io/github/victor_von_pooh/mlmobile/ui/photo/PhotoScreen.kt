@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -219,7 +220,10 @@ fun PhotoContent(
                 Text(stringResource(R.string.photo_pick))
             }
             cameraGate()
-            SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+            // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+            }
         }
     }
 }
@@ -254,6 +258,8 @@ private fun BundleChoice(
                         role = Role.RadioButton,
                         onClick = { onSelect(bundle.id) },
                     )
+                    // 押せる所は 48dp 以上にする (小さい丸の行でも押しやすくするため)
+                    .heightIn(min = 48.dp)
                     .padding(vertical = 4.dp),
             ) {
                 // onClick を null にして, 押す操作は行の側で受ける (同じ操作を二重に受けないため)
@@ -291,13 +297,12 @@ private fun SendStatus(send: PhotoSend, onOpenConnect: () -> Unit, onResend: () 
     }
 }
 
-/** 回る印と文. 読み上げで進みを知らせる. */
+/** 回る印と文. 読み上げの知らせは, 呼ぶ側の常に在る入れ物 (liveRegion) が受け持つ. */
 @Composable
 private fun Progress(messageId: Int) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp))
         Text(stringResource(messageId))

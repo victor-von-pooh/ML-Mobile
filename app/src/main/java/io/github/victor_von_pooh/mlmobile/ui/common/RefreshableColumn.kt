@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -120,13 +122,18 @@ fun <T> LoadableColumn(
         val value = state.value
         if (value != null) {
             content(value)
-        } else if (state.loading) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                Text(stringResource(R.string.common_loading))
+        } else {
+            // 読み込み中を読み上げで知らせる. 後から出る行でなく, 常に在る入れ物に liveRegion を付ける
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (state.loading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Text(stringResource(R.string.common_loading))
+                    }
+                }
             }
         }
     }

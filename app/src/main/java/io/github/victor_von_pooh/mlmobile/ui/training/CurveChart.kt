@@ -35,14 +35,15 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * 損失の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを足さない理由は docs/DESIGN.md).
  *
  * 系列ごとに色と線の形 (実線, 破線, 点線) を変え, 下に凡例を並べる (色だけに頼らず, 色の見分けにくい人にも読めるように).
- * 絵は読み上げでは見えないので, 系列ごとの最初と最後の値を文にして絵の説明 (`contentDescription`) に入れる.
+ * 絵は読み上げでは見えないので, 系列ごとの最新と最初の値を文にして絵の説明 (`contentDescription`) に入れる.
  *
  * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線がまだありません」を出す.
  *
  * @param curve ML-Studio から読んだ曲線
+ * @param totalEpochs 学習全体のエポックの数 (読み上げで「エポック 12 / 20」と伝えるため). 分からなければ null
  */
 @Composable
-fun CurveChart(curve: Curve, modifier: Modifier = Modifier) {
+fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null) {
     val drawn = curve.series.filter { it.pairs.isNotEmpty() }
     if (drawn.isEmpty()) {
         Text(stringResource(R.string.curve_empty), modifier = modifier)
@@ -58,7 +59,7 @@ fun CurveChart(curve: Curve, modifier: Modifier = Modifier) {
     val description = buildString {
         append(stringResource(R.string.curve_description))
         drawn.forEach { series ->
-            val message = curveSeriesMessage(series) ?: return@forEach
+            val message = curveSeriesMessage(series, totalEpochs) ?: return@forEach
             append(". ")
             append(stringResource(message.id, *message.args.toTypedArray()))
         }

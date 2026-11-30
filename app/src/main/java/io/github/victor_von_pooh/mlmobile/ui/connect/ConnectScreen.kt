@@ -184,12 +184,15 @@ private fun ConnectBody(
             modifier = Modifier.semantics { heading() },
         )
 
-        when (val status = state.status) {
-            ConnectStatus.Loading -> Progress(stringResource(R.string.connect_loading))
-            ConnectStatus.NoConnection -> Text(stringResource(R.string.connect_intro))
-            ConnectStatus.Checking -> Progress(stringResource(R.string.connect_checking))
-            is ConnectStatus.Connected -> ConnectedCard(info = status.info, url = state.url)
-            is ConnectStatus.Failed -> ProblemCard(problem = status.problem)
+        // 様子の変わりを読み上げで知らせる. 後から出る部品でなく, 常に在る入れ物に liveRegion を付ける
+        Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            when (val status = state.status) {
+                ConnectStatus.Loading -> Progress(stringResource(R.string.connect_loading))
+                ConnectStatus.NoConnection -> Text(stringResource(R.string.connect_intro))
+                ConnectStatus.Checking -> Progress(stringResource(R.string.connect_checking))
+                is ConnectStatus.Connected -> ConnectedCard(info = status.info, url = state.url)
+                is ConnectStatus.Failed -> ProblemCard(problem = status.problem)
+            }
         }
 
         // 問い合わせの途中は押せる物を出さない (同じ問い合わせを重ねないため)
@@ -246,8 +249,6 @@ private fun ConnectedCard(info: StudioInfo, url: String?) {
             Text(
                 text = stringResource(R.string.connect_connected),
                 style = MaterialTheme.typography.titleLarge,
-                // 様子が変わったことを読み上げで知らせる
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             InfoRow(stringResource(R.string.connect_label_name), info.name)
             InfoRow(stringResource(R.string.connect_label_version), info.version)
@@ -285,9 +286,7 @@ private fun ProblemCard(problem: ConnectProblem) {
         Text(
             // *message.args.toTypedArray() は, 並びを 1 つずつの引数に広げて渡す書き方
             text = stringResource(message.id, *message.args.toTypedArray()),
-            modifier = Modifier
-                .padding(16.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(16.dp),
         )
     }
 }

@@ -3,4 +3,5 @@
     <!-- 暗い表示では背景に対して見える明るさにする -->
     <color name="verdict_good">#7FD48A</color>
     <color name="verdict_unclear">#F2C14E</color>
+    <color name="verdict_bad">#FF8A80</color>
 </resources>

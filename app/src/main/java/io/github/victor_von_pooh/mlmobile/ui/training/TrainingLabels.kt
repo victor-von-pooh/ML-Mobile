@@ -31,7 +31,9 @@ fun jobStateName(state: JobState): Int =
  */
 fun epochMessage(epoch: EpochProgress?): Message {
     val current = epoch?.current ?: return Message(R.string.value_none)
-    val total = epoch.total ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
+    // 全体が 0 以下, 有限でない, 今のエポックより小さいときは分からないのと同じ (「3 / 0」を出さないため)
+    val total = epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
+        ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
     return Message(R.string.training_epoch_of, listOf(current.toWhole(), total.toWhole()))
 }
 
@@ -90,13 +92,16 @@ fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
 /**
- * 系列 [series] を読み上げる文. 「train/loss: エポック 1 から 10 まで, 最初は 0.900, 最後は 0.310」の形
- * (点が 1 つなら「train/loss: エポック 1 の値は 0.900」).
+ * 系列 [series] を読み上げる文. 「train/loss: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
+ * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「train/loss: エポック 1 の値は 0.900」.
  * 点が 1 つも無ければ null (グラフにも描かれないため).
  *
- * グラフの絵は読み上げでは見えないので, 系列ごとに最初と最後の値を文で伝える.
+ * グラフの絵は読み上げでは見えないので, 系列ごとに最新の値を先に, 最初の値を後に文で伝える
+ * (今どうなっているかを先に知りたいため).
+ *
+ * @param totalEpochs 学習全体のエポックの数. 分からなければ null
  */
-fun curveSeriesMessage(series: CurveSeries): Message? {
+fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Message? {
     val points = series.pairs
     val first = points.firstOrNull() ?: return null
     val last = points.last()
@@ -107,12 +112,14 @@ fun curveSeriesMessage(series: CurveSeries): Message? {
             listOf(series.name, formatEpoch(first.epoch), formatValue(first.value)),
         )
     }
-    return Message(
-        R.string.curve_series_description,
-        listOf(
-            series.name,
-            formatEpoch(first.epoch), formatEpoch(last.epoch),
-            formatValue(first.value), formatValue(last.value),
-        ),
+    val args = listOf(
+        series.name,
+        formatEpoch(first.epoch), formatEpoch(last.epoch),
+        formatValue(first.value), formatValue(last.value),
     )
+    // 全体が 0 以下, 有限でない, 最後のエポックより小さいときは, 分からないときと同じ形にする
+    if (totalEpochs == null || !totalEpochs.isFinite() || totalEpochs <= 0 || totalEpochs < last.epoch) {
+        return Message(R.string.curve_series_description, args)
+    }
+    return Message(R.string.curve_series_description_of, args + formatEpoch(totalEpochs))
 }

@@ -165,6 +165,8 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("valid/loss").assertIsDisplayed()
         // グラフの絵には読み上げの説明が付く
         composeRule.onNode(hasContentDescription("最初は 0.900", substring = true)).assertExists()
+        // 最新の値は学習全体のエポックの数と一緒に読む (ジョブのエポックは 3 / 20)
+        composeRule.onNode(hasContentDescription("train/loss: 最新 0.600 (エポック 2 / 20)", substring = true)).assertExists()
         composeRule.onNodeWithText("選択中").assertIsDisplayed()
     }
 
