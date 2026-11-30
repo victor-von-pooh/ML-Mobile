@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -263,7 +262,7 @@ private fun LabeledValue(@StringRes label: Int, value: String?) {
     } else {
         stringResource(R.string.value_spoken, labelText, value)
     }
-    Column(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+    Column(modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
         Text(labelText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value ?: stringResource(R.string.value_none), style = MaterialTheme.typography.bodyLarge)
     }
