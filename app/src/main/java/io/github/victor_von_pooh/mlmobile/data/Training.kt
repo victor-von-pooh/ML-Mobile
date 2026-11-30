@@ -1,0 +1,158 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * 学習のジョブの状態. 値は ML-Studio の学習・評価の段階のジョブの状態 (`state`) と同じ 6 つと,
+ * 知らない値の [Unknown].
+ *
+ * @property value 答えの JSON の中の値. [Unknown] は答えに出ない
+ */
+enum class JobState(val value: String?) {
+    /** 学習の途中. */
+    Running("running"),
+
+    /** 学習を終えて, 後の処理 (評価と推論の一式の書き出し) の途中. */
+    Finishing("finishing"),
+
+    /** 完了. */
+    Completed("completed"),
+
+    /** 中断. */
+    Stopped("stopped"),
+
+    /** 失敗. */
+    Failed("failed"),
+
+    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリが知らない値. 画面では「未完了」. */
+    Unknown(null),
+    ;
+
+    companion object {
+        /** 答えの値 [value] に当たる状態. 知らない値は v1 の中で足されることがあるので [Unknown] にする. */
+        fun of(value: String?): JobState = entries.firstOrNull { it.value == value } ?: Unknown
+    }
+}
+
+/**
+ * ジョブのエポックの進み. 動いている間は進み, 終わった後は実験の値.
+ *
+ * 数は小数で受け取る (ML-Studio は数を小数で返すことがあるため). どちらも分からなければ null.
+ */
+@Serializable
+data class EpochProgress(
+    val current: Double? = null,
+    val total: Double? = null,
+)
+
+/**
+ * 学習のジョブ 1 つ (`GET /problems/{problem}/training` の 1 件).
+ *
+ * 状態は文字のまま受け取り, 読むときに [jobState] で型にする
+ * (知らない値でも JSON を読む所で落とさず, 1 つのジョブだけを「不明」と出すため).
+ *
+ * @property job ジョブの識別子. 曲線と止める操作の経路に入れる
+ * @property state 状態の値 (`running`, `completed` など). 無ければ null (「未完了」と同じに扱う)
+ * @property startedAt 起動した時刻. 無ければ null
+ * @property finishedAt 終わった時刻. 動いている間は null
+ * @property epoch エポックの進み. 無ければ null
+ * @property elapsedSec 経過の秒. 無ければ null
+ * @property remainingSec 残りの秒の目安. 出せなければ null
+ */
+@Serializable
+data class TrainingJob(
+    val job: String,
+    val state: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("finished_at") val finishedAt: String? = null,
+    val epoch: EpochProgress? = null,
+    @SerialName("elapsed_sec") val elapsedSec: Double? = null,
+    @SerialName("remaining_sec") val remainingSec: Double? = null,
+) {
+    /** 状態を型にした物. */
+    val jobState: JobState get() = JobState.of(state)
+
+    /**
+     * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める頼みを通す).
+     * 後の処理中は保存の途中なので止めない.
+     */
+    val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
+}
+
+/** 曲線の 1 つの点. 横はエポック, 縦は値. */
+data class CurvePoint(val epoch: Double, val value: Double)
+
+/**
+ * 曲線の 1 本の系列 (`train/loss` など).
+ *
+ * ML-Studio は点を `[エポック, 値]` の組で返す. 組の長さが合わない物と, 数でない値 (NaN, 無限大) の物は読み飛ばす
+ * (形の崩れた 1 点で曲線の全体を読めなくしないため).
+ *
+ * @property name 系列の名前 (実験の指標の列の名前)
+ * @property points `[エポック, 値]` の並び. 値の無い点は ML-Studio が除いている
+ */
+@Serializable
+data class CurveSeries(
+    val name: String,
+    val points: List<List<Double?>> = emptyList(),
+) {
+    /** 点を型にした並び. エポックの小さい順. */
+    val pairs: List<CurvePoint>
+        get() =
+            points.mapNotNull { point ->
+                val epoch = point.getOrNull(0)
+                val value = point.getOrNull(1)
+                // NaN と無限大は描けないので点ごと読み飛ばす (1 点の崩れで曲線の全体を消さないため)
+                if (epoch != null && value != null && epoch.isFinite() && value.isFinite()) {
+                    CurvePoint(epoch, value)
+                } else {
+                    null
+                }
+            }.sortedBy { it.epoch }
+}
+
+/**
+ * ジョブの損失の曲線 (`GET /jobs/{job}/curve`).
+ *
+ * @property x 横の軸の名前 (今は `epoch` だけ)
+ * @property monitor 実験が見張る指標の名前. 無ければ null
+ * @property series 系列の並び. 実験がまだ無いジョブは空
+ */
+@Serializable
+data class Curve(
+    val x: String? = null,
+    val monitor: String? = null,
+    val series: List<CurveSeries> = emptyList(),
+)
+
+/** 問題のジョブの一覧の経路. [problem] は問題の識別子. */
+fun trainingPath(problem: String): String = "/problems/$problem/training"
+
+/** ジョブの曲線の経路. [job] はジョブの識別子. */
+fun curvePath(job: String): String = "/jobs/$job/curve"
+
+/** ジョブを止める経路. [job] はジョブの識別子. */
+fun stopPath(job: String): String = "/jobs/$job/stop"
+
+/**
+ * 問題 [problem] のジョブの一覧を読む (新しい順). 拡張関数の書き方は [fetchProblems] と同じ.
+ */
+suspend fun StudioClient.fetchTraining(problem: String): ApiResult<List<TrainingJob>> =
+    when (val result = get(trainingPath(problem), ItemList.serializer(TrainingJob.serializer()))) {
+        is ApiResult.Ok -> ApiResult.Ok(result.value.items)
+        is ApiResult.Failed -> result
+    }
+
+/** ジョブ [job] の損失の曲線を読む. */
+suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
+    get(curvePath(job), Curve.serializer())
+
+/**
+ * ジョブ [job] に, エポックの区切りで止めるよう頼む. 返るのは頼んだ後のジョブ 1 件.
+ *
+ * 頼んだ直後は状態がまだ `running` のことがある (止まるのはエポックの区切りの後). 止まったかは
+ * 呼んだ側が一覧を読み直して確かめる.
+ */
+suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
+    post(stopPath(job), TrainingJob.serializer())

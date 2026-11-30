@@ -33,6 +33,8 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * @param problem 読めなかった理由
  * @param onRetry 「もう一度読む」を押したとき
  * @param onOpenConnect 「殻との接続を開く」を押したとき
+ * @param message 画面に出す文. 既定は理由 [problem] の共通の文. 経路ごとに言い方が違う理由
+ *   (学習を止める操作の 409 など) は, 呼ぶ側が別の文を渡す
  */
 @Composable
 fun ProblemPanel(
@@ -40,8 +42,8 @@ fun ProblemPanel(
     onRetry: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    message: Message = apiProblemMessage(problem),
 ) {
-    val message = apiProblemMessage(problem)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(

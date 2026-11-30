@@ -1,0 +1,232 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 学習の進み具合の画面のテスト. 通信はせず, 決まった一覧と曲線を渡す. */
+@RunWith(AndroidJUnit4::class)
+class TrainingScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val running = TrainingJob(
+        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null,
+    )
+    private val completed = TrainingJob(job = "j1", state = "completed", epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0)
+    private val curve = Curve(
+        monitor = "valid/loss",
+        series = listOf(
+            CurveSeries("train/loss", listOf(listOf(1.0, 0.9), listOf(2.0, 0.6))),
+            CurveSeries("valid/loss", listOf(listOf(1.0, 0.8), listOf(2.0, 0.7))),
+        ),
+    )
+
+    private val stopped = mutableListOf<String>()
+
+    private fun showContent(
+        jobs: List<TrainingJob> = listOf(running, completed),
+        stop: StopState = StopState(),
+        selectedJob: String? = null,
+    ) {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = jobs),
+                    problemName = "解約の引き止め",
+                    selectedJob = selectedJob,
+                    curve = Loadable(value = curve),
+                    stop = stop,
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = { stopped += it },
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun showsJobsWithStateEpochAndTimes() {
+        showContent()
+
+        composeRule.onNodeWithText("学習の進み具合")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+        composeRule.onNodeWithText("実行中").assertIsDisplayed()
+        composeRule.onNodeWithText("完了").assertIsDisplayed()
+        composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
+        composeRule.onNodeWithText("2 分 5 秒").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
+        // 値の無い欄 (実行中の残り時間, 完了の開始) は「-」
+        assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun showsEmptyMessage() {
+        showContent(jobs = emptyList())
+
+        composeRule.onNodeWithText("この問題の学習はまだありません", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun offersStopOnlyForRunningJob() {
+        showContent()
+
+        composeRule.onAllNodesWithText("学習を止める").assertCountEquals(1)
+    }
+
+    @Test
+    fun stopsOnlyAfterConfirmation() {
+        showContent()
+
+        composeRule.onNodeWithText("学習を止める").performClick()
+        composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
+        composeRule.onNodeWithText("エポックの区切りで止まります").assertIsDisplayed()
+        // 「やめる」では止めない
+        composeRule.onNodeWithText("やめる").performClick()
+        assertEquals(emptyList<String>(), stopped)
+
+        composeRule.onNodeWithText("学習を止める").performClick()
+        composeRule.onNodeWithText("止める").performClick()
+        assertEquals(listOf("j2"), stopped)
+    }
+
+    @Test
+    fun disablesStopWhileStopping() {
+        showContent(stop = StopState(stopping = "j2"))
+
+        composeRule.onNodeWithText("止めています…").assertIsNotEnabled()
+    }
+
+    @Test
+    fun disablesStopAfterRequestAndShowsNotice() {
+        showContent(stop = StopState(requestedJob = "j2"))
+
+        composeRule.onNodeWithText("止めるように頼みました", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止める").assertIsNotEnabled()
+    }
+
+    @Test
+    fun offersStopForUnfinishedJobAndNamesItUnfinished() {
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown")))
+
+        composeRule.onNodeWithText("未完了").assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止める").assertIsDisplayed()
+    }
+
+    @Test
+    fun readsEmptyValueAsNone() {
+        showContent()
+
+        // 残り時間が無い実行中の札の値は, 画面では「-」, 読み上げでは「なし」
+        // 札は 2 枚とも残り時間が無いので, 1 つ以上あればよい
+        assertTrue(composeRule.onAllNodes(hasContentDescription("残り時間 なし")).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNode(hasContentDescription("エポック 3 / 20")).assertExists()
+    }
+
+    @Test
+    fun showsConflictWithoutNumber() {
+        showContent(stop = StopState(problem = ApiProblem.UnexpectedStatus(409)))
+
+        composeRule.onNodeWithText("学習を止められませんでした", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("409", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsCurveWithLegendAndDescription() {
+        showContent(selectedJob = "j2")
+
+        composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
+        composeRule.onNodeWithText("train/loss").assertIsDisplayed()
+        composeRule.onNodeWithText("valid/loss").assertIsDisplayed()
+        // グラフの絵には読み上げの説明が付く
+        composeRule.onNode(hasContentDescription("最初は 0.900", substring = true)).assertExists()
+        composeRule.onNodeWithText("選択中").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsEmptyCurveMessage() {
+        composeRule.setContent {
+            MLMobileTheme { CurveChart(Curve(series = listOf(CurveSeries("train/loss")))) }
+        }
+
+        composeRule.onNodeWithText("曲線はまだありません", substring = true).assertIsDisplayed()
+    }
+
+    // ここから: ViewModel を結んだ画面
+
+    private fun showScreen(jobsAnswers: ArrayDeque<List<TrainingJob>>, stopAnswer: ApiResult<TrainingJob>) {
+        val viewModel = TrainingViewModel(
+            loadJobs = { ApiResult.Ok(if (jobsAnswers.size > 1) jobsAnswers.removeFirst() else jobsAnswers.first()) },
+            stopJob = { stopAnswer },
+        )
+        val curveFactory = { _: String ->
+            viewModelFactory { initializer { CurveViewModel { ApiResult.Ok(curve) } } }
+        }
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingScreen(
+                    viewModel = viewModel,
+                    problemName = "解約の引き止め",
+                    curveViewModelFactory = curveFactory,
+                    onOpenConnect = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun loadsOnShowAndOpensCurveOnPress() {
+        showScreen(ArrayDeque(listOf(listOf(running, completed))), ApiResult.Ok(running))
+
+        composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
+        composeRule.onNodeWithText("10 / 10").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("train/loss").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
+        // もう一度押すと曲線を閉じる
+        composeRule.onNodeWithText("10 / 10").performClick()
+        composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
+    }
+
+    @Test
+    fun reloadsListAfterStop() {
+        val after = running.copy(state = "stopped")
+        showScreen(ArrayDeque(listOf(listOf(running), listOf(after))), ApiResult.Ok(running))
+
+        composeRule.onNodeWithText("実行中").assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止める").performClick()
+        composeRule.onNodeWithText("止める").performClick()
+
+        // 止めた後に一覧を読み直し, 状態が中断になる
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("中断").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
+    }
+}

@@ -1,0 +1,161 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+/** 学習の進み具合の ViewModel (一覧, 選び, 止める操作) と曲線の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TrainingViewModelTest {
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val running = TrainingJob(job = "j2", state = "running")
+    private val stopped = TrainingJob(job = "j2", state = "stopped")
+
+    @Test
+    fun loadsOnRefreshAndKeepsListOnFailure() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<TrainingJob>>>(ApiResult.Ok(listOf(running)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val viewModel = TrainingViewModel({ answers.removeFirst() }, { ApiResult.Ok(running) })
+
+        // 作っただけでは読まない
+        assertEquals(Loadable<List<TrainingJob>>(), viewModel.state.value)
+        viewModel.refresh()
+        assertEquals(Loadable(value = listOf(running)), viewModel.state.value)
+        viewModel.refresh()
+        assertEquals(Loadable(value = listOf(running), problem = ApiProblem.Unreachable), viewModel.state.value)
+    }
+
+    @Test
+    fun togglesSelectedJob() = runTest {
+        val viewModel = TrainingViewModel({ ApiResult.Ok(emptyList()) }, { ApiResult.Ok(running) })
+
+        assertNull(viewModel.selectedJob.value)
+        viewModel.toggleSelect("j2")
+        assertEquals("j2", viewModel.selectedJob.value)
+        viewModel.toggleSelect("j1")
+        assertEquals("j1", viewModel.selectedJob.value)
+        viewModel.toggleSelect("j1")
+        assertNull(viewModel.selectedJob.value)
+    }
+
+    @Test
+    fun stopReloadsListAndTellsRequested() = runTest {
+        val listAnswers = ArrayDeque(listOf(listOf(running), listOf(stopped)))
+        val requests = mutableListOf<String>()
+        val viewModel = TrainingViewModel(
+            loadJobs = { ApiResult.Ok(listAnswers.removeFirst()) },
+            stopJob = { requests += it; ApiResult.Ok(running) },
+        )
+        viewModel.refresh()
+
+        viewModel.stop("j2")
+
+        assertEquals(listOf("j2"), requests)
+        assertEquals(StopState(requestedJob = "j2"), viewModel.stop.value)
+        // 止めた後に一覧を読み直している
+        assertEquals("stopped", viewModel.state.value.value!!.single().state)
+    }
+
+    @Test
+    fun stopDuringLoadReadsAgainAfterIt() = runTest {
+        // 読んでいる途中に止めても, 止めた後の様子をもう一度読む (読んでいる途中の答えは止める前かもしれない)
+        val gate = CompletableDeferred<Unit>()
+        val answers = ArrayDeque(listOf(listOf(running), listOf(this@TrainingViewModelTest.stopped)))
+        var loads = 0
+        val viewModel = TrainingViewModel(
+            loadJobs = { loads++; if (loads == 1) gate.await(); ApiResult.Ok(answers.removeFirst()) },
+            stopJob = { ApiResult.Ok(running) },
+        )
+        viewModel.refresh()
+
+        viewModel.stop("j2")
+        gate.complete(Unit)
+
+        assertEquals(2, loads)
+        assertEquals("stopped", viewModel.state.value.value!!.single().state)
+        assertEquals(false, viewModel.state.value.loading)
+    }
+
+    @Test
+    fun stopFailureShowsProblemAndReloads() = runTest {
+        var loads = 0
+        val viewModel = TrainingViewModel(
+            loadJobs = { loads++; ApiResult.Ok(listOf(running)) },
+            stopJob = { ApiResult.Failed(ApiProblem.UnexpectedStatus(409)) },
+        )
+
+        viewModel.stop("j2")
+
+        assertEquals(StopState(problem = ApiProblem.UnexpectedStatus(409)), viewModel.stop.value)
+        assertEquals(1, loads)
+        viewModel.dismissStopProblem()
+        assertEquals(StopState(), viewModel.stop.value)
+    }
+
+    @Test
+    fun ignoresSecondStopWhileStopping() = runTest {
+        val gate = CompletableDeferred<ApiResult<TrainingJob>>()
+        var calls = 0
+        val viewModel = TrainingViewModel(
+            loadJobs = { ApiResult.Ok(listOf(running)) },
+            stopJob = { calls++; gate.await() },
+        )
+
+        viewModel.stop("j2")
+        assertEquals(StopState(stopping = "j2"), viewModel.stop.value)
+        viewModel.stop("j2")
+        gate.complete(ApiResult.Ok(running))
+
+        // 送っている間の 2 度目は受けない
+        assertEquals(1, calls)
+        assertEquals(StopState(requestedJob = "j2"), viewModel.stop.value)
+    }
+
+    @Test
+    fun stopTurnsUnexpectedExceptionIntoUnreachable() = runTest {
+        val viewModel = TrainingViewModel(
+            loadJobs = { ApiResult.Ok(listOf(running)) },
+            stopJob = { error("想定外") },
+        )
+
+        viewModel.stop("j2")
+
+        assertEquals(StopState(problem = ApiProblem.Unreachable), viewModel.stop.value)
+    }
+
+    @Test
+    fun curveLoadsAndKeepsOnFailure() = runTest {
+        val curve = Curve(monitor = "valid/loss")
+        val answers = ArrayDeque(listOf<ApiResult<Curve>>(ApiResult.Ok(curve), ApiResult.Failed(ApiProblem.NotFound)))
+        val viewModel = CurveViewModel { answers.removeFirst() }
+
+        viewModel.refresh()
+        assertEquals(Loadable(value = curve), viewModel.state.value)
+        viewModel.refresh()
+        assertEquals(Loadable(value = curve, problem = ApiProblem.NotFound), viewModel.state.value)
+    }
+}

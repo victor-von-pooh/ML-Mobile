@@ -1,0 +1,141 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.data.fetchCurve
+import io.github.victor_von_pooh.mlmobile.data.fetchTraining
+import io.github.victor_von_pooh.mlmobile.data.stopJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.Loader
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * 学習を止める操作の様子.
+ *
+ * @property stopping 止める頼みを送っている途中のジョブの識別子. 無ければ null
+ * @property requestedJob 止める頼みが通ったジョブの識別子 (止まるのはエポックの区切りの後なので, その知らせを出す)
+ * @property problem 止める頼みが失敗した理由. 失敗していなければ null
+ */
+data class StopState(
+    val stopping: String? = null,
+    val requestedJob: String? = null,
+    val problem: ApiProblem? = null,
+)
+
+/**
+ * 学習の進み具合の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
+ *
+ * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
+ * 損失の曲線は, ジョブごとに [CurveViewModel] が読む.
+ *
+ * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
+ *   単体テストでは決めた答えを返す処理を渡す
+ * @param stopJob ジョブ (識別子) に止める頼みを送る処理
+ */
+class TrainingViewModel(
+    loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
+    private val stopJob: suspend (String) -> ApiResult<TrainingJob>,
+) : ViewModel() {
+    private val loader = Loader(viewModelScope, loadJobs)
+
+    /** ジョブの一覧を読む様子. 読めた物は新しい順のジョブの並び. */
+    val state: StateFlow<Loadable<List<TrainingJob>>> = loader.state
+
+    private val _selectedJob = MutableStateFlow<String?>(null)
+
+    /** 曲線を見せているジョブの識別子. 選んでいなければ null. */
+    val selectedJob: StateFlow<String?> = _selectedJob.asStateFlow()
+
+    private val _stop = MutableStateFlow(StopState())
+
+    /** 止める操作の様子. */
+    val stop: StateFlow<StopState> = _stop.asStateFlow()
+
+    /** 読み直す. */
+    fun refresh() = loader.refresh()
+
+    /** ジョブ [job] を選んで曲線を見せる. 選んでいるジョブをもう一度押したら選びを外す. */
+    fun toggleSelect(job: String) {
+        _selectedJob.update { if (it == job) null else job }
+    }
+
+    /**
+     * ジョブ [job] に止める頼みを送り, 終わったら一覧を読み直す.
+     *
+     * 失敗しても (止められない 409 など) 一覧を読み直す. 読んでいる途中なら, それが終わってからもう一度読む (状態が変わっていることが多いため).
+     * 頼みを送っている間は次の頼みを受けない (ボタンを重ねて押しても 1 度しか送らないため).
+     */
+    fun stop(job: String) {
+        if (_stop.value.stopping != null) return
+        _stop.value = StopState(stopping = job)
+        viewModelScope.launch {
+            val result = try {
+                stopJob(job)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ApiResult.Failed(ApiProblem.Unreachable)
+            }
+            _stop.value = when (result) {
+                is ApiResult.Ok -> StopState(requestedJob = job)
+                is ApiResult.Failed -> StopState(problem = result.problem)
+            }
+            // 読んでいる途中でも, 止めた後の様子を必ず読む
+            loader.refreshAgain()
+        }
+    }
+
+    /** 止める操作の失敗の表示を閉じる. */
+    fun dismissStopProblem() {
+        _stop.update { it.copy(problem = null) }
+    }
+
+    companion object {
+        /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
+        fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    TrainingViewModel(
+                        loadJobs = { container.studioClient.fetchTraining(problem) },
+                        stopJob = { container.studioClient.stopJob(it) },
+                    )
+                }
+            }
+    }
+}
+
+/**
+ * 損失の曲線の ViewModel. ジョブ 1 つにつき 1 つ作り, そのジョブの曲線を読む.
+ *
+ * @param load 曲線を 1 回読む処理
+ */
+class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
+    private val loader = Loader(viewModelScope, load)
+
+    /** 曲線を読む様子. */
+    val state: StateFlow<Loadable<Curve>> = loader.state
+
+    /** 読み直す. */
+    fun refresh() = loader.refresh()
+
+    companion object {
+        /** この ViewModel の作り方. [job] はジョブの識別子. */
+        fun factory(container: AppContainer, job: String): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer { CurveViewModel { container.studioClient.fetchCurve(job) } }
+            }
+    }
+}

@@ -96,6 +96,7 @@ fun RefreshableColumn(
  * @param state 殻から読む様子 (ViewModel の [Loader] の state)
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
+ * @param header 見出しの下に, 読めたかどうかに関わらず出す物 (選んだ問題の名前など). 既定は何も出さない
  * @param content 読めた物 [T] を描く部品
  */
 @Composable
@@ -105,6 +106,7 @@ fun <T> LoadableColumn(
     onRefresh: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     RefreshableColumn(
@@ -113,6 +115,7 @@ fun <T> LoadableColumn(
         modifier = modifier,
     ) {
         ScreenHeading(title)
+        header()
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val value = state.value
         if (value != null) {

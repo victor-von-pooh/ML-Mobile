@@ -46,6 +46,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 
 /**
  * 下のタブ 1 つ分の決まり.
@@ -84,6 +87,8 @@ enum class MainTab(
  *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
  * @param problemsViewModelFactory 問題のタブの ViewModel の作り方. 既定は [container] の通信の層で読む物.
  *   画面のテストでは決まった一覧を返す物を渡せる
+ * @param trainingViewModelFactory 学習のタブの ViewModel の作り方. 引数は選んだ問題の識別子
+ * @param curveViewModelFactory 損失の曲線の ViewModel の作り方. 引数はジョブの識別子
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +99,8 @@ fun MainScreen(
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
+    trainingViewModelFactory: (String) -> ViewModelProvider.Factory = { TrainingViewModel.factory(container, it) },
+    curveViewModelFactory: (String) -> ViewModelProvider.Factory = { CurveViewModel.factory(container, it) },
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
     Scaffold(
@@ -128,8 +135,26 @@ fun MainScreen(
                     onOpenConnect = onOpenConnect,
                 )
             }
+            composable<TrainingRoute> {
+                val problem = selected
+                if (problem == null) {
+                    // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
+                    TabPlaceholder(MainTab.Training, null)
+                } else {
+                    // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
+                    val trainingViewModel: TrainingViewModel = viewModel(
+                        key = "training-${problem.id}",
+                        factory = trainingViewModelFactory(problem.id),
+                    )
+                    TrainingScreen(
+                        viewModel = trainingViewModel,
+                        problemName = problem.name,
+                        curveViewModelFactory = curveViewModelFactory,
+                        onOpenConnect = onOpenConnect,
+                    )
+                }
+            }
             // 他のタブの画面. 今は見出しと選んだ問題だけを出す
-            composable<TrainingRoute> { TabPlaceholder(MainTab.Training, selected) }
             composable<ResultsRoute> { TabPlaceholder(MainTab.Results, selected) }
             composable<PhotoRoute> { TabPlaceholder(MainTab.Photo, selected) }
         }

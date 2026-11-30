@@ -59,6 +59,43 @@
     <string name="common_retry">もう一度読む</string>
     <string name="common_open_connect">ML-Studio との接続を開く</string>
 
+    <!-- 学習の進み具合の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
+    <string name="job_state_running">実行中</string>
+    <string name="job_state_finishing">後の処理中</string>
+    <string name="job_state_completed">完了</string>
+    <string name="job_state_stopped">中断</string>
+    <string name="job_state_failed">失敗</string>
+    <string name="job_state_unknown">未完了</string>
+    <string name="training_hint">ジョブを押すと, 損失の曲線を出します</string>
+    <string name="training_empty">この問題の学習はまだありません. Mac の ML-Studio の学習・評価の段階で学習を始めてください</string>
+    <string name="training_selected">選択中</string>
+    <string name="training_epoch">エポック</string>
+    <string name="training_elapsed">経過時間</string>
+    <string name="training_remaining">残り時間</string>
+    <string name="training_started">開始</string>
+    <string name="training_time">%1$s</string>
+    <string name="training_epoch_of">%1$d / %2$d</string>
+    <string name="training_epoch_current">%1$d</string>
+    <string name="duration_seconds">%1$d 秒</string>
+    <string name="duration_minutes">%1$d 分 %2$d 秒</string>
+    <string name="duration_hours">%1$d 時間 %2$d 分</string>
+    <string name="training_stop">学習を止める</string>
+    <string name="training_stopping">止めています…</string>
+    <string name="training_stop_requested">止めるように頼みました. エポックの区切りで止まります</string>
+    <string name="training_stop_confirm_title">この学習を止めますか</string>
+    <string name="training_stop_confirm_message">エポックの区切りで止まります</string>
+    <string name="training_stop_confirm">止める</string>
+    <string name="common_dismiss">やめる</string>
+    <string name="training_stop_conflict">学習を止められませんでした. Mac の ML-Studio の画面で止めてください</string>
+    <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を読み直してください</string>
+    <string name="curve_title">損失の曲線</string>
+    <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>
+    <string name="curve_description">損失の曲線のグラフ. 横はエポック, 縦は損失</string>
+    <string name="curve_series_single">%1$s: エポック %2$s の値は %3$s</string>
+    <string name="training_spoken">%1$s %2$s</string>
+    <string name="training_spoken_none">%1$s なし</string>
+    <string name="curve_series_description">%1$s: エポック %2$s から %3$s まで, 最初は %4$s, 最後は %5$s</string>
+
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
     <string name="scan_guide">Mac の端末に出た QR コードにカメラを向けてください</string>
