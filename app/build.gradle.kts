@@ -105,6 +105,10 @@ dependencies {
     // 学習の終わりを決まった間隔で確認する仕事 (WorkManager)
     implementation(libs.androidx.work.runtime)
 
+    // ホーム画面のウィジェット (Jetpack Glance)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+
     // カメラの映像と QR コードを読む道具
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

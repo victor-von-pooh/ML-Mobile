@@ -52,6 +52,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- 学習の進みを出すホーム画面のウィジェット (widget/TrainingWidget.kt). ホーム画面のアプリ (ランチャー) が
+             ウィジェットの知らせを送るので exported は true にする. 受ける知らせは APPWIDGET_UPDATE の 1 つだけ -->
+        <receiver
+            android:name=".widget.TrainingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/training_widget_info" />
+        </receiver>
     </application>
 
 </manifest>
