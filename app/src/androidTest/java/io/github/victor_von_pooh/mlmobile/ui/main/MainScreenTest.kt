@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +55,7 @@ class MainScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var openedConnect = 0
+    private var openedSettings = 0
 
     /** 画面が使う物. 覚えたつなぐ先が無ければ, 問題のタブは「つなぐ先がありません」を出す. */
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
@@ -68,6 +70,7 @@ class MainScreenTest {
                 MainScreen(
                     container = container,
                     onOpenConnect = { openedConnect++ },
+                    onOpenSettings = { openedSettings++ },
                     openRequests = openRequests,
                     findProblemName = findProblemName,
                     mainViewModel = mainViewModel,
@@ -119,7 +122,7 @@ class MainScreenTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             MLMobileTheme {
-                MainScreen(container = container, onOpenConnect = {}, navController = navController)
+                MainScreen(container = container, onOpenConnect = {}, onOpenSettings = {}, navController = navController)
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -212,7 +215,7 @@ class MainScreenTest {
     private fun showWithProblems(activity: ComponentActivity) {
         activity.setContent {
             MLMobileTheme {
-                MainScreen(container = container, onOpenConnect = {}, problemsViewModelFactory = fakeProblems)
+                MainScreen(container = container, onOpenConnect = {}, onOpenSettings = {}, problemsViewModelFactory = fakeProblems)
             }
         }
     }
@@ -265,6 +268,7 @@ class MainScreenTest {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},
+                    onOpenSettings = {},
                     mainViewModel = mainViewModel,
                     resultsViewModelFactory = fakeResults,
                 )
@@ -308,6 +312,7 @@ class MainScreenTest {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},
+                    onOpenSettings = {},
                     mainViewModel = mainViewModel,
                     photoViewModelFactory = fakePhoto,
                 )
@@ -353,6 +358,7 @@ class MainScreenTest {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},
+                    onOpenSettings = {},
                     mainViewModel = mainViewModel,
                     trainingViewModelFactory = fakeTraining,
                 )
@@ -395,6 +401,7 @@ class MainScreenTest {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},
+                    onOpenSettings = {},
                     problemsViewModelFactory = fakeProblems,
                     resultsViewModelFactory = redResults,
                 )
@@ -451,5 +458,15 @@ class MainScreenTest {
         composeRule.onNodeWithText("ML-Studio との接続").performClick()
 
         assertEquals(1, openedConnect)
+    }
+
+    @Test
+    fun opensSettingsFromGearIcon() {
+        show()
+
+        // 歯車は印だけなので, 読み上げの名前 (contentDescription) で探す
+        composeRule.onNodeWithContentDescription("設定を開く").performClick()
+
+        assertEquals(1, openedSettings)
     }
 }

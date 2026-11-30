@@ -5,10 +5,13 @@ import android.content.Context
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
+import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
+import io.github.victor_von_pooh.mlmobile.data.settingsDataStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
+import io.github.victor_von_pooh.mlmobile.notification.WorkTrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
@@ -16,6 +19,10 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CancellationException
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * アプリ全体で 1 つずつ使う物 (通信の層と保存) をまとめる箱.
@@ -71,6 +78,17 @@ class AppContainer(context: Context) {
     /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)
 
+    /** 設定 (学習の終わりの知らせの有無と確認の間隔) の保存. */
+    val settingsStore = SettingsStore(context.settingsDataStore)
+
+    /** 学習の終わりの確認の仕事の登録の入口. */
+    val eventsScheduler: TrainingEventsScheduler = WorkTrainingEventsScheduler(context)
+
+    /** 設定の画面に出すアプリの版 (`versionName`). 読めなければ null. */
+    val versionName: String? = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull()
+
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
 }
@@ -91,7 +109,16 @@ class MLMobileApplication : Application() {
         PhotoCapture.clear(this)
         // 通知のチャネルを作る (作ってあれば何も起きない). 通知の許可を求める前に作ると, 端末の設定に項目が出る
         TrainingNotifier.createChannel(this)
-        // 学習の終わりの確認を登録する. 知らせを止める設定を足すときは, 設定の値をこの引数に渡す
-        TrainingEventsScheduler.setEnabled(this, enabled = true)
+        // 学習の終わりの確認を, 覚えた設定で登録する. DataStore の読み出しは糸を止めない書き方 (suspend) なので,
+        // 画面を描く糸の外で動かす. 既にある仕事はそのまま使う (開くたびに次の確認までの時間が最初からにならないため)
+        val container = container
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            val settings = container.settingsStore.snapshot()
+            if (settings.notificationsEnabled) {
+                container.eventsScheduler.schedule(settings.checkInterval, replace = false)
+            } else {
+                container.eventsScheduler.cancel()
+            }
+        }
     }
 }
