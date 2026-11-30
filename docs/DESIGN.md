@@ -96,7 +96,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 
 ### 文と見た目
 
-- 画面に出る名前は「ML-Mobile」(ML-Studio のスマホ用のアプリと分かるよう, ML-Studio と同じ「ML-」の書き方にするため)
+- 画面に表示するアプリ名は「ML-Mobile」(ML-Studio と同じく「ML-」で始まる名前にして, ML-Studio と組で使うアプリだと分かるようにするため)
 - 画面の文は ML-Studio の docs/DESIGN.md の「利用者に出る文の決まり」に合わせる (文は敬体, 見出しとボタンは敬体にしない, 問いに「?」を付けない. ML-Studio と同じ言い方にするため). 段階の名前などは ML-Studio と同じ語で呼ぶ
 - 見出しは読み上げで見出しとして扱う (`semantics { heading() }`)
 - 色は Android 12 以上で端末の壁紙から作る色 (dynamic color) を使い, 端末の暗い表示の設定に合わせる
