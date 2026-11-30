@@ -171,6 +171,8 @@
     <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません. Mac の ML-Studio を --mobile を付けて起動し直してください</string>
     <string name="problem_unsupported_api_version">ML-Studio のスマホ用の API の版がこのアプリと合いません (ML-Studio: %1$s, アプリ: %2$d). Mac の ML-Studio を新しい版に上げてください</string>
     <string name="problem_unexpected_status">ML-Studio から想定外の応答がありました. Mac の ML-Studio の端末の表示を確認してください</string>
+    <string name="problem_saved_token_unreadable">覚えていた ML-Studio との接続を読み出せなかったため, 消しました. Mac の端末に出た QR コードを読み直してください</string>
+    <string name="problem_cannot_save_token">ML-Studio にはつながりましたが, この端末に接続を覚えられませんでした. もう一度つないでください. 直らないときは, QR コードを読み直してください</string>
     <string name="problem_unreadable_body">ML-Studio の答えが読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
 
     <!-- ML-Studio を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 429, 思わない答え, 読めない答えは上の文を使う) -->

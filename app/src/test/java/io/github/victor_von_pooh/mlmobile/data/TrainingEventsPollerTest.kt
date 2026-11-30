@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,7 +38,7 @@ class TrainingEventsPollerTest {
     ) {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val engine = MockEngine { request ->
             // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
             val path = request.url.encodedPath.removePrefix(StudioApi.BASE_PATH)

@@ -16,6 +16,7 @@ import io.github.victor_von_pooh.mlmobile.data.PairResult
 import io.github.victor_von_pooh.mlmobile.data.PairingLink
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
+import io.github.victor_von_pooh.mlmobile.data.TokenCipherException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +123,13 @@ class ConnectViewModel(
             // アプリを開いたら, 覚えたつなぐ先に 1 度だけつなぐ
             val saved = store.connection.first()
             if (saved == null) {
-                _state.update { it.copy(status = ConnectStatus.NoConnection) }
+                // 覚えたトークンを読めなくて消したなら, 何も無いと出さず, QR コードを読み直す案内を出す
+                val status = if (store.wasDiscarded()) {
+                    ConnectStatus.Failed(ConnectProblem.SavedTokenUnreadable)
+                } else {
+                    ConnectStatus.NoConnection
+                }
+                _state.update { it.copy(status = status) }
             } else {
                 connectSaved(saved)
             }
@@ -241,9 +248,12 @@ class ConnectViewModel(
      */
     private suspend fun fetchAndSave(connection: Connection) {
         val status = when (val result = api.fetchInfo(connection)) {
-            is InfoResult.Ok -> {
+            is InfoResult.Ok -> try {
                 store.save(connection)
                 ConnectStatus.Connected(result.info)
+            } catch (_: TokenCipherException) {
+                // 暗号にできなければ覚えられない. 覚えないままつながったことにはしない (次の起動で切れるため)
+                ConnectStatus.Failed(ConnectProblem.CannotSaveToken)
             }
             is InfoResult.Failed -> ConnectStatus.Failed(result.problem)
         }

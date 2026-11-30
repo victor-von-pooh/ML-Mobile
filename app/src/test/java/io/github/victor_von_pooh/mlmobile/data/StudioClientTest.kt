@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -21,7 +22,7 @@ class StudioClientTest {
 
     @Test
     fun usesSavedConnection() = runTest {
-        val store = ConnectionStore(MemoryDataStore())
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection("http://mac.example.ts.net:8000", "secret-token"))
 
         val result = StudioClient(store, StudioApi(engine)).get("/problems", Item.serializer())
@@ -32,7 +33,7 @@ class StudioClientTest {
 
     @Test
     fun doesNotSendWithoutConnection() = runTest {
-        val client = StudioClient(ConnectionStore(MemoryDataStore()), StudioApi(engine))
+        val client = StudioClient(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
 
         assertEquals(ApiResult.Failed(ApiProblem.NoConnection), client.get("/problems", Item.serializer()))
         assertEquals(0, engine.requestHistory.size)

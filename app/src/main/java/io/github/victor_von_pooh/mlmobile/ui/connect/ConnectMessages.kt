@@ -38,6 +38,8 @@ fun problemMessage(problem: ConnectProblem): Message =
         // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
         is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
+        ConnectProblem.SavedTokenUnreadable -> Message(R.string.problem_saved_token_unreadable)
+        ConnectProblem.CannotSaveToken -> Message(R.string.problem_cannot_save_token)
     }
 
 /** 画面に出す断った宛先の長さの上限. */
@@ -74,6 +76,8 @@ fun canRetry(problem: ConnectProblem): Boolean =
         ConnectProblem.CodeTooLarge,
         ConnectProblem.PairInterrupted,
         ConnectProblem.Unauthorized,
+        // 覚えた物は消えたので, 試し直さず QR コードを読み直す
+        ConnectProblem.SavedTokenUnreadable,
         -> false
         else -> true
     }

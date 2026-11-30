@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile
 import android.app.Application
 import android.content.Context
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
@@ -37,8 +38,8 @@ class AppContainer(context: Context) {
         },
     )
 
-    /** つなぐ先 (宛先とトークン) の保存. */
-    val connectionStore = ConnectionStore(context.connectionDataStore)
+    /** つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く. */
+    val connectionStore = ConnectionStore(context.connectionDataStore, KeystoreTokenCipher())
 
     /** 接続コードの交換で伝えるスマホの名前を読む物. */
     val deviceNameReader = DeviceNameReader.create(context.contentResolver)

@@ -1,15 +1,30 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** つなぐ先の保存を, 一時のフォルダのファイルで確かめる (DataStore は端末なしでも動く). */
+/**
+ * つなぐ先の保存を, 一時のフォルダのファイルと偽の暗号 ([FakeTokenCipher]) で調べる (DataStore は端末なしでも動く).
+ * 本物の Keystore の暗号は端末の上の画面のテスト側 (KeystoreTokenCipherTest) で調べる.
+ */
 class ConnectionStoreTest {
     // テストごとに空のフォルダを作り, 終わったら消す
     @get:Rule
@@ -21,7 +36,7 @@ class ConnectionStoreTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
             folder.newFile("connection.preferences_pb")
         }
-        val store = ConnectionStore(dataStore)
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
         val connection = Connection("http://mac.example.ts.net:8000", "secret-token")
 
         assertNull(store.connection.first())
@@ -34,7 +49,165 @@ class ConnectionStoreTest {
     }
 
     private fun newStore(scope: kotlinx.coroutines.CoroutineScope) =
-        ConnectionStore(PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("connection.preferences_pb") })
+        ConnectionStore(PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("connection.preferences_pb") }, FakeTokenCipher())
+
+    private val url = "http://mac.example.ts.net:8000"
+
+    /** DataStore の中の値を, 保存したままの形で読む (暗号にして書いたかを見るため). */
+    private suspend fun raw(dataStore: DataStore<Preferences>): Preferences = dataStore.data.first()
+
+    @Test
+    fun writesTheTokenOnlyAsCipherText() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(dataStore, cipher)
+
+        store.save(Connection(url, "secret-token"))
+
+        val saved = raw(dataStore)
+        // 平文の欄は空で, 暗号の欄は `<IV>:<暗号文>` の形. どこにもトークンの文字が見えない
+        assertNull(saved[stringPreferencesKey("token")])
+        val encrypted = saved[stringPreferencesKey("token_encrypted")]!!
+        assertFalse(encrypted.contains("secret-token"))
+        assertEquals(2, encrypted.split(":").size)
+        assertTrue(saved.asMap().values.none { it.toString().contains("secret-token") })
+    }
+
+    @Test
+    fun usesANewIvForEachSave() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
+        val key = stringPreferencesKey("token_encrypted")
+
+        store.save(Connection(url, "same-token"))
+        val first = raw(dataStore)[key]!!.substringBefore(":")
+        store.save(Connection(url, "same-token"))
+        val second = raw(dataStore)[key]!!.substringBefore(":")
+
+        assertNotEquals(first, second)
+    }
+
+    @Test
+    fun migratesAPlainTokenToCipherText() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        // 暗号にする前の版が書いた形
+        dataStore.edit {
+            it[stringPreferencesKey("url")] = url
+            it[stringPreferencesKey("token")] = "old-plain-token"
+        }
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
+
+        // 読めて, そのまま使える
+        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+
+        // 平文は消え, 暗号に書き直されている. 読み直しても同じ
+        val saved = raw(dataStore)
+        assertNull(saved[stringPreferencesKey("token")])
+        assertNotNull(saved[stringPreferencesKey("token_encrypted")])
+        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+        assertFalse(store.wasDiscarded())
+    }
+
+    @Test
+    fun keepsThePlainTokenWhenMigrationCannotEncrypt() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        dataStore.edit {
+            it[stringPreferencesKey("url")] = url
+            it[stringPreferencesKey("token")] = "old-plain-token"
+        }
+        val cipher = FakeTokenCipher().apply { failEncrypt = true }
+        val store = ConnectionStore(dataStore, cipher)
+
+        // 暗号にできなくても, つなぐ先は読める (次に読んだときにまたやり直す)
+        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+        assertEquals("old-plain-token", raw(dataStore)[stringPreferencesKey("token")])
+
+        cipher.failEncrypt = false
+        store.connection.first()
+        assertNull(raw(dataStore)[stringPreferencesKey("token")])
+    }
+
+    @Test
+    fun discardsEverythingWhenTheKeyIsLost() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(dataStore, cipher)
+        val connection = Connection(url, "secret-token")
+        store.save(connection)
+        store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        assertFalse(store.wasDiscarded())
+
+        // 端末の設定を戻すなどして鍵が無くなった
+        cipher.keyLost = true
+
+        assertNull(store.connection.first())
+        assertTrue(store.wasDiscarded())
+        assertNull(store.eventsSince())
+        assertNull(raw(dataStore)[stringPreferencesKey("url")])
+        assertNull(raw(dataStore)[stringPreferencesKey("token_encrypted")])
+    }
+
+    @Test
+    fun discardsABrokenCipherText() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
+        store.save(Connection(url, "secret-token"))
+        // 形が崩れた値 (`:` が無い) に書き換わった
+        dataStore.edit { it[stringPreferencesKey("token_encrypted")] = "broken" }
+
+        assertNull(store.connection.first())
+        assertTrue(store.wasDiscarded())
+    }
+
+    @Test
+    fun theDiscardedMarkGoesAwayOnSaveAndOnClear() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(dataStore, cipher)
+        store.save(Connection(url, "token-a"))
+        cipher.keyLost = true
+        store.connection.first()
+        assertTrue(store.wasDiscarded())
+
+        // QR コードを読み直して覚え直した
+        cipher.keyLost = false
+        store.save(Connection(url, "token-b"))
+        assertFalse(store.wasDiscarded())
+        assertEquals(Connection(url, "token-b"), store.connection.first())
+
+        // 消した後も印は残らない
+        cipher.keyLost = true
+        store.connection.first()
+        store.clear()
+        assertFalse(store.wasDiscarded())
+    }
+
+    @Test
+    fun savingFailsWithoutWritingWhenTheTokenCannotBeEncrypted() = runTest {
+        val cipher = FakeTokenCipher().apply { failEncrypt = true }
+        val store = ConnectionStore(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") },
+            cipher,
+        )
+
+        assertThrows(TokenCipherException::class.java) { runBlocking { store.save(Connection(url, "token-a")) } }
+
+        assertNull(store.connection.first())
+    }
+
+    @Test
+    fun sealedTokenRoundTripsAndRejectsBrokenText() {
+        val sealed = SealedToken(byteArrayOf(1, 2, 3), byteArrayOf(9, 8, 7, 6))
+        val decoded = SealedToken.decode(sealed.encode())!!
+        assertArrayEquals(sealed.iv, decoded.iv)
+        assertArrayEquals(sealed.cipherText, decoded.cipherText)
+
+        assertNull(SealedToken.decode(""))
+        assertNull(SealedToken.decode("abc"))
+        assertNull(SealedToken.decode("AQID:"))
+        assertNull(SealedToken.decode("AQID:BAUG:BwgJ"))
+        assertNull(SealedToken.decode("!!!:BAUG"))
+    }
 
     @Test
     fun eventsSinceIsKeptForSameUrlAndResetForOtherUrlOrClear() = runTest {
