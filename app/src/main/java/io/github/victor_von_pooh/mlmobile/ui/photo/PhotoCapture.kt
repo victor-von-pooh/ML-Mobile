@@ -25,8 +25,13 @@ object PhotoCapture {
      * (撮った写真を端末の cache に溜めないため).
      */
     fun newName(context: Context): String {
-        directory(context).listFiles()?.forEach { it.delete() }
+        clear(context)
         return "capture-${UUID.randomUUID()}.jpg"
+    }
+
+    /** 置き場の残りを全て消す. アプリの始まりに呼ぶ (縮める前にアプリが終わって残った写真を溜めないため). */
+    fun clear(context: Context) {
+        directory(context).listFiles()?.forEach { it.delete() }
     }
 
     /** 名前 [name] の書き込み先のファイル. */

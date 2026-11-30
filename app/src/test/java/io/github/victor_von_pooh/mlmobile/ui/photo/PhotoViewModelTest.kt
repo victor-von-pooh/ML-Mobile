@@ -97,7 +97,7 @@ class PhotoViewModelTest {
         val viewModel = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _ -> error("送らない") })
         viewModel.refresh()
 
-        viewModel.submit { prepared = true; ready }
+        assertFalse(viewModel.submit { prepared = true; ready })
 
         assertFalse(prepared)
         assertEquals(PhotoSend.Idle, viewModel.send.value)
@@ -132,13 +132,14 @@ class PhotoViewModelTest {
         val sent = mutableListOf<Pair<String, ByteArray>>()
         val viewModel = create(sent) { _, _ -> gate.await(); ApiResult.Ok(prediction) }
 
-        viewModel.submit { ready }
+        assertTrue(viewModel.submit { ready })
         assertEquals(PhotoSend.Sending, viewModel.send.value)
         assertTrue(viewModel.send.value.busy)
 
         // 送っている間は, 2 枚目も一式の選び直しも送り直しも受け付けない
         var secondPrepared = false
-        viewModel.submit { secondPrepared = true; ready }
+        // 受け付けなかったときは偽が返る (呼んだ側が一時の写真を消す)
+        assertFalse(viewModel.submit { secondPrepared = true; ready })
         viewModel.selectBundle("b2")
         viewModel.resend()
         assertFalse(secondPrepared)

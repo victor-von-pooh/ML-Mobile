@@ -126,27 +126,27 @@ data class Curve(
     val series: List<CurveSeries> = emptyList(),
 )
 
-/** 問題のジョブの一覧の経路. [problem] は問題の識別子. */
-fun trainingPath(problem: String): String = "/problems/$problem/training"
+/** 問題のジョブの一覧の経路. [problem] は問題の識別子. 識別子の形が合わなければ null (送らない). */
+fun trainingPath(problem: String): String? = identifiedPath(problem) { "/problems/$problem/training" }
 
-/** ジョブの曲線の経路. [job] はジョブの識別子. */
-fun curvePath(job: String): String = "/jobs/$job/curve"
+/** ジョブの曲線の経路. [job] はジョブの識別子. 形が合わなければ null. */
+fun curvePath(job: String): String? = identifiedPath(job) { "/jobs/$job/curve" }
 
-/** ジョブを止める経路. [job] はジョブの識別子. */
-fun stopPath(job: String): String = "/jobs/$job/stop"
+/** ジョブを止める経路. [job] はジョブの識別子. 形が合わなければ null. */
+fun stopPath(job: String): String? = identifiedPath(job) { "/jobs/$job/stop" }
 
 /**
  * 問題 [problem] のジョブの一覧を読む (新しい順). 拡張関数の書き方は [fetchProblems] と同じ.
  */
 suspend fun StudioClient.fetchTraining(problem: String): ApiResult<List<TrainingJob>> =
-    when (val result = get(trainingPath(problem), ItemList.serializer(TrainingJob.serializer()))) {
+    when (val result = get(trainingPath(problem) ?: return ApiResult.Failed(ApiProblem.NotFound), ItemList.serializer(TrainingJob.serializer()))) {
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }
 
 /** ジョブ [job] の損失の曲線を読む. */
 suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
-    get(curvePath(job), Curve.serializer())
+    get(curvePath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), Curve.serializer())
 
 /**
  * ジョブ [job] に, エポックの区切りで止めるよう頼む. 返るのは頼んだ後のジョブ 1 件.
@@ -155,4 +155,4 @@ suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
  * 呼んだ側が一覧を読み直して確かめる.
  */
 suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
-    post(stopPath(job), TrainingJob.serializer())
+    post(stopPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer())

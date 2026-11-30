@@ -42,6 +42,7 @@ fun photoProblemMessage(problem: ApiProblem): Message =
         ApiProblem.TooManyFailures -> Message(R.string.photo_problem_busy)
         ApiProblem.NotFound -> Message(R.string.photo_problem_not_found)
         ApiProblem.Unreachable -> Message(R.string.photo_problem_unreachable)
+        ApiProblem.TimedOut -> Message(R.string.photo_problem_timed_out)
         is ApiProblem.ServerError -> Message(R.string.photo_problem_server_error)
         is ApiProblem.UnexpectedStatus ->
             when (problem.status) {
@@ -60,7 +61,7 @@ fun photoProblemMessage(problem: ApiProblem): Message =
  */
 fun canResend(problem: ApiProblem): Boolean =
     when (problem) {
-        ApiProblem.Unreachable, ApiProblem.TooManyFailures, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> true
+        ApiProblem.Unreachable, ApiProblem.TimedOut, ApiProblem.TooManyFailures, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> true
         is ApiProblem.UnexpectedStatus -> problem.status !in setOf(400, 413, 415)
         else -> false
     }

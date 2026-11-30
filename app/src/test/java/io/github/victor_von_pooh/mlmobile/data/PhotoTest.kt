@@ -115,13 +115,13 @@ class PhotoTest {
         client.uploadPhoto("b1", jpeg)
         client.fetchPhotoBundles("a1b2c3d4e5f6")
 
-        // 推論は 120 秒まで待つ. 全体の時間 (request) と, 答えの途中で何も届かない時間 (socket) の両方を伸ばす
+        // 推論は 120 秒まで待つ ML-Studio に余裕を足し, 150 秒まで待つ. 全体の時間 (request) と, 答えの途中で何も届かない時間 (socket) の両方を伸ばす
         // (socket を決めないと下の層の既定の 10 秒で切れる)
         val (photo, read) = engine.requestHistory
         val timeout = photo.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
         assertNotNull(timeout)
-        assertEquals(120_000L, timeout!!.requestTimeoutMillis)
-        assertEquals(120_000L, timeout.socketTimeoutMillis)
+        assertEquals(150_000L, timeout!!.requestTimeoutMillis)
+        assertEquals(150_000L, timeout.socketTimeoutMillis)
         // 一式の一覧は他の読む経路と同じ 10 秒のまま (要求ごとの上書きが無い)
         val readTimeout: HttpTimeoutConfig? = read.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
         assertEquals(10_000L, readTimeout?.requestTimeoutMillis)
@@ -155,7 +155,7 @@ class PhotoTest {
 
         // ts.net の外の宛先にはトークンも写真も送らない
         val outside = Connection("http://evil.example.com:8000", token)
-        val result = StudioApi(engine).postForm(outside, photoPath("b1"), photoParts(jpeg), PhotoPrediction.serializer(), 1_000L)
+        val result = StudioApi(engine).postForm(outside, photoPath("b1")!!, photoParts(jpeg), PhotoPrediction.serializer(), 1_000L)
         assertEquals(
             ApiResult.Failed(ApiProblem.BadConnection(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000"))),
             result,
@@ -189,5 +189,47 @@ class PhotoTest {
 
         assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(302)), result)
         assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
+    }
+
+    @Test
+    fun separatesTimeoutAfterSendingFromUnreachable() = runTest {
+        // 送った後に答えが返らない時間切れは「届かない」と別の理由にする (推論は続いているかもしれないため)
+        val timedOut = MockEngine { throw java.net.SocketTimeoutException("答えが来ない") }
+        assertEquals(ApiResult.Failed(ApiProblem.TimedOut), client(timedOut).uploadPhoto("b1", jpeg))
+
+        // つながらないのは今まで通り「届かない」
+        val refused = MockEngine { throw java.net.ConnectException("つながらない") }
+        assertEquals(ApiResult.Failed(ApiProblem.Unreachable), client(refused).uploadPhoto("b1", jpeg))
+    }
+
+    @Test
+    fun pathBuildersRequireIdentifierShape() {
+        // 識別子は英数字と - と _ の 1 字から 128 字まで. 合わなければ経路を作らない (送らない)
+        val builders = listOf<(String) -> String?>(
+            ::photoPath, ::photoBundlesPath, ::trainingPath, ::curvePath, ::stopPath, ::resultsPath,
+        )
+        for (build in builders) {
+            assertNotNull(build("a1-B_2"))
+            assertNotNull(build("a".repeat(128)))
+            for (bad in listOf("", "a/b", "..", "a?b", "a%2Fb", "a b", "a".repeat(129), "日本語", "a\nb")) {
+                assertNull(bad, build(bad))
+            }
+        }
+        assertEquals("/problems/p1/results", resultsPath("p1"))
+        assertEquals("/jobs/j1/stop", stopPath("j1"))
+    }
+
+    @Test
+    fun fetchesDoNotSendBadIdentifiers() = runTest {
+        val engine = engine(HttpStatusCode.OK, """{"items": []}""")
+        val client = client(engine)
+
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.fetchPhotoBundles("a/b"))
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.fetchResults("a?b"))
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.fetchTraining(".."))
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.fetchCurve("a/b"))
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.stopJob("a%2F"))
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), client.uploadPhoto("a/b", jpeg))
+        assertEquals(0, engine.requestHistory.size)
     }
 }

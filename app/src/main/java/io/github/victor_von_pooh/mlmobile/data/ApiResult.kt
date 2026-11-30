@@ -37,8 +37,14 @@ sealed interface ApiProblem {
     /** 失敗が続いて, ML-Studio がこの端末からの要求を 60 秒止めている (429). */
     data object TooManyFailures : ApiProblem
 
-    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
+    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, つながるまでの時間切れなど). */
     data object Unreachable : ApiProblem
+
+    /**
+     * 要求を送った後, 答えが決めた時間内に返らなかった. 殻には届いていて, 処理は続いているかもしれない
+     * (写真の推論で, 殻の画面にも結果が残ることがある).
+     */
+    data object TimedOut : ApiProblem
 
     /** 読む物が無い (404). 問題やジョブが無いか, 殻を `--mobile` 無しで起動している. */
     data object NotFound : ApiProblem
@@ -78,7 +84,7 @@ fun ApiProblem.toConnectProblem(): ConnectProblem =
         is ApiProblem.BadConnection -> problem
         ApiProblem.Unauthorized -> ConnectProblem.Unauthorized
         ApiProblem.TooManyFailures -> ConnectProblem.TooManyFailures
-        ApiProblem.Unreachable -> ConnectProblem.Unreachable
+        ApiProblem.Unreachable, ApiProblem.TimedOut -> ConnectProblem.Unreachable
         ApiProblem.NotFound -> ConnectProblem.NoMobileApi
         is ApiProblem.ServerError -> ConnectProblem.UnexpectedStatus(status)
         is ApiProblem.UnexpectedStatus -> ConnectProblem.UnexpectedStatus(status)

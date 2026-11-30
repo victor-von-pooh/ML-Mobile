@@ -54,23 +54,23 @@ data class PhotoPrediction(
     val conclusion: String? = null,
 )
 
-/** 写真を受け付ける一式の一覧の経路. [problem] は問題の識別子. */
-fun photoBundlesPath(problem: String): String = "/problems/$problem/photo-bundles"
+/** 写真を受け付ける一式の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
+fun photoBundlesPath(problem: String): String? = identifiedPath(problem) { "/problems/$problem/photo-bundles" }
 
-/** 写真を送る経路. [bundle] は一式の識別子. */
-fun photoPath(bundle: String): String = "/bundles/$bundle/photo"
+/** 写真を送る経路. [bundle] は一式の識別子. 形が合わなければ null (送らない). */
+fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bundle/photo" }
 
 /**
- * 推論の 1 回の呼び出しを待つ長さ (120 秒). ML-Studio も推論の呼び出しを 120 秒まで待つので, 同じ長さにする
- * (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
+ * 写真の送信から答えまでを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
+ * 写真を送る時間などの余裕 30 秒を足す (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
  */
-const val PHOTO_TIMEOUT_MILLIS = 120_000L
+const val PHOTO_TIMEOUT_MILLIS = 150_000L
 
 /**
  * 問題 [problem] の, 写真を受け付ける一式を読む. 拡張関数 (`StudioClient.` を付けた関数) の書き方は [fetchResults] と同じ.
  */
 suspend fun StudioClient.fetchPhotoBundles(problem: String): ApiResult<List<PhotoBundle>> =
-    when (val result = get(photoBundlesPath(problem), ItemList.serializer(PhotoBundle.serializer()))) {
+    when (val result = get(photoBundlesPath(problem) ?: return ApiResult.Failed(ApiProblem.NotFound), ItemList.serializer(PhotoBundle.serializer()))) {
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }
@@ -80,7 +80,7 @@ suspend fun StudioClient.fetchPhotoBundles(problem: String): ApiResult<List<Phot
  * 共通の通信の層を通り, 待つ時間だけ [PHOTO_TIMEOUT_MILLIS] に伸ばす.
  */
 suspend fun StudioClient.uploadPhoto(bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
-    postForm(photoPath(bundle), photoParts(jpeg), PhotoPrediction.serializer(), PHOTO_TIMEOUT_MILLIS)
+    postForm(photoPath(bundle) ?: return ApiResult.Failed(ApiProblem.NotFound), photoParts(jpeg), PhotoPrediction.serializer(), PHOTO_TIMEOUT_MILLIS)
 
 /**
  * 写真を送る multipart の部分の並び. ML-Studio は部分 `photo` だけを読み, 他は無視する.

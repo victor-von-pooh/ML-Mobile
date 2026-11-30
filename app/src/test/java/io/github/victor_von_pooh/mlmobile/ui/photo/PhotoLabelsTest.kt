@@ -50,6 +50,8 @@ class PhotoLabelsTest {
             ApiProblem.TooManyFailures to R.string.photo_problem_busy,
             ApiProblem.NotFound to R.string.photo_problem_not_found,
             ApiProblem.Unreachable to R.string.photo_problem_unreachable,
+            // 送った後の時間切れは「届かない」と別の文
+            ApiProblem.TimedOut to R.string.photo_problem_timed_out,
             ApiProblem.ServerError(502) to R.string.photo_problem_server_error,
         )
         for ((problem, id) in cases) {
@@ -75,7 +77,7 @@ class PhotoLabelsTest {
     @Test
     fun resendsOnlyWhenWaitingCanHelp() {
         // 待てば通るかもしれない理由
-        for (problem in listOf(ApiProblem.Unreachable, ApiProblem.TooManyFailures, ApiProblem.ServerError(502), ApiProblem.UnreadableBody, ApiProblem.UnexpectedStatus(302))) {
+        for (problem in listOf(ApiProblem.Unreachable, ApiProblem.TimedOut, ApiProblem.TooManyFailures, ApiProblem.ServerError(502), ApiProblem.UnreadableBody, ApiProblem.UnexpectedStatus(302))) {
             assertTrue(problem.toString(), canResend(problem))
         }
         // 同じ写真を送り直しても同じ結果の理由と, つなぐ先を見直す理由

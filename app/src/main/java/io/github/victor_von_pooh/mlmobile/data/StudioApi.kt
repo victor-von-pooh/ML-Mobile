@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.data
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -28,6 +29,7 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
@@ -295,10 +297,10 @@ class StudioApi(engine: HttpClientEngine) {
     ): ApiResult<T> =
         try {
             sendOrThrow(url, path, deserializer, build)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた
-            // (Ktor の時間切れの例外も IOException の仲間)
-            ApiResult.Failed(ApiProblem.Unreachable)
+            // (Ktor の時間切れの例外も IOException の仲間). 送った後の時間切れだけは別の理由にする
+            ApiResult.Failed(if (timedOutAfterSending(e)) ApiProblem.TimedOut else ApiProblem.Unreachable)
         }
 
     /**
@@ -326,6 +328,13 @@ class StudioApi(engine: HttpClientEngine) {
     private fun failedBeforeSending(e: IOException): Boolean =
         e is UnknownHostException || e is ConnectException || e is NoRouteToHostException ||
             e is ConnectTimeoutException
+
+    /**
+     * 網の誤り [e] が, 要求を送った後の時間切れ (答えを待つ時間切れか, 答えの途中で何も届かない時間切れ) か.
+     * つながるまでの時間切れ ([ConnectTimeoutException]) は含めない (何も送っていないため).
+     */
+    private fun timedOutAfterSending(e: IOException): Boolean =
+        e !is ConnectTimeoutException && (e is HttpRequestTimeoutException || e is SocketTimeoutException)
 
     /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
@@ -387,3 +396,15 @@ class StudioApi(engine: HttpClientEngine) {
         private const val REQUEST_TIMEOUT_MILLIS = 10_000L
     }
 }
+
+/** 識別子 (`{problem}`, `{job}`, `{bundle}`) の形. 英数字と `-` と `_` だけの 1 字から 128 字まで (ML-Studio が受け付ける形). */
+private val IDENTIFIER = Regex("^[A-Za-z0-9_-]{1,128}$")
+
+/**
+ * 識別子 [id] が経路に入れてよい形か. 識別子は ML-Studio の答えから来るので, 経路を組み立てる所
+ * ([trainingPath] など) で必ず調べ, `/`, `..`, `?`, `%` などで別の経路を呼ばせない.
+ */
+fun isIdentifier(id: String): Boolean = IDENTIFIER.matches(id)
+
+/** 識別子 [id] が合えば経路 [path] (`"/problems/$id/results"` のように組んだ物) を, 合わなければ null (送らない) を返す. */
+internal inline fun identifiedPath(id: String, path: () -> String): String? = if (isIdentifier(id)) path() else null

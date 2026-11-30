@@ -97,10 +97,13 @@ class PhotoViewModel(
      *
      * 使う一式は [effectiveBundle] で決める. 一覧が読めていないなど, 一式が無ければ何もしない.
      * 画面の操作から呼ぶ (メインの糸で呼ぶ前提. 確認と書き換えの間に他の呼び出しが割り込まない).
+     *
+     * @return 受け付けて [prepare] を動かすなら真. 受け付けなかったら偽で, [prepare] は動かない
+     *   (呼んだ側が, 渡すはずだった一時の写真を自分で消せるように)
      */
-    fun submit(prepare: suspend () -> PrepareResult) {
-        val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return
-        if (!begin(PhotoSend.Preparing)) return
+    fun submit(prepare: suspend () -> PrepareResult): Boolean {
+        val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return false
+        if (!begin(PhotoSend.Preparing)) return false
         viewModelScope.launch {
             val prepared = try {
                 prepare()
@@ -115,6 +118,7 @@ class PhotoViewModel(
                 is PrepareResult.Ready -> sendNow(bundle, prepared.jpeg)
             }
         }
+        return true
     }
 
     /** 前に送って失敗した写真を, 同じ一式にもう一度送る. 送り直す写真が無いか, 送っている最中なら何もしない. */

@@ -108,7 +108,7 @@ fun PhotoScreen(
         if (name != null) {
             val file = PhotoCapture.file(context, name)
             if (taken) {
-                viewModel.submit {
+                val accepted = viewModel.submit {
                     try {
                         PhotoReader.prepare(resolver, file.toUri())
                     } finally {
@@ -116,6 +116,8 @@ fun PhotoScreen(
                         file.delete()
                     }
                 }
+                // 受け付けなかったとき (縮めている最中など) は縮める処理が動かないので, ここで消す
+                if (!accepted) file.delete()
             } else {
                 file.delete()
             }
@@ -259,7 +261,7 @@ private fun BundleChoice(
                 Column {
                     Text(text = name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(kind.id, *kind.args.toTypedArray()),
+                        text = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray())),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
