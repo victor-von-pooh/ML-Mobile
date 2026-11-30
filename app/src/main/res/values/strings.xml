@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 画面に出る文. 画面の文は敬体, 見出しとボタンは体言止めか終止形, 問いに「?」を付けない.
      誤りの文は「何が起きたか. 何をするか」の 2 つに分ける. 値が無いときは「-」を出す.
-     殻を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る
-     (利用者が Mac の端末にそのまま打つ引数の名前で, ダッシュに変えると殻が受け付けないため) -->
+     ML-Studio を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る
+     (利用者が Mac の端末にそのまま打つ引数の名前で, ダッシュに変えると ML-Studio が受け付けないため) -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">ML Studio</string>
 
-    <!-- 殻との接続の画面 -->
-    <string name="connect_title">殻との接続</string>
+    <!-- ML-Studio との接続の画面 -->
+    <string name="connect_title">ML-Studio との接続</string>
     <string name="connect_intro" tools:ignore="TypographyDashes">Mac の ML-Studio を --mobile を付けて起動し, 端末に出た QR コードをこのアプリで読んでください</string>
     <string name="connect_loading">覚えたつなぐ先を読んでいます…</string>
-    <string name="connect_checking">殻につないでいます…</string>
+    <string name="connect_checking">ML-Studio につないでいます…</string>
     <string name="connect_connected">つながりました</string>
-    <string name="connect_label_name">殻の名前</string>
+    <string name="connect_label_name">ML-Studio の名前</string>
     <string name="connect_label_version">版</string>
     <string name="connect_label_machine">Mac の名前</string>
     <string name="connect_label_url">つなぐ先</string>
@@ -23,7 +23,7 @@
     <string name="connect_open_main">問題を見る</string>
 
     <!-- つながった後の画面 (上の帯と下のタブ) -->
-    <string name="main_open_connect">殻との接続</string>
+    <string name="main_open_connect">ML-Studio との接続</string>
     <string name="tab_problems">問題</string>
     <string name="tab_training">学習</string>
     <string name="tab_results">結果</string>
@@ -54,10 +54,10 @@
     <!-- 値が無い (読めない段階) ときの表示 -->
     <string name="value_none">-</string>
 
-    <!-- 殻から読む画面に共通の物 (ui/common/) -->
-    <string name="common_loading">殻から読んでいます…</string>
+    <!-- ML-Studio から読む画面に共通の物 (ui/common/) -->
+    <string name="common_loading">ML-Studio から読んでいます…</string>
     <string name="common_retry">もう一度読む</string>
-    <string name="common_open_connect">殻との接続を開く</string>
+    <string name="common_open_connect">ML-Studio との接続を開く</string>
 
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
@@ -68,23 +68,23 @@
     <string name="camera_open_settings">設定を開く</string>
 
     <!-- つながらなかった理由 (ui/connect/ConnectMessages.kt で振り分ける) -->
-    <string name="problem_not_connect_link" tools:ignore="TypographyDashes">読んだ QR コードは ML-Studio の殻の物ではありません. Mac の ML-Studio を --mobile を付けて起動し, 端末に出た QR コードを読んでください</string>
+    <string name="problem_not_connect_link" tools:ignore="TypographyDashes">読んだ QR コードは ML-Studio の物ではありません. Mac の ML-Studio を --mobile を付けて起動し, 端末に出た QR コードを読んでください</string>
     <string name="problem_unsupported_link_version">QR コードの形の版 (%1$s) にこのアプリは対応していません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
-    <string name="problem_broken_link">QR コードの中の殻の宛先かトークンが読めません. Mac の端末に出た QR コードを読み直してください</string>
+    <string name="problem_broken_link">QR コードの中の ML-Studio の宛先かトークンが読めません. Mac の端末に出た QR コードを読み直してください</string>
     <string name="problem_not_tailscale_address" tools:ignore="TypographyDashes">QR コードの宛先 (%1$s) が Tailscale の名前 (….ts.net) でないので, つなぎません. Tailscale の管理画面で MagicDNS を入れ, Mac の ML-Studio を --mobile-host にこの Mac の MagicDNS の名前を渡して起動し直してから, QR コードを読み直してください</string>
     <string name="problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, QR コードを読み直してください</string>
-    <string name="problem_too_many_failures">トークンの誤りが続いたので, 殻がしばらく受け付けません (429). 1 分ほど待ってから, もう一度つなぐか QR コードを読み直してください</string>
-    <string name="problem_unreachable">殻につながりません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確かめてください</string>
-    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">殻のスマホ用の API が見つかりません (404). Mac の ML-Studio を --mobile を付けて起動し直してください</string>
-    <string name="problem_unsupported_api_version">殻のスマホ用の API の版がこのアプリと合いません (殻: %1$s, アプリ: %2$d). Mac の ML-Studio を新しい版に上げてください</string>
-    <string name="problem_unexpected_status">殻から思わない答えが返りました (%1$d). Mac の ML-Studio の端末の表示を確かめてください</string>
-    <string name="problem_unreadable_body">殻の答えが読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
+    <string name="problem_too_many_failures">トークンの誤りが続いたので, ML-Studio がしばらく受け付けません (429). 1 分ほど待ってから, もう一度つなぐか QR コードを読み直してください</string>
+    <string name="problem_unreachable">ML-Studio につながりません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確かめてください</string>
+    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません (404). Mac の ML-Studio を --mobile を付けて起動し直してください</string>
+    <string name="problem_unsupported_api_version">ML-Studio のスマホ用の API の版がこのアプリと合いません (ML-Studio: %1$s, アプリ: %2$d). Mac の ML-Studio を新しい版に上げてください</string>
+    <string name="problem_unexpected_status">ML-Studio から思わない答えが返りました (%1$d). Mac の ML-Studio の端末の表示を確かめてください</string>
+    <string name="problem_unreadable_body">ML-Studio の答えが読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
 
-    <!-- 殻を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 思わない答え, 読めない答えは上の文を使う) -->
-    <string name="api_problem_no_connection">つなぐ先がありません. 殻との接続の画面で QR コードを読んでください</string>
-    <string name="api_problem_bad_connection">覚えたつなぐ先が使えません. 殻との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, 殻との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_too_many_failures">トークンの誤りが続いたので, 殻がしばらく受け付けません (429). 1 分ほど待ってから, もう一度読んでください</string>
-    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読む物が殻にありません (404). Mac の ML-Studio を --mobile を付けて起動しているかを確かめてから, もう一度読んでください</string>
-    <string name="api_problem_server_error">殻が答えを返せませんでした (%1$d). 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確かめてください</string>
+    <!-- ML-Studio を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. つながらない, 思わない答え, 読めない答えは上の文を使う) -->
+    <string name="api_problem_no_connection">つなぐ先がありません. ML-Studio との接続の画面で QR コードを読んでください</string>
+    <string name="api_problem_bad_connection">覚えたつなぐ先が使えません. ML-Studio との接続の画面で QR コードを読み直してください</string>
+    <string name="api_problem_unauthorized">トークンが合いません (401). Mac の ML-Studio を起動し直した後は, ML-Studio との接続の画面で QR コードを読み直してください</string>
+    <string name="api_problem_too_many_failures">トークンの誤りが続いたので, ML-Studio がしばらく受け付けません (429). 1 分ほど待ってから, もう一度読んでください</string>
+    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読む物が ML-Studio にありません (404). Mac の ML-Studio を --mobile を付けて起動しているかを確かめてから, もう一度読んでください</string>
+    <string name="api_problem_server_error">ML-Studio が答えを返せませんでした (%1$d). 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確かめてください</string>
 </resources>
