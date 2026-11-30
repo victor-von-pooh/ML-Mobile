@@ -101,7 +101,11 @@ class StudioApi(engine: HttpClientEngine) {
     }
 
     /** 殻の答えの JSON を読む決まり. 殻が項目を足しても読めるように, 知らない項目は読み飛ばす. */
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        // NaN と無限大の値 (損失が発散した曲線など) が来ても答えの全体を読めなくしない. 描くときに点ごと除く
+        allowSpecialFloatingPointValues = true
+    }
 
     /**
      * 殻の名前と版を読み, このアプリが使う API の版を殻が持つかを確かめる.

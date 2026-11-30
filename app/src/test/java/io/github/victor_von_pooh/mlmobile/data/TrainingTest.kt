@@ -56,11 +56,14 @@ class TrainingTest {
     }
 
     @Test
-    fun readsUnknownStateAsUnknownAndCannotStopIt() = runTest {
+    fun readsUnknownStateAsUnknownAndCanStopIt() = runTest {
         val jobs = (call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
 
         assertEquals(JobState.Unknown, jobs[1].jobState)
-        assertFalse(jobs[1].canStop)
+        // 状態が分からないジョブにも止める操作を出す. 状態が無い (null) ジョブも同じ扱い
+        assertTrue(jobs[1].canStop)
+        assertTrue(TrainingJob(job = "j", state = null).canStop)
+        assertEquals(JobState.Unknown, TrainingJob(job = "j").jobState)
         assertNull(jobs[1].epoch)
     }
 
@@ -100,6 +103,16 @@ class TrainingTest {
         // 長さの足りない点と値が null の点は読み飛ばし, エポックの小さい順に並べる
         assertEquals(listOf(CurvePoint(1.0, 0.9), CurvePoint(2.0, 0.5)), curve.series[0].pairs)
         assertTrue(curve.series[1].pairs.isEmpty())
+    }
+
+    @Test
+    fun skipsNonFinitePointsWithoutBreakingCurve() = runTest {
+        // NaN と無限大の値が来ても曲線の全体は読め, その点だけを除く
+        val body = """{"series": [{"name": "train/loss", "points": [[1, 0.9], [2, NaN], [3, Infinity], [4, 0.5]]}]}"""
+
+        val curve = (call(body = body) { fetchCurve("j2") }.first as ApiResult.Ok).value
+
+        assertEquals(listOf(CurvePoint(1.0, 0.9), CurvePoint(4.0, 0.5)), curve.series.single().pairs)
     }
 
     @Test

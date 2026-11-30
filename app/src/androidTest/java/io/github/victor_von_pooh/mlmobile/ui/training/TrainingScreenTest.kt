@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -106,8 +107,8 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("学習を止める").performClick()
         composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
         composeRule.onNodeWithText("エポックの区切りで止まります").assertIsDisplayed()
-        // キャンセルでは止めない
-        composeRule.onNodeWithText("キャンセル").performClick()
+        // 「やめる」では止めない
+        composeRule.onNodeWithText("やめる").performClick()
         assertEquals(emptyList<String>(), stopped)
 
         composeRule.onNodeWithText("学習を止める").performClick()
@@ -123,16 +124,36 @@ class TrainingScreenTest {
     }
 
     @Test
-    fun showsRequestedNoticeAndConflictMessage() {
+    fun disablesStopAfterRequestAndShowsNotice() {
         showContent(stop = StopState(requestedJob = "j2"))
-        composeRule.onNodeWithText("止める頼みを送りました", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithText("止めるように頼みました", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止める").assertIsNotEnabled()
+    }
+
+    @Test
+    fun offersStopForUnfinishedJobAndNamesItUnfinished() {
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown")))
+
+        composeRule.onNodeWithText("未完了").assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止める").assertIsDisplayed()
+    }
+
+    @Test
+    fun readsEmptyValueAsNone() {
+        showContent()
+
+        // 残り時間が無い実行中の札の値は, 画面では「-」, 読み上げでは「なし」
+        // 札は 2 枚とも残り時間が無いので, 1 つ以上あればよい
+        assertTrue(composeRule.onAllNodes(hasContentDescription("残り時間 なし")).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNode(hasContentDescription("エポック 3 / 20")).assertExists()
     }
 
     @Test
     fun showsConflictWithoutNumber() {
         showContent(stop = StopState(problem = ApiProblem.UnexpectedStatus(409)))
 
-        composeRule.onNodeWithText("今は学習を止められません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("学習を止められませんでした", substring = true).assertIsDisplayed()
         composeRule.onAllNodesWithText("409", substring = true).assertCountEquals(0)
     }
 

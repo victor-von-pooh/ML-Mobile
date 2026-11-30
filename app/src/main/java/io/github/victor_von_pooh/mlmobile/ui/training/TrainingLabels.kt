@@ -117,7 +117,8 @@ fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
 /**
- * 系列 [series] を読み上げる文. 「train/loss: エポック 1 から 10 まで, 最初は 0.900, 最後は 0.310」の形.
+ * 系列 [series] を読み上げる文. 「train/loss: エポック 1 から 10 まで, 最初は 0.900, 最後は 0.310」の形
+ * (点が 1 つなら「train/loss: エポック 1 の値は 0.900」).
  * 点が 1 つも無ければ null (グラフにも描かれないため).
  *
  * グラフの絵は読み上げでは見えないので, 系列ごとに最初と最後の値を文で伝える.
@@ -126,6 +127,13 @@ fun curveSeriesMessage(series: CurveSeries): Message? {
     val points = series.pairs
     val first = points.firstOrNull() ?: return null
     val last = points.last()
+    // 点が 1 つなら, 最初と最後が同じ値なので 1 度だけ読む
+    if (points.size == 1) {
+        return Message(
+            R.string.curve_series_single,
+            listOf(series.name, formatEpoch(first.epoch), formatValue(first.value)),
+        )
+    }
     return Message(
         R.string.curve_series_description,
         listOf(

@@ -73,6 +73,11 @@ class TrainingLabelsTest {
             curveSeriesMessage(series),
         )
         assertNull(curveSeriesMessage(CurveSeries("valid/loss")))
+        // 点が 1 つなら値を 1 度だけ読む
+        assertEquals(
+            Message(R.string.curve_series_single, listOf("train/loss", "1", "0.900")),
+            curveSeriesMessage(CurveSeries("train/loss", listOf(listOf(1.0, 0.9)))),
+        )
     }
 
     @Test

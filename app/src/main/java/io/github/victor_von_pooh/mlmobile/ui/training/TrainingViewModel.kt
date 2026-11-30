@@ -75,7 +75,7 @@ class TrainingViewModel(
     /**
      * ジョブ [job] に止める頼みを送り, 終わったら一覧を読み直す.
      *
-     * 失敗しても (止められない 409 など) 一覧を読み直す (状態が変わっていることが多いため).
+     * 失敗しても (止められない 409 など) 一覧を読み直す. 読んでいる途中なら, それが終わってからもう一度読む (状態が変わっていることが多いため).
      * 頼みを送っている間は次の頼みを受けない (ボタンを重ねて押しても 1 度しか送らないため).
      */
     fun stop(job: String) {
@@ -93,7 +93,8 @@ class TrainingViewModel(
                 is ApiResult.Ok -> StopState(requestedJob = job)
                 is ApiResult.Failed -> StopState(problem = result.problem)
             }
-            loader.refresh()
+            // 読んでいる途中でも, 止めた後の様子を必ず読む
+            loader.refreshAgain()
         }
     }
 

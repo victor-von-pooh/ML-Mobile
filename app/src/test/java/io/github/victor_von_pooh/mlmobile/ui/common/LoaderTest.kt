@@ -56,6 +56,40 @@ class LoaderTest {
     }
 
     @Test
+    fun refreshAgainReadsOnceMoreAfterCurrentLoad() = runTest {
+        var calls = 0
+        var gate = CompletableDeferred<Unit>()
+        val loader = Loader(backgroundScope) {
+            calls++
+            gate.await()
+            ApiResult.Ok(calls)
+        }
+
+        loader.refresh()
+        runCurrent()
+        // 読んでいる途中に何度頼んでも, 後でもう一度読むのは 1 回だけ
+        loader.refreshAgain()
+        loader.refreshAgain()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, calls)
+        assertEquals(Loadable(value = 2), loader.state.value)
+    }
+
+    @Test
+    fun refreshAgainReadsNowWhenIdle() = runTest {
+        var calls = 0
+        val loader = Loader(backgroundScope) { ApiResult.Ok(++calls) }
+
+        loader.refreshAgain()
+        runCurrent()
+
+        assertEquals(1, calls)
+        assertEquals(Loadable(value = 1), loader.state.value)
+    }
+
+    @Test
     fun doesNotOverlapLoads() = runTest {
         var calls = 0
         val gate = CompletableDeferred<Unit>()

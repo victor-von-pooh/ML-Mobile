@@ -52,6 +52,9 @@ class Loader<T>(
     /** 今の読み込み. 読んでいる間は次の読み込みを始めない. */
     private var job: Job? = null
 
+    /** 今の読み込みが終わったら, もう一度読むか. [refreshAgain] が, 読んでいる途中に呼ばれたときに立つ. */
+    private var pending = false
+
     /**
      * 読み直す. 読んでいる途中なら何もしない
      * (引いて読み直す操作と「もう一度読む」のボタンが重なっても, 同じ問い合わせを重ねて送らないため).
@@ -63,23 +66,46 @@ class Loader<T>(
             // try の後の finally は, 中が例外で抜けても止められても必ず動く.
             // 読み込み中の印を必ず消す (思わない例外で回る印が出たままにならないようにするため)
             try {
-                val result = try {
-                    load()
-                } catch (e: CancellationException) {
-                    // 止められたことを知らせる例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
-                    throw e
-                } catch (_: Exception) {
-                    // 思わない例外でもアプリを落とさず, 殻に届かなかったとして「もう一度読む」を出す
-                    ApiResult.Failed(ApiProblem.Unreachable)
-                }
-                when (result) {
-                    is ApiResult.Ok -> _state.value = Loadable(value = result.value)
-                    // 失敗しても前に読めた物は残し, 理由だけを足す
-                    is ApiResult.Failed -> _state.update { it.copy(problem = result.problem) }
-                }
+                // 読んでいる途中に refreshAgain が呼ばれたら, 終わった後にもう一度読む
+                do {
+                    pending = false
+                    loadOnce()
+                } while (pending)
             } finally {
                 _state.update { it.copy(loading = false) }
             }
+        }
+    }
+
+    /**
+     * 読み直す. [refresh] と違い, 読んでいる途中なら捨てずに, 今の読み込みが終わった後でもう一度読む.
+     *
+     * 学習を止めた後のように, 「今より新しい様子を必ず読みたい」ときに使う
+     * (読んでいる途中の答えは, 止める前の様子かもしれないため). 何度呼んでも, 後でもう一度読むのは 1 回だけ.
+     */
+    fun refreshAgain() {
+        if (job?.isActive == true) {
+            pending = true
+        } else {
+            refresh()
+        }
+    }
+
+    /** 1 回読み, 結果を様子に入れる. */
+    private suspend fun loadOnce() {
+        val result = try {
+            load()
+        } catch (e: CancellationException) {
+            // 止められたことを知らせる例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
+            throw e
+        } catch (_: Exception) {
+            // 思わない例外でもアプリを落とさず, 殻に届かなかったとして「もう一度読む」を出す
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        when (result) {
+            is ApiResult.Ok -> _state.value = Loadable(value = result.value)
+            // 失敗しても前に読めた物は残し, 理由だけを足す
+            is ApiResult.Failed -> _state.update { it.copy(problem = result.problem) }
         }
     }
 }

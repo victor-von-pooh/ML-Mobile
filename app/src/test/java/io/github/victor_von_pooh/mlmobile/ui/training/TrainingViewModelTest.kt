@@ -65,19 +65,39 @@ class TrainingViewModelTest {
     @Test
     fun stopReloadsListAndTellsRequested() = runTest {
         val listAnswers = ArrayDeque(listOf(listOf(running), listOf(stopped)))
-        val stopped = mutableListOf<String>()
+        val requests = mutableListOf<String>()
         val viewModel = TrainingViewModel(
             loadJobs = { ApiResult.Ok(listAnswers.removeFirst()) },
-            stopJob = { stopped += it; ApiResult.Ok(running) },
+            stopJob = { requests += it; ApiResult.Ok(running) },
         )
         viewModel.refresh()
 
         viewModel.stop("j2")
 
-        assertEquals(listOf("j2"), stopped)
+        assertEquals(listOf("j2"), requests)
         assertEquals(StopState(requestedJob = "j2"), viewModel.stop.value)
         // 止めた後に一覧を読み直している
         assertEquals("stopped", viewModel.state.value.value!!.single().state)
+    }
+
+    @Test
+    fun stopDuringLoadReadsAgainAfterIt() = runTest {
+        // 読んでいる途中に止めても, 止めた後の様子をもう一度読む (読んでいる途中の答えは止める前かもしれない)
+        val gate = CompletableDeferred<Unit>()
+        val answers = ArrayDeque(listOf(listOf(running), listOf(this@TrainingViewModelTest.stopped)))
+        var loads = 0
+        val viewModel = TrainingViewModel(
+            loadJobs = { loads++; if (loads == 1) gate.await(); ApiResult.Ok(answers.removeFirst()) },
+            stopJob = { ApiResult.Ok(running) },
+        )
+        viewModel.refresh()
+
+        viewModel.stop("j2")
+        gate.complete(Unit)
+
+        assertEquals(2, loads)
+        assertEquals("stopped", viewModel.state.value.value!!.single().state)
+        assertEquals(false, viewModel.state.value.loading)
     }
 
     @Test

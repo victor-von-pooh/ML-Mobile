@@ -25,13 +25,13 @@ enum class JobState(val value: String?) {
     /** 失敗. */
     Failed("failed"),
 
-    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリが知らない値. */
+    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリが知らない値. 画面では「未完了」. */
     Unknown(null),
     ;
 
     companion object {
         /** 答えの値 [value] に当たる状態. 知らない値は v1 の中で足されることがあるので [Unknown] にする. */
-        fun of(value: String): JobState = entries.firstOrNull { it.value == value } ?: Unknown
+        fun of(value: String?): JobState = entries.firstOrNull { it.value == value } ?: Unknown
     }
 }
 
@@ -53,7 +53,7 @@ data class EpochProgress(
  * (知らない値でも JSON を読む所で落とさず, 1 つのジョブだけを「不明」と出すため).
  *
  * @property job ジョブの識別子. 曲線と止める操作の経路に入れる
- * @property state 状態の値 (`running`, `completed` など)
+ * @property state 状態の値 (`running`, `completed` など). 無ければ null (「未完了」と同じに扱う)
  * @property startedAt 起動した時刻. 無ければ null
  * @property finishedAt 終わった時刻. 動いている間は null
  * @property epoch エポックの進み. 無ければ null
@@ -63,7 +63,7 @@ data class EpochProgress(
 @Serializable
 data class TrainingJob(
     val job: String,
-    val state: String = "unknown",
+    val state: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
     val epoch: EpochProgress? = null,
@@ -73,8 +73,11 @@ data class TrainingJob(
     /** 状態を型にした物. */
     val jobState: JobState get() = JobState.of(state)
 
-    /** 止める操作を出すジョブか. 実行中だけ (後の処理中は保存の途中なので止めない). */
-    val canStop: Boolean get() = jobState == JobState.Running
+    /**
+     * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める頼みを通す).
+     * 後の処理中は保存の途中なので止めない.
+     */
+    val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
 }
 
 /** 曲線の 1 つの点. 横はエポック, 縦は値. */
@@ -83,7 +86,7 @@ data class CurvePoint(val epoch: Double, val value: Double)
 /**
  * 曲線の 1 本の系列 (`train/loss` など).
  *
- * ML-Studio は点を `[エポック, 値]` の組で返す. 組の長さが合わない物は読み飛ばす
+ * ML-Studio は点を `[エポック, 値]` の組で返す. 組の長さが合わない物と, 数でない値 (NaN, 無限大) の物は読み飛ばす
  * (形の崩れた 1 点で曲線の全体を読めなくしないため).
  *
  * @property name 系列の名前 (実験の指標の列の名前)
@@ -100,7 +103,12 @@ data class CurveSeries(
             points.mapNotNull { point ->
                 val epoch = point.getOrNull(0)
                 val value = point.getOrNull(1)
-                if (epoch != null && value != null) CurvePoint(epoch, value) else null
+                // NaN と無限大は描けないので点ごと読み飛ばす (1 点の崩れで曲線の全体を消さないため)
+                if (epoch != null && value != null && epoch.isFinite() && value.isFinite()) {
+                    CurvePoint(epoch, value)
+                } else {
+                    null
+                }
             }.sortedBy { it.epoch }
 }
 

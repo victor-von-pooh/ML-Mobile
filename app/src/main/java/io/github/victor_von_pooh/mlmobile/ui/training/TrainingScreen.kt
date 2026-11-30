@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -203,7 +205,7 @@ fun TrainingContent(
                 ) { Text(stringResource(R.string.training_stop_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmJob = null }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = { confirmJob = null }) { Text(stringResource(R.string.common_dismiss)) }
             },
         )
     }
@@ -271,8 +273,8 @@ private fun JobCard(
                 ) {
                     OutlinedButton(
                         onClick = onStop,
-                        // 頼みを送っている間は押せなくする (重ねて送らないため)
-                        enabled = !stopping,
+                        // 頼みを送っている間と, 頼みが通った後は押せなくする (重ねて送らないため)
+                        enabled = !stopping && !stopRequested,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
@@ -295,15 +297,25 @@ private fun JobCard(
 @Composable
 private fun InfoRow(@StringRes label: Int, value: Message) {
     Row(modifier = Modifier.fillMaxWidth()) {
+        val labelText = stringResource(label)
+        val valueText = stringResource(value.id, *value.args.toTypedArray())
+        // 読み上げでは, 項目の名前と値を 1 つにつなげて読む (「エポック 3 / 20」). 値が無いときの「-」は
+        // 記号として読まれてしまうので「なし」と読ませる. 名前の文字は値に含めるので, 名前だけを別に読ませない
+        val spoken = if (value.id == R.string.value_none) {
+            stringResource(R.string.training_spoken_none, labelText)
+        } else {
+            stringResource(R.string.training_spoken, labelText, valueText)
+        }
         Text(
-            text = stringResource(label),
+            text = labelText,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clearAndSetSemantics {},
         )
         Text(
-            text = stringResource(value.id, *value.args.toTypedArray()),
+            text = valueText,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { contentDescription = spoken },
         )
     }
 }
