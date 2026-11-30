@@ -1,0 +1,63 @@
+# 依存の自動更新 (Dependabot).
+# 更新の PR も通常の PR と同じく, CI の android と android-ui を通してからマージする (docs/DESIGN.md の 6 の節).
+version: 2
+updates:
+  # Gradle の依存 (gradle/libs.versions.toml の版) と Gradle Wrapper
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 開く PR の上限. 学習しながら読む PR が溜まらないよう, 少なめにする
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "依存の更新"
+    labels:
+      - dependencies
+    # 互いに版をそろえる必要がある物は 1 つの PR にまとめる. 先に書いた group が優先される
+    groups:
+      # AGP と Kotlin 本体, Kotlin のプラグイン (Compose コンパイラ, serialization) は組み合わせの対応があり, 片方だけ上げるとビルドが通らない.
+      # kotlinx (coroutines など) は別の版の数なので "org.jetbrains.kotlin." と区切って含めない
+      android-kotlin-toolchain:
+        patterns:
+          - "com.android.*"
+          - "org.jetbrains.kotlin:*"
+          - "org.jetbrains.kotlin.*"
+      # Compose の BOM は部品の版を決めるので, Compose の部品と一緒に上げる
+      androidx-compose:
+        patterns:
+          - "androidx.compose*"
+      # CameraX は部品ごとに分かれているが, 同じ版でないと動かない
+      androidx-camerax:
+        patterns:
+          - "androidx.camera*"
+      # 残りの AndroidX (Activity, Lifecycle, Navigation, DataStore, WorkManager など)
+      androidx:
+        patterns:
+          - "androidx.*"
+      # kotlinx (coroutines, serialization) と Ktor
+      kotlinx-and-ktor:
+        patterns:
+          - "org.jetbrains.kotlinx*"
+          - "io.ktor*"
+
+  # GitHub Actions の版 (.github/workflows)
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "依存の更新"
+    labels:
+      - dependencies
+    # 公式の actions はまとめて 1 つの PR にし, レビューの手間を減らす
+    groups:
+      github-actions:
+        patterns:
+          - "*"
