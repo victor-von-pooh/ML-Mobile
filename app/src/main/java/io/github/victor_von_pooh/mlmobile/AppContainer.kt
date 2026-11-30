@@ -9,6 +9,7 @@ import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.ktor.client.engine.okhttp.OkHttp
 
@@ -38,6 +39,9 @@ class AppContainer(context: Context) {
 
     /** つなぐ先 (宛先とトークン) の保存. */
     val connectionStore = ConnectionStore(context.connectionDataStore)
+
+    /** 接続コードの交換で伝えるスマホの名前を読む物. */
+    val deviceNameReader = DeviceNameReader.create(context.contentResolver)
 
     /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)

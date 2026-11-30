@@ -183,6 +183,47 @@ class StudioApiTest {
     }
 
     @Test
+    fun pairSendsDeviceName() = runTest {
+        val engine = MockEngine { request ->
+            val body = request.body as TextContent
+            assertEquals("""{"code":"AbCd-12_efGH3456","name":"Pixel 8"}""", body.text)
+            json("""{"token": "secret-token"}""")
+        }
+
+        val result = StudioApi(engine).pair(link, deviceName = "Pixel 8")
+
+        assertEquals(PairResult.Ok(Connection("http://mac.example.ts.net:8000", "secret-token")), result)
+    }
+
+    @Test
+    fun pairTidiesDeviceNameBeforeSending() = runTest {
+        val engine = MockEngine { request ->
+            val body = request.body as TextContent
+            assertEquals("""{"code":"AbCd-12_efGH3456","name":"Pixel 8"}""", body.text)
+            json("""{"token": "secret-token"}""")
+        }
+
+        val result = StudioApi(engine).pair(link, deviceName = " Pixel\n 8\u0000 ")
+
+        assertEquals(PairResult.Ok(Connection("http://mac.example.ts.net:8000", "secret-token")), result)
+    }
+
+    @Test
+    fun pairOmitsEmptyDeviceName() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals("""{"code":"AbCd-12_efGH3456"}""", (request.body as TextContent).text)
+            json("""{"token": "secret-token"}""")
+        }
+
+        val api = StudioApi(engine)
+        api.pair(link, deviceName = null)
+        api.pair(link, deviceName = "")
+        api.pair(link, deviceName = " \n\t")
+
+        assertEquals(3, engine.requestHistory.size)
+    }
+
+    @Test
     fun pairSortsStatusIntoProblems() = runTest {
         val cases = mapOf(
             // 期限切れ, 使用済み, 合わない接続コードは同じ 401
