@@ -25,7 +25,8 @@ class TrainingWidgetUpdaterTest {
     private val trainingJson = """{"items": [{"job": "j1", "state": "running", "epoch": {"current": 3, "total": 10}}]}"""
 
     private class Fixture(val trainingJson: String, val status: HttpStatusCode = HttpStatusCode.OK) {
-        val connectionStore = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        val cipher = FakeTokenCipher()
+        val connectionStore = ConnectionStore(MemoryDataStore(), cipher)
         val widgetStore = WidgetStore(MemoryDataStore())
         val requested = mutableListOf<String>()
         var redraws = 0
@@ -134,5 +135,28 @@ class TrainingWidgetUpdaterTest {
         assertEquals(WidgetFailure.Unreadable, snapshot?.failure)
         assertEquals(5_000L, snapshot?.updatedAtMillis)
         assertTrue(snapshot?.state is WidgetState.Job)
+    }
+
+    @Test
+    fun keepsProblemWhenConnectionIsTemporarilyUnreadable() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        val problem = WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url))
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(problem)
+        updater.load()
+
+        // Keystore の一時の失敗: connection は null を流すが, つなぐ先は消えていない
+        f.cipher.decryptFailsTemporarily = true
+        val requestsBefore = f.requested.size
+        updater.refresh()
+
+        assertEquals(problem, f.widgetStore.problem())
+        assertTrue(f.widgetStore.snapshot()?.state is WidgetState.Job)
+        assertEquals(requestsBefore, f.requested.size)
+
+        // 戻ったら, 問題を選び直さなくても読める
+        f.cipher.decryptFailsTemporarily = false
+        assertTrue(updater.load()?.state is WidgetState.Job)
     }
 }

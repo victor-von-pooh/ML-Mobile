@@ -20,7 +20,13 @@ import java.util.concurrent.TimeUnit
  */
 class TrainingWidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        (applicationContext as MLMobileApplication).container.widgetUpdater.refresh()
+        val updater = (applicationContext as MLMobileApplication).container.widgetUpdater
+        if (!updater.hasWidget()) {
+            // ウィジェットが無いのに動いている仕事 (消されたときに取り消しが届かなかったなど) は, 自分で取り消す
+            TrainingWidgetScheduler.setEnabled(applicationContext, enabled = false)
+            return Result.success()
+        }
+        updater.refresh()
         return Result.success()
     }
 }

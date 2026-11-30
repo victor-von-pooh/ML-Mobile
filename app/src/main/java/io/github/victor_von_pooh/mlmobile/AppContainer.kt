@@ -18,6 +18,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidget
+import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetScheduler
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
 import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
 import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
@@ -117,6 +118,9 @@ class MLMobileApplication : Application() {
             } else {
                 container.eventsScheduler.cancel()
             }
+            // ウィジェットが置かれていれば, 読み直しの仕事を登録する (既にあればそのまま). 前の版で置いたウィジェットは
+            // onEnabled が呼ばれないので, その備え
+            if (container.widgetUpdater.hasWidget()) TrainingWidgetScheduler.setEnabled(this@MLMobileApplication, enabled = true)
         }
     }
 }

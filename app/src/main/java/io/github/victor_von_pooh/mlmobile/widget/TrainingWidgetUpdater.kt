@@ -8,6 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -38,6 +39,16 @@ class TrainingWidgetUpdater(
 ) {
     /** 読むのを 1 つずつにする鍵 (更新ボタンの連打や, 続けて選び替えたときに通信を重ねないため). */
     private val loading = Mutex()
+
+    /** ウィジェットがホーム画面に置かれているか. 調べられなければ false. */
+    suspend fun hasWidget(): Boolean =
+        try {
+            isPlaced()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
 
     /**
      * 学習の様子を読み直して覚え, ウィジェットを描き直す.
@@ -73,17 +84,26 @@ class TrainingWidgetUpdater(
             store.snapshot()
         }
 
-    /** つなぐ先が無いか, 問題を選んだときと別の物に替わっていれば, 覚えた問題と様子を忘れる. 通信はしない. */
+    /**
+     * つなぐ先が本当に無いか, 問題を選んだときと別の宛先に替わっていれば, 覚えた問題と様子を忘れる. 通信はしない.
+     *
+     * つなぐ先を読めないだけ (Keystore の一時の失敗) のときは忘れない. [ConnectionStore.connection] はそのときも
+     * null を流すので, [ConnectionStore.hasUnreadableSaved] で「無い」と区別する (接続が戻ったときに問題を選び直させないため).
+     */
     private suspend fun forgetStale() {
         val connection = connectionStore.connection.first()
-        val problem = store.problem()
-        if (connection == null || (problem != null && problem.connection != connectionKeyOf(connection.url))) {
-            store.clear()
+        if (connection == null) {
+            if (!connectionStore.hasUnreadableSaved()) store.clear()
+            return
         }
+        val problem = store.problem()
+        if (problem != null && problem.connection != connectionKeyOf(connection.url)) store.clear()
     }
 
     private suspend fun loadLocked(): WidgetSnapshot? {
         val connection = connectionStore.connection.first()
+        // 今は読めないだけのつなぐ先 (一時の失敗) は, 通信も保存もせず, 覚えてある様子をそのまま返す
+        if (connection == null && connectionStore.hasUnreadableSaved()) return store.snapshot()
         forgetStale()
         val problem = store.problem()
         val result: ApiResult<List<TrainingJob>>? = problem?.let { client.fetchTraining(it.id) }
@@ -110,15 +130,19 @@ class TrainingWidgetUpdater(
     }
 
     /**
-     * つなぐ先の変わり (消した, 別の ML-Studio に替えた, 最初に読んだ) を見張り, 変わるたびに読み直して描き直す.
+     * つなぐ先の変わり (消した, 別の ML-Studio に替えた, トークンだけ替わった, 最初に読んだ) を見張り, 変わるたびに読み直して描き直す.
+     * 見張りの印は宛先とトークンの両方から作る (値そのものは覚えない). 同じ宛先で QR コードを読み直しただけでも,
+     * すぐ読み直せるため. 覚えた問題を忘れる判断は宛先だけで行う ([forgetStale]).
      * 「つなぐ先を消す」も設定の「接続を解除する」も `ConnectionStore.clear()` を通るので, この見張りが 1 か所で受ける.
      * 呼び出しはアプリの始まりに 1 度だけ.
      */
     fun watchConnection() {
         scope.launch {
             connectionStore.connection
-                .map { it?.let { connection -> connectionKeyOf(connection.url) } }
+                .map { it?.let { connection -> "${connection.url}\n${connection.token}".hashCode() } }
                 .distinctUntilChanged()
+                // DataStore の読み出しの失敗 (IOException, CorruptionException) でアプリを落とさない. 見張りは止まるが, 他の道は残る
+                .catch { }
                 .collect { refresh() }
         }
     }
