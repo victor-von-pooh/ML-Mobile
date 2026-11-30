@@ -1,0 +1,164 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandler
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.IOException
+
+/**
+ * 殻への問い合わせと, 答えから理由への振り分けを確かめる.
+ *
+ * Ktor の MockEngine は網に出ず, テストが決めた答えを返す. 送った要求も中で確かめられる.
+ * runTest は suspend の関数をテストの中で呼ぶための道具.
+ */
+class StudioApiTest {
+    private val connection = Connection("http://mac.example.ts.net:8000", "secret-token")
+
+    /** 殻の `GET /info` の答えの見本. */
+    private val infoJson = """
+        {"name": "ML Studio", "version": "0.4.0", "api_version": 1, "versions": [1],
+         "machine": "mac", "now": "2026-11-30T21:00:00+09:00"}
+    """.trimIndent()
+
+    @Test
+    fun readsInfoWithTokenHeader() = runTest {
+        var path = ""
+        var token: String? = null
+        val api = api { request ->
+            path = request.url.toString()
+            token = request.headers["x-studio-token"]
+            json(infoJson)
+        }
+
+        val result = api.fetchInfo(connection)
+
+        assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/info", path)
+        assertEquals("secret-token", token)
+        val info = (result as InfoResult.Ok).info
+        assertEquals("ML Studio", info.name)
+        assertEquals("0.4.0", info.version)
+        assertEquals("mac", info.machine)
+    }
+
+    @Test
+    fun skipsUnknownFieldsAndAcceptsNull() = runTest {
+        // 殻は v1 の中で項目を足してよく, 分からない値は null にする
+        val api = api {
+            json("""{"name": "ML Studio", "version": null, "api_version": 1, "versions": [1, 2],
+                "machine": null, "now": null, "added": {"x": 1}}""")
+        }
+
+        val result = api.fetchInfo(connection)
+
+        assertEquals(InfoResult.Ok(StudioInfo(name = "ML Studio", apiVersion = 1, versions = listOf(1, 2))), result)
+    }
+
+    @Test
+    fun sortsStatusIntoProblems() = runTest {
+        val cases = mapOf(
+            HttpStatusCode.Unauthorized to ConnectProblem.Unauthorized,
+            HttpStatusCode.TooManyRequests to ConnectProblem.TooManyFailures,
+            HttpStatusCode.NotFound to ConnectProblem.NoMobileApi,
+            HttpStatusCode.InternalServerError to ConnectProblem.UnexpectedStatus(500),
+            HttpStatusCode.BadGateway to ConnectProblem.UnexpectedStatus(502),
+        )
+        for ((status, problem) in cases) {
+            val api = api { json("""{"detail": "x"}""", status) }
+
+            assertEquals(status.toString(), InfoResult.Failed(problem), api.fetchInfo(connection))
+        }
+    }
+
+    @Test
+    fun refusesWhenVersionOneIsMissing() = runTest {
+        val api = api {
+            json("""{"name": "ML Studio", "version": "9.0.0", "api_version": 2, "versions": [2],
+                "machine": "mac", "now": null}""")
+        }
+
+        assertEquals(
+            InfoResult.Failed(ConnectProblem.UnsupportedApiVersion(listOf(2))),
+            api.fetchInfo(connection),
+        )
+    }
+
+    @Test
+    fun refusesUnreadableBody() = runTest {
+        // JSON でない, 名前が無い
+        for (body in listOf("<html></html>", """{"version": "0.4.0", "versions": [1]}""")) {
+            val api = api { json(body) }
+
+            assertEquals(body, InfoResult.Failed(ConnectProblem.UnreadableBody), api.fetchInfo(connection))
+        }
+    }
+
+    @Test
+    fun reportsUnreachable() = runTest {
+        // 網の誤り (名前が引けない, つながらない, 時間切れ) は IOException の仲間で届く
+        val api = api { throw IOException("つながらない") }
+
+        assertEquals(InfoResult.Failed(ConnectProblem.Unreachable), api.fetchInfo(connection))
+    }
+
+    @Test
+    fun doesNotFollowRedirects() = runTest {
+        // 殻を名乗る相手が別の宛先へ移れと答えても, 付いて行かない (トークンを他所へ送らない)
+        val engine = MockEngine { request ->
+            if (request.url.host == "mac.example.ts.net") {
+                respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "http://evil.example.com/steal"),
+                )
+            } else {
+                respond("""{"name": "x", "versions": [1]}""")
+            }
+        }
+
+        val result = StudioApi(engine).fetchInfo(connection)
+
+        assertEquals(InfoResult.Failed(ConnectProblem.UnexpectedStatus(302)), result)
+        // 送ったのは殻の宛先への 1 つだけ
+        assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
+    }
+
+    @Test
+    fun refusesTooLargeBody() = runTest {
+        // 上限を超える本文は読まない. 宣言された大きさが上限を超える場合と, 読んだ量が超える場合
+        val large = """{"name": "${"a".repeat(StudioApi.MAX_BODY_BYTES.toInt())}", "versions": [1]}"""
+        val api = api { json(large) }
+
+        assertEquals(InfoResult.Failed(ConnectProblem.UnreadableBody), api.fetchInfo(connection))
+    }
+
+    @Test
+    fun doesNotSendOutsideTailscale() = runTest {
+        // 覚えた値が書き換わっていても, ts.net の外の宛先には送らない
+        val engine = MockEngine { json(infoJson) }
+        val outside = Connection("http://evil.example.com:8000", "secret-token")
+
+        val result = StudioApi(engine).fetchInfo(outside)
+
+        assertEquals(InfoResult.Failed(ConnectProblem.NotTailscaleAddress("http://evil.example.com:8000")), result)
+        assertEquals(0, engine.requestHistory.size)
+    }
+
+    /** [handler] で答える MockEngine を下の層にした StudioApi を作る. */
+    private fun api(handler: MockRequestHandler) = StudioApi(MockEngine(handler))
+
+    /** JSON の答えを返す. MockEngine の答えの手の中で使う. */
+    private fun io.ktor.client.engine.mock.MockRequestHandleScope.json(
+        body: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ) = respond(
+        content = body,
+        status = status,
+        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+    )
+}

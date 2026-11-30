@@ -1,0 +1,50 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+/**
+ * 殻につなげなかった理由.
+ *
+ * 理由ごとに型を分け, 画面の文は画面の側 (ui/connect/ConnectMessages.kt) で選ぶ.
+ * ここに文を置かないのは, 文を strings.xml の 1 か所にまとめ, この層を Android に頼らない
+ * Kotlin だけのコードにして JVM の単体テストで確かめられるようにするため.
+ *
+ * `sealed interface` は「この型の仲間はこのファイルの中の物だけ」と決める書き方.
+ * `when` で振り分けるときに全ての仲間を書いたかをコンパイラが確かめてくれる.
+ */
+sealed interface ConnectProblem {
+    // ---- QR コードの中身が合わない (殻に問い合わせる前に分かる物) ----
+
+    /** `mlstudio://connect?` で始まらない. ML-Studio の殻の QR コードではない. */
+    data object NotConnectLink : ConnectProblem
+
+    /** QR コードの形の版 `v` が 1 でない. [version] は読んだ値 (無ければ空の文字). */
+    data class UnsupportedLinkVersion(val version: String) : ConnectProblem
+
+    /** 宛先 `url` かトークン `token` が無いか, 形が崩れている. */
+    data object BrokenLink : ConnectProblem
+
+    /** 宛先が `http://<名前>.ts.net:<ポート>` の形でない. [url] は読んだ宛先. */
+    data class NotTailscaleAddress(val url: String) : ConnectProblem
+
+    // ---- 殻に問い合わせて分かる物 ----
+
+    /** トークンが合わない (401). */
+    data object Unauthorized : ConnectProblem
+
+    /** トークンの誤りが続いて, 殻がしばらく受け付けない (429). */
+    data object TooManyFailures : ConnectProblem
+
+    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
+    data object Unreachable : ConnectProblem
+
+    /** スマホ用の API が無い (404). 殻を `--mobile` 無しで起動している. */
+    data object NoMobileApi : ConnectProblem
+
+    /** 殻の API の版の並び [versions] に, このアプリが使う版が無い. */
+    data class UnsupportedApiVersion(val versions: List<Int>) : ConnectProblem
+
+    /** 上のどれでもない答えの番号 [status] が返った. */
+    data class UnexpectedStatus(val status: Int) : ConnectProblem
+
+    /** 答えは 200 だが, 中身の JSON を読めない. */
+    data object UnreadableBody : ConnectProblem
+}

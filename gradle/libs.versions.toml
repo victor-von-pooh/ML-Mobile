@@ -17,6 +17,14 @@ navigationCompose = "2.10.2"
 coroutines = "1.11.0"
 serializationJson = "1.13.0"
 
+# 通信 (Ktor の client) と, 端末に覚える値 (DataStore)
+ktor = "3.6.2"
+datastore = "1.3.0"
+
+# カメラ (CameraX) と QR コードを読む道具 (ML Kit のバーコード)
+camerax = "1.7.0"
+mlkitBarcode = "17.3.0"
+
 # テスト
 junit = "4.13.2"
 androidxTestExtJunit = "1.3.0"
@@ -40,6 +48,24 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+
+# Ktor の client. core が呼び方を決め, okhttp が実際に網に出す下の層. mock はテストで網の代わりに答えを返す
+ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+
+# CameraX は部品ごとに分かれている. core が土台, camera2 が端末のカメラを動かす実装, lifecycle が画面の寿命に合わせて開け閉めし,
+# view が映像を出す部品 (PreviewView) と扱いやすい操作の口 (LifecycleCameraController), mlkit-vision が ML Kit に映像を渡す口
+androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "camerax" }
+# 読む仕組みをアプリの中に持つ版 (bundled). Google Play 開発者サービスから後で取りに行く版と違い, 入れてすぐ動く
+mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
