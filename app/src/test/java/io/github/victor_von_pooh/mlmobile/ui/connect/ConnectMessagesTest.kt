@@ -14,13 +14,17 @@ class ConnectMessagesTest {
     fun sortsProblemsIntoMessages() {
         val cases = mapOf(
             ConnectProblem.NotConnectLink to Message(R.string.problem_not_connect_link),
-            ConnectProblem.UnsupportedLinkVersion("2") to
-                Message(R.string.problem_unsupported_link_version, listOf("2")),
+            ConnectProblem.OldLink to Message(R.string.problem_old_link),
+            ConnectProblem.UnsupportedLinkVersion("3") to
+                Message(R.string.problem_unsupported_link_version, listOf("3")),
             ConnectProblem.UnsupportedLinkVersion("") to
                 Message(R.string.problem_unsupported_link_version, listOf("-")),
             ConnectProblem.BrokenLink to Message(R.string.problem_broken_link),
             ConnectProblem.NotTailscaleAddress("http://100.64.0.1:8000") to
                 Message(R.string.problem_not_tailscale_address, listOf("http://100.64.0.1:8000")),
+            ConnectProblem.CodeRejected to Message(R.string.problem_code_rejected),
+            ConnectProblem.CodeTooLarge to Message(R.string.problem_code_too_large),
+            ConnectProblem.PairInterrupted to Message(R.string.problem_pair_interrupted),
             ConnectProblem.Unauthorized to Message(R.string.problem_unauthorized),
             ConnectProblem.TooManyFailures to Message(R.string.problem_too_many_failures),
             ConnectProblem.Unreachable to Message(R.string.problem_unreachable),
@@ -29,7 +33,7 @@ class ConnectMessagesTest {
                 Message(R.string.problem_unsupported_api_version, listOf("2, 3", 1)),
             ConnectProblem.UnsupportedApiVersion(emptyList()) to
                 Message(R.string.problem_unsupported_api_version, listOf("-", 1)),
-            ConnectProblem.UnexpectedStatus(500) to Message(R.string.problem_unexpected_status, listOf(500)),
+            ConnectProblem.UnexpectedStatus(500) to Message(R.string.problem_unexpected_status),
             ConnectProblem.UnreadableBody to Message(R.string.problem_unreadable_body),
         )
         for ((problem, message) in cases) {
@@ -57,6 +61,12 @@ class ConnectMessagesTest {
     fun offersRetryOnlyForShellProblems() {
         // QR コードの中身かトークンが合わないときは, 試し直しても同じなので「もう一度つなぐ」を出さない
         assertFalse(canRetry(ConnectProblem.NotConnectLink))
+        assertFalse(canRetry(ConnectProblem.OldLink))
+        // 接続コードが使えないときは, QR コードを出し直して読み直す
+        assertFalse(canRetry(ConnectProblem.CodeRejected))
+        assertFalse(canRetry(ConnectProblem.CodeTooLarge))
+        // 送った後に切れたときは, 接続コードが消えたかもしれないので試し直さない
+        assertFalse(canRetry(ConnectProblem.PairInterrupted))
         assertFalse(canRetry(ConnectProblem.NotTailscaleAddress("http://100.64.0.1:8000")))
         assertTrue(canRetry(ConnectProblem.Unreachable))
         assertFalse(canRetry(ConnectProblem.Unauthorized))

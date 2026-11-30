@@ -14,11 +14,15 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 fun problemMessage(problem: ConnectProblem): Message =
     when (problem) {
         ConnectProblem.NotConnectLink -> Message(R.string.problem_not_connect_link)
+        ConnectProblem.OldLink -> Message(R.string.problem_old_link)
         is ConnectProblem.UnsupportedLinkVersion ->
             Message(R.string.problem_unsupported_link_version, listOf(problem.version.ifEmpty { "-" }))
         ConnectProblem.BrokenLink -> Message(R.string.problem_broken_link)
         is ConnectProblem.NotTailscaleAddress ->
             Message(R.string.problem_not_tailscale_address, listOf(displayable(problem.url)))
+        ConnectProblem.CodeRejected -> Message(R.string.problem_code_rejected)
+        ConnectProblem.CodeTooLarge -> Message(R.string.problem_code_too_large)
+        ConnectProblem.PairInterrupted -> Message(R.string.problem_pair_interrupted)
         ConnectProblem.Unauthorized -> Message(R.string.problem_unauthorized)
         ConnectProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ConnectProblem.Unreachable -> Message(R.string.problem_unreachable)
@@ -31,8 +35,8 @@ fun problemMessage(problem: ConnectProblem): Message =
                     StudioApi.API_VERSION,
                 ),
             )
-        is ConnectProblem.UnexpectedStatus ->
-            Message(R.string.problem_unexpected_status, listOf(problem.status))
+        // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
+        is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
     }
 
@@ -56,14 +60,19 @@ fun displayable(url: String): String {
 /**
  * 「もう一度つなぐ」を出すか.
  *
- * QR コードの中身が合わないときとトークンが合わないときは, 同じ物で試し直しても同じ結果になるので出さない.
+ * QR コードの中身が合わないとき, 接続コードが使えないとき, トークンが合わないときは,
+ * 同じ物で試し直しても同じ結果になるので出さない (QR コードを出し直して読み直す).
  */
 fun canRetry(problem: ConnectProblem): Boolean =
     when (problem) {
         ConnectProblem.NotConnectLink,
+        ConnectProblem.OldLink,
         is ConnectProblem.UnsupportedLinkVersion,
         ConnectProblem.BrokenLink,
         is ConnectProblem.NotTailscaleAddress,
+        ConnectProblem.CodeRejected,
+        ConnectProblem.CodeTooLarge,
+        ConnectProblem.PairInterrupted,
         ConnectProblem.Unauthorized,
         -> false
         else -> true

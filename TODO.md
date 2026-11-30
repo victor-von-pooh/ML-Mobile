@@ -6,10 +6,10 @@
 ## 優先度 高
 
 ### ML-Studio との接続を手元の Pixel 8 で確かめる
-- 何を: 手元の Pixel 8 で `./gradlew connectedDebugAndroidTest` を通し, 入れたアプリで ML-Studio の QR コードを読んで Tailscale を挟んでつなぐ. カメラの許可を断ったときの文, 401 (ML-Studio を起動し直した後), つながらない (Tailscale を切った) ときの文を見る. 問題のタブの一覧と進みが Mac の ML-Studio の画面と同じに出るかを見る. アプリを開き直してもつないだままで, 「つなぐ先を消す」で QR コードを読む画面に戻るかを見る
+- 何を: 手元の Pixel 8 で `./gradlew connectedDebugAndroidTest` を通し, 入れたアプリで ML-Studio の QR コードを読んで Tailscale を挟んでつなぐ. カメラの許可を断ったときの文, 使った QR コードをもう一度読んだときと 5 分を過ぎてから読んだときの接続コードの文 (Mac の端末で Enter を押して出し直した QR コードでつながるか), 401 (ML-Studio を起動し直した後), つながらない (Tailscale を切った) ときの文を見る. 問題のタブの一覧と進みが Mac の ML-Studio の画面と同じに出るかを見る. アプリを開き直してもつないだままで, 「つなぐ先を消す」で QR コードを読む画面に戻るかを見る
 - なぜ: カメラと Tailscale の道は端末の上でしか確かめられず, 画面のテストは CI で組み立てだけを回しているため
 - 終わりの条件: 上の全てが手元の Pixel 8 で見た通りに動き, 画面のテストが通る
-- つながり: ML-Studio を `--mobile --mobile-host` で起動できること
+- つながり: ML-Studio を `--mobile --mobile-host` で起動でき, 一度きりの接続コードの QR コードを出せること
 
 ### つなぐ先のトークンを Android Keystore で暗号にして覚える
 - 何を: DataStore に覚えるトークンを, Android Keystore の鍵で暗号にしてから書く

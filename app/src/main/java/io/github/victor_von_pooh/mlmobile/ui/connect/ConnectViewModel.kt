@@ -12,6 +12,8 @@ import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.InfoResult
 import io.github.victor_von_pooh.mlmobile.data.LinkResult
+import io.github.victor_von_pooh.mlmobile.data.PairResult
+import io.github.victor_von_pooh.mlmobile.data.PairingLink
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import kotlinx.coroutines.Job
@@ -30,7 +32,7 @@ sealed interface ConnectStatus {
     /** つなぐ先が無い. QR コードを読むのを待つ. */
     data object NoConnection : ConnectStatus
 
-    /** 殻に問い合わせている. */
+    /** ML-Studio に問い合わせている (接続コードの交換と, 名前と版の読み出し). */
     data object Checking : ConnectStatus
 
     /** つながった. [info] は殻の名前と版. */
@@ -85,8 +87,18 @@ class ConnectViewModel(
     private val _state = MutableStateFlow(ConnectUiState())
     val state: StateFlow<ConnectUiState> = _state.asStateFlow()
 
-    /** 最後に試したつなぐ先. 「もう一度つなぐ」で使う. */
+    /**
+     * 最後に試した, トークンを持つつなぐ先. 「もう一度つなぐ」で使う.
+     * 接続コードを交換できた後に `GET /info` で失敗したときも, ここに受け取ったトークンが入る.
+     */
     private var tried: Connection? = null
+
+    /**
+     * まだ使っていない接続コード. 交換の要求を送る前に失敗したとき (つながらないなど), 「もう一度つなぐ」で
+     * 同じ接続コードの交換からやり直すのに使う. 交換できたら消す (接続コードは 1 回で使えなくなるため).
+     * 送った後に切れたときは [ConnectProblem.PairInterrupted] になり, 「もう一度つなぐ」を出さない.
+     */
+    private var triedLink: PairingLink? = null
 
     /** 今の問い合わせ. 新しく問い合わせるときに古い方を止める. */
     private var checkJob: Job? = null
@@ -129,19 +141,28 @@ class ConnectViewModel(
                 checkJob?.cancel()
                 _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }
             }
-            is LinkResult.Ok -> connect(result.connection)
+            is LinkResult.Ok -> pair(result.link)
         }
     }
 
-    /** 最後に試したつなぐ先に, もう一度つなぐ. */
+    /** 最後に試したつなぐ先に, もう一度つなぐ. トークンを持っていればそれで, まだなら接続コードの交換から. */
     fun retry() {
-        tried?.let { connect(it) }
+        // tried と triedLink は var なので, 読んだ値をいったん val に入れてから使う
+        // (val に入れると, null でないと調べた後に別の値に変わらないとコンパイラが分かるため)
+        val connection = tried
+        val link = triedLink
+        if (connection != null) {
+            connect(connection)
+        } else if (link != null) {
+            pair(link)
+        }
     }
 
     /** 覚えたつなぐ先を消す. */
     fun forget() {
         checkJob?.cancel()
         tried = null
+        triedLink = null
         _state.update { it.copy(status = ConnectStatus.NoConnection, url = null) }
         viewModelScope.launch { store.clear() }
     }
@@ -161,28 +182,63 @@ class ConnectViewModel(
     }
 
     /**
-     * [connection] の殻に問い合わせる. つながったら覚える.
+     * QR コードから読んだ [link] の接続コードをトークンと交換し, 交換できたらそのトークンでつなぐ.
+     *
+     * 交換に失敗したときは何も覚えない (覚えるのは [fetchAndSave] でつながったときだけ).
+     */
+    private fun pair(link: PairingLink) {
+        tried = null
+        triedLink = link
+        checkJob?.cancel()
+        _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
+        checkJob = viewModelScope.launch {
+            when (val result = api.pair(link)) {
+                is PairResult.Ok -> {
+                    // 接続コードはもう使えないので, この後の「もう一度つなぐ」は受け取ったトークンで試す
+                    triedLink = null
+                    tried = result.connection
+                    fetchAndSave(result.connection)
+                }
+                is PairResult.Failed -> {
+                    // 試し直しても変わらない失敗 (送った後に切れた, 接続コードが使えないなど) では,
+                    // 接続コードを手放す (「もう一度つなぐ」で使い済みかもしれない接続コードを送り直さないため)
+                    if (!canRetry(result.problem)) triedLink = null
+                    _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }
+                }
+            }
+        }
+    }
+
+    /**
+     * トークンを持つ [connection] の ML-Studio に問い合わせる. つながったら覚える.
      *
      * 名前を `check` にしないのは, Kotlin の標準の関数 `check` (条件を確かめる物) と紛れるため.
-     *
-     * つながったときだけ覚えるのは, 誤ったトークンや合わない版の殻を次の起動で使わないため.
      *
      * @param restored アプリを開いたときに覚えたつなぐ先で問い合わせるか
      */
     private fun connect(connection: Connection, restored: Boolean = false) {
         tried = connection
+        triedLink = null
         checkJob?.cancel()
         _state.update { it.copy(status = ConnectStatus.Checking, url = connection.url, restored = restored) }
-        checkJob = viewModelScope.launch {
-            val status = when (val result = api.fetchInfo(connection)) {
-                is InfoResult.Ok -> {
-                    store.save(connection)
-                    ConnectStatus.Connected(result.info)
-                }
-                is InfoResult.Failed -> ConnectStatus.Failed(result.problem)
+        checkJob = viewModelScope.launch { fetchAndSave(connection) }
+    }
+
+    /**
+     * [connection] で `GET /info` を読み, つながったら覚えて様子を「つながった」にする.
+     *
+     * つながったときだけ覚えるのは, 誤ったトークンや合わない版の ML-Studio を次の起動で使わないため.
+     * `suspend` なので, [pair] と [connect] が始めたコルーチンの中から呼ぶ.
+     */
+    private suspend fun fetchAndSave(connection: Connection) {
+        val status = when (val result = api.fetchInfo(connection)) {
+            is InfoResult.Ok -> {
+                store.save(connection)
+                ConnectStatus.Connected(result.info)
             }
-            _state.update { it.copy(status = status) }
+            is InfoResult.Failed -> ConnectStatus.Failed(result.problem)
         }
+        _state.update { it.copy(status = status) }
     }
 
     companion object {

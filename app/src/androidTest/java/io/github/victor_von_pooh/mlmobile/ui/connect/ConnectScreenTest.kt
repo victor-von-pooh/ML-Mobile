@@ -47,7 +47,7 @@ class ConnectScreenTest {
                     onRetry = { calls += "retry" },
                     onForget = { calls += "forget" },
                     scanner = { scanned, _ ->
-                        Button(onClick = { scanned("mlstudio://connect?v=1") }) { Text("読んだことにする") }
+                        Button(onClick = { scanned("mlstudio://connect?v=2") }) { Text("読んだことにする") }
                     },
                 )
             }
@@ -82,7 +82,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("読んだことにする").performClick()
 
-        assertEquals(listOf("scanned:mlstudio://connect?v=1"), calls)
+        assertEquals(listOf("scanned:mlstudio://connect?v=2"), calls)
     }
 
     @Test
@@ -112,12 +112,42 @@ class ConnectScreenTest {
     fun showsWhatToDoWhenTokenIsWrong() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unauthorized), hasSaved = true))
 
-        composeRule.onNodeWithText("トークンが合いません (401)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
         // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
         composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
         composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
         // つながっていないので, つながった後の画面へは進めない
         composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsWhatToDoWhenCodeIsRejected() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.CodeRejected)))
+
+        composeRule.onNodeWithText("QR コードの中の接続コードが使えません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Enter が効かないときは ML-Studio を起動し直してください", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
+        // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsWhatToDoWhenLinkIsOld() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.OldLink)))
+
+        composeRule.onNodeWithText("古い形の QR コードです", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio を新しい版にしてから", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+    }
+
+    @Test
+    fun retriesWhenRequestsAreStopped() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.TooManyFailures)))
+
+        composeRule.onNodeWithText("60 秒の間は受け付けていません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度つなぐ").performClick()
+
+        assertEquals(listOf("retry"), calls)
     }
 
     @Test

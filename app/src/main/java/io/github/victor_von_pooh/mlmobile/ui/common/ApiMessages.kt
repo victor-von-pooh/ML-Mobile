@@ -23,10 +23,12 @@ fun apiProblemMessage(problem: ApiProblem): Message =
         ApiProblem.NoConnection -> Message(R.string.api_problem_no_connection)
         is ApiProblem.BadConnection -> Message(R.string.api_problem_bad_connection)
         ApiProblem.Unauthorized -> Message(R.string.api_problem_unauthorized)
-        ApiProblem.TooManyFailures -> Message(R.string.api_problem_too_many_failures)
+        // 429 は ML-Studio との接続の画面と同じ文 (ML-Studio も 429 の文を 1 つにしている)
+        ApiProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ApiProblem.Unreachable -> Message(R.string.problem_unreachable)
         ApiProblem.NotFound -> Message(R.string.api_problem_not_found)
-        is ApiProblem.ServerError -> Message(R.string.api_problem_server_error, listOf(problem.status))
-        is ApiProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status, listOf(problem.status))
+        // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
+        is ApiProblem.ServerError -> Message(R.string.api_problem_server_error)
+        is ApiProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ApiProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
     }

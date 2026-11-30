@@ -33,7 +33,7 @@ sealed interface ApiProblem {
     /** トークンが合わない (401). 殻を起動し直してトークンが変わったときなど. */
     data object Unauthorized : ApiProblem
 
-    /** トークンの誤りが続いて, 殻がしばらく受け付けない (429). */
+    /** 失敗が続いて, ML-Studio がこの端末からの要求を 60 秒止めている (429). */
     data object TooManyFailures : ApiProblem
 
     /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
