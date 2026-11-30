@@ -39,6 +39,7 @@ fun problemMessage(problem: ConnectProblem): Message =
         is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
         ConnectProblem.SavedTokenUnreadable -> Message(R.string.problem_saved_token_unreadable)
+        ConnectProblem.SavedTokenTemporarilyUnreadable -> Message(R.string.problem_saved_token_temporarily_unreadable)
         ConnectProblem.CannotSaveToken -> Message(R.string.problem_cannot_save_token)
     }
 
@@ -78,6 +79,8 @@ fun canRetry(problem: ConnectProblem): Boolean =
         ConnectProblem.Unauthorized,
         // 覚えた物は消えたので, 試し直さず QR コードを読み直す
         ConnectProblem.SavedTokenUnreadable,
+        // 覚えた物は残っている. アプリを開き直せば読めるので, ここで試し直しても変わらない
+        ConnectProblem.SavedTokenTemporarilyUnreadable,
         -> false
         else -> true
     }

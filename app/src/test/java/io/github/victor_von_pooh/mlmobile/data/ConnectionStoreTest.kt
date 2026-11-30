@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import kotlinx.coroutines.runBlocking
@@ -168,24 +169,68 @@ class ConnectionStoreTest {
     }
 
     @Test
-    fun discardsAPlainTokenAfterThreeFailedMigrations() = runTest {
+    fun countsAFailedMigrationOnlyOncePerLaunch() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
         dataStore.edit {
             it[stringPreferencesKey("url")] = url
             it[stringPreferencesKey("token")] = "old-plain-token"
         }
-        val store = ConnectionStore(dataStore, FakeTokenCipher().apply { failEncrypt = true })
+        val failures = intPreferencesKey("token_migration_failures")
+        val cipher = FakeTokenCipher().apply { failEncrypt = true }
 
-        // 1 回目と 2 回目は平文のまま使う
-        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
-        assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+        // 同じインスタンス (= 同じ起動) では, 何度読んでも回数は 1 しか増えず, 消えない
+        val store = ConnectionStore(dataStore, cipher)
+        repeat(5) { assertEquals(Connection(url, "old-plain-token"), store.connection.first()) }
+        assertEquals(1, raw(dataStore)[failures])
         assertFalse(store.wasDiscarded())
 
-        // 3 回目で消して, 読み直しを案内する
-        assertNull(store.connection.first())
-        assertTrue(store.wasDiscarded())
+        // 新しいインスタンス (= 次の起動) では, もう 1 つ増える
+        val second = ConnectionStore(dataStore, cipher)
+        assertEquals(Connection(url, "old-plain-token"), second.connection.first())
+        second.connection.first()
+        assertEquals(2, raw(dataStore)[failures])
+        assertFalse(second.wasDiscarded())
+    }
+
+    @Test
+    fun discardsAPlainTokenAfterThreeLaunchesWithFailedMigrations() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        dataStore.edit {
+            it[stringPreferencesKey("url")] = url
+            it[stringPreferencesKey("token")] = "old-plain-token"
+        }
+        val cipher = FakeTokenCipher().apply { failEncrypt = true }
+
+        // 1 回目と 2 回目の起動は平文のまま使う
+        repeat(2) {
+            val store = ConnectionStore(dataStore, cipher)
+            assertEquals(Connection(url, "old-plain-token"), store.connection.first())
+            assertFalse(store.wasDiscarded())
+        }
+
+        // 3 回目の起動で消して, 読み直しを案内する
+        val third = ConnectionStore(dataStore, cipher)
+        assertNull(third.connection.first())
+        assertTrue(third.wasDiscarded())
         assertNull(raw(dataStore)[stringPreferencesKey("token")])
         assertNull(raw(dataStore)[stringPreferencesKey("url")])
+    }
+
+    @Test
+    fun tellsAnUnreadableSavedConnectionApartFromNoConnection() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(dataStore, cipher)
+        // 何も覚えていなければ偽
+        assertFalse(store.hasUnreadableSaved())
+
+        store.save(Connection(url, "secret-token"))
+
+        // 一時の不具合で読めないあいだは, 覚えたままだと分かる
+        cipher.decryptFailsTemporarily = true
+        assertNull(store.connection.first())
+        assertTrue(store.hasUnreadableSaved())
+        assertFalse(store.wasDiscarded())
     }
 
     @Test

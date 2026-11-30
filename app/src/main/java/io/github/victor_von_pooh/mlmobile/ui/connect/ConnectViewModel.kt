@@ -126,6 +126,9 @@ class ConnectViewModel(
                 // 覚えたトークンを読めなくて消したなら, 何も無いと出さず, QR コードを読み直す案内を出す
                 val status = if (store.wasDiscarded()) {
                     ConnectStatus.Failed(ConnectProblem.SavedTokenUnreadable)
+                } else if (store.hasUnreadableSaved()) {
+                    // 覚えたままだが一時の不具合で今は読めない. 何も覚えていないのとは別の案内を出す
+                    ConnectStatus.Failed(ConnectProblem.SavedTokenTemporarilyUnreadable)
                 } else {
                     ConnectStatus.NoConnection
                 }

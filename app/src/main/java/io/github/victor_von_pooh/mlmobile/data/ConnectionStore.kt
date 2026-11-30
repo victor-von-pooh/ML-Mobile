@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 端末に覚える値のファイル (アプリだけが読める置き場に置かれる).
@@ -34,6 +35,9 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
  * ファイルの読み書きで止めないため, SharedPreferences でなくこちらを使う.
  * 控え (backup) は切ってあるので, ここに書いた値はクラウドや新しい端末に写らない.
  *
+ * アプリの中で 1 つだけ作って使う ([io.github.victor_von_pooh.mlmobile.AppContainer]). 平文の移行に失敗した回数は,
+ * このインスタンスの寿命 (= アプリの 1 回の起動) につき 1 回までしか増やさない ([recordMigrationFailure]).
+ *
  * @param cipher トークンの暗号と復号. 本物は [KeystoreTokenCipher], 単体テストでは偽物を渡す
  */
 class ConnectionStore(
@@ -44,7 +48,8 @@ class ConnectionStore(
      * 覚えたつなぐ先. 覚えていなければ null.
      *
      * 読むたびにトークンを復号する. 読み直しても戻らない失敗 (鍵が無い, 暗号文が壊れているなど) なら
-     * ([discardUnreadable]) 覚えた物を消して null にする. 一時の失敗なら消さずに null を返し, 次に読むときにやり直す.
+     * ([discardUnreadable]) 覚えた物を消して null にする. 一時の失敗なら消さずに null を返し, 次に読むときにやり直す
+     * (そのとき接続の画面は [hasUnreadableSaved] で, 何も覚えていないのとは別の案内を出す).
      * 暗号にする前の形 (平文) で覚えた値が残っていれば, そのまま使い, 暗号にして書き直す ([migrate]).
      */
     val connection: Flow<Connection?> = dataStore.data.map { preferences ->
@@ -75,6 +80,17 @@ class ConnectionStore(
      * (知らせの確認が裏で先に消したときも, アプリを開いたときに案内を出せるように, 値を書いて残す).
      */
     suspend fun wasDiscarded(): Boolean = dataStore.data.first()[DISCARDED] == true
+
+    /**
+     * 覚えたつなぐ先があるのに, 一時の失敗で今は読めないか.
+     *
+     * [connection] が null で [wasDiscarded] も偽のとき, これが真なら「何も覚えていない」のでなく「今は読めない」.
+     * アプリを開き直せば読めるかもしれないので, 消さずに案内する.
+     */
+    suspend fun hasUnreadableSaved(): Boolean {
+        val preferences = dataStore.data.first()
+        return preferences[URL] != null && preferences[ENCRYPTED_TOKEN] != null
+    }
 
     /**
      * つなぐ先を覚える. 前に覚えた物は置き換える.
@@ -159,7 +175,8 @@ class ConnectionStore(
      * 暗号にする前の形で覚えた [legacyToken] を, 暗号にして書き直す.
      *
      * 暗号にできなくても読む側は止めない (今回は平文のまま使い, 次に読んだときにまたやり直す). ただし平文のまま
-     * 使い続けないよう, 続けて [MAX_MIGRATION_FAILURES] 回できなければ覚えた物を消し, QR コードの読み直しを案内する.
+     * 使い続けないよう, 続けて [MAX_MIGRATION_FAILURES] 回の別々の起動で暗号にできなければ覚えた物を消し,
+     * QR コードの読み直しを案内する (失敗の回数は 1 回の起動で 1 つしか増やさない. [recordMigrationFailure]).
      * 書く前に, 覚えているトークンが読んだときのままか確かめる (その間に [save] で替わっていたら書き直さない).
      *
      * @return 今回の読みで [legacyToken] を使ってよければ true. 回数の上限で消したら false
@@ -180,8 +197,15 @@ class ConnectionStore(
         return true
     }
 
-    /** 暗号にできなかった回数を 1 つ増やし, 上限に届いたら消す. 使ってよければ true. */
+    /**
+     * 暗号にできなかった回数を 1 つ増やし, 上限に届いたら消す. 使ってよければ true.
+     *
+     * 回数を書くと [connection] がまた流れて [migrate] がまた呼ばれ, 読む側も複数あるので,
+     * 起動直後の一時の失敗が数ミリ秒で上限に届いてしまう. そこでこのインスタンスで数えたのは 1 回だけにし,
+     * 同じ起動の中の再試行では増やさない (数えたあとは, 消さずに平文のまま使う).
+     */
     private suspend fun recordMigrationFailure(legacyToken: String): Boolean {
+        if (!migrationFailureCounted.compareAndSet(false, true)) return true
         var usable = true
         dataStore.edit { preferences ->
             if (preferences[TOKEN] != legacyToken) return@edit
@@ -217,8 +241,11 @@ class ConnectionStore(
         }
     }
 
+    /** この起動で, 平文の移行の失敗をもう数えたか. */
+    private val migrationFailureCounted = AtomicBoolean(false)
+
     private companion object {
-        /** 平文のトークンを暗号にできなくても使い続ける回数の上限 (これに届いた読みで消す). */
+        /** 平文のトークンを暗号にできなくても使い続ける起動の回数の上限 (これに届いた起動で消す). */
         const val MAX_MIGRATION_FAILURES = 3
 
         val URL = stringPreferencesKey("url")
@@ -230,7 +257,7 @@ class ConnectionStore(
         val ENCRYPTED_TOKEN = stringPreferencesKey("token_encrypted")
         val EVENTS_SINCE = stringPreferencesKey("events_since")
 
-        /** 平文のトークンを暗号にできなかった回数. */
+        /** 平文のトークンを暗号にできなかった起動の回数. */
         val MIGRATION_FAILURES = intPreferencesKey("token_migration_failures")
 
         /** トークンを読めなくて消した印. */

@@ -66,6 +66,12 @@ sealed interface ConnectProblem {
      */
     data object SavedTokenUnreadable : ConnectProblem
 
+    /**
+     * 覚えたトークンを, 一時の不具合で今は読めない. 覚えた物は消していない.
+     * アプリを開き直してもらう.
+     */
+    data object SavedTokenTemporarilyUnreadable : ConnectProblem
+
     /** つながったが, トークンを暗号にして端末に覚えられなかった. */
     data object CannotSaveToken : ConnectProblem
 

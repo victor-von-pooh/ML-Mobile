@@ -4,11 +4,13 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
+import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStore
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
-import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
+import javax.crypto.IllegalBlockSizeException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -63,9 +65,15 @@ class KeystoreTokenCipher(private val alias: String = DEFAULT_ALIAS) : TokenCiph
             // GCM は IV と, 改ざんを見つける印の長さ (ビット) を渡して始める
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed.iv))
             String(cipher.doFinal(sealed.cipherText), Charsets.UTF_8)
-        } catch (e: AEADBadTagException) {
-            // 改ざんの印が合わない. 読み直しても同じ
+        } catch (e: BadPaddingException) {
+            // 改ざんの印が合わない (AEADBadTagException はこの仲間). 読み直しても同じ
             throw TokenCipherException("暗号文が合わない", permanent = true, cause = e)
+        } catch (e: IllegalBlockSizeException) {
+            // 鍵は読めたので, 保存した暗号文の長さが合わない (壊れている). 読み直しても同じ
+            throw TokenCipherException("暗号文の長さが合わない", permanent = true, cause = e)
+        } catch (e: InvalidAlgorithmParameterException) {
+            // 鍵は読めたので, 保存した IV の長さが合わないなど (壊れている). 読み直しても同じ
+            throw TokenCipherException("IV が合わない", permanent = true, cause = e)
         } catch (e: KeyPermanentlyInvalidatedException) {
             throw TokenCipherException("鍵が使えなくなった", permanent = true, cause = e)
         } catch (e: GeneralSecurityException) {

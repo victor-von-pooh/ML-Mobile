@@ -50,6 +50,21 @@ class KeystoreTokenCipherTest {
     }
 
     @Test
+    fun treatsAMalformedStoredValueAsPermanent() {
+        val sealed = cipher.encrypt("secret-token")
+
+        // 鍵は読めたが, 暗号文が短すぎる / IV の長さが合わない (保存した値が壊れている). 読み直しても同じ
+        val shortCipherText = assertThrows(TokenCipherException::class.java) {
+            cipher.decrypt(SealedToken(sealed.iv, byteArrayOf(1, 2, 3)))
+        }
+        assertEquals(true, shortCipherText.permanent)
+        val badIv = assertThrows(TokenCipherException::class.java) {
+            cipher.decrypt(SealedToken(byteArrayOf(1), sealed.cipherText))
+        }
+        assertEquals(true, badIv.permanent)
+    }
+
+    @Test
     fun failsWhenTheKeyIsGone() {
         val sealed = cipher.encrypt("secret-token")
         // 端末の設定を戻したときのように, 鍵が無くなった

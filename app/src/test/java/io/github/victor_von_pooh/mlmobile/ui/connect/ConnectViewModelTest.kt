@@ -325,6 +325,25 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun asksToReopenTheAppWhenSavedTokenIsTemporarilyUnreadable() = runTest {
+        // 一時の不具合で読めないときは, 消さず, 何も覚えていないのとは別の案内を出す
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        store.save(Connection(url, token))
+        cipher.decryptFailsTemporarily = true
+        val engine = mockEngine { json(infoJson) }
+
+        val viewModel = viewModelOf(store, StudioApi(engine))
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.SavedTokenTemporarilyUnreadable), viewModel.state.value.status)
+        assertEquals(0, engine.requestHistory.size)
+        // 覚えた物は消えていない
+        cipher.decryptFailsTemporarily = false
+        assertEquals(Connection(url, token), store.connection.first())
+    }
+
+    @Test
     fun asksToScanAgainWhenSavedTokenCannotBeRead() = runTest {
         // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み直す案内を出す
         val cipher = FakeTokenCipher()
