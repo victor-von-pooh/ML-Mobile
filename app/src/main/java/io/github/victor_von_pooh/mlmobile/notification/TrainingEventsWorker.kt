@@ -9,12 +9,13 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
+import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.TrainingEventsPoller
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
 /**
- * 学習の終わりを確認する WorkManager の仕事. 15 分ごとに 1 回動く.
+ * 学習の終わりを確認する WorkManager の仕事. 設定した間隔 (既定は 15 分) ごとに 1 回動く.
  *
  * WorkManager は, アプリが閉じていても Android が決めた頃合いに仕事を動かす道具. 外のサーバーを通す通知を使わずに,
  * 端末から ML-Studio を見に行くために使う. 動く時刻は Android の省電力で数分ずれることがある.
@@ -43,32 +44,45 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
 }
 
 /**
- * 学習の終わりの確認の仕事を, 登録するか取り消すかを決める 1 か所.
+ * 学習の終わりの確認の仕事を, 登録するか取り消すかを決める入口.
  *
- * 知らせを止める設定 (設定の画面) は, この関数を呼ぶだけで済むようにしてある.
+ * 設定の画面の ViewModel はこの型だけを知り, 単体テストでは呼ばれ方を記録する偽物に替える
+ * (WorkManager は Android の端末が無いと動かないため).
  */
-object TrainingEventsScheduler {
-    /** 仕事の名前. 同じ名前の仕事は 1 つしか持たない. */
-    private const val WORK_NAME = "training-events"
-
-    /** 確認の間隔 (分). WorkManager の定期の仕事の最短が 15 分. */
-    private const val INTERVAL_MINUTES = 15L
-
+interface TrainingEventsScheduler {
     /**
-     * 確認を [enabled] なら登録し, そうでなければ取り消す.
+     * 確認を [interval] ごとに登録する.
      *
-     * 登録は `KEEP` なので, 呼ぶたびに登録し直さず, 既にあれば今の物をそのまま使う (アプリを開くたびに間隔が最初からにならないため).
+     * @param replace 真なら, 既に登録した仕事を [interval] の物に入れ替える (設定を変えたとき).
+     *   偽なら, 既にあればそのまま使う (アプリを開くたびに次の確認までの時間が最初からにならないため)
      */
-    fun setEnabled(context: Context, enabled: Boolean) {
-        val manager = WorkManager.getInstance(context)
-        if (!enabled) {
-            manager.cancelUniqueWork(WORK_NAME)
-            return
-        }
-        val request = PeriodicWorkRequestBuilder<TrainingEventsWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES)
+    fun schedule(interval: CheckInterval, replace: Boolean)
+
+    /** 確認の仕事を取り消す. */
+    fun cancel()
+}
+
+/** [TrainingEventsScheduler] の本物. WorkManager の定期の仕事として登録する. */
+class WorkTrainingEventsScheduler(context: Context) : TrainingEventsScheduler {
+    // Activity の Context を持ち続けないよう, アプリ全体の Context だけを持つ
+    private val appContext = context.applicationContext
+
+    override fun schedule(interval: CheckInterval, replace: Boolean) {
+        val request = PeriodicWorkRequestBuilder<TrainingEventsWorker>(interval.minutes, TimeUnit.MINUTES)
             // ネットワークがあるときだけ動かす (無いときに動いても必ず届かず, 電池を使うだけのため)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        manager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        // UPDATE は動いている最中の仕事を止めずに, 次の回から新しい間隔にする
+        val policy = if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+        WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+    }
+
+    override fun cancel() {
+        WorkManager.getInstance(appContext).cancelUniqueWork(WORK_NAME)
+    }
+
+    private companion object {
+        /** 仕事の名前. 同じ名前の仕事は 1 つしか持たない. */
+        const val WORK_NAME = "training-events"
     }
 }

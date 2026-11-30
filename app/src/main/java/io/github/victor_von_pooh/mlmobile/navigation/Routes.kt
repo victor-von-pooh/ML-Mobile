@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 // 画面を足すときは, ここに行き先を足し, MLMobileNavHost (つながった後のタブなら MainScreen) に画面を結ぶ.
 //
 // 行き先は 2 段に分ける.
-// - 外の行き先: 殻との接続 (ConnectRoute) と, つながった後の画面 (MainRoute) の 2 つ
+// - 外の行き先: 殻との接続 (ConnectRoute), つながった後の画面 (MainRoute), 設定 (SettingsRoute) の 3 つ
 // - 中の行き先: つながった後の画面の下のタブ (ProblemsRoute など 4 つ)
 
 /**
@@ -24,6 +24,10 @@ data class ConnectRoute(val autoOpen: Boolean = true)
 /** つながった後の画面 (下のタブを持つ). */
 @Serializable
 data object MainRoute
+
+/** 設定の画面. つながった後の画面の上の帯の歯車から開く. */
+@Serializable
+data object SettingsRoute
 
 /**
  * 下のタブの行き先の仲間. タブの決まり (ui/main/MainScreen.kt の MainTab) は行き先をこの型で持つ

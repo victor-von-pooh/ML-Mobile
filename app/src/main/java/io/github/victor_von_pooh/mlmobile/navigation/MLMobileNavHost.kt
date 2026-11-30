@@ -11,9 +11,11 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectScreen
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectViewModel
 import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
+import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsScreen
+import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
 
 /**
- * 外の行き先 (殻との接続と, つながった後の画面) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
+ * 外の行き先 (殻との接続, つながった後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
  *
  * 殻との接続とつながった後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
  * もう片方を履歴から外す (つなぐ先を消した後に「戻る」で古いつなぐ先の画面に戻らないため).
@@ -38,7 +40,21 @@ fun MLMobileNavHost(container: AppContainer) {
             )
         }
         composable<MainRoute> {
-            MainScreen(container = container, onOpenConnect = navController::openConnect)
+            MainScreen(
+                container = container,
+                onOpenConnect = navController::openConnect,
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+            )
+        }
+        composable<SettingsRoute> {
+            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
+            SettingsScreen(
+                viewModel = viewModel,
+                versionName = container.versionName,
+                onBack = navController::popBackStack,
+                // 解除したら, 設定とつながった後の画面を履歴から外して接続の画面へ移る
+                onDisconnected = navController::openConnect,
+            )
         }
     }
 }
