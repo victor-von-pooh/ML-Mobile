@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +16,7 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
@@ -32,10 +34,13 @@ class MainScreenTest {
 
     private var openedConnect = 0
 
-    private fun show() {
+    /** 画面が使う物. 覚えたつなぐ先が無ければ, 問題のタブは「つなぐ先がありません」を出す. */
+    private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    private fun show(mainViewModel: MainViewModel = MainViewModel(SavedStateHandle())) {
         composeRule.setContent {
             MLMobileTheme {
-                MainScreen(onOpenConnect = { openedConnect++ })
+                MainScreen(container = container, onOpenConnect = { openedConnect++ }, mainViewModel = mainViewModel)
             }
         }
     }
@@ -83,7 +88,7 @@ class MainScreenTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             MLMobileTheme {
-                MainScreen(onOpenConnect = {}, navController = navController)
+                MainScreen(container = container, onOpenConnect = {}, navController = navController)
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -99,6 +104,23 @@ class MainScreenTest {
             } else {
                 assertTrue(previous!!.destination.hasRoute<ProblemsRoute>())
             }
+        }
+    }
+
+    @Test
+    fun sharesSelectedProblemWithOtherTabs() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel)
+
+        // 選ぶ前は, 問題のタブで選ぶように案内する
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+
+        // 問題のタブで選んだ問題 (ここでは ViewModel に直に選ばせる) を, 他のタブが名前で出す
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+        for (tab in listOf("学習", "結果", "写真")) {
+            composeRule.onNodeWithText(tab).performClick()
+            composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         }
     }
 

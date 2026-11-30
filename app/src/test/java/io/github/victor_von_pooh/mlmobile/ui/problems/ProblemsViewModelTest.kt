@@ -1,0 +1,53 @@
+package io.github.victor_von_pooh.mlmobile.ui.problems
+
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * 問題の一覧と進みの画面の ViewModel を確かめる.
+ *
+ * viewModelScope は画面の糸 (Dispatchers.Main) で動くので, テストの糸に差し替える.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProblemsViewModelTest {
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun loadsOnStartAndRefreshes() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<Problem>>>(
+                ApiResult.Ok(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))),
+                ApiResult.Failed(ApiProblem.Unreachable),
+            ),
+        )
+        val viewModel = ProblemsViewModel { answers.removeFirst() }
+
+        // 作ったときに 1 度読む
+        val problems = listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
+        assertEquals(Loadable(value = problems), viewModel.state.value)
+
+        // 読み直しが失敗しても, 前に読めた一覧は残す
+        viewModel.refresh()
+        assertEquals(Loadable(value = problems, problem = ApiProblem.Unreachable), viewModel.state.value)
+    }
+}

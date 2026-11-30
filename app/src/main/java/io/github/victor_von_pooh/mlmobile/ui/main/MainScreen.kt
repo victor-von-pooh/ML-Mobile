@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -17,6 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,6 +34,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
@@ -37,6 +42,8 @@ import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -67,16 +74,24 @@ enum class MainTab(
  * タブの間の移り変わりは, この画面の中の NavHost (中の行き先) で行う. 外の NavHost
  * (殻との接続とこの画面) と分けるのは, 上と下の帯をタブを移っても描き直さずに置いたままにするため.
  *
+ * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブがその問題を開く.
+ *
+ * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
+ * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
+ *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
+    container: AppContainer,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
 ) {
+    val selected by mainViewModel.selected.collectAsStateWithLifecycle()
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -97,11 +112,22 @@ fun MainScreen(
             // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
             modifier = Modifier.padding(innerPadding),
         ) {
-            // 各タブの画面. 今は見出しだけを出す
-            composable<ProblemsRoute> { TabPlaceholder(MainTab.Problems) }
-            composable<TrainingRoute> { TabPlaceholder(MainTab.Training) }
-            composable<ResultsRoute> { TabPlaceholder(MainTab.Results) }
-            composable<PhotoRoute> { TabPlaceholder(MainTab.Photo) }
+            composable<ProblemsRoute> {
+                // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
+                // タブを移るときは様子を覚えるので, 戻ってきても読み直さずに前の一覧を出す
+                val problemsViewModel: ProblemsViewModel = viewModel(factory = ProblemsViewModel.factory(container))
+                ProblemsScreen(
+                    viewModel = problemsViewModel,
+                    selectedId = selected?.id,
+                    onSelect = { mainViewModel.select(SelectedProblem(it)) },
+                    onLoaded = mainViewModel::update,
+                    onOpenConnect = onOpenConnect,
+                )
+            }
+            // 他のタブの画面. 今は見出しと選んだ問題だけを出す
+            composable<TrainingRoute> { TabPlaceholder(MainTab.Training, selected) }
+            composable<ResultsRoute> { TabPlaceholder(MainTab.Results, selected) }
+            composable<PhotoRoute> { TabPlaceholder(MainTab.Photo, selected) }
         }
     }
 }
@@ -142,24 +168,40 @@ internal fun NavHostController.openTab(tab: MainTab) {
     }
 }
 
-/** 中身をまだ持たないタブの画面. 見出しだけを出す. */
+/**
+ * 中身をまだ持たないタブの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を出す.
+ *
+ * @param selected 問題のタブで選んだ問題
+ */
 @Composable
-private fun TabPlaceholder(tab: MainTab) {
+private fun TabPlaceholder(tab: MainTab, selected: SelectedProblem?) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeading(stringResource(tab.title))
+        Text(
+            text = if (selected != null) {
+                stringResource(R.string.main_selected_problem, selected.name)
+            } else {
+                stringResource(R.string.main_no_problem)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/**
+ * Android Studio で見た目を確かめるための下書き. アプリには出ない.
+ * つながった後の画面の全体は通信の層と保存を作るので, 下書きでは問題を選んだ後のタブの画面だけを出す.
+ */
 @Preview(showBackground = true)
 @Composable
-private fun MainScreenPreview() {
+private fun TabPlaceholderPreview() {
     MLMobileTheme {
-        MainScreen(onOpenConnect = {})
+        TabPlaceholder(MainTab.Training, SelectedProblem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
     }
 }
