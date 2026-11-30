@@ -6,6 +6,7 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.ktor.client.engine.okhttp.OkHttp
 
 /**
@@ -48,4 +49,10 @@ class AppContainer(context: Context) {
 class MLMobileApplication : Application() {
     // by lazy は最初に使うときに 1 度だけ作る書き方
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // 前の起動で縮める前に終わって残った, 撮った写真を消す
+        PhotoCapture.clear(this)
+    }
 }

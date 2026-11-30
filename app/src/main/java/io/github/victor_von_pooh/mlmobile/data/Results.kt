@@ -162,14 +162,14 @@ data class InferenceResult(
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }
 
-/** 問題の推論の結果の一覧の経路. [problem] は問題の識別子. */
-fun resultsPath(problem: String): String = "/problems/$problem/results"
+/** 問題の推論の結果の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
+fun resultsPath(problem: String): String? = identifiedPath(problem) { "/problems/$problem/results" }
 
 /**
  * 問題 [problem] の推論の結果を読む (新しい順. 並べるのは ML-Studio). 拡張関数の書き方は [fetchProblems] と同じ.
  */
 suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<InferenceResult>> =
-    when (val result = get(resultsPath(problem), ItemList.serializer(InferenceResult.serializer()))) {
+    when (val result = get(resultsPath(problem) ?: return ApiResult.Failed(ApiProblem.NotFound), ItemList.serializer(InferenceResult.serializer()))) {
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }

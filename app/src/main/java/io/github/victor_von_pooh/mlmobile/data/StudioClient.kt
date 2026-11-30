@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.data
 
 import kotlinx.coroutines.flow.first
+import io.ktor.http.content.PartData
 import kotlinx.serialization.DeserializationStrategy
 
 /**
@@ -41,5 +42,19 @@ class StudioClient(
     ): ApiResult<T> {
         val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
         return api.post(connection, path, deserializer)
+    }
+
+    /**
+     * 覚えたつなぐ先の殻の [path] へ multipart の体を POST で送る (写真の推論). 覚えていなければ送らずに
+     * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.postForm] と同じ.
+     */
+    suspend fun <T> postForm(
+        path: String,
+        parts: List<PartData>,
+        deserializer: DeserializationStrategy<T>,
+        timeoutMillis: Long,
+    ): ApiResult<T> {
+        val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
+        return api.postForm(connection, path, parts, deserializer, timeoutMillis)
     }
 }

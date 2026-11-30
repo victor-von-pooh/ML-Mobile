@@ -1,0 +1,382 @@
+package io.github.victor_von_pooh.mlmobile.ui.photo
+
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
+import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
+
+/**
+ * 写真で推論の画面. ViewModel から様子を読み, 描くのは [PhotoContent] に任せる.
+ *
+ * この関数は, Android の窓口 (カメラのアプリ, ギャラリー, 写真を開く口) とつなぐ役を受け持つ.
+ * 描く部品を ViewModel と Android の窓口なしで画面のテストや下書きで動かせるよう, 描く側とは分けてある.
+ *
+ * 写真を得る道は 2 つ.
+ * - ギャラリー: Android の Photo Picker (`PickVisualMedia`). アプリが写真の置き場全体を読む許可を持たず,
+ *   利用者が選んだ 1 枚だけを一時に受け取る. 許可の窓は出ない
+ * - カメラ: 端末のカメラのアプリに撮ってもらう (`TakePicture`). カメラの許可を宣言しているアプリは,
+ *   許可の無いままカメラのアプリを呼ぶと落ちるので, ML-Studio との接続の画面と同じ [CameraPermissionGate] で
+ *   先に聞く
+ *
+ * @param viewModel この問題の写真で推論の ViewModel
+ * @param problemName 選んだ問題の名前
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ */
+@Composable
+fun PhotoScreen(
+    viewModel: PhotoViewModel,
+    problemName: String,
+    onOpenConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
+    val bundles by viewModel.bundles.collectAsStateWithLifecycle()
+    val selectedBundle by viewModel.selectedBundle.collectAsStateWithLifecycle()
+    val send by viewModel.send.collectAsStateWithLifecycle()
+
+    // 画面が前に出るたびに一式の一覧を読み直す. カメラやギャラリーから戻ったときにも起きる (読み直しは重ならない)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+
+    // 写真を開く窓口. applicationContext から取るので, 画面が閉じた後まで Activity を持ち続けない
+    val context = LocalContext.current
+    val resolver = context.applicationContext.contentResolver
+
+    // ギャラリーで選んだ写真. 選ばずに閉じたら uri は null
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.submit { PhotoReader.prepare(resolver, uri) }
+    }
+
+    // カメラの許可を聞く流れを出しているか. 回転で消えないよう rememberSaveable (画面の回転をまたいで残る値) に置く
+    var askingCamera by rememberSaveable { mutableStateOf(false) }
+    // 撮る写真の書き込み先の名前. カメラのアプリが前に出ている間に, こちらのアプリが Android に止められて
+    // 作り直されても結果を受け取れるよう, これも rememberSaveable に置く
+    var captureName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val name = captureName
+        captureName = null
+        if (name != null) {
+            val file = PhotoCapture.file(context, name)
+            if (taken) {
+                val accepted = viewModel.submit {
+                    try {
+                        PhotoReader.prepare(resolver, file.toUri())
+                    } finally {
+                        // 撮った写真は縮めたら要らない (端末の cache に残さないため)
+                        file.delete()
+                    }
+                }
+                // 受け付けなかったとき (縮めている最中など) は縮める処理が動かないので, ここで消す
+                if (!accepted) file.delete()
+            } else {
+                file.delete()
+            }
+        }
+    }
+
+    PhotoContent(
+        bundles = bundles,
+        selectedBundle = selectedBundle,
+        send = send,
+        problemName = problemName,
+        onRefresh = viewModel::refresh,
+        onOpenConnect = onOpenConnect,
+        onSelectBundle = viewModel::selectBundle,
+        onTakePhoto = { askingCamera = true },
+        onPickPhoto = {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onResend = viewModel::resend,
+        modifier = modifier,
+        cameraGate = {
+            if (askingCamera) {
+                CameraPermissionGate(onCancel = { askingCamera = false }) {
+                    // 許可がそろったときに 1 度だけ, カメラのアプリを開く. 開いたらこの流れは終える
+                    // (カメラの窓口 `camera` はこの部品の外で作ってあるので, 流れを消しても結果を受け取れる)
+                    LaunchedEffect(Unit) {
+                        val name = PhotoCapture.newName(context)
+                        captureName = name
+                        askingCamera = false
+                        try {
+                            camera.launch(PhotoCapture.uri(context, name))
+                        } catch (_: ActivityNotFoundException) {
+                            captureName = null
+                            viewModel.reject(PrepareFailure.NoCamera)
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * 写真で推論の画面の中身. 見出し, 問題の名前, 一式の選び方, 写真を得るボタン, 送っている様子か結果の順に並べる.
+ *
+ * @param bundles 写真を受け付ける一式の一覧を読む様子
+ * @param selectedBundle 利用者が選んだ一式の識別子. 無い (または一覧に無い) ときは一覧の先頭を使う
+ * @param send 写真を送る流れの様子
+ * @param problemName 選んだ問題の名前
+ * @param onRefresh 一覧を読み直すとき (引いたときと「もう一度読む」)
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param onSelectBundle 一式 (識別子) を選んだとき
+ * @param onTakePhoto 「写真を撮る」を押したとき
+ * @param onPickPhoto 「ギャラリーから選ぶ」を押したとき
+ * @param onResend 「もう一度送る」を押したとき
+ * @param cameraGate カメラの許可を聞く流れを出す場所. ボタンの下に置く
+ */
+@Composable
+fun PhotoContent(
+    bundles: Loadable<List<PhotoBundle>>,
+    selectedBundle: String?,
+    send: PhotoSend,
+    problemName: String,
+    onRefresh: () -> Unit,
+    onOpenConnect: () -> Unit,
+    onSelectBundle: (String) -> Unit,
+    onTakePhoto: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onResend: () -> Unit,
+    modifier: Modifier = Modifier,
+    cameraGate: @Composable () -> Unit = {},
+) {
+    LoadableColumn(
+        title = stringResource(R.string.photo_title),
+        state = bundles,
+        onRefresh = onRefresh,
+        onOpenConnect = onOpenConnect,
+        modifier = modifier,
+        header = {
+            Text(
+                text = stringResource(R.string.main_selected_problem, problemName),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+    ) { list ->
+        if (list.isEmpty()) {
+            Text(stringResource(R.string.photo_empty))
+        } else {
+            val chosen = effectiveBundle(list, selectedBundle)
+            val busy = send.busy
+            Text(stringResource(R.string.photo_hint))
+            BundleChoice(list, chosen, enabled = !busy, onSelect = onSelectBundle)
+            // 縮めている間と送っている間はボタンを押せなくし, 二重に送らない
+            val canStart = chosen != null && !busy
+            Button(onClick = onTakePhoto, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.photo_take))
+            }
+            OutlinedButton(onClick = onPickPhoto, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.photo_pick))
+            }
+            cameraGate()
+            SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+        }
+    }
+}
+
+/** 一式を 1 つ選ぶ並び. 名前と種類を出し, 選んだ物に印を付ける. */
+@Composable
+private fun BundleChoice(
+    bundles: List<PhotoBundle>,
+    chosen: String?,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.photo_bundles_heading),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    // selectableGroup は, 中の選べる行を 1 つの選び分けの組として読み上げに伝える
+    Column(modifier = Modifier.selectableGroup()) {
+        bundles.forEach { bundle ->
+            val name = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
+            val kind = bundleKindMessage(bundle.bundleKind)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 行の全体を押せる物にする (小さい丸だけを狙わせないため). 役割を RadioButton にして読み上げる
+                    .selectable(
+                        selected = bundle.id == chosen,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(bundle.id) },
+                    )
+                    .padding(vertical = 4.dp),
+            ) {
+                // onClick を null にして, 押す操作は行の側で受ける (同じ操作を二重に受けないため)
+                RadioButton(selected = bundle.id == chosen, onClick = null, enabled = enabled)
+                Column {
+                    Text(text = name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray())),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 送る流れの様子. 何もしていなければ何も出さない. */
+@Composable
+private fun SendStatus(send: PhotoSend, onOpenConnect: () -> Unit, onResend: () -> Unit) {
+    when (send) {
+        PhotoSend.Idle -> Unit
+        PhotoSend.Preparing -> Progress(R.string.photo_preparing)
+        PhotoSend.Sending -> Progress(R.string.photo_sending)
+        is PhotoSend.Done -> PredictionCard(send.prediction)
+        is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
+        is PhotoSend.Failed -> ProblemPanel(
+            problem = send.problem,
+            // 送り直して通る理由だけ「もう一度送る」を出す. 写真や一式の問題は別のを選んでもらう
+            onRetry = if (canResend(send.problem)) onResend else null,
+            onOpenConnect = onOpenConnect,
+            message = photoProblemMessage(send.problem),
+            retryLabel = R.string.photo_resend,
+        )
+    }
+}
+
+/** 回る印と文. 読み上げで進みを知らせる. */
+@Composable
+private fun Progress(messageId: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+        Text(stringResource(messageId))
+    }
+}
+
+/**
+ * 推論の結果の札. 一式の名前, 確からしさの高い種類 (百分率), 結論の文を出す.
+ * 結論が空なら結論の行は出さない.
+ */
+@Composable
+private fun PredictionCard(prediction: PhotoPrediction) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.photo_result_heading),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            prediction.bundle?.takeUnless { it.isBlank() }?.let {
+                Text(text = it, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                text = stringResource(R.string.photo_result_classes),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            prediction.classes.forEach { ClassRow(it) }
+            val conclusion = prediction.conclusion?.takeUnless { it.isBlank() }
+            if (conclusion != null) {
+                ConclusionLines(conclusion)
+            }
+        }
+    }
+}
+
+/** 結論の文. 見出しの文字と本文を 1 つにつなげずに並べる. */
+@Composable
+private fun ColumnScope.ConclusionLines(conclusion: String) {
+    Text(
+        text = stringResource(R.string.photo_result_conclusion),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(text = conclusion, style = MaterialTheme.typography.bodyLarge)
+}
+
+/**
+ * 種類 1 つの行. 名前, 百分率, 割合の棒を出す. 棒は読み上げず, 「犬 87.3%」の形でまとめて読む
+ * (数を文字で持つので, 棒の長さだけで伝わる情報を作らないため).
+ */
+@Composable
+private fun ClassRow(item: PhotoClass) {
+    val percent = percentText(item.probability)
+    val spoken = stringResource(R.string.photo_class_spoken, item.name, percent)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+            )
+            Text(
+                text = stringResource(R.string.photo_percent, percent),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+        LinearProgressIndicator(
+            // progress は 0 から 1 の割合を返す関数. 範囲の外と NaN は 0 から 1 に収める
+            progress = { item.probability.takeUnless { it.isNaN() }?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+        )
+    }
+}

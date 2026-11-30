@@ -1,0 +1,239 @@
+package io.github.victor_von_pooh.mlmobile.ui.photo
+
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** 写真で推論の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PhotoViewModelTest {
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "既製", "ready"))
+    private val prediction = PhotoPrediction(
+        id = "r1", bundle = "図形の分類", classes = listOf(PhotoClass("丸", 0.9), PhotoClass("四角", 0.1)),
+        conclusion = "丸です",
+    )
+    private val photo = byteArrayOf(1, 2, 3)
+
+    /** 送った (一式, 中身) を記録して決めた答えを返す ViewModel を作る. 一覧は読み済みにする. */
+    private fun create(
+        sent: MutableList<Pair<String, ByteArray>> = mutableListOf(),
+        upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction> = { _, _ -> ApiResult.Ok(prediction) },
+    ): PhotoViewModel {
+        val viewModel = PhotoViewModel(
+            loadBundles = { ApiResult.Ok(bundles) },
+            upload = { bundle, jpeg ->
+                sent += bundle to jpeg
+                upload(bundle, jpeg)
+            },
+        )
+        viewModel.refresh()
+        return viewModel
+    }
+
+    private val ready = PrepareResult.Ready(byteArrayOf(1, 2, 3))
+
+    @Test
+    fun startsIdleAndLoadsBundles() = runTest {
+        val viewModel = create()
+
+        assertEquals(PhotoSend.Idle, viewModel.send.value)
+        assertEquals(bundles, viewModel.bundles.value.value)
+        assertNull(viewModel.selectedBundle.value)
+    }
+
+    @Test
+    fun sendsPreparedPhotoToFirstBundleByDefault() = runTest {
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent)
+
+        viewModel.submit { ready }
+
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(listOf("b1"), sent.map { it.first })
+        assertTrue(photo.contentEquals(sent.single().second))
+    }
+
+    @Test
+    fun sendsToSelectedBundle() = runTest {
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent)
+
+        viewModel.selectBundle("b2")
+        viewModel.submit { ready }
+
+        assertEquals("b2", sent.single().first)
+        assertEquals("b2", viewModel.selectedBundle.value)
+    }
+
+    @Test
+    fun doesNothingWithoutBundles() = runTest {
+        var prepared = false
+        val viewModel = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _ -> error("送らない") })
+        viewModel.refresh()
+
+        assertFalse(viewModel.submit { prepared = true; ready })
+
+        assertFalse(prepared)
+        assertEquals(PhotoSend.Idle, viewModel.send.value)
+    }
+
+    @Test
+    fun rejectsPhotoThatCannotBePrepared() = runTest {
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent)
+
+        viewModel.submit { PrepareResult.Failed(PrepareFailure.TooLarge) }
+
+        assertEquals(PhotoSend.Rejected(PrepareFailure.TooLarge), viewModel.send.value)
+        assertTrue(sent.isEmpty())
+        // 別の写真を選べば進める
+        viewModel.submit { ready }
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+    }
+
+    @Test
+    fun treatsUnexpectedPrepareExceptionAsUnreadable() = runTest {
+        val viewModel = create()
+
+        viewModel.submit { error("想定外") }
+
+        assertEquals(PhotoSend.Rejected(PrepareFailure.Unreadable), viewModel.send.value)
+    }
+
+    @Test
+    fun ignoresSecondPhotoWhileSending() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent) { _, _ -> gate.await(); ApiResult.Ok(prediction) }
+
+        assertTrue(viewModel.submit { ready })
+        assertEquals(PhotoSend.Sending, viewModel.send.value)
+        assertTrue(viewModel.send.value.busy)
+
+        // 送っている間は, 2 枚目も一式の選び直しも送り直しも受け付けない
+        var secondPrepared = false
+        // 受け付けなかったときは偽が返る (呼んだ側が一時の写真を消す)
+        assertFalse(viewModel.submit { secondPrepared = true; ready })
+        viewModel.selectBundle("b2")
+        viewModel.resend()
+        assertFalse(secondPrepared)
+        assertNull(viewModel.selectedBundle.value)
+        assertEquals(1, sent.size)
+
+        gate.complete(Unit)
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun ignoresSecondPhotoWhilePreparing() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent)
+
+        viewModel.submit { gate.await(); ready }
+        assertEquals(PhotoSend.Preparing, viewModel.send.value)
+        var secondPrepared = false
+        viewModel.submit { secondPrepared = true; ready }
+        assertFalse(secondPrepared)
+
+        gate.complete(Unit)
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun resendsSamePhotoAfterRetryableFailure() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<PhotoPrediction>>(ApiResult.Failed(ApiProblem.Unreachable), ApiResult.Ok(prediction)),
+        )
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent) { _, _ -> answers.removeFirst() }
+
+        viewModel.submit { ready }
+        assertEquals(PhotoSend.Failed(ApiProblem.Unreachable), viewModel.send.value)
+
+        // 同じ写真を同じ一式に送り直す (写真を選び直さない)
+        viewModel.resend()
+
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(listOf("b1", "b1"), sent.map { it.first })
+        assertTrue(sent[0].second.contentEquals(sent[1].second))
+        // 送り終えたら, 送り直す写真は捨てる
+        viewModel.resend()
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun dropsPhotoWhenResendCannotHelp() = runTest {
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        val viewModel = create(sent) { _, _ -> ApiResult.Failed(ApiProblem.UnexpectedStatus(413)) }
+
+        viewModel.submit { ready }
+        assertEquals(PhotoSend.Failed(ApiProblem.UnexpectedStatus(413)), viewModel.send.value)
+
+        // 大きすぎるなどは送り直しても同じなので, 送り直しは何もしない
+        viewModel.resend()
+        assertEquals(1, sent.size)
+        assertEquals(PhotoSend.Failed(ApiProblem.UnexpectedStatus(413)), viewModel.send.value)
+    }
+
+    @Test
+    fun turnsUnexpectedUploadExceptionIntoUnreachable() = runTest {
+        val viewModel = create { _, _ -> error("想定外") }
+
+        viewModel.submit { ready }
+
+        assertEquals(PhotoSend.Failed(ApiProblem.Unreachable), viewModel.send.value)
+    }
+
+    @Test
+    fun reportsRejectionFromScreen() = runTest {
+        val viewModel = create()
+
+        viewModel.reject(PrepareFailure.NoCamera)
+
+        assertEquals(PhotoSend.Rejected(PrepareFailure.NoCamera), viewModel.send.value)
+    }
+
+    @Test
+    fun clearsPreviousResultWhenNextPhotoStarts() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        val viewModel = create { _, _ -> if (++calls == 2) gate.await(); ApiResult.Ok(prediction) }
+        viewModel.submit { ready }
+        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+
+        viewModel.submit { ready }
+
+        // 2 枚目の間は, 前の結果でなく「送っている」を出す
+        assertEquals(PhotoSend.Sending, viewModel.send.value)
+        gate.complete(Unit)
+    }
+}

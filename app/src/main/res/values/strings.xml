@@ -121,12 +121,39 @@
     <string name="verdict_unreliable">当てになりません</string>
     <string name="verdict_unknown">確認できません</string>
 
+    <!-- 写真で推論の画面 (ui/photo/). 誤りの文は ML-Studio の文の意味に合わせ, 番号は出さない -->
+    <string name="photo_bundles_heading">推論の一式</string>
+    <string name="photo_empty">この問題に写真を受け付ける一式がありません. 写真を受け付ける一式 (画像か既製のモデル) を, Mac の ML-Studio の推論の段階で問題につないでください</string>
+    <string name="photo_hint">一式を選び, 写真を撮るかギャラリーから 1 枚選んでください. 選んだ写真は縮めて ML-Studio に送り, 推論します</string>
+    <string name="photo_take">写真を撮る</string>
+    <string name="photo_pick">ギャラリーから選ぶ</string>
+    <string name="photo_preparing">写真を縮めています…</string>
+    <string name="photo_sending">推論しています. 数十秒かかることがあります…</string>
+    <string name="photo_resend">もう一度送る</string>
+    <string name="photo_result_heading">推論の結果</string>
+    <string name="photo_result_classes">確からしさの高い種類</string>
+    <string name="photo_result_conclusion">結論</string>
+    <string name="photo_percent">%1$s</string>
+    <string name="photo_class_spoken">%1$s %2$s</string>
+    <string name="photo_failure_unreadable">この写真を読めませんでした. 別の写真を選んでください</string>
+    <string name="photo_failure_too_large">写真を縮めても大きすぎて送れません. 別の写真を選んでください</string>
+    <string name="photo_failure_no_camera">写真を撮るアプリが見つかりません. ギャラリーから写真を選んでください</string>
+    <string name="photo_problem_too_large">写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください</string>
+    <string name="photo_problem_unsupported">ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください</string>
+    <string name="photo_problem_unreadable">ML-Studio が写真を読めないか, この一式が写真を受け付けません. 別の写真を選ぶか, 写真を受け付ける一式を選び直してください</string>
+    <string name="photo_problem_busy">ML-Studio がいま写真を受け付けられません. 他の写真の処理中なら数秒から数十秒, 接続の失敗が続いた後なら 60 秒待ってから, もう一度送ってください</string>
+    <string name="photo_problem_not_found">選んだ一式が ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください</string>
+    <string name="photo_bundle_kind">種類: %1$s</string>
+    <string name="photo_problem_timed_out">推論が時間内に終わりませんでした. Mac で ML-Studio を動かしているターミナルの表示を確認してから, もう一度送ってください</string>
+    <string name="photo_problem_unreachable">ML-Studio から応答がありません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確認してから, もう一度送ってください</string>
+    <string name="photo_problem_server_error">ML-Studio が推論の結果を受け取れませんでした. 少し待ってから, もう一度送ってください. 続くときは Mac で ML-Studio を動かしているターミナルの表示を確認してください</string>
+
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
     <string name="scan_guide">Mac の端末に出た QR コードにカメラを向けてください</string>
     <string name="scan_cancel">やめる</string>
     <string name="camera_permission_waiting">カメラの許可を待っています…</string>
-    <string name="camera_permission_denied">カメラを使う許可がありません. QR コードを読むには, 端末の設定でこのアプリにカメラを許可してください</string>
+    <string name="camera_permission_denied">カメラを使う許可がありません. QR コードを読んだり写真を撮ったりするには, 端末の設定でこのアプリにカメラを許可してください</string>
     <string name="camera_open_settings">設定を開く</string>
 
     <!-- つながらなかった理由 (ui/connect/ConnectMessages.kt で振り分ける) -->

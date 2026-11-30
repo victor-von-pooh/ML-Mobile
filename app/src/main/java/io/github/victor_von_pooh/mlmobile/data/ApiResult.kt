@@ -18,7 +18,8 @@ sealed interface ApiResult<out T> {
  * 殻との接続の画面だけが使う理由 (QR コードの中身, API の版) は [ConnectProblem] に置き,
  * ここには全ての画面に共通の物だけを置く. 文は画面の側 (ui/common/ApiMessages.kt) で選ぶ.
  * 同じ番号でも経路で意味が違う物 (429 は, 読む経路ではトークンの誤りが続いたこと, 写真の推論では
- * 他の写真を処理中) は, 経路を足すときに仲間を分けてよい. 今は読む経路だけなので 1 つにしている.
+ * 他の写真を処理中) は, ここでは 1 つの仲間にし, 画面の側が経路に合う文を選ぶ
+ * (写真の推論は ui/photo/PhotoLabels.kt. どちらの 429 も「しばらく待ってからもう一度」が次の手のため).
  */
 sealed interface ApiProblem {
     /** つなぐ先を覚えていない. 殻との接続の画面で QR コードを読む. */
@@ -36,8 +37,14 @@ sealed interface ApiProblem {
     /** 失敗が続いて, ML-Studio がこの端末からの要求を 60 秒止めている (429). */
     data object TooManyFailures : ApiProblem
 
-    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
+    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, つながるまでの時間切れなど). */
     data object Unreachable : ApiProblem
+
+    /**
+     * 要求を送った後, 答えが決めた時間内に返らなかった. 殻には届いていて, 処理は続いているかもしれない
+     * (写真の推論で, 殻の画面にも結果が残ることがある).
+     */
+    data object TimedOut : ApiProblem
 
     /** 読む物が無い (404). 問題やジョブが無いか, 殻を `--mobile` 無しで起動している. */
     data object NotFound : ApiProblem
@@ -77,7 +84,7 @@ fun ApiProblem.toConnectProblem(): ConnectProblem =
         is ApiProblem.BadConnection -> problem
         ApiProblem.Unauthorized -> ConnectProblem.Unauthorized
         ApiProblem.TooManyFailures -> ConnectProblem.TooManyFailures
-        ApiProblem.Unreachable -> ConnectProblem.Unreachable
+        ApiProblem.Unreachable, ApiProblem.TimedOut -> ConnectProblem.Unreachable
         ApiProblem.NotFound -> ConnectProblem.NoMobileApi
         is ApiProblem.ServerError -> ConnectProblem.UnexpectedStatus(status)
         is ApiProblem.UnexpectedStatus -> ConnectProblem.UnexpectedStatus(status)

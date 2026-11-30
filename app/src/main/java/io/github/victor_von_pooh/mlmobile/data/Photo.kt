@@ -1,0 +1,103 @@
+package io.github.victor_von_pooh.mlmobile.data
+
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.client.request.forms.formData
+import io.ktor.http.content.PartData
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * 写真 1 枚を受け付ける推論の一式 (`GET /problems/{problem}/photo-bundles` の 1 件).
+ *
+ * @property id 一式の識別子
+ * @property name 一式の名前. 無ければ null
+ * @property kind 一式の種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする
+ */
+@Serializable
+data class PhotoBundle(
+    val id: String,
+    val name: String? = null,
+    val kind: String? = null,
+) {
+    /** 一式の種類を型にした物 (結果のタブと同じ型と同じ名前を使う). */
+    val bundleKind: BundleKind get() = BundleKind.of(kind)
+}
+
+/**
+ * 推論の結果の 1 つの種類と, その確からしさ.
+ *
+ * @property name 種類の名前
+ * @property probability 確からしさ. 0 から 1 の割合 (画面には百分率で出す)
+ */
+@Serializable
+data class PhotoClass(
+    val name: String,
+    val probability: Double,
+)
+
+/**
+ * 写真の推論の結果 (`POST /bundles/{bundle}/photo` の答え).
+ *
+ * @property id 結果の識別子
+ * @property bundle 一式の名前
+ * @property createdAt 結果を作った時刻
+ * @property classes 種類ごとの確からしさ. ML-Studio が大きい順に 5 つまでに並べて返す
+ * @property conclusion 結論の文. 無ければ空か null
+ */
+@Serializable
+data class PhotoPrediction(
+    val id: String,
+    val bundle: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    val classes: List<PhotoClass> = emptyList(),
+    val conclusion: String? = null,
+)
+
+/** 写真を受け付ける一式の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
+fun photoBundlesPath(problem: String): String? = identifiedPath(problem) { "/problems/$problem/photo-bundles" }
+
+/** 写真を送る経路. [bundle] は一式の識別子. 形が合わなければ null (送らない). */
+fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bundle/photo" }
+
+/**
+ * 写真の送信から答えまでを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
+ * 写真を送る時間などの余裕 30 秒を足す (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
+ */
+const val PHOTO_TIMEOUT_MILLIS = 150_000L
+
+/**
+ * 問題 [problem] の, 写真を受け付ける一式を読む. 拡張関数 (`StudioClient.` を付けた関数) の書き方は [fetchResults] と同じ.
+ */
+suspend fun StudioClient.fetchPhotoBundles(problem: String): ApiResult<List<PhotoBundle>> =
+    when (val result = get(photoBundlesPath(problem) ?: return ApiResult.Failed(ApiProblem.NotFound), ItemList.serializer(PhotoBundle.serializer()))) {
+        is ApiResult.Ok -> ApiResult.Ok(result.value.items)
+        is ApiResult.Failed -> result
+    }
+
+/**
+ * JPEG の写真 [jpeg] を一式 [bundle] に送り, 推論の結果を読む.
+ * 共通の通信の層を通り, 待つ時間だけ [PHOTO_TIMEOUT_MILLIS] に伸ばす.
+ */
+suspend fun StudioClient.uploadPhoto(bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
+    postForm(photoPath(bundle) ?: return ApiResult.Failed(ApiProblem.NotFound), photoParts(jpeg), PhotoPrediction.serializer(), PHOTO_TIMEOUT_MILLIS)
+
+/**
+ * 写真を送る multipart の部分の並び. ML-Studio は部分 `photo` だけを読み, 他は無視する.
+ *
+ * ML-Studio は「ファイル名を持つ部分」だけをファイルとして受け取るので, 名前 `photo.jpg` を付ける
+ * (名前自体は読まれない). 種類は ML-Studio が中身の頭の印で決めるので `Content-Type` は参考だが, 正しい値を付ける.
+ *
+ * `formData { }` は, 部分を `append` で足して `List<PartData>` を作る Ktor の道具.
+ */
+fun photoParts(jpeg: ByteArray): List<PartData> =
+    formData {
+        append(
+            "photo",
+            jpeg,
+            Headers.build {
+                append(HttpHeaders.ContentType, "image/jpeg")
+                append(HttpHeaders.ContentDisposition, "filename=\"photo.jpg\"")
+            },
+        )
+    }

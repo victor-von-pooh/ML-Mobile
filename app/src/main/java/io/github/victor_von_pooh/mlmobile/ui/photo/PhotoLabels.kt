@@ -1,0 +1,75 @@
+package io.github.victor_von_pooh.mlmobile.ui.photo
+
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
+import java.util.Locale
+
+// 写真で推論の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
+// (JVM の単体テストで振り分けを確かめられるようにするため. ui/results/ResultsLabels.kt と同じ考え).
+
+/**
+ * 確からしさ [probability] (0 から 1 の割合) を百分率の文字にする. 例: 0.873 は「87.3%」.
+ * 範囲の外は 0 から 1 に収め, 数でない値 (NaN) は「-」にする.
+ *
+ * `Locale.ROOT` は, 端末の言語によらず小数点を「.」にするための指定 (言語によっては「,」になるため).
+ */
+fun percentText(probability: Double): String {
+    if (probability.isNaN()) return "-"
+    return String.format(Locale.ROOT, "%.1f%%", probability.coerceIn(0.0, 1.0) * 100)
+}
+
+/**
+ * 推論に使う一式の識別子. 選んだ一式 [selected] が一覧 [bundles] にあればそれ, 無ければ (まだ選んでいない,
+ * 読み直しで一覧から消えた) 一覧の先頭. 一覧が空か読めていなければ null.
+ */
+fun effectiveBundle(bundles: List<PhotoBundle>?, selected: String?): String? =
+    bundles?.firstOrNull { it.id == selected }?.id ?: bundles?.firstOrNull()?.id
+
+/**
+ * 写真を送った後の失敗 [problem] の文 (何が起きたか + 何をするか). 番号は画面に出さない.
+ *
+ * 写真の経路で意味が決まる番号は ML-Studio の文の意味に合わせてここで選び, 他は共通の文 ([apiProblemMessage]) を使う.
+ * - 400: 写真が読めない, またはこの一式が写真を受け付けない (番号が同じで, 次の手も「別の写真か別の一式」で同じ)
+ * - 413: 写真が大きすぎる. 415: JPEG と PNG 以外
+ * - 429: 他の写真を処理中. 失敗が続いて止めているときの 429 も次の手が同じ「待ってから送り直す」ので 1 つの文にする
+ * - 404: 一式が無い
+ */
+fun photoProblemMessage(problem: ApiProblem): Message =
+    when (problem) {
+        ApiProblem.TooManyFailures -> Message(R.string.photo_problem_busy)
+        ApiProblem.NotFound -> Message(R.string.photo_problem_not_found)
+        ApiProblem.Unreachable -> Message(R.string.photo_problem_unreachable)
+        ApiProblem.TimedOut -> Message(R.string.photo_problem_timed_out)
+        is ApiProblem.ServerError -> Message(R.string.photo_problem_server_error)
+        is ApiProblem.UnexpectedStatus ->
+            when (problem.status) {
+                400 -> Message(R.string.photo_problem_unreadable)
+                413 -> Message(R.string.photo_problem_too_large)
+                415 -> Message(R.string.photo_problem_unsupported)
+                else -> apiProblemMessage(problem)
+            }
+        else -> apiProblemMessage(problem)
+    }
+
+/**
+ * 同じ写真を送り直して通る可能性があるか. 待てば通る物 (つながらない, 処理中, ML-Studio の不調) だけ真.
+ * 写真そのものの問題 (読めない, 大きすぎる, 種類) と一式が無いことは, 同じ写真を送り直しても同じ結果なので偽
+ * (利用者は別の写真か別の一式を選ぶ). つなぐ先の見直しが要る理由も偽 (ML-Studio との接続の画面へ案内する).
+ */
+fun canResend(problem: ApiProblem): Boolean =
+    when (problem) {
+        ApiProblem.Unreachable, ApiProblem.TimedOut, ApiProblem.TooManyFailures, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> true
+        is ApiProblem.UnexpectedStatus -> problem.status !in setOf(400, 413, 415)
+        else -> false
+    }
+
+/** 写真を送れる形にできなかった理由 [failure] の文. */
+fun prepareFailureMessage(failure: PrepareFailure): Message =
+    when (failure) {
+        PrepareFailure.Unreadable -> Message(R.string.photo_failure_unreadable)
+        PrepareFailure.TooLarge -> Message(R.string.photo_failure_too_large)
+        PrepareFailure.NoCamera -> Message(R.string.photo_failure_no_camera)
+    }

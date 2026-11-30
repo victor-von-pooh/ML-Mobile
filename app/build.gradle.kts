@@ -90,6 +90,9 @@ dependencies {
     implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.mlkit.barcode.scanning)
 
+    // 写真の向きの印 (EXIF) を読む道具. 画像を縮める部分は Android に付いている Bitmap で足りるので足さない
+    implementation(libs.androidx.exifinterface)
+
     // 単体テスト (端末なしで JVM の上で動く)
     testImplementation(libs.junit)
     // suspend の関数をテストの中で呼ぶ道具 (runTest) と, 網の代わりに答えを返す Ktor の道具
