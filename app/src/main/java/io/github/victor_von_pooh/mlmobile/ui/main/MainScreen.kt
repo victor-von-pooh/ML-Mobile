@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -107,6 +110,17 @@ fun MainScreen(
     resultsViewModelFactory: (String) -> ViewModelProvider.Factory = { ResultsViewModel.factory(container, it) },
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
+
+    // 結果のタブを離れたとき, 承知の上で見た状態を空にする (ML-Provide が別の結果に移ると戻すのと合わせるため).
+    // タブの様子は saveState で覚えるので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
+    // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val onResultsTab = currentEntry?.destination?.hierarchy?.any { it.hasRoute(ResultsRoute::class) } == true
+    // 今の結果の ViewModel. 結果の画面が描かれるたびに入れ替える. 値の入れ物 (1 要素の配列) は書き換えても描き直しを起こさない
+    val resultsHolder = remember { arrayOfNulls<ResultsViewModel>(1) }
+    LaunchedEffect(onResultsTab) {
+        if (!onResultsTab) resultsHolder[0]?.clearAcknowledged()
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -168,6 +182,7 @@ fun MainScreen(
                         key = "results-${problem.id}",
                         factory = resultsViewModelFactory(problem.id),
                     )
+                    SideEffect { resultsHolder[0] = resultsViewModel }
                     ResultsScreen(
                         viewModel = resultsViewModel,
                         problemName = problem.name,

@@ -109,4 +109,61 @@ class ResultsTest {
         assertEquals(Verdict.Unrecognized, Verdict.of(null))
         assertEquals(BundleKind.Unrecognized, BundleKind.of(null))
     }
+
+    @Test
+    fun readsExperimentVerdictLevelsAndReason() = runTest {
+        val body = """
+            {"items": [
+              {"id": "g", "experiment_verdict": {"level": "good", "reason": "上回りました", "p_value": 0.1}},
+              {"id": "u", "experiment_verdict": {"level": "unclear", "reason": "差があるとは言えません"}},
+              {"id": "b", "experiment_verdict": {"level": "bad", "reason": "下回りました"}},
+              {"id": "n", "experiment_verdict": {"level": null, "reason": "判定できません"}},
+              {"id": "m"}
+            ]}
+        """.trimIndent()
+        val results = (call(body = body) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
+
+        assertEquals(
+            listOf(VerdictLevel.Good, VerdictLevel.Unclear, VerdictLevel.Bad, VerdictLevel.None),
+            results.take(4).map { it.experimentVerdict!!.levelType },
+        )
+        assertEquals("上回りました", results[0].experimentVerdict!!.reason)
+        assertEquals("判定できません", results[3].experimentVerdict!!.reason)
+        // 項目が無い (古い ML-Studio) は判定なし
+        assertNull(results[4].experimentVerdict)
+    }
+
+    @Test
+    fun readsUnknownAndBrokenVerdictWithoutFailing() = runTest {
+        val body = """
+            {"items": [
+              {"id": "a", "experiment_verdict": {"level": "excellent", "reason": "新しい段階"}},
+              {"id": "b", "experiment_verdict": {"level": 5, "reason": ["x"]}},
+              {"id": "c", "experiment_verdict": "bad"},
+              {"id": "d", "experiment_verdict": null},
+              {"id": "e", "experiment_verdict": {"level": "bad", "reason": " "}},
+              {"id": "f", "bundle": "最後まで読める"}
+            ]}
+        """.trimIndent()
+        val results = (call(body = body) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
+
+        assertEquals(6, results.size)
+        // 知らない段階は灰と同じ. 見出しの文はそのまま残す
+        assertEquals(VerdictLevel.None, results[0].experimentVerdict!!.levelType)
+        assertEquals("新しい段階", results[0].experimentVerdict!!.reason)
+        // 型が崩れた項目は null にして読む
+        assertEquals(ExperimentVerdict(level = null, reason = null), results[1].experimentVerdict)
+        assertEquals(ExperimentVerdict(), results[2].experimentVerdict)
+        assertNull(results[3].experimentVerdict)
+        // 空白だけの見出しは無いのと同じ
+        assertEquals(ExperimentVerdict(level = "bad", reason = null), results[4].experimentVerdict)
+        assertEquals("最後まで読める", results[5].bundle)
+    }
+
+    @Test
+    fun mapsVerdictLevel() {
+        assertEquals(VerdictLevel.Bad, VerdictLevel.of("bad"))
+        assertEquals(VerdictLevel.None, VerdictLevel.of(null))
+        assertEquals(VerdictLevel.None, VerdictLevel.of("BAD"))
+    }
 }

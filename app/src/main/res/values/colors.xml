@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 結果の元の実験の判定の印の色 (緑と黄). 赤と灰はテーマの色を使う. 暗い表示は values-night/colors.xml -->
+    <color name="verdict_good">#1B6E2D</color>
+    <color name="verdict_unclear">#8A5A00</color>
+</resources>

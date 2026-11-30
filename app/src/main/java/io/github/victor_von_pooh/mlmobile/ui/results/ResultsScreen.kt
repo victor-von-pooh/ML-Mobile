@@ -3,17 +3,25 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -27,12 +35,16 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 結果の要約の画面 (下のタブ「結果」). ViewModel から様子を読み, 描くのは [ResultsContent] に任せる.
@@ -57,12 +69,16 @@ fun ResultsScreen(
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
+    val acknowledged by viewModel.acknowledged.collectAsStateWithLifecycle()
+
     ResultsContent(
         state = state,
         problemName = problemName,
         onRefresh = viewModel::refresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        acknowledged = acknowledged,
+        onAcknowledge = viewModel::acknowledge,
     )
 }
 
@@ -74,6 +90,8 @@ fun ResultsScreen(
  * @param problemName 選んだ問題の名前
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  */
 @Composable
 fun ResultsContent(
@@ -82,6 +100,8 @@ fun ResultsContent(
     onRefresh: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    acknowledged: Set<String> = emptySet(),
+    onAcknowledge: (String) -> Unit = {},
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -100,17 +120,25 @@ fun ResultsContent(
             Text(stringResource(R.string.results_empty))
         } else {
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
-            results.forEach { ResultCard(it) }
+            // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
+            results.forEach { result ->
+                ResultCard(
+                    result = result,
+                    acknowledged = result.id in acknowledged,
+                    onAcknowledge = { onAcknowledge(result.id) },
+                )
+            }
         }
     }
 }
 
 /**
- * 結果 1 件の札. 一式の名前, 一式の種類, 作った時刻, 要約を出す.
+ * 結果 1 件の札. 一式の名前, 一式の種類, 作った時刻, 元の実験の判定, 要約を出す.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
+ * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す).
  */
 @Composable
-private fun ResultCard(result: InferenceResult) {
+private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -126,12 +154,96 @@ private fun ResultCard(result: InferenceResult) {
             )
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
+            result.experimentVerdict?.let { ExperimentVerdictLine(it) }
             val brief = result.brief
-            if (brief == null) {
-                InfoRow(R.string.results_brief, Message(R.string.value_none))
-            } else {
-                BriefLines(brief)
+            when {
+                brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
+                holdsBrief(result) && !acknowledged -> HeldBrief(onShow = onAcknowledge)
+                else -> BriefLines(brief)
             }
+        }
+    }
+}
+
+/**
+ * 元の実験の判定. 項目の名前, 色の印, 見出しの文を並べ, 灰で理由があれば次の行に別の文で出す.
+ * 色だけに頼らないため, 印の形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
+ * 見出しの文でも示す. 読み上げは「元の実験の判定: 比べる相手を明らかに下回りました」の形.
+ * 色の名前は画面の文に出さない (ML-Provide と同じ).
+ */
+@Composable
+private fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
+    val level = verdict.levelType
+    // 緑, 黄, 赤は段階の見出しを, 灰は常に「判定できません」を見出しにする
+    val headline = if (usesReasonAsHeadline(verdict)) {
+        verdict.reason.orEmpty()
+    } else {
+        stringResource(experimentHeadlineId(level))
+    }
+    val label = stringResource(R.string.results_experiment)
+    val spoken = stringResource(R.string.experiment_spoken, headline)
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+        ) {
+            // 印は読み上げない (見出しの文で読むため). contentDescription を null にする
+            Icon(
+                painter = painterResource(experimentIcon(level)),
+                contentDescription = null,
+                tint = experimentColor(level),
+                modifier = Modifier.size(20.dp),
+            )
+            Text(text = headline, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+        // 灰の理由は見出しとは別の文として次の行に出す
+        experimentGrayReason(verdict)?.let {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** 判定の段階ごとの印の絵. */
+private fun experimentIcon(level: VerdictLevel): Int =
+    when (level) {
+        VerdictLevel.Good -> R.drawable.ic_verdict_good
+        VerdictLevel.Unclear -> R.drawable.ic_verdict_unclear
+        VerdictLevel.Bad -> R.drawable.ic_verdict_bad
+        VerdictLevel.None -> R.drawable.ic_verdict_none
+    }
+
+/** 判定の段階ごとの印の色. 緑と黄は色のリソース (明るい表示と暗い表示で別の値), 赤と灰はテーマの色. */
+@Composable
+private fun experimentColor(level: VerdictLevel): Color =
+    when (level) {
+        VerdictLevel.Good -> colorResource(R.color.verdict_good)
+        VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
+        VerdictLevel.Bad -> MaterialTheme.colorScheme.error
+        VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [onShow] は押したとき. */
+@Composable
+private fun HeldBrief(onShow: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.results_held_title),
+            style = MaterialTheme.typography.titleSmall,
+            // heading() は, 読み上げの見出しの移動で止まれる印
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.results_held_body),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedButton(onClick = onShow) {
+            Text(stringResource(R.string.results_held_show))
         }
     }
 }
@@ -201,8 +313,13 @@ private fun ResultsContentPreview() {
                 reason = "当てになります. 検証の正解率は 91% です",
                 next = "新しい顧客で試してください",
             ),
+            experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },
         ),
-        InferenceResult(id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00"),
+        InferenceResult(
+            id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00",
+            brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
+            experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
+        ),
     )
     MLMobileTheme {
         ResultsContent(

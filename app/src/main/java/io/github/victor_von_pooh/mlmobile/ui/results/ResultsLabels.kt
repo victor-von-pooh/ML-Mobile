@@ -3,6 +3,9 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
+import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
@@ -48,3 +51,32 @@ fun reasonRest(head: String, reason: String?): String {
     // startsWith は「その文字で始まるか」, removePrefix は始まっていればその部分を取り除く
     return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
 }
+
+/**
+ * 判定の既定の見出しの文の番号. ML-Provide の画面と同じ文. 灰 (判定が無いか判定できない) は, 段階の理由の有無によらず
+ * 見出しを「判定できません」にする (段階の文は [experimentGrayReason] で次の行に出す).
+ * 緑, 黄, 赤は段階の見出し ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
+ */
+@StringRes
+fun experimentHeadlineId(level: VerdictLevel): Int =
+    when (level) {
+        VerdictLevel.Good -> R.string.experiment_headline_good
+        VerdictLevel.Unclear -> R.string.experiment_headline_unclear
+        VerdictLevel.Bad -> R.string.experiment_headline_bad
+        VerdictLevel.None -> R.string.experiment_headline_none
+    }
+
+/** 判定の見出しに段階の見出し ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で見出しがあれば使う. 灰は使わない. */
+fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
+    verdict.levelType != VerdictLevel.None && verdict.reason != null
+
+/** 灰のとき, 見出しの次の行に別の文で出す理由. 灰以外と, 理由が無い灰は null. */
+fun experimentGrayReason(verdict: ExperimentVerdict): String? =
+    if (verdict.levelType == VerdictLevel.None) verdict.reason else null
+
+/**
+ * 要約の全体 (決めたこと, 確かさ, 次の手) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ真.
+ * 要約が無い結果は隠す物が無いので偽 (見るための操作も出さない). 緑, 黄, 灰も隠さない.
+ */
+fun holdsBrief(result: InferenceResult): Boolean =
+    result.experimentVerdict?.levelType == VerdictLevel.Bad && result.brief != null

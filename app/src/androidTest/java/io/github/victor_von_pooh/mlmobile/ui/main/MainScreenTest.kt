@@ -25,12 +25,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -222,6 +225,73 @@ class MainScreenTest {
         // 余計な読み直しが無いことも確かめる
         composeRule.waitForIdle()
         assertEquals(2, loads)
+    }
+
+    /** 判定が赤の結果 1 件を返す結果のタブの ViewModel の作り方. */
+    private val redResults: (String) -> ViewModelProvider.Factory = {
+        viewModelFactory {
+            initializer {
+                ResultsViewModel {
+                    ApiResult.Ok(
+                        listOf(
+                            InferenceResult(
+                                id = "r1", bundle = "解約の予測",
+                                brief = Brief(decided = "解約を見分けます"),
+                                experimentVerdictJson = buildJsonObject {
+                                    put("level", "bad")
+                                    put("reason", "比べる相手を明らかに下回りました")
+                                },
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showWithRedResults(activity: ComponentActivity) {
+        activity.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = {},
+                    problemsViewModelFactory = fakeProblems,
+                    resultsViewModelFactory = redResults,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun hidesRedBriefAgainAfterLeavingResultsTab() {
+        composeRule.activityRule.scenario.onActivity(::showWithRedResults)
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
+
+        // 他のタブへ移って戻ると, 隠し直す
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("承知の上で結論を見る").assertIsDisplayed()
+        composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
+    }
+
+    @Test
+    fun keepsAcknowledgedRedBriefAfterRecreate() {
+        composeRule.activityRule.scenario.onActivity(::showWithRedResults)
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+
+        // 画面の回転と同じに Activity を作り直しても, 見た状態は保つ
+        composeRule.activityRule.scenario.recreate()
+        composeRule.activityRule.scenario.onActivity(::showWithRedResults)
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 
     @Test

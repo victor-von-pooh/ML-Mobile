@@ -2,6 +2,10 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 結果の要約の「確かさ」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 知らない値の [Unrecognized].
@@ -73,6 +77,65 @@ enum class BundleKind(val value: String?) {
 }
 
 /**
+ * 結果の元の実験の判定の段階. 値は ML-Studio の `experiment_verdict.level` と同じ 3 つと, 判定が無い [None].
+ *
+ * @property value 答えの JSON の中の値. [None] は答えに出ない (`null`)
+ */
+enum class VerdictLevel(val value: String?) {
+    /** 緑. 比べる相手を上回った. */
+    Good("good"),
+
+    /** 黄. 比べる相手と差があるとは言えない. */
+    Unclear("unclear"),
+
+    /** 赤. 比べる相手を明らかに下回った. */
+    Bad("bad"),
+
+    /** 灰. 判定が無いか, 判定できないか, このアプリが知らない値 (知らない値は v1 の中で足されることがあるため灰と同じに扱う). */
+    None(null),
+    ;
+
+    companion object {
+        /** 答えの値 [value] に当たる段階. 無いか知らない値なら [None]. */
+        fun of(value: String?): VerdictLevel = entries.firstOrNull { it.value == value } ?: None
+    }
+}
+
+/**
+ * 結果の元の実験の判定 (`experiment_verdict`).
+ *
+ * @property level 段階の値 (`good`, `unclear`, `bad`, `null`). 読むときに [levelType] で型にする
+ * @property reason 判定の見出しの文. `level` が無いときは判定できない理由の文. 無ければ null
+ */
+data class ExperimentVerdict(
+    val level: String? = null,
+    val reason: String? = null,
+) {
+    /** 段階を型にした物. */
+    val levelType: VerdictLevel get() = VerdictLevel.of(level)
+}
+
+/**
+ * 判定の JSON [element] を [ExperimentVerdict] にする. 崩れた値でも例外にせず, 読めない項目を null にして読む.
+ *
+ * - 項目が無いか `null` なら null (判定を出さない. 古い ML-Studio)
+ * - オブジェクトでなければ, 何も読めない判定 (灰)
+ * - `level` と `reason` は文字だけを読み, 数や配列などは null. 空白だけの `reason` も null
+ *
+ * 型の合わない値で例外にすると結果の一覧の全体が読めなくなるので, 判定は JSON の木 ([JsonElement]) のまま受けて,
+ * ここで取り出す (判定 1 件の崩れで他の結果まで消さないため).
+ */
+fun parseExperimentVerdict(element: JsonElement?): ExperimentVerdict? {
+    if (element == null || element is JsonNull) return null
+    val obj = element as? JsonObject ?: return ExperimentVerdict()
+    return ExperimentVerdict(level = obj.text("level"), reason = obj.text("reason")?.takeUnless { it.isBlank() })
+}
+
+/** [name] の項目が文字ならその値, 他 (無い, null, 数, 配列など) なら null. */
+private fun JsonObject.text(name: String): String? =
+    (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/**
  * 推論の結果 1 件 (`GET /problems/{problem}/results` の 1 件).
  *
  * @property id 結果の識別子
@@ -80,6 +143,8 @@ enum class BundleKind(val value: String?) {
  * @property kind 一式の種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
  * @property createdAt 結果を作った時刻. 無ければ null
  * @property brief 3 行の要約. 要約を持たない結果は null
+ * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
+ *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
  */
 @Serializable
 data class InferenceResult(
@@ -88,7 +153,11 @@ data class InferenceResult(
     val kind: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val brief: Brief? = null,
+    @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
 ) {
+    /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
+    val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
+
     /** 一式の種類を型にした物. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }
