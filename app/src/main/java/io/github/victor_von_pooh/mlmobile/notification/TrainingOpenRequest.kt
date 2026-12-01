@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class TrainingOpenRequest(val problemId: String, val problemName: String?, val jobId: String? = null)
 
 /**
- * 通知の中身 (Intent の extra) から頼みを作る. 形に合わなければ null (頼みを作らない).
+ * 通知の中身 (Intent の extra) から [TrainingOpenRequest] を作る. 形に合わなければ null を返す.
  *
  * 通知の Intent は, アプリを開く窓 (Activity) が外に公開されているので, 他のアプリも似た Intent を送れる.
  * そのため問題とジョブの識別子は ML-Studio の識別子の形かを調べ, 名前は長すぎれば切る (画面に好きな文字を出させないため).

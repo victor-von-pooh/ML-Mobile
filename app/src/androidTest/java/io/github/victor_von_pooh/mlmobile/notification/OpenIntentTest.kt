@@ -1,0 +1,46 @@
+package io.github.victor_von_pooh.mlmobile.notification
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
+import io.github.victor_von_pooh.mlmobile.data.JobState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 通知を押したときの Intent に, 問題とジョブの識別子が載ることを確かめる. */
+@RunWith(AndroidJUnit4::class)
+class OpenIntentTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun carriesProblemAndJobExtras() {
+        val intent = openIntentOf(context, FinishedTraining("job-a", "p1", "解約の引き止め", JobState.Completed))
+
+        assertEquals("p1", intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID))
+        assertEquals("解約の引き止め", intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME))
+        assertEquals("job-a", intent.getStringExtra(TrainingNotifier.EXTRA_JOB))
+    }
+
+    @Test
+    fun differentJobsAreNotFilterEqual() {
+        val a = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed))
+        val b = openIntentOf(context, FinishedTraining("job-b", "p1", null, JobState.Completed))
+        val same = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Failed))
+
+        // PendingIntent は filterEquals で同じ物か決まる. ジョブが違えば別の預かり証になる
+        assertFalse(a.filterEquals(b))
+        assertEquals(true, a.filterEquals(same))
+    }
+
+    @Test
+    fun overflowIntentHasNoExtras() {
+        val intent = openIntentOf(context, null)
+
+        assertNull(intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID))
+        assertNull(intent.getStringExtra(TrainingNotifier.EXTRA_JOB))
+        assertFalse(intent.filterEquals(openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed))))
+    }
+}

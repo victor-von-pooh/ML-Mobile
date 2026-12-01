@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -87,26 +88,17 @@ class TrainingNotifier(private val context: Context) {
      *
      * PendingIntent は「後で, 別のアプリ (ここでは通知の画面) がこのアプリの権限で実行する Intent」の預かり証.
      * `FLAG_IMMUTABLE` は受け取った側が中身を書き換えられない印で, Android 12 以降は付ける決まり.
-     * 問題の識別子と名前と終わったジョブの識別子は extra として運び, [MainActivity] が読んで学習のタブと曲線を開く.
-     * 要求の番号 (`requestCode`) をジョブごとに変えるのは, 別のジョブの通知が同じ預かり証として混ざらないため.
+     * 要求の番号 (`requestCode`) をジョブごとに変えるが, 番号 (hashCode) は別のジョブと重なることがある.
+     * 重なっても別の預かり証になるよう, Intent の `data` にジョブごとの Uri を入れる (`FLAG_UPDATE_CURRENT` で extra が上書きされないため).
+     * Intent の中身は [openIntentOf] が作る.
      */
-    private fun openIntent(item: FinishedTraining?, key: String = item?.job.orEmpty()): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            // 開いているアプリがあれば新しい画面を重ねず, それを前に出す
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            item?.problemId?.let {
-                putExtra(EXTRA_PROBLEM_ID, it)
-                putExtra(EXTRA_PROBLEM_NAME, item.problemName)
-                putExtra(EXTRA_JOB, item.job)
-            }
-        }
-        return PendingIntent.getActivity(
+    private fun openIntent(item: FinishedTraining?, key: String = item?.job.orEmpty()): PendingIntent =
+        PendingIntent.getActivity(
             context,
             key.hashCode(),
-            intent,
+            openIntentOf(context, item),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-    }
 
     companion object {
         /** 「学習の終わり」のチャネルの識別子. 一度作ったら変えない (変えると利用者の設定が別のチャネルになる). */
@@ -121,7 +113,7 @@ class TrainingNotifier(private val context: Context) {
         /** 通知を押したときに運ぶ問題の識別子の名前. */
         const val EXTRA_PROBLEM_ID = "io.github.victor_von_pooh.mlmobile.PROBLEM_ID"
 
-        /** 通知を押したときに運ぶ, 終わったジョブの識別子の名前. */
+        /** 終わったジョブの識別子を運ぶ extra のキー. */
         const val EXTRA_JOB = "io.github.victor_von_pooh.mlmobile.JOB"
 
         /** 通知を押したときに運ぶ問題の名前の名前. */
@@ -144,3 +136,29 @@ class TrainingNotifier(private val context: Context) {
         }
     }
 }
+
+/**
+ * 通知を押したときにアプリを開く Intent. [item] が null なら「ほか N 件」の通知の物で, extra は載せない.
+ *
+ * extra には, 問題の識別子, 問題の名前, 終わったジョブの識別子を載せる. [MainActivity] はこれを読み, 学習のタブと曲線を開く.
+ * `data` にはジョブごとに違う Uri (`mlmobile://training/<問題>/<ジョブ>`) を入れる. これは同じ Intent かどうかを
+ * 区別するためだけの値で, [MainActivity] は読まない. Intent は開く窓を名前で指しているので, AndroidManifest に intent-filter は要らない.
+ */
+internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        // 開いているアプリがあれば新しい画面を重ねず, それを前に出す
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val uri = Uri.Builder().scheme("mlmobile").authority("training")
+        if (item == null) {
+            uri.appendPath("overflow")
+        } else {
+            item.problemId?.let {
+                putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, it)
+                putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, item.problemName)
+                uri.appendPath(it)
+            }
+            putExtra(TrainingNotifier.EXTRA_JOB, item.job)
+            uri.appendPath(item.job)
+        }
+        data = uri.build()
+    }
