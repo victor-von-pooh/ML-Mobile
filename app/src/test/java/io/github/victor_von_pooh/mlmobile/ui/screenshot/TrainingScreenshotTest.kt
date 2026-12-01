@@ -1,0 +1,128 @@
+package io.github.victor_von_pooh.mlmobile.ui.screenshot
+
+import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
+import io.github.victor_von_pooh.mlmobile.ui.training.StopState
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト.
+ * ジョブの札 (DEVICE_CHECK の 4 章で外した手順 20, 8 章で外した手順 2), 曲線の値の表示 (8 章で外した手順 8),
+ * つながらないときの帯 (13 章で外した手順 10) を撮る.
+ *
+ * 経過時間は, 読み込んだ時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過の秒のまま出す. 開始時刻は時差の無い文字を渡す.
+ * 撮影の条件と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `TrainingScreenTest` と同じ形のダミーを渡す.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+class TrainingScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val jobs = listOf(
+        TrainingJob(
+            job = "j4", state = "running", startedAt = "2026-11-30T21:05:00",
+            epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, warning = "loss_stalled",
+        ),
+        TrainingJob(
+            job = "j3", state = "finishing", startedAt = "2026-11-30T20:40:00",
+            epoch = EpochProgress(20.0, 20.0), elapsedSec = 1500.0,
+        ),
+        TrainingJob(
+            job = "j2", state = "completed", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
+            epoch = EpochProgress(10.0, 10.0), elapsedSec = 2100.0,
+        ),
+        TrainingJob(
+            job = "j1", state = "stopped", startedAt = "2026-11-30T18:00:00", finishedAt = "2026-11-30T18:12:00",
+            epoch = EpochProgress(4.0, 10.0), elapsedSec = 720.0,
+        ),
+        TrainingJob(
+            job = "j0", state = "failed", startedAt = "2026-11-30T17:00:00", finishedAt = "2026-11-30T17:02:00",
+            epoch = EpochProgress(1.0, 10.0), elapsedSec = 120.0,
+        ),
+    )
+
+    /** エポック 1 から 20 まで. 学習の損失は 1 / エポック, 検証の損失は 1.2 / エポック. */
+    private val curve = Curve(
+        monitor = "valid/loss",
+        series = listOf(
+            CurveSeries("train/loss", (1..20).map { listOf(it.toDouble(), 1.0 / it) }),
+            CurveSeries("valid/loss", (1..20).map { listOf(it.toDouble(), 1.2 / it) }),
+        ),
+    )
+
+    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<TrainingJob>>) =
+        Screenshots.capture(composeRule, name, darkTheme) {
+            TrainingContent(
+                state = state, problemName = "解約の引き止め", selectedJob = null,
+                curve = Loadable(), stop = StopState(),
+                onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                onDismissStopProblem = {}, onOpenConnect = {},
+                nowMs = 0L,
+            )
+        }
+
+    private val live = Loadable(value = jobs, loadedAtMs = 0L)
+    private val snapshot = Loadable(
+        problem = ApiProblem.Unreachable,
+        snapshot = Snapshot(jobs, "2026-11-30T21:05:00"),
+    )
+
+    /** 曲線の真ん中あたりをタップして値の表示を出し, 検証の系列を隠す (値の表示と取り消し線を撮る). */
+    private fun captureCurveReadout(name: String, darkTheme: Boolean) =
+        Screenshots.capture(
+            composeRule, name, darkTheme,
+            beforeCapture = {
+                composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
+                    .performTouchInput { click(Offset(width * 0.5f, centerY)) }
+                // ダブルタップを待つ時間 (仮想の時計) を進めて, 1 回のタップとして扱わせる
+                composeRule.mainClock.advanceTimeBy(1_000)
+                composeRule.onNodeWithText("検証の損失").performClick()
+            },
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) { CurveChart(curve) }
+        }
+
+    @Test
+    fun light() = capture("training_light", darkTheme = false, state = live)
+
+    @Test
+    fun dark() = capture("training_dark", darkTheme = true, state = live)
+
+    @Test
+    fun snapshotLight() = capture("training_snapshot_light", darkTheme = false, state = snapshot)
+
+    @Test
+    fun snapshotDark() = capture("training_snapshot_dark", darkTheme = true, state = snapshot)
+
+    @Test
+    fun curveReadoutLight() = captureCurveReadout("training_curve_readout_light", darkTheme = false)
+
+    @Test
+    fun curveReadoutDark() = captureCurveReadout("training_curve_readout_dark", darkTheme = true)
+}
