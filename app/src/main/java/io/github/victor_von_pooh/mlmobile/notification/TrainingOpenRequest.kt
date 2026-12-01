@@ -10,19 +10,21 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
+ * @property jobId 終わったジョブの識別子 (識別子の形に合った物だけ入る). 無ければ null (学習のタブを開くだけ)
  */
-data class TrainingOpenRequest(val problemId: String, val problemName: String?)
+data class TrainingOpenRequest(val problemId: String, val problemName: String?, val jobId: String? = null)
 
 /**
  * 通知の中身 (Intent の extra) から頼みを作る. 形に合わなければ null (頼みを作らない).
  *
  * 通知の Intent は, アプリを開く窓 (Activity) が外に公開されているので, 他のアプリも似た Intent を送れる.
- * そのため識別子は ML-Studio の識別子の形かを調べ, 名前は長すぎれば切る (画面に好きな文字を出させないため).
+ * そのため問題とジョブの識別子は ML-Studio の識別子の形かを調べ, 名前は長すぎれば切る (画面に好きな文字を出させないため).
  */
-fun trainingOpenRequestOf(problemId: String?, problemName: String?): TrainingOpenRequest? {
+fun trainingOpenRequestOf(problemId: String?, problemName: String?, jobId: String? = null): TrainingOpenRequest? {
     if (problemId == null || !isIdentifier(problemId)) return null
     val name = problemName?.trim()?.takeUnless { it.isEmpty() }?.take(MAX_NAME_LENGTH)
-    return TrainingOpenRequest(problemId, name)
+    // ジョブの識別子の形が合わなければ, ジョブだけを外す (問題を選んで学習のタブを開くことは続ける)
+    return TrainingOpenRequest(problemId, name, jobId?.takeIf(::isIdentifier))
 }
 
 private const val MAX_NAME_LENGTH = 80

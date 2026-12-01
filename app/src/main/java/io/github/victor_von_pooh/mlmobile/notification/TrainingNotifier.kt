@@ -87,7 +87,7 @@ class TrainingNotifier(private val context: Context) {
      *
      * PendingIntent は「後で, 別のアプリ (ここでは通知の画面) がこのアプリの権限で実行する Intent」の預かり証.
      * `FLAG_IMMUTABLE` は受け取った側が中身を書き換えられない印で, Android 12 以降は付ける決まり.
-     * 問題の識別子と名前は extra として運び, [MainActivity] が読んで学習のタブを開く.
+     * 問題の識別子と名前と終わったジョブの識別子は extra として運び, [MainActivity] が読んで学習のタブと曲線を開く.
      * 要求の番号 (`requestCode`) をジョブごとに変えるのは, 別のジョブの通知が同じ預かり証として混ざらないため.
      */
     private fun openIntent(item: FinishedTraining?, key: String = item?.job.orEmpty()): PendingIntent {
@@ -97,6 +97,7 @@ class TrainingNotifier(private val context: Context) {
             item?.problemId?.let {
                 putExtra(EXTRA_PROBLEM_ID, it)
                 putExtra(EXTRA_PROBLEM_NAME, item.problemName)
+                putExtra(EXTRA_JOB, item.job)
             }
         }
         return PendingIntent.getActivity(
@@ -119,6 +120,9 @@ class TrainingNotifier(private val context: Context) {
 
         /** 通知を押したときに運ぶ問題の識別子の名前. */
         const val EXTRA_PROBLEM_ID = "io.github.victor_von_pooh.mlmobile.PROBLEM_ID"
+
+        /** 通知を押したときに運ぶ, 終わったジョブの識別子の名前. */
+        const val EXTRA_JOB = "io.github.victor_von_pooh.mlmobile.JOB"
 
         /** 通知を押したときに運ぶ問題の名前の名前. */
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
