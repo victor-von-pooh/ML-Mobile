@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CancellationException
@@ -8,6 +10,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,11 +31,14 @@ data class RunningJob(
  * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読んだ結果.
  *
  * @property items 実行中の学習. 開始時刻の新しい順
- * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ
+ * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ.
+ *   問題ごとに集めたときだけ数える (動いている学習の一覧の経路は, 読めない問題を数えずに除く)
+ * @property truncated 動いている学習の一覧の経路が 50 件で切ったか. 真なら, items は新しい 50 件だけ
  */
 data class RunningJobs(
     val items: List<RunningJob>,
     val failed: Int = 0,
+    val truncated: Boolean = false,
 )
 
 /** 実行中の学習として出すか. 実行中と後の処理中のジョブだけ. */
@@ -45,7 +51,7 @@ const val RUNNING_JOBS_CONCURRENCY = 4
 /**
  * 問題の並び [problems] の実行中の学習を集める.
  *
- * ML-Studio のスマホ用の API には全ての問題のジョブを返す経路が無いので, 問題ごとのジョブの一覧 [fetch] を
+ * 新しい経路が無い古い ML-Studio のための読み方. 問題ごとのジョブの一覧 [fetch] を
  * 最大 [concurrency] 件まで同時に呼んで組み立てる. 1 つの問題が失敗しても, ほかの問題の分は返し,
  * 失敗した数を [RunningJobs.failed] に入れる. 全ての問題が失敗したときだけ, 最初の問題の失敗を返す
  * (つなぎ直しが要る失敗などを, 画面の札で伝えるため).
@@ -103,12 +109,74 @@ private fun startMillis(iso: String?): Long? =
         null
     }
 
+/** 動いている学習の一覧の経路. 全ての問題の実行中と後の処理中のジョブを, 新しい順に 50 件まで 1 回で返す. */
+const val RUNNING_PATH = "/training/running"
+
+/**
+ * 動いている学習の一覧の 1 件 (`GET /training/running` の項目).
+ * 経過の秒, 終わった時刻, 残りの秒は持たない. 経過の秒は [toRunningJob] が開始時刻から数える.
+ */
+@Serializable
+data class RunningItem(
+    val problem: String,
+    @SerialName("problem_name") val problemName: String? = null,
+    val job: String,
+    val state: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    val epoch: EpochProgress? = null,
+) {
+    /** 札に出す 1 件にする. 経過の秒は [now] までの開始時刻からの時間 (読めなければ null). 問題の名前が無ければ識別子を出す. */
+    fun toRunningJob(now: Instant): RunningJob {
+        val elapsed = startedAt?.let {
+            try {
+                Duration.between(OffsetDateTime.parse(it).toInstant(), now).toMillis() / 1000.0
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
+        return RunningJob(
+            problem = problem,
+            problemName = problemName?.takeIf { it.isNotBlank() } ?: problem,
+            job = TrainingJob(job = job, state = state, startedAt = startedAt, epoch = epoch, elapsedSec = elapsed?.coerceAtLeast(0.0)),
+        )
+    }
+}
+
+/** `GET /training/running` の応答. [truncated] は 50 件で切ったとき真. 無ければ偽として読む. */
+@Serializable
+data class RunningList(
+    val items: List<RunningItem>,
+    val truncated: Boolean = false,
+)
+
+/**
+ * 全ての問題で実行中の学習を, 新しい経路 `GET /training/running` の 1 回で読む.
+ * 経路が無い ML-Studio では 404 の [ApiResult.Failed] を返す (呼ぶ側 [fetchRunningJobs] が古い読み方に戻る).
+ * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と後の処理中でない物は念のため除く.
+ */
+suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): ApiResult<RunningJobs> =
+    when (val result = get(RUNNING_PATH, RunningList.serializer())) {
+        is ApiResult.Ok -> {
+            val at = now()
+            val items = result.value.items.map { it.toRunningJob(at) }.filter { it.job.isRunningNow }
+            ApiResult.Ok(RunningJobs(items, truncated = result.value.truncated))
+        }
+        is ApiResult.Failed -> result
+    }
+
 /**
  * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読む.
- * 問題の一覧を読めなければ, その失敗を返す.
+ *
+ * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 経路が無い古い ML-Studio (404) のときだけ, 問題の一覧と
+ * 問題ごとのジョブの一覧から組み立てる読み方 ([collectRunningJobs]) に戻る. 401 や 502 などほかの失敗は, 戻らずにそのまま返す
+ * (古い読み方でも同じ原因で失敗するか, 呼ぶ数が増えるだけのため).
+ * 古い読み方で問題の一覧を読めなければ, その失敗を返す.
  */
-suspend fun StudioClient.fetchRunningJobs(): ApiResult<RunningJobs> =
-    when (val problems = fetchProblems()) {
+suspend fun StudioClient.fetchRunningJobs(): ApiResult<RunningJobs> {
+    val direct = fetchRunningList()
+    if (direct !is ApiResult.Failed || direct.problem != ApiProblem.NotFound) return direct
+    return when (val problems = fetchProblems()) {
         is ApiResult.Ok -> collectRunningJobs(problems.value) { fetchTraining(it) }
         is ApiResult.Failed -> problems
     }
+}

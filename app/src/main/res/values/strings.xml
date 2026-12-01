@@ -121,6 +121,7 @@
     <string name="running_empty">実行中の学習はありません</string>
     <string name="running_hint">押すと, その問題を選んで損失の曲線を出します</string>
     <string name="running_failed">%1$d 件の問題で学習の一覧を読めませんでした. 読めた問題の分だけを出しています</string>
+    <string name="running_truncated">新しい 50 件だけを出しています</string>
     <string name="running_open_curve">この問題を選んで, 損失の曲線を開く</string>
     <string name="running_snapshot_note">つながるまで曲線は開けません</string>
     <string name="curve_title">損失の曲線</string>
