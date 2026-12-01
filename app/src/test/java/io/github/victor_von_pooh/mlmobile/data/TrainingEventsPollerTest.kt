@@ -78,7 +78,8 @@ class TrainingEventsPollerTest {
             )
         }
         var kinds = NotificationKinds.All
-        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store, { kinds }) { items, overflow ->
+        var quiet = false
+        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store, { kinds }, { quiet }) { items, overflow ->
             shown += items
             overflows += overflow
         }
@@ -162,6 +163,69 @@ class TrainingEventsPollerTest {
             ),
             shown,
         )
+    }
+
+    @Test
+    fun staysSilentAndKeepsSinceDuringQuietHours() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T23:30:00+09:00", item("j1", "p1", "completed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.quiet = true
+
+        assertEquals(PollResult.Quiet, f.poller.poll())
+
+        // 問い合わせず, 知らせず, since も進めない
+        assertEquals(0, f.requested("/events").size)
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun notifiesEverythingFromQuietHoursTogetherAfterTheyEnd() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-02T07:15:00+09:00", item("j1", "p1", "completed"), item("j2", "p1", "failed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T22:00:00+09:00")
+        f.quiet = true
+        f.poller.poll()
+        f.poller.poll()
+        assertEquals(emptyList<Any>(), f.shown)
+
+        f.quiet = false
+        assertEquals(PollResult.Checked(2), f.poller.poll())
+
+        // 時間帯の前に覚えた since で読むので, 間に終わった 2 件がまとめて 1 回で知らせる
+        assertEquals("since=2026-12-01T22%3A00%3A00%2B09%3A00", f.requested("/events").single().url.encodedQuery)
+        assertEquals(listOf("j1", "j2"), f.shown.single().map { it.job })
+        assertEquals("2026-12-02T07:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun overflowIsCountedAcrossQuietHours() = runTest {
+        val jobs = (1..12).map { item("j$it", "p1", "stopped") }.toTypedArray()
+        val f = fixture("/events" to eventsJson("2026-12-02T07:15:00+09:00", *jobs), "/problems" to problemsJson)
+        f.store.saveEventsSince(connection, "2026-12-01T22:00:00+09:00")
+        f.quiet = true
+        f.poller.poll()
+        f.quiet = false
+
+        f.poller.poll()
+
+        assertEquals(TrainingEventsPoller.MAX_NOTIFICATIONS, f.shown.single().size)
+        assertEquals(listOf(2), f.overflows)
+    }
+
+    @Test
+    fun firstRunStillSavesBaseDuringQuietHours() = runTest {
+        val f = fixture("/info" to infoJson)
+        f.quiet = true
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
     }
 
     @Test

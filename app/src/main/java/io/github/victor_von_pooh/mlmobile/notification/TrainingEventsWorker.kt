@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.TrainingEventsPoller
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -30,6 +31,8 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
             client = container.studioClient,
             store = container.connectionStore,
             kinds = { container.settingsStore.notificationKinds.first() },
+            // 端末の今の時刻と時間帯で判断する
+            quiet = { container.settingsStore.quietHours.first().isQuietAt(LocalTime.now()) },
             show = TrainingNotifier(applicationContext)::show,
         )
         try {
