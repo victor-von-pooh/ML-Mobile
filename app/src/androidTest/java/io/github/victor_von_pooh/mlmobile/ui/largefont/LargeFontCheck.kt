@@ -70,7 +70,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
         // 右から左へ書く文は, はみ出しが左側に出るので, 左の端も見る
         val tooWide = (0 until result.lineCount).any { result.lineOverflowsSideways(it, node.size.width) }
-        if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label"
+        if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label (高さ=${result.didOverflowHeight} 横=$tooWide lines=${result.lineCount} 幅=${node.size.width})"
 
         // 横の位置は, スクロールで切られていない値 (positionInRoot と size) を使う
         val left = node.positionInRoot.x

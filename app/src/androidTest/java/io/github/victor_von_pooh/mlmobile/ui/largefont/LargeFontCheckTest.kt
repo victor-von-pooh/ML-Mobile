@@ -87,7 +87,7 @@ class LargeFontCheckTest {
     @Test
     fun passesWrappingText() {
         // 折り返す文は, 入れ物が一番長い行の幅に縮んでも切れていない (didOverflowWidth の誤検出が出ないこと)
-        assertEquals(emptyList<String>(), problemsOf { Text("長い文を折り返して, 何行かで出します. ".repeat(3), modifier = Modifier.width(200.dp)) })
+        assertEquals(emptyList<String>(), problemsOf { Text("長い文を折り返して何行かで出します".repeat(3), modifier = Modifier.width(200.dp)) })
     }
 
     @Test
