@@ -14,6 +14,7 @@ import io.github.victor_von_pooh.mlmobile.data.fetchResults
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * 結果の要約の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の推論の結果の一覧を読む.
@@ -37,6 +38,15 @@ class ResultsViewModel(
 
     /** 読み直す. */
     fun refresh() = loader.refresh()
+
+    /**
+     * 一覧を取得し直し, 終わるまで待つ. 取得中のときは, 終わった後にもう一度取得する (今の取得が古い一覧のことがあるため).
+     * 取得できなかったときも戻る (前の一覧が残る).
+     */
+    suspend fun reloadAndWait() {
+        loader.refreshAgain()
+        state.first { !it.loading }
+    }
 
     companion object {
         /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */

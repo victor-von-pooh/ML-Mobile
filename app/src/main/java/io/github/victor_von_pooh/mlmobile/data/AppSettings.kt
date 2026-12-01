@@ -55,12 +55,14 @@ enum class CheckInterval(val minutes: Long) {
  * @property stopped 中断 ([JobState.Stopped]) を知らせるか
  * @property failed 失敗 ([JobState.Failed]) を知らせるか
  * @property warning 学習の警告 ([TrainingWarning]) を通知するか
+ * @property results 結果の一覧に新しい結果が増えたことを通知するか
  */
 data class NotificationKinds(
     val completed: Boolean = true,
     val stopped: Boolean = true,
     val failed: Boolean = true,
     val warning: Boolean = true,
+    val results: Boolean = true,
 ) {
     /** 終わった状態 [state] を知らせるか. 終わっていない状態と知らない値は知らせない. */
     fun allows(state: JobState): Boolean =
@@ -146,6 +148,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             stopped = it[NOTIFY_STOPPED] ?: true,
             failed = it[NOTIFY_FAILED] ?: true,
             warning = it[NOTIFY_WARNING] ?: true,
+            results = it[NOTIFY_RESULTS] ?: true,
         )
     }
 
@@ -167,6 +170,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     /** 学習の警告の通知をオンにするかオフにするかを保存する. */
     suspend fun setNotifyWarning(enabled: Boolean) {
         dataStore.edit { it[NOTIFY_WARNING] = enabled }
+    }
+
+    /** 新しい結果の通知をオンにするかオフにするかを保存する. */
+    suspend fun setNotifyResults(enabled: Boolean) {
+        dataStore.edit { it[NOTIFY_RESULTS] = enabled }
     }
 
     /** 知らせを出さない時間帯. 保存した値が無いときは使わない. 時刻が範囲の外の値は初めの値にする. */
@@ -210,6 +218,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val NOTIFY_STOPPED = booleanPreferencesKey("notify_stopped")
         val NOTIFY_FAILED = booleanPreferencesKey("notify_failed")
         val NOTIFY_WARNING = booleanPreferencesKey("notify_warning")
+        val NOTIFY_RESULTS = booleanPreferencesKey("notify_results")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
         val QUIET_START_MINUTE = intPreferencesKey("quiet_start_minute")
         val QUIET_END_MINUTE = intPreferencesKey("quiet_end_minute")

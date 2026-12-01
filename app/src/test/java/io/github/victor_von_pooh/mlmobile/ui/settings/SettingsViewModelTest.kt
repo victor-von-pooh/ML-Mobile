@@ -297,6 +297,21 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun turningOnResultsKindForgetsSeenResultsButTurningOffKeepsThem() = runTest {
+        val connection = Connection("https://mac.example.ts.net:8765", "token")
+        connections.save(connection)
+        connections.saveResultsSeen(connection, listOf("p1/r1"))
+        val viewModel = viewModel()
+
+        viewModel.setNotifyResults(false)
+        assertEquals(listOf("p1/r1"), connections.resultsSeen())
+
+        // オフの間に増えた結果をまとめて通知しないよう, 次の確認を初回にする
+        viewModel.setNotifyResults(true)
+        assertNull(connections.resultsSeen())
+    }
+
+    @Test
     fun switchToFailureReturnsBusyAndShowsProblem() = runTest {
         val hooked = HookedDataStore()
         val store = ConnectionStore(hooked, FakeTokenCipher())
@@ -384,11 +399,12 @@ class SettingsViewModelTest {
         viewModel.setNotifyStopped(false)
         viewModel.setNotifyFailed(false)
 
-        assertEquals(NotificationKinds(completed = true, stopped = false, failed = false, warning = true), settings.notificationKinds.first())
-        // 4 つとも切っても確認の仕事は止めない (since を進め続けるため)
+        assertEquals(NotificationKinds(completed = true, stopped = false, failed = false, warning = true, results = true), settings.notificationKinds.first())
+        // 全ての種類を切っても確認の仕事は止めない (since を進め続けるため)
         viewModel.setNotifyCompleted(false)
         viewModel.setNotifyWarning(false)
-        assertEquals(NotificationKinds(false, false, false, false), settings.notificationKinds.first())
+        viewModel.setNotifyResults(false)
+        assertEquals(NotificationKinds(false, false, false, false, false), settings.notificationKinds.first())
         assertTrue(scheduler.calls.isEmpty())
     }
 

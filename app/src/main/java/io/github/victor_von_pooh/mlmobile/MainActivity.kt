@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
             problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
             problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
             jobId = intent?.getStringExtra(TrainingNotifier.EXTRA_JOB),
+            resultId = intent?.getStringExtra(TrainingNotifier.EXTRA_RESULT),
             // 印が無いか Int でないときは null (他のアプリが違う型で送っても読まない)
             connection = intent?.extras?.connectionOrNull(),
         ) ?: return

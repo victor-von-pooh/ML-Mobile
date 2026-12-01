@@ -66,6 +66,9 @@ class TrainingNotificationTest {
 
     /** モックの ML-Studio が答えに入れる今の時刻 (次の確認の `since` になる). */
     private var studioNow = "2026-12-01T10:00:00+09:00"
+
+    /** モックの ML-Studio が返す結果の ID. 問題ごと (新しい順). */
+    private var results = mapOf<String, List<String>>()
     private lateinit var container: AppContainer
 
     private data class Event(val job: String, val state: String, val problem: String = "p1", val curve: String? = null, val finishedAt: String = FINISHED_AT)
@@ -91,9 +94,12 @@ class TrainingNotificationTest {
                     """{"now":"$studioNow","items":[${items.joinToString(",") { it.toJson() }}]}"""
                 }
                 path == "/info" -> """{"name":"mac","now":"$studioNow"}"""
-                path == "/training/running" -> """{"items":[]}"""
-                path.startsWith("/problems/") && path.endsWith("/results") -> """{"items":[]}"""
                 path == "/problems" -> """{"items":[{"id":"p1","name":"解約の引き止め"},{"id":"p2","name":"図形の仕分け"}]}"""
+                path == "/training/running" -> """{"items":[]}"""
+                path.startsWith("/problems/") && path.endsWith("/results") -> {
+                    val ids = results[path.removePrefix("/problems/").removeSuffix("/results")].orEmpty()
+                    """{"items":[${ids.joinToString(",") { """{"id":"$it","bundle":"b1","kind":"image"}""" }}]}"""
+                }
                 path.startsWith("/jobs/") && path.endsWith("/curve") -> {
                     val job = path.removePrefix("/jobs/").removeSuffix("/curve")
                     events.firstOrNull { it.job == job }?.curve ?: """{"series":[]}"""
@@ -130,6 +136,8 @@ class TrainingNotificationTest {
         settings.setNotifyCompleted(true)
         settings.setNotifyStopped(true)
         settings.setNotifyFailed(true)
+        settings.setNotifyWarning(true)
+        settings.setNotifyResults(true)
         settings.setQuietEnabled(false)
         settings.setQuietStart(23 * 60)
         settings.setQuietEnd(7 * 60)
@@ -224,6 +232,7 @@ class TrainingNotificationTest {
             container.settingsStore.setNotifyStopped(false)
             container.settingsStore.setNotifyFailed(false)
             container.settingsStore.setNotifyWarning(false)
+            container.settingsStore.setNotifyResults(false)
         }
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed"))
 
@@ -434,6 +443,99 @@ class TrainingNotificationTest {
             assertEquals("p2", request?.problemId)
             assertEquals("図形の仕分け", request?.problemName)
             assertEquals("job-a", request?.jobId)
+        } finally {
+            app.container.trainingOpenRequests.clear()
+            finishOpenedActivities()
+        }
+    }
+
+    /** 結果の通知を試す準備. 今ある結果 (p1 の r1) を確認済みにして, 学習の終わりは無い回にする. */
+    private fun givenSeenResults() {
+        events = emptyList()
+        results = mapOf("p1" to listOf("r1"), "p2" to emptyList())
+        runBlocking { container.connectionStore.saveResultsSeen(connection, listOf("p1/r1")) }
+    }
+
+    @Test
+    fun newResultShowsTitleAndProblemName() {
+        givenSeenResults()
+        results = mapOf("p1" to listOf("r2", "r1"), "p2" to emptyList())
+
+        assertEquals(PollResult.Checked(0, 0, 1), poll())
+
+        val note = awaitShown(1).single()
+        assertEquals("新しい結果があります", note.title())
+        assertEquals("問題: 解約の引き止め", note.text())
+        assertEquals("result!p1!r2", note.tag)
+        // 警告の確認 (オン) が同じ回に動いても, 確認済みの記録は消えない
+        assertEquals(listOf("p1/r1", "p1/r2"), runBlocking { container.connectionStore.resultsSeen() })
+    }
+
+    @Test
+    fun existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice() {
+        events = emptyList()
+        results = mapOf("p1" to listOf("r1"), "p2" to listOf("r3"))
+
+        // 確認済みの結果をまだ記録していない初回は, 今ある結果を通知しない
+        assertEquals(PollResult.Checked(0, 0, 0), poll())
+        assertEquals(0, awaitShown(0).size)
+
+        results = mapOf("p1" to listOf("r2", "r1"), "p2" to listOf("r3"))
+        assertEquals(PollResult.Checked(0, 0, 1), poll())
+        assertEquals(PollResult.Checked(0, 0, 0), poll())
+        assertEquals(1, awaitShown(1).size)
+    }
+
+    @Test
+    fun resultsSwitchOffShowsNothing() {
+        givenSeenResults()
+        results = mapOf("p1" to listOf("r2", "r1"), "p2" to emptyList())
+        runBlocking { container.settingsStore.setNotifyResults(false) }
+
+        assertEquals(PollResult.Checked(0, 0, 0), poll())
+
+        assertEquals(0, awaitShown(0).size)
+    }
+
+    @Test
+    fun resultNotificationWaitsForQuietHoursToEnd() {
+        givenSeenResults()
+        results = mapOf("p1" to listOf("r2", "r1"), "p2" to emptyList())
+        runBlocking {
+            container.settingsStore.setQuietEnabled(true)
+            container.settingsStore.setQuietStart(23 * 60)
+            container.settingsStore.setQuietEnd(7 * 60)
+        }
+
+        assertEquals(PollResult.Quiet, poll(LocalTime.of(23, 30)))
+        assertEquals(0, awaitShown(0).size)
+
+        assertEquals(PollResult.Checked(0, 0, 1), poll(LocalTime.of(12, 0)))
+        assertEquals("新しい結果があります", awaitShown(1).single().title())
+    }
+
+    @Test
+    fun pressingTheResultNotificationAsksToOpenThatResult() {
+        givenSeenResults()
+        results = mapOf("p1" to listOf("r2", "r1"), "p2" to emptyList())
+        poll()
+        val app = context.applicationContext as MLMobileApplication
+        runBlocking { app.container.connectionStore.clear() }
+        app.container.trainingOpenRequests.clear()
+
+        val pending: PendingIntent = awaitShown(1).single().notification.contentIntent
+        try {
+            pending.send()
+
+            val deadline = System.currentTimeMillis() + 10_000
+            while (app.container.trainingOpenRequests.request.value == null && System.currentTimeMillis() < deadline) {
+                Thread.sleep(100)
+            }
+            val request = app.container.trainingOpenRequests.request.value
+            assertEquals("p1", request?.problemId)
+            assertEquals("解約の引き止め", request?.problemName)
+            assertEquals("r2", request?.resultId)
+            assertEquals(null, request?.jobId)
         } finally {
             app.container.trainingOpenRequests.clear()
             finishOpenedActivities()
