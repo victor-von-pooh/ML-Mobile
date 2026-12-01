@@ -345,7 +345,7 @@ class TrainingNotificationTest {
         }
     }
 
-    /** 結果の通知を試す下ごしらえ. 今ある結果 (p1 の r1) を見た状態にして, 学習の終わりは無い回にする. */
+    /** 結果の通知を試す準備. 今ある結果 (p1 の r1) を確認済みにして, 学習の終わりは無い回にする. */
     private fun givenSeenResults() {
         events = emptyList()
         results = mapOf("p1" to listOf("r1"), "p2" to emptyList())
@@ -372,7 +372,7 @@ class TrainingNotificationTest {
         events = emptyList()
         results = mapOf("p1" to listOf("r1"), "p2" to listOf("r3"))
 
-        // 見た結果をまだ覚えていない最初の回は, 今ある結果を通知しない
+        // 確認済みの結果をまだ記録していない初回は, 今ある結果を通知しない
         assertEquals(PollResult.Checked(0, 0, 0), poll())
         assertEquals(0, awaitShown(0).size)
 

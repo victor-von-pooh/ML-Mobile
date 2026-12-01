@@ -447,7 +447,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 1 回に通知するのは 10 件までで、残りは次の確認で通知すること: `ResultAlertsTest` の `resultsBeyondTheLimitAreLeftForTheNextCheck`、`TrainingEventsPollerTest` の `resultsBeyondTheLimitAreNotifiedInTheNextCheck`
 - 警告がオンで動いている学習が無い普段の状態でも、確認済みの結果の記録が消えず、新しい結果を通知すること: `TrainingEventsPollerTest` の `emptyRunningListDoesNotClearSeenResultsAndResultsAreNotified`、`TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 確認済みの記録が上限を超えても、一覧に載っている結果を通知し直さないこと: `ResultAlertsTest` の `listedResultsAreKeptWhenOverTheCapSoTheyAreNotNotifiedAgain`、`listedResultsAreAllKeptEvenWhenTheyAloneExceedTheCap`
-- 結果の確認で例外が出ても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
+- 結果の通知の処理で例外が出ても、完了通知は出て、確認の時刻 (`since`) が進むこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
 - 接続先の ML-Studio を切り替えると、確認済みの結果の記録が消えること: `TrainingEventsPollerTest` の `switchingStudioForgetsSeenResults`
 - 通知をタップすると、その問題と結果を開くリクエストがアプリに届くこと: `TrainingNotificationTest` (エミュレータ) の `pressingTheResultNotificationAsksToOpenThatResult`、`TrainingNotificationTest` (JVM) の `requestKeepsValidResultIdAndDropsBadOne`
 - 通知をタップすると、結果のタブでその結果の詳細が開くこと。別の詳細を開いていても、通知の結果に替わること。一覧を取得した後に増えた結果も、取得し直して開くこと: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`、`opensAnotherNotifiedResultWhileADetailIsOpen`、`opensOnlyTheResultsTabWhenTheResultIsMissing`。リクエストの置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`、`dropsRequestedResultWhenAnotherProblemIsSelected`

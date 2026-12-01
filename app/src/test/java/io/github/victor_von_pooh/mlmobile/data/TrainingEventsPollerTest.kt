@@ -58,6 +58,9 @@ class TrainingEventsPollerTest {
 
         /** 真の間は, 警告を通知する処理が例外を投げる (警告の処理の失敗を作るため). */
         var warningsThrow = false
+
+        /** 真の間は, 結果を通知する処理が例外を投げる (結果の処理の失敗を作るため). */
+        var resultsThrow = false
         val memory = MemoryDataStore()
 
         /** 真の間は, 保存した値の読み出しが失敗する (つなぐ先の読み出しの失敗を作るため). */
@@ -93,7 +96,10 @@ class TrainingEventsPollerTest {
                 if (warningsThrow) error("通知に失敗しました")
                 warnings += it
             },
-            showResults = { resultAlerts += it },
+            showResults = {
+                if (resultsThrow) error("通知に失敗しました")
+                resultAlerts += it
+            },
         ) { items, overflow ->
             shown += items
             overflows += overflow
@@ -829,7 +835,7 @@ class TrainingEventsPollerTest {
     private fun resultsJson(vararg ids: String) =
         """{"items": [${ids.joinToString(",") { """{"id": "$it", "bundle": "b1", "kind": "image", "created_at": "2026-12-01T09:00:00+09:00"}""" }}]}"""
 
-    /** 結果の確認を試す下ごしらえ. 学習の終わりは無い回にする. p1 と p2 の結果の一覧を決める. */
+    /** 結果の確認を試す準備. 学習の終わりは無い回にする. p1 と p2 の結果の一覧を決める. */
     private suspend fun resultFixture(p1: List<String>, p2: List<String> = emptyList()): Fixture {
         val f = fixture(
             "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
@@ -846,7 +852,7 @@ class TrainingEventsPollerTest {
     @Test
     fun firstCheckOnlyRemembersExistingResults() = runTest {
         val f = resultFixture(listOf("r1", "r2"), listOf("r3"))
-        // since が無い最初の回. 今ある結果は通知せず, 覚える
+        // since が無い初回. 今ある結果は通知せず, 記録する
         f.store.saveEventsSince(connection, null)
         f.bodies["/info"] = infoJson
 
@@ -923,7 +929,7 @@ class TrainingEventsPollerTest {
         f.statuses["/problems/p2/results"] = HttpStatusCode.BadGateway
 
         f.poller.poll()
-        // 読めなかった問題の結果を後で全て新しい結果にしないため, 基準は決めない
+        // 読めなかった問題の結果を後で全て新しい結果にしないため, 記録しない
         assertNull(f.store.resultsSeen())
 
         f.statuses.remove("/problems/p2/results")
@@ -943,7 +949,7 @@ class TrainingEventsPollerTest {
         f.poller.poll()
         assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
 
-        // p2 が戻っても, 前に見た r3 は通知しない
+        // p2 が戻っても, 確認済みの r3 は通知しない
         f.statuses.remove("/problems/p2/results")
         f.poller.poll()
         assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
@@ -954,7 +960,7 @@ class TrainingEventsPollerTest {
         val f = resultFixture(listOf("r1", "r0"))
         f.poller.poll()
 
-        // 一部の一式を読めなかった回は, 一覧から結果が消える
+        // 一部の問題の結果を取得できなかった回は, 一覧から結果が消える
         f.bodies["/problems/p1/results"] = resultsJson("r1")
         f.poller.poll()
         f.bodies["/problems/p1/results"] = resultsJson("r1", "r0")
@@ -989,7 +995,7 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
         assertNull(f.store.resultsSeen())
 
-        // 入れ直した回は基準を決めるだけで, 切っていた間の結果 (r2) は通知しない
+        // オンに戻した回は記録するだけで, 切っていた間の結果 (r2) は通知しない
         f.kinds = NotificationKinds()
         f.poller.poll()
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
@@ -1035,11 +1041,13 @@ class TrainingEventsPollerTest {
         )
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
         f.store.saveResultsSeen(connection, emptyList())
+        f.resultsThrow = true
 
-        assertEquals(PollResult.Checked(1, 0, 1), f.poller.poll())
+        // 結果の通知で例外が出ても, 完了通知は出て, since も進む
+        assertEquals(PollResult.Checked(1, 0, 0), f.poller.poll())
 
         assertEquals(listOf("j9"), f.shown.single().map { it.job })
-        assertEquals(listOf("r1"), f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
     }
 
     @Test
