@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 internal object Screenshots {
     /**
      * 撮影する `@Config` の qualifiers. 言語は日本語, 画面は Pixel 8 と同じ 411 x 891 dp の縦向き,
-     * 密度は xxhdpi (480dpi). 表示は明るい表示にして, 暗い表示は `darkTheme` の引数で替える.
+     * 密度は xxhdpi (480dpi). 表示は明るい表示にして, 暗い表示は `darkTheme` の引数で切り替える.
      */
     const val QUALIFIERS = "ja-w411dp-h891dp-port-notnight-xxhdpi"
 

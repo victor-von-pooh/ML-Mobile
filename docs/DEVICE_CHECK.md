@@ -537,7 +537,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 ### 自動テストで確認する
 
-次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
+次の確認は, エミュレータの画面テストとスクリーンショットのテストで行います. 実機では確認しません.
+スクリーンショットのテストは, 保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
 TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, カスタムアクション, 役割と状態) を確認します.
 読み上げの文は, アプリの関数を使わず固定の文字列と比べます. TalkBack が実際に読む速さや聞こえ方は, この章の手順で確認します.
 
@@ -546,12 +547,6 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中. 最後の 1 つは隠せません」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
 - 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 まとまりで出ること. 両端で「最初のエポックです」「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
-
-### 自動テストで確認する
-
-次の確認は, スクリーンショットのテストで行います. 実機では確認しません.
-保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
-
 - 問題, 学習, 結果, 写真の 4 つのタブの中身が, 暗い表示でも文字と背景の差が十分で, 白い背景のままの部品が無いこと: `ProblemsScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest`, `PhotoScreenshotTest` の `dark` (明るい表示は `light`). 画面の下のタブの並びは撮っていない
 - ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 後の処理中, 完了) と `endedDark` (中断, 失敗)
 - 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンの取り消し線と, 薄くなった線の見本が見えること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
