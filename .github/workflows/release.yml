@@ -16,10 +16,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # 署名の鍵の置き場. 実行の中だけの一時ファイルで, 最後の step で消す
-      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
     steps:
+      # 署名の鍵の置き場. 実行の中だけの一時ファイルで, 最後の step で消す.
+      # job の env では runner の文脈を使えないので, step で環境変数に入れる
+      - name: 署名の鍵の置き場を決める
+        run: echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
       # 鍵が無いまま組み立てると署名の無い APK が出来てしまうので, 先に止める
       - name: 署名の鍵が登録されているか確認する
         env:
