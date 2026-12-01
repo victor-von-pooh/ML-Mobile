@@ -158,6 +158,27 @@
     <string name="photo_problem_timed_out">推論が時間内に終わりませんでした. Mac で ML-Studio を動かしているターミナルの表示を確認してから, もう一度送ってください</string>
     <string name="photo_problem_unreachable">ML-Studio から応答がありません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確認してから, もう一度送ってください</string>
     <string name="photo_problem_server_error">ML-Studio が推論の結果を受け取れませんでした. 少し待ってから, もう一度送ってください. 続くときは Mac で ML-Studio を動かしているターミナルの表示を確認してください</string>
+    <!-- 写真の推論の履歴 (ui/photo/PhotoHistoryUi.kt) -->
+    <string name="photo_history_heading">履歴</string>
+    <string name="photo_history_note">推論の結果と小さな写真を, この端末だけに残します. この問題は新しい %1$d 件までで, 超えると古い物から消えます</string>
+    <string name="photo_history_empty">まだ履歴がありません. 写真で推論すると, ここに残ります</string>
+    <string name="photo_history_row_sub">%1$s, %2$s</string>
+    <string name="photo_history_no_result">結果なし</string>
+    <string name="photo_history_image_description">推論した写真. 最も確からしい種類は %1$s</string>
+    <string name="photo_history_image_description_plain">推論した写真</string>
+    <string name="photo_history_image_missing">-</string>
+    <string name="photo_history_open">結果を開く</string>
+    <string name="photo_history_detail_title">履歴の詳細</string>
+    <string name="photo_history_time">推論した時刻: %1$s</string>
+    <string name="photo_history_bundle">推論の一式: %1$s</string>
+    <string name="photo_history_close">閉じる</string>
+    <string name="photo_history_delete">この履歴を消す</string>
+    <string name="photo_history_clear">この問題の履歴を全て消す</string>
+    <string name="photo_history_clear_title">履歴を全て消す</string>
+    <string name="photo_history_clear_message">この問題の履歴 %1$d 件と, 保存した縮小画像を消します. 元には戻せません</string>
+    <string name="photo_history_clear_confirm">全て消す</string>
+    <string name="photo_history_more">もっと見る (残り %1$d 件)</string>
+    <string name="photo_history_image_unreadable">縮小画像を読めませんでした</string>
 
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
