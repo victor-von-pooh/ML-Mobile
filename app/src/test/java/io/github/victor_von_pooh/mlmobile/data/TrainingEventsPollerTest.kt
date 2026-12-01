@@ -8,7 +8,17 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,7 +53,19 @@ class TrainingEventsPollerTest {
     ) {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
-        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        val memory = MemoryDataStore()
+
+        /** 真の間は, 保存した値の読み出しが失敗する (つなぐ先の読み出しの失敗を作るため). */
+        var failReads = false
+        private val dataStore = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow {
+                if (failReads) throw IOException("読めません")
+                emitAll(memory.data)
+            }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = memory.updateData(transform)
+        }
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
         var onRequest: suspend (String) -> Unit = {}
         val engine = MockEngine { request ->
             // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
@@ -261,17 +283,52 @@ class TrainingEventsPollerTest {
         assertEquals(FinalLoss(true, 0.1, 10.0), f.shown.single().single().loss)
     }
 
+    // since を残したまま宛先だけを書き替える (ConnectionStore.save は宛先が違うと since を自分で消すので, 保存の値を直に書く)
+    private suspend fun replaceActiveUrl(f: Fixture, url: String?) {
+        f.memory.edit { preferences ->
+            if (url == null) preferences.remove(stringPreferencesKey("url")) else preferences[stringPreferencesKey("url")] = url
+        }
+    }
+
+    private val sinceBefore = "2026-12-01T10:00:00+09:00"
+
     @Test
     fun doesNotNotifyOrAdvanceSinceWhenConnectionChangesWhileReadingCurve() = runTest {
         val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
-        val other = Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz999999")
-        // 曲線を読んでいる最中に, つなぐ先が替わったことにする
-        f.onRequest = { path -> if (path == "/jobs/j1/curve") f.store.save(other) }
+        // 曲線を読んでいる最中に, つなぐ先の宛先だけが替わったことにする
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, "http://other.example.ts.net:8000") }
 
         assertEquals(PollResult.NoConnection, f.poller.poll())
 
         assertEquals(emptyList<Any>(), f.shown)
-        assertNull(f.store.eventsSince())
+        // 実装が since を進めていれば, ここが 10:15 になる
+        assertEquals(sinceBefore, f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyWhenConnectionIsForgottenWhileReadingCurve() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        // 曲線を読んでいる最中に, つなぐ先が消えた (activeUrl が null) ことにする
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, null) }
+
+        assertEquals(PollResult.NoConnection, f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals(sinceBefore, f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyOrAdvanceSinceWhenReadingActiveUrlFails() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        // 曲線を読んだ後の, 宛先の読み出しが失敗する
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") f.failReads = true }
+
+        // 例外は仕事 (TrainingEventsWorker) が受けて次の回を待つ
+        assertThrows(IOException::class.java) { runBlocking { f.poller.poll() } }
+
+        f.failReads = false
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals(sinceBefore, f.store.eventsSince())
     }
 
     @Test
