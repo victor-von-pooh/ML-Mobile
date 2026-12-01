@@ -341,7 +341,7 @@ class SettingsScreenTest {
         // 「23:00」でなく「23 時 0 分」と読まれ, 押せる物と分かる
         composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します") and hasClickAction()).assertIsDisplayed()
-        composeRule.onNodeWithText("23:00 から 7:00 までは知らせません").assertIsDisplayed()
+        composeRule.onNodeWithText("23:00 から 7:00 までは知らせません").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -423,7 +423,7 @@ class SettingsScreenTest {
         composeRule.onNode(cancel).performClick()
 
         composeRule.waitUntilCount(cancel, count = 0)
-        composeRule.onNodeWithText("22:00 から 6:00 までは知らせません").assertIsDisplayed()
+        composeRule.onNodeWithText("22:00 から 6:00 までは知らせません").performScrollTo().assertIsDisplayed()
     }
 
     @Test
