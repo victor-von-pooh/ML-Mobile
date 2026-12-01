@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- アプリの宣言. 画面 (Activity) は MainActivity の 1 つだけで, 画面の移り変わりは Compose の中で行う.
-     殻とつなぐための宛先と鍵を端末の外に写さないように, 控え (backup) を切る
+     ML-Studio とつなぐための宛先と鍵を端末の外に写さないように, 控え (backup) を切る
      (allowBackup と fullBackupContent は Android 11 まで, dataExtractionRules は Android 12 から効く) -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 殻と通信する許可. 入れたときに与えられ, 利用者には聞かない -->
+    <!-- ML-Studio と通信する許可. 入れたときに与えられ, 利用者には聞かない -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- QR コードを読むのと写真を撮るためのカメラの許可. 使うときに利用者に聞く (ui/camera/CameraPermission.kt).
          この許可を宣言したアプリは, 許可を持たないままカメラのアプリを呼ぶと落ちるので, 呼ぶ前に必ず聞く -->
@@ -33,7 +33,7 @@
             android:exported="true"
             android:launchMode="singleTop">
             <!-- アプリの一覧から開く口だけを登録する. mlstudio:// は登録しない
-                 (他のアプリやブラウザのリンクから, 知らない殻の宛先とトークンを渡されないため) -->
+                 (他のアプリやブラウザのリンクから, 知らない ML-Studio の宛先とトークンを渡されないため) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

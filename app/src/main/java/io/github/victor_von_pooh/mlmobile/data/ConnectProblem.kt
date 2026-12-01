@@ -1,7 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.data
 
 /**
- * 殻につなげなかった理由.
+ * ML-Studio につなげなかった理由.
  *
  * 理由ごとに型を分け, 画面の文は画面の側 (ui/connect/ConnectMessages.kt) で選ぶ.
  * ここに文を置かないのは, 文を strings.xml の 1 か所にまとめ, この層を Android に頼らない
@@ -11,9 +11,9 @@ package io.github.victor_von_pooh.mlmobile.data
  * `when` で振り分けるときに全ての仲間を書いたかをコンパイラが確かめてくれる.
  */
 sealed interface ConnectProblem {
-    // ---- QR コードの中身が合わない (殻に問い合わせる前に分かる物) ----
+    // ---- QR コードの中身が合わない (ML-Studio に問い合わせる前に分かる物) ----
 
-    /** `mlstudio://connect?` で始まらない. ML-Studio の殻の QR コードではない. */
+    /** `mlstudio://connect?` で始まらない. ML-Studio の QR コードではない. */
     data object NotConnectLink : ConnectProblem
 
     /** 古い形の QR コード (`v=1`. トークンをそのまま載せていた形) を読んだ. ML-Studio を新しい版にする. */
@@ -28,7 +28,7 @@ sealed interface ConnectProblem {
     /** 宛先が `http://<名前>.ts.net:<ポート>` の形でない. [url] は読んだ宛先. */
     data class NotTailscaleAddress(val url: String) : ConnectProblem
 
-    // ---- 殻に問い合わせて分かる物 ----
+    // ---- ML-Studio に問い合わせて分かる物 ----
 
     /** 接続コードが使えない (`POST /pair` の 401). 合わないか, 期限が切れたか, もう使われた. */
     data object CodeRejected : ConnectProblem
@@ -48,13 +48,13 @@ sealed interface ConnectProblem {
     /** トークンか接続コードの誤りが続いて, ML-Studio がしばらく受け付けない (429). */
     data object TooManyFailures : ConnectProblem
 
-    /** 殻に届かない (Tailscale が切れている, 殻が動いていない, 時間切れなど). */
+    /** ML-Studio に届かない (Tailscale が切れている, ML-Studio が動いていない, 時間切れなど). */
     data object Unreachable : ConnectProblem
 
-    /** スマホ用の API が無い (404). 殻を `--mobile` 無しで起動している. */
+    /** スマホ用の API が無い (404). ML-Studio を `--mobile` 無しで起動している. */
     data object NoMobileApi : ConnectProblem
 
-    /** 殻の API の版の並び [versions] に, このアプリが使う版が無い. */
+    /** ML-Studio の API の版の並び [versions] に, このアプリが使う版が無い. */
     data class UnsupportedApiVersion(val versions: List<Int>) : ConnectProblem
 
     /** 上のどれでもない答えの番号 [status] が返った. */

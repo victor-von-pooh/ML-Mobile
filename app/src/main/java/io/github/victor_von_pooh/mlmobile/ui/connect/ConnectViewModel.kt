@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 殻との接続の今の様子. */
+/** ML-Studio との接続の今の様子. */
 sealed interface ConnectStatus {
     /** 覚えたつなぐ先を読んでいる (アプリを開いた直後). */
     data object Loading : ConnectStatus
@@ -41,7 +41,7 @@ sealed interface ConnectStatus {
     /** ML-Studio に問い合わせている (接続コードの交換と, 名前と版の読み出し). */
     data object Checking : ConnectStatus
 
-    /** つながった. [info] は殻の名前と版. */
+    /** つながった. [info] は ML-Studio の名前と版. */
     data class Connected(val info: StudioInfo) : ConnectStatus
 
     /** つながらなかった. [problem] は理由. */
@@ -49,7 +49,7 @@ sealed interface ConnectStatus {
 }
 
 /**
- * 殻との接続の画面に出す物の全て.
+ * ML-Studio との接続の画面に出す物の全て.
  *
  * @property status 今の様子
  * @property url 今つなぐ先 (試している物か覚えた物). 無ければ null
@@ -75,23 +75,23 @@ data class ConnectUiState(
 data class ForgetNotice(val removed: String, val next: String)
 
 /**
- * 殻との接続の画面から, つながった後の画面へそのまま進むか.
+ * ML-Studio との接続の画面から, つながった後の画面へそのまま進むか.
  *
  * アプリを開いたとき ([autoOpen] が真) に覚えたつなぐ先でつながったときだけ進む. QR コードを読んで
- * つながったときは進まず, 「つながりました」と殻の名前を見せてから「問題を見る」で進ませる
- * (読んだ殻が思った殻かを確かめられるようにするため).
+ * つながったときは進まず, 「つながりました」と ML-Studio の名前を見せてから「問題を見る」で進ませる
+ * (読んだ ML-Studio が思った ML-Studio かを確かめられるようにするため).
  */
 fun shouldOpenMain(state: ConnectUiState, autoOpen: Boolean): Boolean =
     autoOpen && state.restored && state.status is ConnectStatus.Connected
 
 /**
- * 殻との接続の画面の動き.
+ * ML-Studio との接続の画面の動き.
  *
  * ViewModel は画面の回転で Activity が作り直されても残るので, 問い合わせの途中の結果や
  * 今の様子をここに持つ. 画面 (Compose) は [state] を読んで描くだけにする.
  *
  * @param store つなぐ先の保存
- * @param api 殻のスマホ用の API
+ * @param api ML-Studio のスマホ用の API
  * @param ioDispatcher 名前の読み出しを動かす糸 (単体テストでは, テストの時間に従う物に替える)
  * @param deviceName 接続コードの交換で伝えるスマホの名前を読む関数 (読めなければ null. 名前は任意)
  */
@@ -163,7 +163,7 @@ class ConnectViewModel(
     fun onScanned(text: String) {
         _state.update { it.copy(scanning = false) }
         when (val result = ConnectLink.parse(text)) {
-            // 中身が合わなければ殻に問い合わせず, 覚えたつなぐ先もそのままにする
+            // 中身が合わなければ ML-Studio に問い合わせず, 覚えたつなぐ先もそのままにする
             is LinkResult.Failed -> {
                 checkJob?.cancel()
                 _state.update { it.copy(status = ConnectStatus.Failed(result.problem)) }

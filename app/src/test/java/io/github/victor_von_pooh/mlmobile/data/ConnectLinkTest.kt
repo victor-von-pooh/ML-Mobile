@@ -113,7 +113,7 @@ class ConnectLinkTest {
             "http://mac.example.ts.net.evil.com:8000",
             "http://mac-ts.net:8000",
             "http://ts.net:8000",
-            // https (殻は平文の http で待ち受ける)
+            // https (ML-Studio は平文の http で待ち受ける)
             "https://mac.example.ts.net:8000",
             // ポートが無い, 範囲の外
             "http://mac.example.ts.net",

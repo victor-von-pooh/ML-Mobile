@@ -10,12 +10,12 @@ import kotlinx.serialization.Serializable
 // - 中の行き先: つながった後の画面の下のタブ (ProblemsRoute など 4 つ)
 
 /**
- * 殻との接続の画面. アプリを開いて最初に出る.
+ * ML-Studio との接続の画面. アプリを開いて最初に出る.
  *
  * `data class` の行き先は引数を持てる. 引数は行き先の型の項目として受け渡すので, 名前と型を
  * コンパイラが確かめる (文字の経路に `?autoOpen=true` と手で書くと, 書き違いに気付けないため).
  *
- * @property autoOpen 覚えたつなぐ先で殻につながったら, そのままつながった後の画面へ進むか.
+ * @property autoOpen 覚えたつなぐ先で ML-Studio につながったら, そのままつながった後の画面へ進むか.
  *   アプリを開いたときは真. つながった後の画面から戻ってきたときは偽 (つなぐ先を見直しに来たので, すぐ戻さない)
  * @property scan 開いてすぐ QR コードを読み始めるか. 設定の「新しい ML-Studio を足す」から来たときは真
  */
@@ -40,7 +40,7 @@ sealed interface TabRoute
 @Serializable
 data object ProblemsRoute : TabRoute
 
-/** 下のタブ「学習」: 学習の進み具合 (「学習」は殻の段階「学習・評価」の短い名前). */
+/** 下のタブ「学習」: 学習の進み具合 (「学習」は ML-Studio の段階「学習・評価」の短い名前). */
 @Serializable
 data object TrainingRoute : TabRoute
 

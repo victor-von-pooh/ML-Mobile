@@ -72,7 +72,7 @@ object ConnectLink {
      *
      * 名前の区切り (英数字で始まって終わり, 中に `-` を含めてよい) を `.` でつなぎ, `.ts.net` で終わる.
      * その後ろに `:` とポートが要り, 道 (`/...`), `?`, `#`, 利用者の名前 (`user@`) は許さない.
-     * 殻が `--mobile-host` に受け付ける名前の決まりと同じにしている.
+     * ML-Studio が `--mobile-host` に受け付ける名前の決まりと同じにしている.
      */
     private val TAILSCALE_ADDRESS = Regex(
         """^http://((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+ts\.net):([0-9]{1,5})$""",
@@ -172,7 +172,7 @@ object ConnectLink {
     /** `%xx` を元の文字に戻す. 崩れた `%` なら null. */
     private fun decode(text: String): String? =
         try {
-            // URLDecoder は `+` を空白に変える. 殻は空白を `%20`, `+` を `%2B` にするので食い違わない.
+            // URLDecoder は `+` を空白に変える. ML-Studio は空白を `%20`, `+` を `%2B` にするので食い違わない.
             // 文字の符号を Charset の型で渡す形は Android 13 からなので, 名前 ("UTF-8") で渡す形を使う
             URLDecoder.decode(text, "UTF-8")
         } catch (_: IllegalArgumentException) {

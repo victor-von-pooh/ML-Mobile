@@ -130,7 +130,7 @@ class PhotoTest {
 
     @Test
     fun sortsPhotoErrorsIntoProblems() = runTest {
-        // 殻の誤りの番号が, 画面で文を振り分けるための理由に分かれる
+        // ML-Studio の誤りの番号が, 画面で文を振り分けるための理由に分かれる
         val cases = mapOf(
             HttpStatusCode.BadRequest to ApiProblem.UnexpectedStatus(400),
             HttpStatusCode.PayloadTooLarge to ApiProblem.UnexpectedStatus(413),

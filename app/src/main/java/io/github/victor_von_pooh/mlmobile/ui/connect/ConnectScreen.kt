@@ -46,7 +46,7 @@ import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * 殻との接続の画面. ViewModel から様子を読み, 描くのは [ConnectContent] に任せる.
+ * ML-Studio との接続の画面. ViewModel から様子を読み, 描くのは [ConnectContent] に任せる.
  *
  * 画面を「様子を読む部品」と「受け取った様子を描くだけの部品」に分けるのは,
  * 描く部品を ViewModel なしで画面のテストや下書き (Preview) で動かせるようにするため.
@@ -91,7 +91,7 @@ fun ConnectScreen(
 }
 
 /**
- * 殻との接続の画面の中身.
+ * ML-Studio との接続の画面の中身.
  *
  * @param scanner QR コードを読む部品. 既定はカメラ. 画面のテストではカメラの代わりの部品を渡す
  */
@@ -260,7 +260,7 @@ private fun Progress(text: String) {
     }
 }
 
-/** つながったときの札. 殻の名前と版を出す. */
+/** つながったときの札. ML-Studio の名前と版を出す. */
 @Composable
 private fun ConnectedCard(info: StudioInfo, url: String?) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -283,7 +283,7 @@ private fun ConnectedCard(info: StudioInfo, url: String?) {
 /** 名前と値の 1 行. 値が無いときは「-」を出す. */
 @Composable
 private fun InfoRow(label: String, value: String?) {
-    // 読み上げで「殻の名前, ML-Studio」のように名前と値を 1 つにまとめて読む
+    // 読み上げで「名前, ML-Studio」のように名前と値を 1 つにまとめて読む
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Text(
             text = label,
