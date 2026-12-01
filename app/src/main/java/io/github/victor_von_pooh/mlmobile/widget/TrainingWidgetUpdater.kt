@@ -93,15 +93,24 @@ class TrainingWidgetUpdater(
      * 読み直しはアプリの範囲 [scope] で走らせ, 呼ぶ側は待つだけにする. クイック設定をすぐ閉じて
      * 待つ側が取り消されても, 読んだ様子は最後まで覚えるため (次に開いたときに使える).
      *
+     * 前の読み直しがまだ走っていれば, 新しく始めずにそれを返す. ML-Studio が止まっているときに,
+     * クイック設定を開き直すたびに待ちの長い通信が溜まらないようにするため.
+     *
      * @return 覚えた様子. 失敗したときは覚えてある様子 (まだ無ければ null)
      */
-    fun reloadForTile(): Deferred<WidgetSnapshot?> =
-        scope.async {
+    @Synchronized
+    fun reloadForTile(): Deferred<WidgetSnapshot?> {
+        tileReload?.takeIf { it.isActive }?.let { return it }
+        return scope.async {
             // load はキャンセル以外の例外を捨てる. 描き直しの失敗も捨て, 範囲に例外を残さない
             val snapshot = load()
             safely { if (isPlaced()) redraw() }
             snapshot
-        }
+        }.also { tileReload = it }
+    }
+
+    /** 走っているタイルの読み直し. [reloadForTile] の中だけで読み書きする. */
+    private var tileReload: Deferred<WidgetSnapshot?>? = null
 
     /**
      * つなぐ先が本当に無いか, 問題を選んだときと別の宛先に替わっていれば, 覚えた問題と様子を忘れる. 通信はしない.

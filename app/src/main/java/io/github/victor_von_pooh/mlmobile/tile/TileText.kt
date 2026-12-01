@@ -86,12 +86,17 @@ const val TILE_STALE_MILLIS: Long = 5 * 60 * 1000L
 
 /**
  * タイルを開いたときに読み直すかを決める. 覚えた様子が無いか, [TILE_STALE_MILLIS] より古いときに読み直す.
- * 時刻が先にある (端末の時計を戻した) ときも読み直す (古さを測れないため).
+ * 覚えた時刻が今より後にある (端末の時計を戻した) ときも読み直す (古さを測れないため).
+ *
+ * 未接続 ([WidgetState.NotConnected]) と, 問題を選んでいない ([WidgetState.NoProblem]) ときは, 新しくても読み直す.
+ * この 2 つは問題が無いので読み直しても通信せず, つなぎ直した後や選んだ後の様子をすぐ出せるため
+ * (ウィジェットが無いと, つなぎ直しても覚えた「未接続」が消えない).
  *
  * @param nowMillis 今の時刻 (エポックミリ秒)
  */
 fun needsTileReload(snapshot: WidgetSnapshot?, nowMillis: Long): Boolean {
     if (snapshot == null) return true
+    if (snapshot.state == WidgetState.NotConnected || snapshot.state == WidgetState.NoProblem) return true
     val age = nowMillis - snapshot.updatedAtMillis
     return age < 0 || age >= TILE_STALE_MILLIS
 }

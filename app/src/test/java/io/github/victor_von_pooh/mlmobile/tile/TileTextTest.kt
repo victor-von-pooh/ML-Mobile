@@ -124,11 +124,18 @@ class TileTextTest {
     @Test
     fun reloadsOnlyWhenMissingOrOld() {
         assertTrue(needsTileReload(null, nowMillis = 0L))
-        val saved = snapshot(WidgetState.NoProblem)
+        val saved = snapshot(WidgetState.NoTraining(id, name))
         assertFalse(needsTileReload(saved, nowMillis = 1_000L))
         assertFalse(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS - 1))
         assertTrue(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS))
         // 端末の時計を戻したときは古さを測れないので読み直す
         assertTrue(needsTileReload(saved, nowMillis = 0L))
+    }
+
+    @Test
+    fun alwaysReloadsWhenNotConnectedOrNoProblem() {
+        // 問題が無いので通信せずに済み, つなぎ直した後の様子をすぐ出せる
+        assertTrue(needsTileReload(snapshot(WidgetState.NotConnected), nowMillis = 1_000L))
+        assertTrue(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L))
     }
 }

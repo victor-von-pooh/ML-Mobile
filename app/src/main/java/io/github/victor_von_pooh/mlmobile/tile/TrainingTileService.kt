@@ -13,6 +13,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -38,12 +39,18 @@ class TrainingTileService : TileService() {
         val container = (application as MLMobileApplication).container
         listening?.cancel()
         listening = scope.launch {
-            // まず覚えた様子をすぐ描く (開いた瞬間に古い文や空のタイルを見せないため)
-            val remembered = container.widgetStore.snapshot()
-            render(remembered)
-            // 覚えが無いか古いときだけ, 1 回だけ読み直す. 読み直しはアプリの範囲で走るので, 閉じても最後まで覚える
-            if (needsTileReload(remembered, System.currentTimeMillis())) {
-                render(container.widgetUpdater.reloadForTile().await())
+            try {
+                // まず覚えた様子をすぐ描く (開いた瞬間に古い文や空のタイルを見せないため)
+                val remembered = container.widgetStore.snapshot()
+                render(remembered)
+                // 覚えた様子が無いか古いときだけ, 1 回読み直す. 読み直しはアプリの範囲で走るので, クイック設定を閉じても読んだ様子は覚える
+                if (needsTileReload(remembered, System.currentTimeMillis())) {
+                    render(container.widgetUpdater.reloadForTile().await())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 下の層は失敗を捨てる作りだが, 万一の例外でもアプリを落とさない. 次に開いたときに読み直す
             }
         }
     }
@@ -68,7 +75,7 @@ class TrainingTileService : TileService() {
 
     /**
      * 学習のタブを開き, クイック設定を閉じる.
-     * Android 14 以降は PendingIntent を渡す. Intent を渡す版は, 対象の版が 34 以上のアプリでは例外になるため.
+     * Android 14 以降は PendingIntent を渡す. Intent を渡す版は, targetSdk が 34 以上のアプリでは例外になるため.
      */
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openTraining() {
@@ -118,7 +125,7 @@ class TrainingTileService : TileService() {
  * タイルを押したときに開く Intent. アイコンのショートカットと同じく, action だけを載せる.
  *
  * [MainActivity] は action からショートカットの頼みを預け, 学習のタブへ移る. 問題の戻し方もショートカットと同じ.
- * 問題の名前などの extra は載せない. `singleTop` のアプリが開いていれば作り直さず (FLAG_ACTIVITY_CLEAR_TOP), 選んでいる問題を残す.
+ * 問題の名前などの extra は載せない. アプリが開いていれば, `singleTop` の [MainActivity] を作り直さず (FLAG_ACTIVITY_CLEAR_TOP), 選んでいる問題を残す.
  */
 fun trainingTileIntent(context: Context): Intent =
     Intent(context, MainActivity::class.java).apply {

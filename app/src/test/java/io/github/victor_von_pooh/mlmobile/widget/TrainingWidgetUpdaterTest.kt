@@ -12,9 +12,11 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +61,43 @@ class TrainingWidgetUpdaterTest {
         assertEquals(snapshot, f.widgetStore.snapshot())
         assertEquals(1, f.requested.size)
         assertEquals(0, f.redraws)
+    }
+
+    @Test
+    fun tileReloadFinishesEvenIfCallerIsCancelled() = runTest {
+        // クイック設定をすぐ閉じて待つ側が取り消されても, 読んだ様子は覚える
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope, placed = false)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        val reload = updater.reloadForTile()
+        val waiting = launch { reload.await() }
+        waiting.cancel()
+        // 通信は Ktor の別のスレッドで進むので, 読み直しそのものの終わりを待つ
+        reload.await()
+
+        assertTrue(waiting.isCancelled)
+        assertTrue(f.widgetStore.snapshot()?.state is WidgetState.Job)
+    }
+
+    @Test
+    fun tileReloadDoesNotStackWhileRunning() = runTest {
+        // 走っている間に開き直しても, 同じ読み直しを待つ (通信を重ねない)
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope, placed = false)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        val first = updater.reloadForTile()
+        val second = updater.reloadForTile()
+        assertSame(first, second)
+        first.await()
+        assertEquals(1, f.requested.size)
+
+        // 終わった後は新しく読み直す
+        updater.reloadForTile().await()
+        assertEquals(2, f.requested.size)
     }
 
     @Test
