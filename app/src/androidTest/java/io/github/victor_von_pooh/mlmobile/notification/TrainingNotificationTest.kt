@@ -194,6 +194,7 @@ class TrainingNotificationTest {
             container.settingsStore.setNotifyCompleted(false)
             container.settingsStore.setNotifyStopped(false)
             container.settingsStore.setNotifyFailed(false)
+            container.settingsStore.setNotifyWarning(false)
         }
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed"))
 

@@ -307,12 +307,12 @@ class SettingsScreenTest {
 
         // 行の左端ではなく文字の左端で比べる
         val master = composeRule.onNodeWithText("学習の終わりを通知で知らせる", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
-        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる", "学習の警告を知らせる")) {
             val kind = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
             assertTrue("$label は全体のスイッチより右にずれている", kind > master)
         }
-        // 3 つのうち 1 つでもオンなら, 電池の補足は出ない
-        composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
+        // 4 つのうち 1 つでもオンなら, 電池の補足は出ない
+        composeRule.onAllNodesWithText("4 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
     }
 
     @Test
