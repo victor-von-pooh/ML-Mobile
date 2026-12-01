@@ -116,13 +116,6 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果").performClick()
     }
 
-    // 結果の一覧は ViewModel が非同期で読み込むので, 出るのを待ってから押す
-    private fun clickDetail(title: String) {
-        val button = hasContentDescription("詳細を見る: $title")
-        composeRule.waitUntil(5_000) { composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNode(button).performClick()
-    }
-
     @Test
     fun compactUsesBottomBarAndOneColumn() {
         show(WidthClass.Compact)
@@ -132,7 +125,7 @@ class MainScreenAdaptiveTest {
 
         // 詳細を開くと一覧と入れ替わり, 「結果の一覧へ戻る」が出る
         openResultsTab()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
@@ -149,7 +142,7 @@ class MainScreenAdaptiveTest {
         // 縦の帯でもタブは移れ, 結果の詳細は一覧と入れ替わる
         openResultsTab()
         composeRule.onNodeWithText("結果").assertIsSelected()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
@@ -168,7 +161,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
 
         // 選ぶと, 一覧を残したまま右に詳細が出る. 赤の判定の結論は隠れたまま
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -189,7 +182,7 @@ class MainScreenAdaptiveTest {
     fun expandedKeepsAcknowledgeRulesAndRotationState() {
         show(WidthClass.Expanded)
         openResultsTab()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
 
         // 右の詳細で結論を見ると, 左の一覧でも見える
         composeRule.onAllNodesWithText("承知の上で結論を見る").onFirst().performClick()
@@ -213,7 +206,7 @@ class MainScreenAdaptiveTest {
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(WidthClass.Expanded, mainViewModel)
         openResultsTab()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         composeRule.onNodeWithText("問題").performClick()
@@ -246,7 +239,7 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
 
         composeRule.runOnIdle { widthClass.value = WidthClass.Expanded }
@@ -298,9 +291,9 @@ class MainScreenAdaptiveTest {
         val afterOpen = loads.get()
 
         // 2 件続けて選んでも読み直さない. 選んだ札には「選択中」が付く
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        clickDetail("文字の分類")
+        composeRule.clickDetail("文字の分類")
         composeRule.onNodeWithText("選択中").assertIsDisplayed()
         composeRule.waitForIdle()
         assertEquals(afterOpen, loads.get())
@@ -370,7 +363,7 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
-        clickDetail("解約の予測")
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.waitForIdle()
         val beforeLeaving = loads.get()
