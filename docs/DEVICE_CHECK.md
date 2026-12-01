@@ -259,27 +259,39 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 2 つのジョブの系列ごとの最新の値が読まれる. 暗い表示でも, 色が分からなくても実線と破線で見分けられる
     - [ ] こうなれば良い: 凡例の名前の読み上げが長すぎず, どちらが選んだ学習でどちらが比べる学習か分かる
 
-### 自動のテストで確認する
+### 自動テストで確認する
 
-次の確認は, エミュレータの自動のテストで行います. 実機では見ません.
-指の操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに左右されません.
-曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの値を固定の数で比べます.
-縦の目盛りが見えている範囲に合うことは, 単体テスト `CurveViewTest` の `valueRangeFollowsVisibleWindow` が確認しています.
-同じ色と実線, 破線の割り当ては, 単体テスト `CurveCompareTest` の `compareSharesColorBySeriesAndSplitsDashByJob` が確認しています.
+次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
+タッチ操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに依存しません.
+曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
-- 曲線の上で二本の指を横に開くと範囲が狭まり, 閉じると広がること: `CurveGestureTest` の `pinchOutZoomsInAndPinchInZoomsBackOut`
-- 拡大したまま曲線の上で横にドラッグすると範囲が動き, 端 (エポック 1 から 11 と, 11 から 21) で止まること: `CurveGestureTest` の `horizontalDragMovesWindowAndStopsAtEdges`
-- 曲線の上から縦に流すと学習のタブが縦に動き, 曲線の範囲は変わらないこと: `CurveGestureTest` の `verticalSwipeScrollsParentWithoutChangingWindow`
+- 曲線の上で 2 本の指を広げると表示している範囲が狭まり, 閉じると全体に戻ること: `CurveGestureTest` の `pinchOutZoomsInAndPinchInZoomsBackOut`
+- 拡大したまま横にドラッグすると範囲が動き, 先頭 (エポック 1 から 11) と最後 (エポック 11 から 21) で止まること: `CurveGestureTest` の `horizontalDragMovesWindowAndStopsAtEdges`
+- 曲線の上から縦にスワイプすると学習のタブがスクロールし, 曲線の範囲は変わらないこと: `CurveGestureTest` の `verticalSwipeScrollsParentWithoutChangingWindow`
 - 曲線をダブルタップすると全体に戻り, 「全体を見る」が消えること: `CurveGestureTest` の `doubleTapResetsToFullRange`
-- 「拡大する」「後のエポックへ」「縮小する」を押すたびに範囲の文が変わり, ボタンの位置は動かないこと: `CurveGestureTest` の `zoomButtonsKeepTheirPositionWhileTheRangeChanges`。ボタンの動き方だけは `TrainingScreenTest` の `zoomsWithButtonsAndResets` も確認しています
-- 曲線の左右の端を押すとそのエポックの系列ごとの値が出て, 同じ位置をもう一度押すか「閉じる」を押すと消えること. 長押しでも出ること: `CurveGestureTest` の `tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem`、`TrainingScreenTest` の `longPressShowsValuesAndCanBeClosed`
-- 系列のボタンで隠すと名前に取り消し線が付き, 値の表示からも消えること. 残った 1 つは押せないこと: `CurveGestureTest` の `hiddenSeriesGetStrikethroughAndDisappearFromValueReadout`、`TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
-- 画面を回しても (縦向きと横向きの入れ替えと, 状態の復元の両方) 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`、`keepsZoomAndHiddenSeriesAcrossRestoration`
-- 曲線の枠が「戻る」の操作から除外する範囲として OS に渡され (高さは 200dp 以下), 右の縁から始めた横のドラッグで曲線が動くこと: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`。OS が実際に「戻る」を起こさないことまでは見ていません
-- 比べているとき, 「比べている学習: 〈名前〉」が出て, 凡例に 2 つのジョブの名前と系列の名前が並ぶこと. 値の表示に 2 つのジョブの値が並ぶこと. 「比べるのをやめる」で 1 つ目のジョブだけに戻ること: `TrainingScreenTest` の `comparingShowsTwoJobsAndStopReturnsToOne`、`comparingShowsPartnerNameAndBothJobsValuesInReadout`
-- 比べたまま画面を回しても比べた状態が残ること: `TrainingScreenTest` の `comparingStaysWhenLayoutChangesBetweenPortraitAndLandscape`、`comparingSurvivesRestoration`
-- 別のジョブを開くと比べる相手が外れること: `TrainingScreenTest` の `openingAnotherJobDropsPartner`
+- 「拡大する」「後のエポックへ」「縮小する」を押すたびに範囲の文が変わること: `CurveGestureTest` の `zoomButtonsKeepTheirPositionWhileTheRangeChanges`, `TrainingScreenTest` の `zoomsWithButtonsAndResets`
+- 押してもボタンの位置が動かないこと: `CurveGestureTest` の `zoomButtonsKeepTheirPositionWhileTheRangeChanges`
+- 曲線をタップするとそのエポックの系列ごとの値が右上に出て, 同じ位置をもう一度タップするか「閉じる」を押すと消えること: `CurveGestureTest` の `tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem`
+- 長押しでも値が出ること: `TrainingScreenTest` の `longPressShowsValuesAndCanBeClosed`
+- 系列のボタンで隠すと名前に取り消し線が付き, 値の表示からも消えること: `CurveGestureTest` の `hiddenSeriesGetStrikethroughAndDisappearFromValueReadout`
+- 最後の 1 つは隠せないこと: `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
+- 縦向きと横向きを切り替えても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`
+- 画面を作り直しても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomAndHiddenSeriesAcrossRestoration`
+- 曲線の枠が戻るジェスチャーの除外領域として OS に渡され, 高さが曲線の高さと 200dp の小さい方になること: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`
+- 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. OS が実際に戻るジェスチャーを実行しないことまでは確認していません
+- 比較中に「比べている学習: 〈名前〉」が出ること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
+- 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
+- 比較中の値の表示に, 2 つのジョブの値が並ぶこと: `comparingShowsPartnerNameAndBothJobsValuesInReadout`
+- 「比べるのをやめる」で 1 つ目のジョブだけに戻ること: `comparingShowsTwoJobsAndStopReturnsToOne`
+- 比較中に横向きの配置に切り替えても, 比較の表示が出ること: `comparingIsShownInSideBySideLayout`
+- 比較中に画面を作り直しても, 比較が残ること: `comparingSurvivesRestoration`
+- 別のジョブを開くと, 比べる相手が外れること: `openingAnotherJobDropsPartner`
 
+線や色の描画そのものは, 自動テストで確認していません. 次の 3 つは, 単体テストで割り当てまでを確認しています.
+
+- 隠した系列の線が消えること: `CurveViewTest` の `visibleSeriesKeepsOrderAndFallsBackToAll` が, 描く系列の選び方を確認しています
+- 同じ名前の系列が同じ色になり, 選んだジョブが実線, 比べるジョブが破線になること: `CurveCompareTest` の `compareSharesColorBySeriesAndSplitsDashByJob`
+- 縦の目盛りが表示している範囲の値に合うこと: `CurveViewTest` の `valueRangeFollowsVisibleWindow`
 
 ## 5. 写真のタブ
 
@@ -403,7 +415,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 16. すること: 「知らせを出さない時間帯を使う」をオフに戻す
     - [ ] こうなれば良い: 始まりと終わりの行が消える
 
-### 自動のテストで確認する
+### 自動テストで確認する
 
 次の確認は、エミュレータの自動のテストで行います. 実機では見ません.
 通知の権限ダイアログ、ロック画面での見え方、WorkManager の実行間隔は、この章の手順で見ます.
@@ -438,7 +450,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 ## 7. ホーム画面のウィジェット
 
 つないだ状態から始めます. この章の間は, 設定の「学習の終わりを通知で知らせる」をオフにしておきます.
-ウィジェットの文, ボタン, 押したときの動きは, 下の「自動のテストで確認する」で見ています. この章では, ランチャーに置く操作と, 本物の ML-Studio での更新と, 暗い表示だけを見ます.
+ウィジェットの文, ボタン, 押したときの動きは, 下の「自動テストで確認する」で見ています. この章では, ランチャーに置く操作と, 本物の ML-Studio での更新と, 暗い表示だけを見ます.
 
 1. すること: 問題のタブで, 準備の「学習の用意」の通りに 1 本動かしている問題を選ぶ
    - [ ] こうなれば良い: 上の帯に「問題: 〈名前〉」が出る
@@ -452,9 +464,9 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
    - [ ] こうなれば良い: 文字と背景の差が十分で, 読める
    - 見終わったら, ウィジェットの大きさを横 3 マス × 縦 2 マスに戻す (8 章で「更新」のボタンを使うため)
 
-### 自動のテストで確認する
+### 自動テストで確認する
 
-次の確認は, エミュレータの自動のテストで行います. 実機では見ません.
+次の確認は, エミュレータの自動テストで行います. 実機では見ません.
 `TrainingWidgetContentTest` が, Glance のテスト用の API で, 大きさと状態を変えながらウィジェットの文とボタンを読みます.
 
 - 置いた直後に, 問題の名前, 状態とエポック, 更新の時刻, 「更新」のボタンが出ること: `regularShowsProblemStatusUpdatedTimeAndRefreshButton`

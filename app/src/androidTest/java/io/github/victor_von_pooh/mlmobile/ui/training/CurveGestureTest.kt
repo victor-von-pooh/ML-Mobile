@@ -47,10 +47,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 曲線の指の操作のテスト. ピンチ, ドラッグ, 縦に流す, ダブルタップ, タップで値を出す, 縁からのドラッグを確認する.
+ * 曲線のタッチ操作のテスト. ピンチ, ドラッグ, 縦のスワイプ, ダブルタップ, タップで値を出す, 縁からのドラッグを確認する.
  *
- * 画面の大きさはエミュレータごとに違うので, 指の位置は曲線の幅と高さに対する割合で決める.
- * 期待する値は, 横の端にタップするなど, 画面の大きさに関わらず決まる物だけを固定の値で書く.
+ * 画面の大きさはエミュレータごとに違うので, タッチの位置は曲線の幅と高さに対する割合で決める.
+ * 期待する値は, 横の端にタップするなど, 画面の大きさに関わらず決まるものだけを固定の値で書く.
  */
 @RunWith(AndroidJUnit4::class)
 class CurveGestureTest {
@@ -103,7 +103,7 @@ class CurveGestureTest {
         assertEquals(1.0 to 21.0, window())
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
 
-        // 真ん中の少し左右に置いた二本の指を, 左右に大きく開く
+        // 真ん中の少し左右に置いた 2 本の指を, 左右に大きく広げる (ピンチアウト)
         chart().performTouchInput {
             pinch(
                 start0 = Offset(width * 0.45f, centerY), end0 = Offset(width * 0.2f, centerY),
@@ -111,20 +111,20 @@ class CurveGestureTest {
             )
         }
         val (first, last) = window()
-        // 幅 20 が 6 分の 1 ほどになる. 開いた位置は真ん中あたりなので, 範囲も真ん中あたりに残る
-        assertTrue("範囲が狭まっていない: $first から $last", last - first <= 6.0)
-        assertTrue("範囲が真ん中から外れた: $first から $last", first >= 5.0 && last <= 16.0)
+        // 幅 20 が 6 分の 1 ほど (約 3.3) になる. 広げた位置は真ん中あたりなので, 範囲も真ん中あたりに残る
+        assertTrue("範囲が狭まっていない: $first から $last", last - first <= 4.0)
+        assertTrue("範囲が真ん中から外れた: $first から $last", first in 7.0..10.0)
         composeRule.onNodeWithText("全体を見る").assertExists()
 
-        // 二本の指を閉じると, 範囲が広がる
+        // 2 本の指を大きく閉じる (ピンチイン) と, 全体に戻る
         chart().performTouchInput {
             pinch(
-                start0 = Offset(width * 0.2f, centerY), end0 = Offset(width * 0.45f, centerY),
-                start1 = Offset(width * 0.8f, centerY), end1 = Offset(width * 0.55f, centerY),
+                start0 = Offset(width * 0.2f, centerY), end0 = Offset(width * 0.48f, centerY),
+                start1 = Offset(width * 0.8f, centerY), end1 = Offset(width * 0.52f, centerY),
             )
         }
-        val (first2, last2) = window()
-        assertTrue("範囲が広がっていない: $first2 から $last2", last2 - first2 > last - first)
+        assertEquals(1.0 to 21.0, window())
+        composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
     }
 
     @Test
@@ -132,7 +132,7 @@ class CurveGestureTest {
         showChart()
         zoomOnce()
 
-        // 左へ曲線の幅の 2 割ほど動かすと, 見ている範囲が後ろへ動く. 幅は 10 のまま
+        // 左へ曲線の幅の 2 割ほど動かすと, 表示している範囲が後ろへ動く. 幅は 10 のまま
         chart().performTouchInput { swipeLeft(startX = width * 0.6f, endX = width * 0.4f) }
         val (first, last) = window()
         assertTrue("後ろへ動いていない: $first", first > 6.0 && first < 11.0)
@@ -165,9 +165,8 @@ class CurveGestureTest {
         assertEquals(6.0 to 16.0, window())
         runBlocking { scroll.scrollTo(0) }
         composeRule.waitForIdle()
-        assertEquals(0, scroll.value)
 
-        // 曲線の上から縦に流す. 指は少しだけ横にもずれる
+        // 曲線の上から縦にスワイプする. 指は少しだけ横にもずれる
         chart().performTouchInput {
             swipe(
                 start = Offset(width * 0.5f, height * 0.85f),
@@ -176,13 +175,19 @@ class CurveGestureTest {
         }
         composeRule.waitForIdle()
 
-        assertTrue("縦に動いていない: ${scroll.value}", scroll.value > 0)
+        val scrolledDown = scroll.value
+        assertTrue("縦にスクロールしていない: $scrolledDown", scrolledDown > 0)
         assertEquals(6.0 to 16.0, window())
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
 
-        // 下へ流すと戻る (どちらの向きでも曲線の範囲は変わらない)
+        // 下へスワイプすると上へ戻る (どちらの向きでも曲線の範囲は変わらない).
+        // 曲線が画面に残る位置 (少しだけスクロールした位置) に戻してからスワイプする
+        val small = scrolledDown / 8
+        runBlocking { scroll.scrollTo(small) }
+        composeRule.waitForIdle()
         chart().performTouchInput { swipeDown() }
         composeRule.waitForIdle()
+        assertTrue("上へ戻っていない: ${scroll.value} (前は $small)", scroll.value < small)
         assertEquals(6.0 to 16.0, window())
     }
 
@@ -231,12 +236,29 @@ class CurveGestureTest {
         composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
         composeRule.onNodeWithText("検証の損失: 1.20").assertExistsNow()
 
-        // 右の端を押すと, 値の表示がエポック 21 に替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
+        // 右の端を押すと, 値の表示がエポック 21 に切り替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
         tapChart { Offset(width - 3f, centerY) }
         composeRule.onNodeWithText("エポック 21").assertExistsNow()
         composeRule.onNodeWithText("学習の損失: 0.048").assertExistsNow()
         composeRule.onNodeWithText("検証の損失: 0.057").assertExistsNow()
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
+
+        // 横の真ん中を押すと, エポック 11 の値が出る. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
+        // 横の真ん中は, 目盛りの文字の分を除いた曲線の幅の真ん中
+        tapChart {
+            val left = 52.dp.toPx()
+            Offset(left + (width - left - 8.dp.toPx()) / 2, centerY)
+        }
+        composeRule.onNodeWithText("エポック 11").assertExistsNow()
+        composeRule.onNodeWithText("学習の損失: 0.091").assertExistsNow()
+        composeRule.onNodeWithText("検証の損失: 0.109").assertExistsNow()
+        // 値の表示は曲線の右上に出る
+        val chartBounds = chart().fetchSemanticsNode().boundsInRoot
+        val closeBounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
+        assertTrue("右上に無い: $closeBounds", closeBounds.right <= chartBounds.right && closeBounds.right > chartBounds.center.x)
+        assertTrue("右上に無い: $closeBounds", closeBounds.top >= chartBounds.top && closeBounds.top < chartBounds.center.y)
+        chart().performTouchInput { click(Offset(width - 3f, centerY)) }
+        composeRule.mainClock.advanceTimeBy(1_000)
 
         // 同じ位置をもう一度押すと閉じる
         tapChart { Offset(width - 3f, centerY) }
@@ -283,7 +305,7 @@ class CurveGestureTest {
         }
         composeRule.waitForIdle()
 
-        // 曲線の枠が, 「戻る」の操作から除外する範囲として OS に渡されている.
+        // 曲線の枠が, 戻るジェスチャーの除外領域として OS に渡されている.
         // 除外できる高さは 1 つの縁につき 200dp までなので, 曲線の高さより低い (真ん中の 200dp)
         val density = host.resources.displayMetrics.density
         val bounds = chart().fetchSemanticsNode().boundsInRoot
@@ -291,8 +313,8 @@ class CurveGestureTest {
         assertTrue("除外する範囲が渡されていない", rects.isNotEmpty())
         val rect = rects.first()
         assertEquals(bounds.width, rect.width().toFloat(), 2f)
-        assertTrue("除外する高さが 200dp を超えている: ${rect.height() / density}", rect.height() <= 200 * density + 1f)
-        assertTrue("除外する高さが無い", rect.height() > 0)
+        // 高さは「曲線の高さ」と 200dp の小さい方
+        assertEquals(minOf(bounds.height, 200 * density), rect.height().toFloat(), 2f)
         assertEquals(bounds.center.y, (rect.top + rect.bottom) / 2f, 2f)
 
         // 右の縁から始めた横のドラッグが, 曲線を動かす

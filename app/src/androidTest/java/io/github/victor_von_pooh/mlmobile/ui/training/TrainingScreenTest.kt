@@ -719,7 +719,8 @@ class TrainingScreenTest {
     }
 
     @Test
-    fun comparingStaysWhenLayoutChangesBetweenPortraitAndLandscape() {
+    fun comparingIsShownInSideBySideLayout() {
+        // 比較の状態は引数で渡す. 横向きの配置でも比較の表示が出ることを確認する (状態が残ることは comparingSurvivesRestoration)
         val side = mutableStateOf(false)
         composeRule.setContent {
             MLMobileTheme {
