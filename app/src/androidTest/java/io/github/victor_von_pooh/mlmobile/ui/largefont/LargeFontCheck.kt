@@ -52,7 +52,7 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
         val label = node.describe()
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
-        if (result.hasVisualOverflow && result.layoutInput.maxLines == Int.MAX_VALUE) failures += "文が切れている: $label"
+        if (result.hasVisualOverflow && result.layoutInput.maxLines == Int.MAX_VALUE) failures += "文が切れている: $label (診断 size=${result.size} para=${result.multiParagraph.width}x${result.multiParagraph.height} node=${node.size} w=${result.didOverflowWidth} h=${result.didOverflowHeight} lines=${result.lineCount} maxLines=${result.layoutInput.maxLines} overflow=${result.layoutInput.overflow} constraints=${result.layoutInput.constraints})"
         // 画面の外へ流す余白 (スクロールで隠れた分) は縦だけなので, 横の位置は切られていない値を使う
         val left = node.positionInRoot.x
         val right = left + node.size.width
