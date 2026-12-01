@@ -216,7 +216,8 @@
 - 何を: 学習のタブの終わったジョブの札に「同じ設定でやり直す」を追加し, 押すと同じ設定で新しい学習を始める. 止めるときと同じ確認ダイアログを挟む
 - なぜ: 外出先で失敗に気づいたとき, スマホから学習をやり直せるようにするため
 - 終わりの条件: 本物の ML-Studio でやり直しが動き, 新しいジョブが一覧に出る. CI の studio-e2e が通る
-- つながり: ML-Studio のスマホ用の API の `POST /api/mobile/v1/jobs/{job}/rerun` (ML-Studio の docs/DESIGN.md の 11 の節の「同じ設定で学習をやり直す (案)」) が入ること. その API は ML-Dashboard の R23 (動いているジョブの rerun を 409 にする) の後に作る. ML-Found の対応は要らない
+- つながり: ML-Studio のスマホ用の API `POST /api/mobile/v1/jobs/{job}/rerun` が入ってから着手する. API の形は ML-Studio の docs/DESIGN.md の 11 の節の「同じ設定で学習をやり直す (案)」にある. その API は, ML-Studio の R23 (ML-Dashboard への要求) の完了後に着手できる. ML-Found の対応は要らない
+- 実装のときに直す: docs/GUIDE.md の「学習を始める作業は Mac の ML-Studio の学習・評価の段階で行う. ML-Mobile では見ることと止めることだけができる」の文. docs/DESIGN.md の 9 行目の「アプリは見ることと軽い操作 (写真で推論) だけを受け持つ」の文. README.md の学習のタブの説明 (「動いている学習は確認の後に止められる」)
 
 ### 結果の詳細から元の学習の損失の曲線を開く
 - 何を: 結果の詳細の画面に入口を追加する. 押すと, その結果を作った学習の損失の曲線が開く. 既存の MainViewModel.openJob と, ジョブの識別子の形を確認する処理を使う (#50, #51)
