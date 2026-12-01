@@ -449,16 +449,18 @@ class LargeFontTest {
         val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
         val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
         assertTrue("ボタンが名前の下の行にある", connect > name)
-        assertEquals(listOf("ML-Mobile", "ML-Studio との接続", "設定を開く"), topBarReadingOrder())
+        assertEquals(TOP_BAR_ORDER, topBarReadingOrder())
         assertEquals(TOP_BAR_ORDER, composeRule.talkBackOrder(TOP_BAR_ORDER.reversed()))
     }
 
     @Test
     fun topBarReadsNameConnectSettingsWhenSideBySide() {
-        // 文字が普通の大きさの広い幅 (800dp) では並ぶ
+        // 文字が普通の大きさで, 幅を 800dp に固定すると, 端末の画面幅に関わらず 3 つが 1 行に並ぶ
         composeRule.setContent {
             MLMobileTheme {
-                io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {})
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredWidth(800.dp)) {
+                    io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {})
+                }
             }
         }
 
@@ -466,7 +468,7 @@ class LargeFontTest {
         val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
         val gapDp = kotlin.math.abs(connect - name) / composeRule.density.density
         assertTrue("ボタンが名前と同じ行にある (差 ${gapDp}dp)", gapDp < 24f)
-        assertEquals(listOf("ML-Mobile", "ML-Studio との接続", "設定を開く"), topBarReadingOrder())
+        assertEquals(TOP_BAR_ORDER, topBarReadingOrder())
         assertEquals(TOP_BAR_ORDER, composeRule.talkBackOrder(TOP_BAR_ORDER.reversed()))
     }
 
