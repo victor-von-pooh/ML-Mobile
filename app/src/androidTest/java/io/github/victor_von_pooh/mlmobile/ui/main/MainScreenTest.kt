@@ -628,4 +628,72 @@ class MainScreenTest {
 
         assertEquals(1, openedSettings)
     }
+
+    /** 履歴を入れた写真のタブの ViewModel の作り方. 一式「図形」(種類は丸) 1 件と, 一式「文字」(種類はあ) 1 件を履歴に持つ. */
+    private fun seededPhoto(directory: java.io.File): (String) -> ViewModelProvider.Factory {
+        val store = io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore(directory)
+        kotlinx.coroutines.runBlocking {
+            listOf("b1" to ("図形" to "丸"), "b2" to ("文字" to "あ")).forEachIndexed { i, (id, named) ->
+                store.add(
+                    io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry(
+                        id = "", problemId = "a1b2c3d4e5f6", problemName = "解約の引き止め", bundleId = id, bundleName = named.first,
+                        savedAtMillis = 1_000L + i,
+                        classes = listOf(io.github.victor_von_pooh.mlmobile.data.PhotoClass(named.second, 0.873)),
+                    ),
+                    null,
+                )
+            }
+        }
+        return { problem ->
+            viewModelFactory {
+                initializer {
+                    PhotoViewModel(
+                        loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "図形", "image"))) },
+                        upload = { _, _, _ -> error("送らない") },
+                        problemId = problem,
+                        history = store,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showWithSeededPhoto(activity: ComponentActivity, photo: (String) -> ViewModelProvider.Factory) {
+        activity.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    widthClass = WidthClass.Compact,
+                    onOpenConnect = {},
+                    onOpenSettings = {},
+                    mainViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = MainViewModel.factory),
+                    problemsViewModelFactory = fakeProblems,
+                    photoViewModelFactory = photo,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun keepsPhotoHistoryFilterAfterRecreate() {
+        val directory = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "photo-filter-${System.nanoTime()}")
+        try {
+            val photo = seededPhoto(directory)
+            composeRule.activityRule.scenario.onActivity { showWithSeededPhoto(it, photo) }
+            clickProblemCard()
+            composeRule.onNodeWithText("写真").performClick()
+            val chip = hasText("文字") and hasClickAction()
+            composeRule.waitUntilCount(chip)
+            composeRule.onNode(chip).performClick()
+            composeRule.onNodeWithText("2 件のうち 1 件を出しています").assertExists()
+
+            // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
+            composeRule.activityRule.scenario.recreate()
+            composeRule.activityRule.scenario.onActivity { showWithSeededPhoto(it, photo) }
+            composeRule.waitUntilCount(hasText("2 件のうち 1 件を出しています"))
+            composeRule.onNode(chip).assertIsSelected()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }

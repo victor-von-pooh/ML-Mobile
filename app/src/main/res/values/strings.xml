@@ -265,6 +265,13 @@
     <string name="photo_history_clear_title">履歴を全て消す</string>
     <string name="photo_history_clear_message">この問題の履歴 %1$d 件と, 保存した縮小画像を消します. 元には戻せません</string>
     <string name="photo_history_clear_confirm">全て消す</string>
+    <string name="photo_history_clear_message_filtered">絞り込みに関わらず, この問題の履歴 %1$d 件と, 保存した縮小画像を全て消します. 元には戻せません</string>
+    <string name="photo_history_filter_bundle_group">履歴の絞り込み: 推論の一式</string>
+    <string name="photo_history_filter_bundle_unnamed">名前なし</string>
+    <string name="photo_history_filter_class_group">履歴の絞り込み: 最も確からしい種類</string>
+    <string name="photo_history_filter_count">%2$d 件のうち %1$d 件を出しています</string>
+    <string name="photo_history_filter_no_match">条件に合う履歴はありません</string>
+    <string name="photo_history_filter_clear">絞り込みを外す</string>
     <string name="photo_history_more">もっと見る (残り %1$d 件)</string>
     <string name="photo_history_image_unreadable">縮小画像を読めませんでした</string>
 
