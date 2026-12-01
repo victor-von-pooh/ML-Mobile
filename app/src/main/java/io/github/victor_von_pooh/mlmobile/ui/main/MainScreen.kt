@@ -72,6 +72,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 下のタブ 1 つ分の決まり.
@@ -161,7 +162,17 @@ fun MainScreen(
     val shortcutRequest by shortcutRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(shortcutRequest) {
         val target = shortcutRequest ?: return@LaunchedEffect
-        if (mainViewModel.selected.value == null) rememberedProblem()?.let(mainViewModel::select)
+        if (mainViewModel.selected.value == null) {
+            // 覚えた問題を読めなくても (端末の保存や鍵の一時の失敗), タブは開く. 読めなければ戻さない (選ぶ案内が出る)
+            val restored = try {
+                rememberedProblem()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            restored?.let(mainViewModel::select)
+        }
         navController.openTab(target.toTab())
         shortcutRequests.consume(target)
     }
