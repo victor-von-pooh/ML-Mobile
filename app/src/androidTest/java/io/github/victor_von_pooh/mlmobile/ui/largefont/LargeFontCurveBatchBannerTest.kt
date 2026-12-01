@@ -1,0 +1,255 @@
+package io.github.victor_von_pooh.mlmobile.ui.largefont
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
+import io.github.victor_von_pooh.mlmobile.ui.photo.BatchItem
+import io.github.victor_von_pooh.mlmobile.ui.photo.BatchOutcome
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoBatch
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
+import io.github.victor_von_pooh.mlmobile.ui.photo.PrepareFailure
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
+import io.github.victor_von_pooh.mlmobile.ui.training.CurveCompare
+import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
+import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 文字を最大 (fontScale 2.0) にしたときの, 損失の曲線の値の表示と拡大のボタン, 写真の一括の画面, 控えの帯のテスト.
+ */
+@RunWith(AndroidJUnit4::class)
+class LargeFontCurveBatchBannerTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun showLarge(content: @Composable () -> Unit) {
+        composeRule.setContent { LargeFont { MLMobileTheme { content() } } }
+    }
+
+    /** 画面の部品を, 実際の画面と同じくスクロールする列の中に置いて描く. */
+    private fun showLargeInColumn(content: @Composable () -> Unit) = showLarge {
+        Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+    }
+
+    // ---- 損失の曲線 ----
+
+    private fun series(name: String, base: Double) =
+        CurveSeries(name, (1..10).map { listOf(it.toDouble(), base / it) })
+
+    private val fourSeries = Curve(
+        series = listOf(
+            series("train/loss", 2.0),
+            series("valid/loss", 2.4),
+            series("train/accuracy", 1.0),
+            series("val/accuracy", 1.2),
+        ),
+    )
+
+    private fun showCurve(
+        curve: Curve,
+        view: CurveView,
+        compare: CurveCompare? = null,
+        onViewChange: ((CurveView) -> CurveView) -> Unit = {},
+    ) = showLargeInColumn {
+        CurveChart(curve = curve, view = view, onViewChange = onViewChange, totalEpochs = 10.0, compare = compare)
+    }
+
+    @Test
+    fun valueReadoutWithFourSeries() {
+        var view = CurveView(selected = 5.0)
+        showCurve(fourSeries, view, onViewChange = { change -> view = change(view) })
+
+        composeRule.onNodeWithText("エポック 5").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("学習の損失: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("val/accuracy: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("閉じる") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+        composeRule.onNode(hasText("閉じる") and hasClickAction()).performClick()
+        assertEquals(null, view.selected)
+    }
+
+    @Test
+    fun valueReadoutWhileComparing() {
+        val mine = Curve(series = listOf(series("train/loss", 2.0), series("valid/loss", 2.4)))
+        val other = Curve(series = listOf(series("train/loss", 1.8), series("valid/loss", 2.2)))
+        showCurve(
+            mine,
+            CurveView(selected = 5.0),
+            compare = CurveCompare(label = "解約の引き止めの学習", otherLabel = "前の学習", other = other),
+        )
+
+        composeRule.onNodeWithText("エポック 5").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("閉じる") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun zoomButtonsWhenZoomedIn() {
+        showCurve(fourSeries, CurveView(window = 3.0 to 6.0))
+
+        composeRule.onNodeWithText("前のエポックへ").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("後のエポックへ").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("全体を見る").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    // ---- 写真の一括 ----
+
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
+
+    private fun done(number: Int, name: String, conclusion: String?) = BatchItem(
+        number,
+        BatchOutcome.Done(
+            PhotoPrediction(id = "r$number", bundle = "図形の分類", classes = listOf(PhotoClass(name, 0.873)), conclusion = conclusion),
+            finishedAtMillis = 1_764_549_000_000L,
+        ),
+        thumbnail = null,
+    )
+
+    private fun showBatch(batch: PhotoBatch) = showLarge {
+        PhotoContent(
+            bundles = Loadable(value = bundles),
+            selectedBundle = "b1",
+            send = PhotoSend.Batch(batch),
+            problemName = "図形の仕分け",
+            onRefresh = {}, onOpenConnect = {}, onSelectBundle = {},
+            onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+        )
+    }
+
+    @Test
+    fun batchWhileRunning() {
+        showBatch(
+            PhotoBatch(
+                total = 5,
+                items = listOf(
+                    done(1, "丸のとても長い名前の種類", "丸の可能性が高いです. 縁がなめらかで, 角がありません"),
+                    BatchItem(2, BatchOutcome.Rejected(PrepareFailure.Unreadable), null),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("5 枚中 3 枚目を推論しています…").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("やめる") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun batchWhileWaitingRetry() {
+        showBatch(PhotoBatch(total = 5, items = listOf(done(1, "丸", null)), waitingRetry = true))
+
+        composeRule.onNodeWithText("5 枚中 2 枚目: 少し待ってから送り直しています…").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun batchFinishedWithFailures() {
+        showBatch(
+            PhotoBatch(
+                total = 4,
+                items = listOf(
+                    done(1, "丸", "丸の可能性が高いです"),
+                    BatchItem(2, BatchOutcome.Failed(ApiProblem.UnexpectedStatus(413)), null),
+                    BatchItem(3, BatchOutcome.Rejected(PrepareFailure.Unreadable), null),
+                    done(4, "四角", null),
+                ),
+                running = false,
+            ),
+        )
+
+        composeRule.onNodeWithText("写真ごとの結果").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("4 枚目: 四角 87.3%").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun batchStoppedWithUnsentRows() {
+        showBatch(
+            PhotoBatch(
+                total = 5,
+                items = listOf(done(1, "丸", null), BatchItem(2, BatchOutcome.Failed(ApiProblem.TooManyFailures), null)),
+                running = false,
+                stoppedBy = ApiProblem.TooManyFailures,
+            ),
+        )
+
+        composeRule.onNodeWithText("5 枚目: 送っていません").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    // ---- 控えの帯 ----
+
+    @Test
+    fun snapshotBannerAlone() {
+        showLargeInColumn { SnapshotBanner(savedAt = "2026-11-30T21:05:00+09:00") }
+
+        composeRule.onNodeWithText("ML-Studio につながると新しくなります", substring = true).assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun snapshotBannerWithoutTime() {
+        showLargeInColumn { SnapshotBanner(savedAt = "", note = "つながるまで曲線は開けません") }
+
+        composeRule.onNodeWithText("前に読めた一覧です", substring = true).assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun runningJobsWithSnapshotBannerAndNote() {
+        val running = TrainingJob(
+            job = "j1", state = "running", startedAt = "2026-11-30T21:05:00",
+            epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
+        )
+        val jobs = listOf(
+            RunningJob("p1", "解約の引き止めと顧客の離れ方の分析", running),
+            RunningJob("p2", "図形の写真の仕分け", running.copy(job = "j3")),
+        )
+        showLargeInColumn {
+            RunningJobsContent(
+                state = Loadable(
+                    problem = ApiProblem.Unreachable,
+                    snapshot = Snapshot(jobs, "2026-11-30T21:05:00+09:00"),
+                ),
+                failed = 0,
+                nowMs = 0L,
+                onOpen = {},
+                onRetry = {},
+                onOpenConnect = {},
+            )
+        }
+
+        composeRule.onNodeWithText("つながるまで曲線は開けません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio につながると新しくなります", substring = true).assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+}
