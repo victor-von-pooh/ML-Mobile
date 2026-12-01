@@ -1,6 +1,15 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
 import androidx.compose.foundation.Canvas
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -59,56 +68,71 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 /**
  * 損失の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを足さない理由は docs/DESIGN.md).
  *
- * - 系列ごとに色と線の形 (実線, 破線, 点線) を変える. 系列の名前の印 (`FilterChip`) が凡例を兼ね, 押すと表示と非表示を切り替える
- *   (全部は消せない). 色だけに頼らず, 色の見分けにくい人にも読めるように, 隠した系列は名前に取り消し線を付ける
- * - 二本の指の開閉で横 (エポック) を拡大し, 横のドラッグで動かし, ダブルタップで全体に戻す. 縦は見えている範囲の値に合わせる.
- *   同じ操作を「拡大する」「縮小する」「元に戻す」などのボタンでもできる (TalkBack の操作はジェスチャーだけにしないため)
- * - 指を置くか長押しすると, 一番近いエポックの各系列の値を小さな札で出す
- * - 絵は読み上げでは見えないので, 表示中の系列ごとの最新と最初の値を文にして絵の説明 (`contentDescription`) に入れる
+ * 見え方 ([CurveView]) は呼ぶ側が持つ. 画面を回して曲線の置き場所が変わっても見え方が消えないようにするため.
+ *
+ * - 系列ごとに色と線の形 (実線, 破線, 点線) を変える. 系列のボタン (`FilterChip`) が凡例を兼ね, 押すと表示と非表示を切り替える.
+ *   最後の 1 つは隠せない. 隠した系列は名前に取り消し線を付ける (色だけに頼らないため)
+ * - 二本の指を開閉すると横 (エポック) を拡大し, 横にドラッグすると動かし, ダブルタップで全体に戻る. 縦は見えている範囲の値に合わせる.
+ *   同じ操作をボタンでもできる (TalkBack の操作をジェスチャーだけにしないため)
+ * - 指を置くか長押しすると, 一番近いエポックの値を表示する. TalkBack では曲線の操作から前後のエポックの値を読める
+ * - 絵は読み上げでは見えないので, 表示中の系列ごとの最新の値と最初の値を文にして絵の説明 (`contentDescription`) に入れる
  *
  * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線がまだありません」を出す.
  *
  * @param curve ML-Studio から読んだ曲線
+ * @param view 曲線の見え方
+ * @param onViewChange 見え方を変えるとき
  * @param totalEpochs 学習全体のエポックの数 (読み上げで「エポック 12 / 20」と伝えるため). 分からなければ null
- * @param stateKey 見え方 (拡大と隠した系列) を覚える単位. 変わると見え方を初めに戻す (ジョブを替えたときなど)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null, stateKey: Any? = null) {
-    val drawn = curve.series.filter { it.pairs.isNotEmpty() }
+fun CurveChart(
+    curve: Curve,
+    view: CurveView,
+    onViewChange: (CurveView) -> Unit,
+    modifier: Modifier = Modifier,
+    totalEpochs: Double? = null,
+) {
+    val drawn = remember(curve) { curve.series.filter { it.pairs.isNotEmpty() } }
     if (drawn.isEmpty()) {
         Text(stringResource(R.string.curve_empty), modifier = modifier)
         return
     }
 
-    // 回転で消えないよう rememberSaveable で覚える. 曲線を読み直しても (エポックが増えても) 見え方は残る
-    var view by rememberSaveable(stateKey, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
-    val names = drawn.map { it.name }
-    val shown = visibleSeries(drawn, view.hidden)
-    val full = fullEpochRange(drawn)
-    val window = view.effectiveWindow(full)
-    val zoomedIn = view.window != null
+    val names = remember(drawn) { drawn.map { it.name } }
+    // 読み直しで全ての系列が隠れた状態になったときは, 絵と同じく全てを出す
+    val current = view.normalized(names)
+    val shown = remember(drawn, current.hidden) { visibleSeries(drawn, current.hidden) }
+    val full = remember(drawn) { fullEpochRange(drawn) }
+    val window = current.effectiveWindow(full)
+    val selected = current.selectedIn(window)
+    val zoomedIn = current.window != null
+    val zoomable = remember(full) { canZoom(full) }
     // 色と線の形は全体の中の番号で決める (隠しても他の系列の見た目が変わらないように)
     val colors = listOf(
         MaterialTheme.colorScheme.primary,
         MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary,
     )
+    val resources = LocalContext.current.resources
     val windowText = stringResource(R.string.curve_window, formatEpoch(window.first), formatEpoch(window.second))
-    val description = buildString {
-        append(stringResource(R.string.curve_description))
-        if (zoomedIn) {
-            append(". ")
-            append(windowText)
-        }
-        shown.forEach { series ->
-            val message = curveSeriesMessage(series, totalEpochs) ?: return@forEach
-            append(". ")
-            append(stringResource(message.id, *message.args.toTypedArray()))
+    // 系列の要約は点が変わったときだけ作り直す (描き直しのたびに文を作らないため)
+    val summary = remember(shown, totalEpochs, resources) {
+        shown.mapNotNull { series ->
+            curveSeriesMessage(series, totalEpochs)?.let { resources.getString(it.id, *it.args.toTypedArray()) }
         }
     }
-    // 拡大できるのは点のエポックが 3 つ以上あるとき (2 つ以下では拡大しても見えるものが増えない)
-    val zoomable = drawn.flatMap { it.pairs }.map { it.epoch }.distinct().size > 2
+    val intro = stringResource(R.string.curve_description)
+    val description = remember(intro, windowText, zoomedIn, summary) {
+        buildString {
+            append(intro)
+            if (zoomedIn) append(". ").append(windowText)
+            summary.forEach { append(". ").append(it) }
+        }
+    }
+    val previousLabel = stringResource(R.string.curve_read_previous)
+    val nextLabel = stringResource(R.string.curve_read_next)
+    fun setView(next: CurveView) = onViewChange(next)
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
@@ -117,75 +141,127 @@ fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double?
                 allSeries = drawn,
                 colors = colors,
                 window = window,
-                selected = view.selected,
-                onZoom = { factor, focus -> view = view.zoomed(factor, focus, full) },
-                onPan = { delta -> view = view.panned(delta, full) },
-                onReset = { view = view.reset() },
+                selected = selected,
+                onZoom = { factor, focus -> setView(current.zoomed(factor, focus, full)) },
+                onPan = { delta -> setView(current.panned(delta, full)) },
+                onReset = { setView(current.reset()) },
                 onSelect = { epoch ->
                     val nearest = nearestEpoch(shown, epoch)
                     // 同じエポックをもう一度置くと閉じる
-                    view = view.copy(selected = if (nearest == view.selected) null else nearest)
+                    setView(current.copy(selected = if (nearest == selected) null else nearest))
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    // semantics で絵に読み上げの説明を付ける
-                    .semantics { contentDescription = description },
+                    // 横向きの右の列では, 右の縁から始めた横のドラッグが「戻る」の操作と取り違えられないようにする
+                    .systemGestureExclusion()
+                    // semantics で絵に読み上げの説明と, TalkBack のための操作を付ける
+                    .semantics {
+                        contentDescription = description
+                        customActions = listOf(
+                            CustomAccessibilityAction(previousLabel) {
+                                setView(current.copy(selected = adjacentEpoch(shown, window, selected, -1)))
+                                true
+                            },
+                            CustomAccessibilityAction(nextLabel) {
+                                setView(current.copy(selected = adjacentEpoch(shown, window, selected, 1)))
+                                true
+                            },
+                        )
+                    },
             )
-            view.selected?.let { epoch ->
-                Readout(
+            selected?.let { epoch ->
+                ValueReadout(
                     epoch = epoch,
                     values = valuesAt(shown, epoch),
+                    onClose = { setView(current.copy(selected = null)) },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
                 )
             }
         }
         if (zoomable) {
-            if (zoomedIn) {
-                // 拡大の範囲が変わったことを読み上げる
-                Text(
-                    text = windowText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+            // 見ている範囲の文. 全体を見ているときも出し, ボタンの位置が動かないようにする
+            Text(
+                text = windowText,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             ZoomButtons(
                 zoomedIn = zoomedIn,
-                canZoomIn = view.canZoomIn(full),
-                onZoomIn = { view = view.zoomed(2.0, (window.first + window.second) / 2, full) },
-                onZoomOut = { view = view.zoomed(0.5, (window.first + window.second) / 2, full) },
-                onReset = { view = view.reset() },
-                onPanLeft = { view = view.panned(-(window.second - window.first) / 2, full) },
-                onPanRight = { view = view.panned((window.second - window.first) / 2, full) },
+                canZoomIn = current.canZoomIn(full),
+                onZoomIn = { setView(current.zoomed(2.0, (window.first + window.second) / 2, full)) },
+                onZoomOut = { setView(current.zoomed(0.5, (window.first + window.second) / 2, full)) },
+                onReset = { setView(current.reset()) },
+                onPanLeft = { setView(current.panned(-(window.second - window.first) / 2, full)) },
+                onPanRight = { setView(current.panned((window.second - window.first) / 2, full)) },
             )
             Text(
-                text = stringResource(R.string.curve_gesture_hint),
+                text = stringResource(
+                    if (rememberTouchExploration()) R.string.curve_hint_talkback else R.string.curve_hint_touch,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // 系列の印. 凡例 (線の見本と名前) を兼ね, 押すと表示と非表示を切り替える
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 系列のボタン. 凡例 (線の見本と名前) を兼ね, 押すと表示と非表示を切り替える
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val shownCount = names.count { it !in current.hidden }
             drawn.forEachIndexed { index, series ->
-                SeriesChip(
+                val isShown = series.name !in current.hidden
+                SeriesButton(
                     name = series.name,
                     color = colors[index % colors.size],
                     index = index,
-                    shown = series.name !in view.hidden,
-                    onClick = { view = view.toggled(series.name, names) },
+                    shown = isShown,
+                    // 最後の 1 つは押せない (何も無い絵では何を見ているのか分からないため)
+                    last = isShown && shownCount == 1,
+                    onClick = { setView(current.toggled(series.name, names)) },
                 )
             }
         }
     }
 }
 
-/** 系列の印 1 つ. 線の見本 (グラフと同じ色と線の形), 名前, 表示中かどうか (選んだ状態と, 隠したら取り消し線). */
+/** 見え方を自分で覚える版. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
 @Composable
-private fun SeriesChip(name: String, color: Color, index: Int, shown: Boolean, onClick: () -> Unit) {
-    val state = stringResource(if (shown) R.string.curve_series_shown else R.string.curve_series_hidden)
+fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null) {
+    var view by rememberSaveable(stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
+    CurveChart(curve, view = view, onViewChange = { view = it }, modifier = modifier, totalEpochs = totalEpochs)
+}
+
+/** TalkBack のように, 触れた所を読み上げる補助機能が使われているか. 使われているときは操作の案内を替える. */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    var enabled by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return enabled
+}
+
+/**
+ * 系列のボタン 1 つ. 線の見本 (グラフと同じ色と線の形), 名前, 表示中かどうか (選んだ状態と, 隠したら取り消し線) を持つ.
+ * [last] のときは押せず, 読み上げで理由を伝える.
+ */
+@Composable
+private fun SeriesButton(name: String, color: Color, index: Int, shown: Boolean, last: Boolean, onClick: () -> Unit) {
+    val state = stringResource(
+        when {
+            last -> R.string.curve_series_last
+            shown -> R.string.curve_series_shown
+            else -> R.string.curve_series_hidden
+        },
+    )
     FilterChip(
         selected = shown,
         onClick = onClick,
+        enabled = !last,
         label = {
             Text(
                 name,
@@ -196,7 +272,8 @@ private fun SeriesChip(name: String, color: Color, index: Int, shown: Boolean, o
             Canvas(modifier = Modifier.size(width = 28.dp, height = 12.dp)) {
                 val y = size.height / 2
                 drawLine(
-                    color = color,
+                    // 隠した系列の見本は薄くする (名前の取り消し線と合わせて隠していると分かるように)
+                    color = if (shown) color else color.copy(alpha = 0.38f),
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = 3.dp.toPx(),
@@ -205,12 +282,12 @@ private fun SeriesChip(name: String, color: Color, index: Int, shown: Boolean, o
                 )
             }
         },
-        // チップの高さが 32dp でも, 押せる範囲は 48dp になる (Material 3 の最小の押せる大きさ)
+        // 高さは 32dp でも, 押せる範囲は 48dp になる (Material 3 の最小の押せる大きさ)
         modifier = Modifier.semantics { stateDescription = state },
     )
 }
 
-/** 拡大の操作のボタン. 押せる範囲は 48dp 以上. 動かすボタンは拡大しているときだけ出す. */
+/** 拡大の操作のボタン. 押せる範囲は 48dp 以上. 動かすボタンと「全体を見る」は拡大しているときだけ出す. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ZoomButtons(
@@ -230,36 +307,54 @@ private fun ZoomButtons(
         OutlinedButton(onClick = onZoomOut, enabled = zoomedIn, modifier = tall) {
             Text(stringResource(R.string.curve_zoom_out))
         }
-        OutlinedButton(onClick = onReset, enabled = zoomedIn, modifier = tall) {
-            Text(stringResource(R.string.curve_zoom_reset))
-        }
         if (zoomedIn) {
             OutlinedButton(onClick = onPanLeft, modifier = tall) { Text(stringResource(R.string.curve_pan_left)) }
             OutlinedButton(onClick = onPanRight, modifier = tall) { Text(stringResource(R.string.curve_pan_right)) }
+            OutlinedButton(onClick = onReset, modifier = tall) { Text(stringResource(R.string.curve_zoom_reset)) }
         }
     }
 }
 
-/** 値を読んでいるエポックの小さな札. エポックと, 表示中の系列ごとの値を並べる. */
+/**
+ * 値の表示. 値を見ているエポックと, 表示中の系列ごとの値を並べる.
+ * そのエポックに点が無い系列は「点なし」と出す. TalkBack では 1 まとまりで読ませる. 閉じるボタンの押せる範囲は 48dp 以上.
+ */
 @Composable
-private fun Readout(epoch: Double, values: List<Pair<String, Double>>, modifier: Modifier = Modifier) {
+private fun ValueReadout(
+    epoch: Double,
+    values: List<Pair<String, Double?>>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 2.dp,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Text(
-                stringResource(R.string.curve_readout_epoch, formatEpoch(epoch)),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            values.forEach { (name, value) ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+            // 文の部分だけを 1 まとまりにして読ませる (閉じるボタンは別に操作できるように)
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            ) {
                 Text(
-                    stringResource(R.string.curve_readout_value, name, formatValue(value)),
-                    style = MaterialTheme.typography.labelSmall,
+                    stringResource(R.string.curve_readout_epoch, formatEpoch(epoch)),
+                    style = MaterialTheme.typography.labelLarge,
                 )
+                values.forEach { (name, value) ->
+                    Text(
+                        stringResource(
+                            R.string.curve_readout_value,
+                            name,
+                            value?.let { formatValue(it) } ?: stringResource(R.string.curve_readout_none),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.curve_readout_close))
             }
         }
     }
@@ -276,7 +371,7 @@ private fun DrawScope.dashFor(index: Int): PathEffect? =
         else -> null
     }
 
-// 絵の中の, 線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける
+// 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける
 private val PLOT_LEFT = 52.dp
 private val PLOT_BOTTOM = 24.dp
 private val PLOT_TOP = 8.dp
@@ -286,16 +381,16 @@ private val PLOT_RIGHT = 8.dp
  * 折れ線のグラフの絵. 縦と横の目盛りの文字, 薄い横線, 系列ごとの折れ線と点を描く.
  *
  * 横の範囲は [window], 縦の範囲はその範囲で見える値 ([valueRange]). 範囲の外にはみ出す線は描く長方形で切る.
- * 指の操作もここで受ける. 横の動き (二本の指の開閉と横のドラッグ) だけを受け取り, 縦の動きは親の縦スクロールに任せる.
+ * 指の操作もここで受ける. 受け取るのは横の動き (二本の指の開閉と横のドラッグ) だけで, 縦の動きは親の縦スクロールに任せる.
  *
  * @param series 描く (表示中の) 系列
  * @param allSeries 隠した系列も含む全ての系列 (色と線の形を番号で決めるため)
  * @param window 見せるエポックの範囲
- * @param selected 値を読んでいるエポック. null なら出さない
+ * @param selected 値を表示しているエポック. null なら出さない
  * @param onZoom 拡大の操作. 幅を 1 / 倍率にし, 指定したエポックを画面の同じ位置に保つ
  * @param onPan 横に動かす操作. ずらすエポックの数
  * @param onReset 全体に戻す操作 (ダブルタップ)
- * @param onSelect 指を置いた位置のエポックを読む操作
+ * @param onSelect 指を置いた位置のエポックの値を表示する操作
  */
 @Composable
 private fun LineChart(
@@ -314,9 +409,15 @@ private fun LineChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val markerColor = MaterialTheme.colorScheme.outline
-    // 縦の範囲は見えている範囲の値に合わせる. 点の並びは描き直すたびには作り直さない
+    // 点の並びは系列が替わったときだけ作る (`pairs` は呼ぶたびに並べ替えるため)
+    val lines = remember(series, allSeries) {
+        series.map { line ->
+            Triple(line.pairs, allSeries.indexOfFirst { it.name == line.name }.coerceAtLeast(0), line.name)
+        }
+    }
+    // 縦の範囲は見えている範囲の値に合わせる
     val yRange = remember(series, window) { valueRange(series, window) }
-    // 指の操作の中では, 描き直しの度に変わる値を最新の物で読む (操作の途中で作り直さないため)
+    // 指の操作の中では, 描き直しのたびに変わる値を最新の物で読む (操作の途中で作り直さないため)
     val currentWindow by rememberUpdatedState(window)
     val currentZoom by rememberUpdatedState(onZoom)
     val currentPan by rememberUpdatedState(onPan)
@@ -326,13 +427,13 @@ private fun LineChart(
     Canvas(
         modifier = modifier
             .pointerInput(Unit) {
-                // タップ: 指を置くか長押しで値を読む, ダブルタップで全体に戻す
-                val left = PLOT_LEFT.toPx()
-                val plotWidth = size.width - left - PLOT_RIGHT.toPx()
-
+                // タップ: 指を置くか長押しで値を表示し, ダブルタップで全体に戻す.
+                // 絵の幅は回転などで変わるので, 位置はタップのたびに今の幅で計算する
                 fun epochAt(x: Float): Double {
+                    val left = PLOT_LEFT.toPx()
+                    val plotWidth = size.width - left - PLOT_RIGHT.toPx()
                     val w = currentWindow
-                    val ratio = ((x - left) / plotWidth).coerceIn(0f, 1f)
+                    val ratio = if (plotWidth > 0f) ((x - left) / plotWidth).coerceIn(0f, 1f) else 0f
                     return w.first + ratio * (w.second - w.first)
                 }
                 detectTapGestures(
@@ -342,7 +443,7 @@ private fun LineChart(
                 )
             }
             .pointerInput(Unit) {
-                // 横の動きだけを受け取る. 縦に動き出した指は消費しないので, 学習のタブの縦スクロールが動く
+                // 横の動きだけを受け取る. 縦に動き出した指は消費しないので, 縦スクロールが動く
                 detectHorizontalTransform { centerX, factor, panPx ->
                     val left = PLOT_LEFT.toPx()
                     val plotWidth = size.width - left - PLOT_RIGHT.toPx()
@@ -382,37 +483,39 @@ private fun LineChart(
             right = left + plotWidth, top = top + plotHeight + 4.dp.toPx(),
         )
 
-        // 線と点は描く長方形で切る (拡大で外に出た分を目盛りの文字に重ねないため)
+        // 線と点は描く長方形で切る (拡大ではみ出した分を目盛りの文字に重ねないため)
         clipRect(left = left, top = top, right = left + plotWidth, bottom = top + plotHeight) {
-            // 値を読んでいるエポックの縦線
+            // 値を表示しているエポックの縦線
             selected?.let { epoch ->
                 if (epoch in window.first..window.second) {
                     drawLine(markerColor, Offset(x(epoch), top), Offset(x(epoch), top + plotHeight), strokeWidth = 1.dp.toPx())
                 }
             }
-            series.forEach { line ->
-                val index = allSeries.indexOfFirst { it.name == line.name }.coerceAtLeast(0)
+            lines.forEach { (points, index, _) ->
                 val color = colors[index % colors.size]
-                val points = line.pairs.map { Offset(x(it.epoch), y(it.value)) }
-                for (i in 1 until points.size) {
-                    drawLine(
+                // 範囲の外の点は, 線が続く前後 1 点ずつだけ使う
+                val near = sliceForWindow(points, window) { it.epoch }
+                if (near.size > 1) {
+                    // 1 系列を 1 本の Path で描く (線分ごとに描くより軽い)
+                    val path = Path()
+                    near.forEachIndexed { i, p ->
+                        if (i == 0) path.moveTo(x(p.epoch), y(p.value)) else path.lineTo(x(p.epoch), y(p.value))
+                    }
+                    drawPath(
+                        path,
                         color = color,
-                        start = points[i - 1],
-                        end = points[i],
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = dashFor(index),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashFor(index)),
                     )
                 }
-                // 点が少ないときは点も描く (点が 1 つだけの系列は線が引けないので, 点が唯一の目印になる)
+                // 点が少ないときは点も描く (点が 1 つだけの系列は線が引けないので, 点が唯一の目印になる).
                 // 拡大して見える点が少なくなったときも描く
-                val visibleCount = line.pairs.count { it.epoch in window.first..window.second }
-                if (points.size <= MAX_MARKERS || visibleCount <= MAX_MARKERS) {
-                    points.forEach { drawCircle(color, radius = 3.dp.toPx(), center = it) }
+                val inside = near.filter { it.epoch in window.first..window.second }
+                if (points.size <= MAX_MARKERS || inside.size <= MAX_MARKERS) {
+                    inside.forEach { drawCircle(color, radius = 3.dp.toPx(), center = Offset(x(it.epoch), y(it.value))) }
                 }
-                // 値を読んでいる点を大きな丸で囲む
+                // 値を表示している点を大きな丸で囲む
                 selected?.let { epoch ->
-                    line.pairs.firstOrNull { it.epoch == epoch }?.let {
+                    inside.firstOrNull { it.epoch == epoch }?.let {
                         drawCircle(color, radius = 6.dp.toPx(), center = Offset(x(it.epoch), y(it.value)), style = Stroke(2.dp.toPx()))
                     }
                 }
@@ -422,11 +525,11 @@ private fun LineChart(
 }
 
 /**
- * 横の動きだけを受け取る指の操作の検出. 二本の指の横の間隔の変化 (拡大) と, 横の移動 (動かす) を [onChange] に渡す
- * (拡大の中心の x, 倍率, 動かした px).
+ * 横の動きだけを受け取る指の操作の検出. 二本の指の横の間隔が変わると拡大とみなし, 横に動くとその分の動きとみなして
+ * [onChange] に渡す (拡大の中心の x, 倍率, 動かした px).
  *
  * 一本の指は, 縦より横に [ViewConfiguration.touchSlop] 以上動いたときに初めて受け取り (消費し), 縦に先に動いたときは
- * その指の操作を手放す. 受け取らなかった縦の動きは親の縦スクロールが使う. 標準の `detectTransformGestures` は
+ * その指を受け取らない. 受け取らなかった縦の動きは親の縦スクロールが使う. 標準の `detectTransformGestures` は
  * 縦の動きも消費して縦スクロールを止めてしまうので使わない.
  */
 private suspend fun PointerInputScope.detectHorizontalTransform(
@@ -464,7 +567,7 @@ private suspend fun PointerInputScope.detectHorizontalTransform(
                     }
                     if (abs(movedX) > viewConfiguration.touchSlop && abs(movedX) > abs(movedY)) {
                         claimed = true
-                        // 動き出しの分も渡す (指が追いつくように)
+                        // 動き出しの分も渡す (指に遅れずに付いてくるように)
                         onChange(change.position.x, 1f, movedX)
                         change.consume()
                     }
@@ -477,7 +580,7 @@ private suspend fun PointerInputScope.detectHorizontalTransform(
     }
 }
 
-/** 二本の指の横の間隔が, これより狭いときは拡大の倍率を計算しない (割り算が暴れるため). */
+/** 二本の指の横の間隔がこれより狭いときは, 倍率を計算しない (割り算の値が大きく振れるため). */
 private const val MIN_PINCH_PX = 8f
 
 /**

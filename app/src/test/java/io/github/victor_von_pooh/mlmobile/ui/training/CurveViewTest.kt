@@ -118,7 +118,55 @@ class CurveViewTest {
         // 同じ近さなら小さい方
         assertEquals(1.0, nearestEpoch(listOf(a), 1.5))
         assertNull(nearestEpoch(emptyList(), 1.0))
-        assertEquals(listOf("a" to 1.0), valuesAt(listOf(a, b), 1.0))
+        assertEquals(listOf("a" to 1.0, "b" to null), valuesAt(listOf(a, b), 1.0))
         assertEquals(listOf("a" to 2.0, "b" to 5.0), valuesAt(listOf(a, b), 2.0))
+    }
+
+    @Test
+    fun normalizedShowsAllWhenEverySeriesIsHidden() {
+        val view = CurveView(hidden = setOf("a", "b"))
+        assertTrue(view.normalized(listOf("a", "b")).hidden.isEmpty())
+        // 一部だけなら, そのまま
+        assertEquals(setOf("a"), CurveView(hidden = setOf("a")).normalized(listOf("a", "b")).hidden)
+    }
+
+    @Test
+    fun selectionOutsideWindowIsClosed() {
+        val view = CurveView(selected = 3.0)
+        assertEquals(3.0, view.selectedIn(1.0 to 5.0))
+        assertNull(view.selectedIn(4.0 to 8.0))
+    }
+
+    @Test
+    fun zoomOnlyWhenThereIsRoomToZoom() {
+        assertFalse(canZoom(1.0 to 3.0))
+        assertTrue(canZoom(1.0 to 4.0))
+    }
+
+    @Test
+    fun adjacentEpochMovesWithinWindow() {
+        val a = series("a", 1.0, 2.0, 3.0, 4.0, 5.0)
+        val window = 2.0 to 4.0
+        assertEquals(2.0, adjacentEpoch(listOf(a), window, null, 1))
+        assertEquals(4.0, adjacentEpoch(listOf(a), window, null, -1))
+        assertEquals(3.0, adjacentEpoch(listOf(a), window, 2.0, 1))
+        assertEquals(3.0, adjacentEpoch(listOf(a), window, 4.0, -1))
+        // 端を越えるときは端のまま
+        assertEquals(4.0, adjacentEpoch(listOf(a), window, 4.0, 1))
+        assertEquals(2.0, adjacentEpoch(listOf(a), window, 2.0, -1))
+        assertNull(adjacentEpoch(emptyList(), window, null, 1))
+    }
+
+    @Test
+    fun sliceKeepsOnlyPointsNearWindow() {
+        val epochs = (1..10).map { it.toDouble() }
+        assertEquals(listOf(3.0, 4.0, 5.0, 6.0, 7.0), sliceForWindow(epochs, 4.0 to 6.0) { it })
+        // 端では範囲の外へ出ない
+        assertEquals(listOf(1.0, 2.0, 3.0), sliceForWindow(epochs, 1.0 to 2.0) { it })
+        // 範囲の中に点が無ければ, またぐ 2 点
+        assertEquals(listOf(4.0, 5.0), sliceForWindow(epochs, 4.2 to 4.8) { it })
+        // 全部が範囲の左か右にあるとき
+        assertEquals(listOf(10.0), sliceForWindow(epochs, 20.0 to 30.0) { it })
+        assertEquals(listOf(1.0), sliceForWindow(epochs, -5.0 to 0.0) { it })
     }
 }

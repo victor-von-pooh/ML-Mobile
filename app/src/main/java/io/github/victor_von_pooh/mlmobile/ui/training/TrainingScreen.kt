@@ -155,6 +155,9 @@ fun TrainingContent(
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
+    // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で覚える.
+    // ここに置かないと, 向きを替えたときに見え方が初めに戻る. ジョブを替えたときは初めに戻す
+    var curveView by rememberSaveable(selectedJob, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
 
     // 札の欄 (見出しから札まで). 並べないときは, 選んだジョブの曲線も札の下に続ける
     val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
@@ -207,7 +210,8 @@ fun TrainingContent(
                 }
                 if (!showingSnapshot && !sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
-                        job = selectedJob,
+                        view = curveView,
+                        onViewChange = { curveView = it },
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -237,7 +241,8 @@ fun TrainingContent(
                 val jobs = state.value.orEmpty()
                 if (selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
-                        job = selectedJob,
+                        view = curveView,
+                        onViewChange = { curveView = it },
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -365,11 +370,13 @@ private fun JobCard(
  * 選んだジョブの損失の曲線の区画. 見出し, 読めなかったときの札, グラフの順に並べる.
  * 初めて読む間は「読んでいます…」を出し, 読み直す間は前のグラフを残す.
  *
- * @param job 曲線を出しているジョブ (グラフの拡大と隠した系列をジョブごとに覚えるため)
+ * @param view 曲線の見え方
+ * @param onViewChange 見え方を変えるとき
  */
 @Composable
 private fun CurveSection(
-    job: String,
+    view: CurveView,
+    onViewChange: (CurveView) -> Unit,
     state: Loadable<Curve>,
     totalEpochs: Double?,
     onRefresh: () -> Unit,
@@ -384,7 +391,7 @@ private fun CurveSection(
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val curve = state.value
         if (curve != null) {
-            CurveChart(curve, totalEpochs = totalEpochs, stateKey = job)
+            CurveChart(curve, view = view, onViewChange = onViewChange, totalEpochs = totalEpochs)
         } else {
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (state.loading) Text(stringResource(R.string.common_loading))

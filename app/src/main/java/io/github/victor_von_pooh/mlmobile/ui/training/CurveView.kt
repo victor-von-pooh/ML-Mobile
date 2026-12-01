@@ -7,13 +7,13 @@ import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import kotlin.math.abs
 
 /**
- * 曲線の見え方 (拡大の範囲, 隠す系列, 値を読んでいるエポック). 画面の描き方とは切り離した値の入れ物で,
- * 計算は全て下の関数に置く (端末が無くても単体テストで確かめられるように).
+ * 曲線の見え方を入れる値. 持っているのは, 隠した系列, 拡大している範囲, 値を表示しているエポックの 3 つ.
+ * 画面の描き方とは切り離し, 計算は全て下の関数に置く (端末が無くても単体テストで確認できるように).
  *
  * @property hidden 隠している系列の名前
  * @property window 拡大しているエポックの範囲. null は全体を見ている
- * @property follow 拡大の範囲が右端 (最新のエポック) に付いているか. 付いていれば, エポックが増えても右端に付いていく
- * @property selected 値を読んでいるエポック. null は何も読んでいない
+ * @property follow 拡大した範囲が右端 (最新のエポック) に付いているか. 付いていれば, エポックが増えても右端に付いていく
+ * @property selected 値を表示しているエポック. null は何も表示していない
  */
 data class CurveView(
     val hidden: Set<String> = emptySet(),
@@ -53,10 +53,10 @@ data class CurveView(
     }
 }
 
-/** 拡大の最大の倍率 (全体の幅をこの数で割った幅より狭くはしない). */
+/** 拡大の上限. 見える幅を, 全体の幅をこの数で割った幅より狭くはしない. */
 internal const val MAX_ZOOM = 16.0
 
-/** 拡大の範囲の最小の幅の下限. エポックは整数なので, 2 エポックより狭いと点が 1 つしか見えなくなる. */
+/** 拡大したときの幅の下限. エポックは整数なので, 2 エポックより狭いと点が 1 つしか見えなくなる. */
 private const val MIN_SPAN = 2.0
 
 /** 右端に付いているかを決めるときの誤差. */
@@ -84,15 +84,15 @@ internal fun visibleSeries(series: List<CurveSeries>, hidden: Set<String>): List
     return shown.ifEmpty { series }
 }
 
-/** 系列の全ての点を通した横の範囲 (最初のエポックと最後のエポック). 範囲が 1 点に潰れるときは [widen] で広げる. */
+/** 全ての系列を通した横の範囲 (最初のエポックから最後のエポックまで). 1 点に潰れるときは [widen] で広げる. */
 internal fun fullEpochRange(series: List<CurveSeries>): Pair<Double, Double> {
     val epochs = series.flatMap { it.pairs }.map { it.epoch }
     return widen(epochs.min(), epochs.max())
 }
 
 /**
- * 見る範囲を返す. 拡大していなければ [full] そのもの.
- * 右端に付いていれば, [full] の右端 (エポックが増えた後の最新) に幅を保ったまま寄せる. そうでなければ [full] の中に収める.
+ * 今見ている範囲を返す. 拡大していなければ [full] そのもの.
+ * 右端に付いていれば, 幅を保ったまま [full] の右端 (エポックが増えた後の最新) に寄せる. そうでなければ [full] の中に収める.
  */
 internal fun CurveView.effectiveWindow(full: Pair<Double, Double>): Pair<Double, Double> {
     val current = window ?: return full
@@ -108,12 +108,12 @@ private fun clampWindow(from: Double, to: Double, full: Pair<Double, Double>): P
     return start to start + span
 }
 
-/** 範囲 [range] が全体 [full] とほぼ同じ (拡大していない) か. */
+/** 範囲 [range] が全体 [full] を覆っている (拡大していない) か. */
 private fun covers(range: Pair<Double, Double>, full: Pair<Double, Double>): Boolean =
     range.first <= full.first + EDGE_EPS && range.second >= full.second - EDGE_EPS
 
 /**
- * 拡大の範囲を [range] に変えた見え方を返す. 全体を覆う範囲は「拡大していない」に戻し, 右端に付いたかを決め直す.
+ * 拡大している範囲を [range] に変えた見え方を返す. 全体を覆う範囲は「拡大していない」に戻し, 右端に付いたかを決め直す.
  */
 private fun CurveView.withWindow(range: Pair<Double, Double>, full: Pair<Double, Double>): CurveView =
     if (covers(range, full)) {
@@ -124,7 +124,7 @@ private fun CurveView.withWindow(range: Pair<Double, Double>, full: Pair<Double,
 
 /**
  * [focus] のエポックを画面の同じ位置に保ったまま, 幅を [factor] 分の 1 にする (1 より大きいと拡大, 小さいと縮小).
- * 幅は全体の [MAX_ZOOM] 分の 1 (ただし 2 エポック) より狭くせず, 全体より広くもしない.
+ * 幅は, 全体の [MAX_ZOOM] 分の 1 と 2 エポックのうち大きい方より狭くせず, 全体より広くもしない.
  */
 internal fun CurveView.zoomed(factor: Double, focus: Double, full: Pair<Double, Double>): CurveView {
     if (!factor.isFinite() || factor <= 0.0) return this
@@ -138,17 +138,17 @@ internal fun CurveView.zoomed(factor: Double, focus: Double, full: Pair<Double, 
     return withWindow(clampWindow(from, from + span, full), full)
 }
 
-/** 拡大の範囲を [delta] エポックだけずらす (正で右, 負で左). 拡大していなければ何もしない. */
+/** 拡大している範囲を [delta] エポックだけずらす (正で右, 負で左). 拡大していなければ何もしない. */
 internal fun CurveView.panned(delta: Double, full: Pair<Double, Double>): CurveView {
     if (window == null || !delta.isFinite()) return this
     val current = effectiveWindow(full)
     return withWindow(clampWindow(current.first + delta, current.second + delta, full), full)
 }
 
-/** 拡大を全体に戻す. 値を読んでいるエポックも閉じる. */
+/** 拡大を全体に戻す. 値の表示も閉じる. */
 internal fun CurveView.reset(): CurveView = copy(window = null, follow = false, selected = null)
 
-/** 拡大できるか (もう最大の倍率ではないか). */
+/** 今の範囲から, さらに拡大できるか. */
 internal fun CurveView.canZoomIn(full: Pair<Double, Double>): Boolean {
     val fullSpan = full.second - full.first
     val minSpan = minOf(fullSpan, maxOf(MIN_SPAN, fullSpan / MAX_ZOOM))
@@ -157,8 +157,9 @@ internal fun CurveView.canZoomIn(full: Pair<Double, Double>): Boolean {
 }
 
 /**
- * 範囲 [range] の中の値が見えるための縦の範囲. 範囲の中の点と, 範囲の両端での線の高さ (点と点の間の線は直線で結ぶ) を使い,
- * 全て同じ値なら [widen] で広げる. 範囲の中に値が 1 つも取れなければ全ての点を使う.
+ * 範囲 [range] の値が全て見える縦の範囲. 範囲の中の点と, 範囲の両端での線の高さ (点と点の間は直線で結ぶ) から決める.
+ * 全て同じ値なら [widen] で広げる. 範囲の中から値が 1 つも取れないときは, 全ての点から決める.
+ * 値が NaN や無限大の点は [CurveSeries.pairs] が除くので, ここには入らない.
  */
 internal fun valueRange(series: List<CurveSeries>, range: Pair<Double, Double>): Pair<Double, Double> {
     val values = mutableListOf<Double>()
@@ -184,15 +185,53 @@ internal fun valueAt(points: List<CurvePoint>, epoch: Double): Double? {
 
 /**
  * [epoch] に一番近い点のエポック. 表示している系列の全ての点から選び, 同じ近さなら小さい方. 点が 1 つも無ければ null.
- * 指で置いた位置は点の上に載らないので, 一番近い点に寄せて値を読む.
+ * 指を置いた位置は点の上に載らないので, 一番近い点に寄せる.
  */
 internal fun nearestEpoch(series: List<CurveSeries>, epoch: Double): Double? =
     series.flatMap { it.pairs }.map { it.epoch }.distinct().minWithOrNull(
         compareBy<Double> { abs(it - epoch) }.thenBy { it },
     )
 
-/** エポック [epoch] での, 系列ごとの値 (名前と値の組). その系列にそのエポックの点が無ければ飛ばす. */
-internal fun valuesAt(series: List<CurveSeries>, epoch: Double): List<Pair<String, Double>> =
-    series.mapNotNull { line ->
-        line.pairs.firstOrNull { it.epoch == epoch }?.let { line.name to it.value }
-    }
+/** エポック [epoch] での, 系列ごとの値 (名前と値の組). その系列にそのエポックの点が無ければ値は null. */
+internal fun valuesAt(series: List<CurveSeries>, epoch: Double): List<Pair<String, Double?>> =
+    series.map { line -> line.name to line.pairs.firstOrNull { it.epoch == epoch }?.value }
+
+/**
+ * 名前の並び [names] の全てを隠しているとき (読み直しで系列が入れ替わった後など) は, 何も隠していない見え方にする.
+ * 絵 ([visibleSeries]) が全てを描くのに, 系列のボタンだけが隠した状態で残らないようにするため.
+ */
+internal fun CurveView.normalized(names: List<String>): CurveView =
+    if (names.isNotEmpty() && names.all { it in hidden }) copy(hidden = emptySet()) else this
+
+/** 値の表示のエポックが, 今見ている範囲 [window] の中にあればそれを返す. 範囲の外に出ていれば null (表示を閉じる). */
+internal fun CurveView.selectedIn(window: Pair<Double, Double>): Double? =
+    selected?.takeIf { it in window.first..window.second }
+
+/** 拡大できる曲線か. 全体を見ている状態からでも拡大できなければ (エポックが 3 つ未満など) false. */
+internal fun canZoom(full: Pair<Double, Double>): Boolean = CurveView().canZoomIn(full)
+
+/**
+ * 範囲 [window] の中で, [current] の前 ([step] が負) か後 ([step] が正) のエポック. 表示している系列の全ての点から選ぶ.
+ * [current] が null なら, 後は範囲の最初, 前は範囲の最後のエポック. 端を越えるときは端のまま.
+ * 画面を指で触れない人が, 前後のエポックの値を順に読めるようにするために使う.
+ */
+internal fun adjacentEpoch(series: List<CurveSeries>, window: Pair<Double, Double>, current: Double?, step: Int): Double? {
+    val epochs = series.flatMap { it.pairs }.map { it.epoch }.filter { it in window.first..window.second }.distinct().sorted()
+    if (epochs.isEmpty()) return null
+    if (current == null) return if (step > 0) epochs.first() else epochs.last()
+    return if (step > 0) epochs.firstOrNull { it > current } ?: epochs.last() else epochs.lastOrNull { it < current } ?: epochs.first()
+}
+
+/**
+ * 点の並び [points] (エポックの小さい順) のうち, 描くのに要る点だけ. 範囲 [window] の中の点に, 線が範囲の外へ続くための
+ * 前後 1 点ずつを足す. 拡大して見えない点まで描かないようにして, 点が多い曲線の描き直しを軽くする.
+ */
+internal fun <T> sliceForWindow(points: List<T>, window: Pair<Double, Double>, epochOf: (T) -> Double): List<T> {
+    if (points.isEmpty()) return points
+    val firstIn = points.indexOfFirst { epochOf(it) >= window.first }
+    val lastIn = points.indexOfLast { epochOf(it) <= window.second }
+    // 範囲の中に点が無いときは, 範囲をまたぐ 2 点だけ残す
+    val from = if (firstIn == -1) points.size - 1 else (firstIn - 1).coerceAtLeast(0)
+    val to = if (lastIn == -1) 0 else (lastIn + 1).coerceAtMost(points.size - 1)
+    return if (from <= to) points.subList(from, to + 1) else points.subList(minOf(from, to), maxOf(from, to) + 1)
+}
