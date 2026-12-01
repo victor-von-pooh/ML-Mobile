@@ -326,11 +326,14 @@ class MainScreenAdaptiveTest {
             }
         }
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
-        // 縦の帯が流せるので, 一番下のタブにも届く
-        composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("結果").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription("詳細を見る: 解約の予測")).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+        // 縦の帯が流せるので, 一番下のタブにも届く
+        composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
     }
 }
