@@ -32,8 +32,8 @@ data class RunningJob(
  *
  * @property items 実行中の学習. 開始時刻の新しい順
  * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ.
- *   問題ごとに集めたときだけ数える (動いている学習の一覧の経路は, 読めない問題を数えずに除く)
- * @property truncated 動いている学習の一覧の経路が 50 件で切ったか. 真なら, items は新しい 50 件だけ
+ *   古い読み方で問題ごとに集めたときだけ数える. 新しい経路は, 読めない問題を数えずに除く
+ * @property truncated 新しい経路が 50 件で打ち切ったか. 真なら, items は新しい 50 件だけ
  */
 data class RunningJobs(
     val items: List<RunningJob>,
@@ -109,11 +109,11 @@ private fun startMillis(iso: String?): Long? =
         null
     }
 
-/** 動いている学習の一覧の経路. 全ての問題の実行中と後の処理中のジョブを, 新しい順に 50 件まで 1 回で返す. */
+/** 新しい経路 (`GET /training/running`). 全ての問題の実行中と後の処理中のジョブを, 新しい順に 50 件まで 1 回で返す. */
 const val RUNNING_PATH = "/training/running"
 
 /**
- * 動いている学習の一覧の 1 件 (`GET /training/running` の項目).
+ * 新しい経路 (`GET /training/running`) の応答の 1 件.
  * 経過の秒, 終わった時刻, 残りの秒は持たない. 経過の秒は [toRunningJob] が開始時刻から数える.
  */
 @Serializable
@@ -142,7 +142,7 @@ data class RunningItem(
     }
 }
 
-/** `GET /training/running` の応答. [truncated] は 50 件で切ったとき真. 無ければ偽として読む. */
+/** 新しい経路 (`GET /training/running`) の応答. [truncated] は 50 件で打ち切ったとき真で, 無ければ偽として読む. */
 @Serializable
 data class RunningList(
     val items: List<RunningItem>,
@@ -150,8 +150,8 @@ data class RunningList(
 )
 
 /**
- * 全ての問題で実行中の学習を, 新しい経路 `GET /training/running` の 1 回で読む.
- * 経路が無い ML-Studio では 404 の [ApiResult.Failed] を返す (呼ぶ側 [fetchRunningJobs] が古い読み方に戻る).
+ * 全ての問題で実行中の学習を, 新しい経路 (`GET /training/running`) の 1 回で読む.
+ * 経路が無い ML-Studio では 404 の [ApiResult.Failed] を返す. 呼ぶ側の [fetchRunningJobs] は, これを受けて古い読み方に戻る.
  * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と後の処理中でない物は念のため除く.
  */
 suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): ApiResult<RunningJobs> =
@@ -167,9 +167,9 @@ suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): Ap
 /**
  * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読む.
  *
- * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 経路が無い古い ML-Studio (404) のときだけ, 問題の一覧と
- * 問題ごとのジョブの一覧から組み立てる読み方 ([collectRunningJobs]) に戻る. 401 や 502 などほかの失敗は, 戻らずにそのまま返す
- * (古い読み方でも同じ原因で失敗するか, 呼ぶ数が増えるだけのため).
+ * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 404 のときだけ, 問題の一覧と問題ごとのジョブの一覧から組み立てる古い読み方 ([collectRunningJobs]) に戻る.
+ * 401 や 502 などほかの失敗は, 戻らずにそのまま返す.
+ * 戻っても同じ原因で失敗するか, 呼ぶ数が増えるだけのためである.
  * 古い読み方で問題の一覧を読めなければ, その失敗を返す.
  */
 suspend fun StudioClient.fetchRunningJobs(): ApiResult<RunningJobs> {
