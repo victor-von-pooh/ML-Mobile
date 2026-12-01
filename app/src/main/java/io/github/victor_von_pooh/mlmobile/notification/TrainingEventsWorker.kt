@@ -13,6 +13,7 @@ import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.TrainingEventsPoller
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /**
  * 学習の終わりを確認する WorkManager の仕事. 設定した間隔 (既定は 15 分) ごとに 1 回動く.
@@ -28,6 +29,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
         val poller = TrainingEventsPoller(
             client = container.studioClient,
             store = container.connectionStore,
+            kinds = { container.settingsStore.notificationKinds.first() },
             show = TrainingNotifier(applicationContext)::show,
         )
         try {

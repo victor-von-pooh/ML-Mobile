@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -61,6 +62,25 @@ internal fun intervalLabel(interval: CheckInterval): Int =
         CheckInterval.Minutes30 -> R.string.settings_interval_30_minutes
         CheckInterval.Hour1 -> R.string.settings_interval_1_hour
         CheckInterval.Hours3 -> R.string.settings_interval_3_hours
+    }
+
+/** 知らせる終わりの種類. 設定の画面の 3 つのスイッチに対応する. */
+enum class NotificationKind { Completed, Stopped, Failed }
+
+internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =
+    when (kind) {
+        NotificationKind.Completed -> completed
+        NotificationKind.Stopped -> stopped
+        NotificationKind.Failed -> failed
+    }
+
+/** 終わりの種類のスイッチに出す文. */
+@StringRes
+internal fun kindLabel(kind: NotificationKind): Int =
+    when (kind) {
+        NotificationKind.Completed -> R.string.settings_kind_completed
+        NotificationKind.Stopped -> R.string.settings_kind_stopped
+        NotificationKind.Failed -> R.string.settings_kind_failed
     }
 
 /**
@@ -109,6 +129,13 @@ fun SettingsScreen(
             state = state,
             versionName = versionName,
             onNotificationsChange = viewModel::setNotificationsEnabled,
+            onKindsChange = { kind, enabled ->
+                when (kind) {
+                    NotificationKind.Completed -> viewModel.setNotifyCompleted(enabled)
+                    NotificationKind.Stopped -> viewModel.setNotifyStopped(enabled)
+                    NotificationKind.Failed -> viewModel.setNotifyFailed(enabled)
+                }
+            },
             onIntervalSelect = viewModel::setCheckInterval,
             onSwitch = { viewModel.switchTo(it, onSwitched) },
             onRemove = { viewModel.remove(it, onSwitched, onDisconnected) },
@@ -128,6 +155,7 @@ fun SettingsContent(
     state: SettingsState,
     versionName: String?,
     onNotificationsChange: (Boolean) -> Unit,
+    onKindsChange: (NotificationKind, Boolean) -> Unit,
     onIntervalSelect: (CheckInterval) -> Unit,
     onSwitch: (url: String) -> Unit,
     onRemove: (url: String) -> Unit,
@@ -177,6 +205,31 @@ fun SettingsContent(
         }
         // 知らせを入れているのに通知が許されていないときだけ, 許可の案内が出る
         if (state.notificationsEnabled) permissionContent()
+        // 終わり方ごとのスイッチ. 全体の知らせの子だと分かるよう, 補足を置き, 左の余白を深くする.
+        // 全体の知らせが切れている間は押せない (値は覚えたまま)
+        Text(
+            stringResource(R.string.settings_kinds_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 32.dp, end = 16.dp),
+        )
+        NotificationKind.entries.forEach { kind ->
+            KindSwitch(
+                kind = kind,
+                checked = state.kinds.isOn(kind),
+                enabled = state.notificationsEnabled,
+                onChange = { onKindsChange(kind, it) },
+            )
+        }
+        // 3 つとも切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
+        if (state.notificationsEnabled && !state.kinds.completed && !state.kinds.stopped && !state.kinds.failed) {
+            Text(
+                stringResource(R.string.settings_kinds_all_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 4.dp),
+            )
+        }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SectionHeading(R.string.settings_section_interval)
@@ -371,6 +424,32 @@ private fun StudioItem(studio: SavedStudio, enabled: Boolean, onSwitch: () -> Un
     }
 }
 
+/**
+ * 終わりの種類 1 つのスイッチの行. 行の全体を押せる物にし (48dp 以上), 読み上げで「スイッチ, オン」と状態が分かる.
+ * [enabled] が偽のときは押せず, 読み上げも「無効」になる.
+ */
+@Composable
+private fun KindSwitch(kind: NotificationKind, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            // 左の余白を全体のスイッチより深くし, 子の項目だと見せる
+            .padding(start = 32.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            stringResource(kindLabel(kind)),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
 /** 設定の区切りの見出し. 読み上げの見出しの移動 (heading) で飛べる. */
 @Composable
 private fun SectionHeading(@StringRes text: Int) {
@@ -399,6 +478,7 @@ private fun SettingsContentPreview() {
             ),
             versionName = "0.1.0",
             onNotificationsChange = {},
+            onKindsChange = { _, _ -> },
             onIntervalSelect = {},
             onSwitch = {},
             onRemove = {},
