@@ -5,11 +5,14 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -137,9 +140,10 @@ fun CurveChart(
     val nextLabel = stringResource(R.string.curve_read_next)
     val firstNotice = stringResource(R.string.curve_first_epoch)
     val lastNotice = stringResource(R.string.curve_last_epoch)
-    val hostView = LocalView.current
     val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
     // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を通す
+    var edge by remember { mutableStateOf<EdgeEvent?>(null) }
+    var edgeNotice by remember { mutableStateOf("") }
     fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
     fun moveSelection(step: Int) {
         // 端かどうかは, 動かす時点の最新の見え方で決める (知らせが実際の動きとずれないように).
@@ -147,9 +151,19 @@ fun CurveChart(
         update {
             val now = it.selectedIn(window)
             if (isAtEdge(shown, window, now, step)) {
-                hostView.announceForAccessibility(if (step < 0) firstNotice else lastNotice)
+                edge = EdgeEvent(now, if (step < 0) firstNotice else lastNotice)
             }
             it.copy(selected = adjacentEpoch(shown, window, now, step))
+        }
+    }
+    // 端の知らせは, 欄の外に置いた見えない liveRegion のノードに入れる. 同じ文が続けて入っても変化として読まれるよう,
+    // 出来事が来るたびにいったん空にして 1 フレーム待ってから入れる. 選んだエポックが替わったら (端から離れたら) 空にする
+    LaunchedEffect(edge, selected) {
+        edgeNotice = ""
+        val event = edge
+        if (event != null && event.epoch == selected) {
+            withFrameNanos { }
+            edgeNotice = event.text
         }
     }
 
@@ -196,6 +210,12 @@ fun CurveChart(
                             },
                         )
                     },
+            )
+            Spacer(
+                Modifier.size(1.dp).testTag(EDGE_NOTICE_TAG).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = edgeNotice
+                },
             )
             selected?.let { epoch ->
                 ValueReadout(
@@ -251,6 +271,12 @@ fun CurveChart(
         }
     }
 }
+
+/** 端でそれ以上動けなかった出来事. データクラスにしないので, 同じ端に続けて着いても別の出来事として扱われる. */
+private class EdgeEvent(val epoch: Double?, val text: String)
+
+/** 端の知らせを入れる見えない liveRegion のノードの testTag. */
+internal const val EDGE_NOTICE_TAG = "curve_edge_notice"
 
 /** 見え方を自分で覚える版. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
 @Composable
