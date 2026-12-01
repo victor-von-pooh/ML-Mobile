@@ -55,16 +55,16 @@ class TrainingNotificationTest {
     /** モックの ML-Studio がレスポンスで返す、終了した学習. */
     private var events = listOf<Event>()
 
-    /** 偽なら、モックの ML-Studio は接続を拒否する (Tailscale が切れた状態). */
+    /** false の間、モックの ML-Studio は接続を拒否する (Tailscale が切れた状態). */
     private var reachable = true
 
     /** モックの ML-Studio が受け付けるトークン. これと違うトークンには 401 を返す (再起動でトークンが変わった状態). */
     private var acceptedToken = connection.token
 
-    /** 接続を拒否したり 401 を返したりした回数. 失敗の原因がモックだと確かめるために数える. */
+    /** 接続を拒否したり 401 を返したりした回数. 失敗の原因がモックだと確認するために数える. */
     private var refused = 0
 
-    /** モックの ML-Studio が答えに入れる今の時刻 (次の確認の `since` になる). */
+    /** モックの ML-Studio がレスポンスに入れる現在時刻 (次の確認の `since` になる). */
     private var studioNow = "2026-12-01T10:00:00+09:00"
 
     /** モックの ML-Studio が返す結果の ID. 問題ごと (新しい順). */
@@ -356,7 +356,7 @@ class TrainingNotificationTest {
         assertTrue(refused >= 2)
         assertEquals(0, manager.activeNotifications.size)
 
-        // 接続が戻ると、同じ学習の通知が 1 件だけ出る (出ないのが接続のせいだと確かめるため)
+        // 接続が戻ると、同じ学習の通知が 1 件だけ出る (さっき出なかったのは, 接続できなかったためだと分かる)
         reachable = true
         assertEquals(PollResult.Checked(1), poll())
         val note = awaitShown(1).single()
@@ -408,7 +408,7 @@ class TrainingNotificationTest {
         assertTrue(refused >= 1)
         assertEquals(0, manager.activeNotifications.size)
 
-        // QR コードを読み直して新しいトークンを保存する. 宛先が同じなら基準の時刻は残るので、
+        // QR コードを読み直して新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
         // 401 の間に終わった job-a の通知が、読み直した後の確認で出る
         runBlocking { container.connectionStore.save(Connection(connection.url, "new-token")) }
         assertEquals(PollResult.Checked(1), poll())

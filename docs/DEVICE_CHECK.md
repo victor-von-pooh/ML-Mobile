@@ -361,7 +361,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 6. すること: 最初の確認が済むまで 30 分待つ. アプリは閉じる
    - [ ] こうなれば良い: 待っている間に通知は出ない
 7. すること: Tailscale を切り, 学習を 1 本完了させる. 20 分待ってから, Tailscale を戻す
-    - [ ] こうなれば良い: 切っている間は通知が出ない. 戻してから 30 分以内に, 切っている間に終わった学習の通知が出る
+    - [ ] こうなれば良い: 切っている間は通知が出ない
+    - [ ] こうなれば良い: 戻してから 30 分以内に, 切っている間に終わった学習の通知が出る
 8. すること: 時間帯の間に WorkManager の確認が動くのを待つ
     - 「確認の間隔」を「15 分」にしておく
     - 「知らせを出さない時間帯を使う」をオンにし, 始まりを今の時刻の 5 分前, 終わりを 20 分後にする
@@ -385,14 +386,15 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 次の確認は、エミュレータの自動テストで行います. 実機では見ません.
 通知の権限ダイアログ、ロック画面での見え方、WorkManager の実行間隔は、この章の手順で見ます.
-Tailscale を実際に切ったときの動きも、この章の手順 7 で見ます.
+Tailscale を実際に切ったときの動きも、この章の手順 7 で確認します.
 
 - 完了、中断、失敗の 3 つの通知が出て、タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
 - 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
 - 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
-- 接続できない間は通知が出ず、接続が戻ると出ること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`、`TrainingEventsPollerTest` の `unreachableKeepsSince`
-- 切れている間に終わった学習の通知が、戻ると 1 回ずつそろって出ること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`、`TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
-- ML-Studio を再起動してトークンが変わった後 (古いトークンは 401 になる)、QR コードを読み直すと、401 の間に終わった学習とその後の学習の通知が出ること: `TrainingNotificationTest` (エミュレータ) の `afterStudioRestartTokenChangesAndReconnectingShowsNotifications`、`TrainingEventsPollerTest` の `keepsSinceAndDoesNotNotifyOnFailures`
+- 接続できない間は通知が出ず、接続が戻ると出ること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`、`TrainingEventsPollerTest` の `unreachableKeepsSince`、時間切れのときは `timeoutKeepsSinceAndDoesNotNotify`
+- 接続が戻ると、切れている間に終わった学習の通知が、1 件ずつ重複せずに出ること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`、`TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
+- ML-Studio を再起動してトークンが変わっても (古いトークンは 401 になる), QR コードを読み直すと通知が出ること. 401 になっていた間に終わった学習の通知も出る: `TrainingNotificationTest` (エミュレータ) の `afterStudioRestartTokenChangesAndReconnectingShowsNotifications`. 接続の画面から読み直す経路は通していない (`connectionStore.save` を直接呼ぶ)
+- 401 の間は通知が出ず、`since` が残ること: `TrainingEventsPollerTest` の `keepsSinceAndDoesNotNotifyOnFailures`
 - 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
 - オンに戻した後の最初の確認は時刻を覚えるだけで、通知は次の確認から出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
 - 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`

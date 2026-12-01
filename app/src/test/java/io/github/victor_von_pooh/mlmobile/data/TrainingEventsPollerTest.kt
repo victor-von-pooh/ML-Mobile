@@ -495,6 +495,7 @@ class TrainingEventsPollerTest {
             HttpStatusCode.NotFound to ApiProblem.NotFound,
         )
         for ((status, problem) in cases) {
+            // 本番と同じに /training/running も返す (返さないと警告の確認が途中で止まる)
             val f = fixture("/events" to "{}", "/training/running" to runningJson())
             f.statuses["/events"] = status
             f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
@@ -530,6 +531,23 @@ class TrainingEventsPollerTest {
         f.bodies["/events"] = eventsJson("2026-12-01T11:15:00+09:00")
         assertEquals(PollResult.Checked(0), f.poller.poll())
         assertEquals(2, f.shown.flatten().size)
+    }
+
+    @Test
+    fun timeoutKeepsSinceAndDoesNotNotify() = runTest {
+        // Tailscale を切ると, 接続の拒否ではなく時間切れになることが多い
+        val f = fixture("/events" to eventsJson("2026-12-01T11:00:00+09:00", item("j1", "p1", "completed")), "/problems" to problemsJson, "/training/running" to runningJson())
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.onRequest = { _ -> throw java.net.SocketTimeoutException("Read timed out") }
+
+        assertEquals(PollResult.Failed(ApiProblem.TimedOut), f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+        // 戻ると通知が出る
+        f.onRequest = {}
+        assertEquals(PollResult.Checked(1), f.poller.poll())
+        assertEquals(listOf("j1"), f.shown.flatten().map { it.job })
     }
 
     @Test
