@@ -338,6 +338,7 @@ fun MainScreen(
                                 ResultsPanes(
                                     viewModel = resultsViewModel,
                                     problemName = problem.name,
+                                    problemId = problem.id,
                                     detailId = null,
                                     acknowledged = acknowledged,
                                     onAcknowledge = mainViewModel::acknowledge,
@@ -390,6 +391,7 @@ fun MainScreen(
                                     ResultsPanes(
                                         viewModel = resultsViewModel,
                                         problemName = problem.name,
+                                        problemId = problem.id,
                                         detailId = route.id,
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
@@ -405,6 +407,7 @@ fun MainScreen(
                                         viewModel = resultsViewModel,
                                         resultId = route.id,
                                         problemName = problem.name,
+                                        problemId = problem.id,
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
                                         onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
@@ -431,6 +434,7 @@ fun MainScreen(
                             PhotoScreen(
                                 viewModel = photoViewModel,
                                 problemName = problem.name,
+                                problemId = problem.id,
                                 onOpenConnect = onOpenConnect,
                             )
                         }
@@ -525,6 +529,7 @@ private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
 private fun ResultsPanes(
     viewModel: ResultsViewModel,
     problemName: String,
+    problemId: String,
     detailId: String?,
     acknowledged: Set<String>,
     onAcknowledge: (String) -> Unit,
@@ -558,6 +563,7 @@ private fun ResultsPanes(
                     viewModel = viewModel,
                     resultId = detailId,
                     problemName = problemName,
+                    problemId = problemId,
                     acknowledged = acknowledged,
                     onAcknowledge = onAcknowledge,
                     // 一覧が横に見えているので「結果の一覧へ戻る」は出さない

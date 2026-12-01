@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -50,6 +52,7 @@ import kotlinx.serialization.json.put
  * @param viewModel 結果のタブの ViewModel
  * @param resultId 出す結果の識別子
  * @param problemName 選んだ問題の名前
+ * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onBack 結果の一覧へ戻るとき
@@ -61,6 +64,7 @@ fun ResultDetailScreen(
     viewModel: ResultsViewModel,
     resultId: String,
     problemName: String,
+    problemId: String?,
     acknowledged: Set<String>,
     onAcknowledge: (String) -> Unit,
     onBack: () -> Unit,
@@ -75,6 +79,7 @@ fun ResultDetailScreen(
         state = state,
         resultId = resultId,
         problemName = problemName,
+        problemId = problemId,
         acknowledged = resultId in acknowledged,
         onAcknowledge = { onAcknowledge(resultId) },
         onBack = onBack,
@@ -112,6 +117,7 @@ fun ResultDetailContent(
     onAcknowledge: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    problemId: String? = null,
     onRefresh: () -> Unit = {},
     onOpenConnect: () -> Unit = {},
     showBack: Boolean = true,
@@ -132,7 +138,7 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge, announce = !showBack)
+            result != null -> ResultDetailCard(result, problemName, problemId, acknowledged, onAcknowledge, announce = !showBack)
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -156,6 +162,8 @@ fun ResultDetailContent(
 @Composable
 private fun ResultDetailCard(
     result: InferenceResult,
+    problemName: String,
+    problemId: String?,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     announce: Boolean,
@@ -187,6 +195,9 @@ private fun ResultDetailCard(
                 holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
                 else -> BriefLines(brief)
             }
+            // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
+            val context = LocalContext.current
+            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })
         }
     }
 }
