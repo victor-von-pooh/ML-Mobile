@@ -69,9 +69,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         if (node.size.width == 0 || node.size.height == 0) continue
         val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
         // 右から左へ書く文は, はみ出しが左側に出るので, 左の端も見る
-        val tooWide = (0 until result.lineCount).any {
-            result.getLineRight(it) > node.size.width + 1f || result.getLineLeft(it) < -1f
-        }
+        val tooWide = (0 until result.lineCount).any { result.lineOverflowsSideways(it, node.size.width) }
         if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label"
 
         // 横の位置は, スクロールで切られていない値 (positionInRoot と size) を使う
@@ -144,6 +142,20 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
 internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Float): Boolean {
     val minPx = MIN_TOUCH_DP * density
     return widthPx < minPx - 1f || heightPx < minPx - 1f
+}
+
+/**
+ * 行 [line] の文字が, 幅 [width] px の入れ物の外 (右か左) にはみ出しているか.
+ * 行末の空白は, 折り返しの位置で幅の外に出てもよいので数えない (最後の空白でない文字の枠で見る).
+ */
+private fun TextLayoutResult.lineOverflowsSideways(line: Int, width: Int): Boolean {
+    val text = layoutInput.text.text
+    val start = getLineStart(line)
+    var last = getLineEnd(line, visibleEnd = true) - 1
+    while (last >= start && text[last].isWhitespace()) last--
+    if (last < start) return false
+    val box = getBoundingBox(last)
+    return box.right > width + 1f || box.left < -1f || getLineLeft(line) < -1f
 }
 
 /** 重なりとみなす縦の重なりの割合 (短い方の 1 行の高さに対する). */

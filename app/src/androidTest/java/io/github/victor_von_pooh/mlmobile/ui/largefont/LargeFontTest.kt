@@ -440,10 +440,10 @@ class LargeFontTest {
         showLarge { io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {}) }
 
         // 文字が大きいので, ボタンは下の行に回る
-        val connect = composeRule.onNodeWithText("ML-Studio との接続を開く").fetchSemanticsNode().positionInRoot.y
+        val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
         val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
         assertTrue("ボタンが名前の下の行にある", connect > name)
-        assertEquals(listOf("ML-Mobile", "ML-Studio との接続を開く", "設定を開く"), topBarReadingOrder())
+        assertEquals(listOf("ML-Mobile", "ML-Studio との接続", "設定を開く"), topBarReadingOrder())
     }
 
     @Test
@@ -457,10 +457,10 @@ class LargeFontTest {
             }
         }
 
-        val connect = composeRule.onNodeWithText("ML-Studio との接続を開く").fetchSemanticsNode().positionInRoot.y
+        val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
         val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
         assertTrue("ボタンが名前と同じ行にある", kotlin.math.abs(connect - name) < 60f)
-        assertEquals(listOf("ML-Mobile", "ML-Studio との接続を開く", "設定を開く"), topBarReadingOrder())
+        assertEquals(listOf("ML-Mobile", "ML-Studio との接続", "設定を開く"), topBarReadingOrder())
     }
 
     @Test
