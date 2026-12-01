@@ -39,6 +39,7 @@ import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -296,6 +297,20 @@ class SettingsScreenTest {
         composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOff()
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
         composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).assertIsOn()
+    }
+
+    @Test
+    fun kindSwitchesAreIndentedMoreThanMasterSwitch() {
+        show()
+
+        // 行は幅いっぱいなので, 字の左端 (行の中の余白を含む位置) で比べる
+        val master = composeRule.onNodeWithText("学習の終わりを通知で知らせる", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+            val kind = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+            assertTrue("$label は全体のスイッチより右に寄る", kind > master)
+        }
+        // 3 つのスイッチが 1 つでもオンなら, 電池の補足は出ない
+        composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
     }
 
     @Test
