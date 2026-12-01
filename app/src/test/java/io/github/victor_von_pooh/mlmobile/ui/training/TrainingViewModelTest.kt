@@ -40,6 +40,7 @@ class TrainingViewModelTest {
     fun showsSnapshotOfJobsWhenCannotReachStudio() = runTest {
         val saved = Snapshot(listOf(running), "2026-12-01T10:00:00+09:00")
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Failed(ApiProblem.Unreachable) },
             stopJob = { ApiResult.Ok(running) },
             openSnapshot = { FakeSnapshotSlot(saved) },
@@ -72,7 +73,7 @@ class TrainingViewModelTest {
         val answers = ArrayDeque(
             listOf<ApiResult<List<TrainingJob>>>(ApiResult.Ok(listOf(running)), ApiResult.Failed(ApiProblem.Unreachable)),
         )
-        val viewModel = TrainingViewModel({ answers.removeFirst() }, { ApiResult.Ok(running) })
+        val viewModel = TrainingViewModel({ answers.removeFirst() }, { ApiResult.Ok(running) }, { 0L })
 
         // 作っただけでは読まない
         assertEquals(Loadable<List<TrainingJob>>(), viewModel.state.value)
@@ -84,7 +85,7 @@ class TrainingViewModelTest {
 
     @Test
     fun togglesSelectedJob() = runTest {
-        val viewModel = TrainingViewModel({ ApiResult.Ok(emptyList()) }, { ApiResult.Ok(running) })
+        val viewModel = TrainingViewModel({ ApiResult.Ok(emptyList()) }, { ApiResult.Ok(running) }, { 0L })
 
         assertNull(viewModel.selectedJob.value)
         viewModel.toggleSelect("j2")
@@ -100,6 +101,7 @@ class TrainingViewModelTest {
         val listAnswers = ArrayDeque(listOf(listOf(running), listOf(stopped)))
         val requests = mutableListOf<String>()
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Ok(listAnswers.removeFirst()) },
             stopJob = { requests += it; ApiResult.Ok(running) },
         )
@@ -120,6 +122,7 @@ class TrainingViewModelTest {
         val answers = ArrayDeque(listOf(listOf(running), listOf(this@TrainingViewModelTest.stopped)))
         var loads = 0
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { loads++; if (loads == 1) gate.await(); ApiResult.Ok(answers.removeFirst()) },
             stopJob = { ApiResult.Ok(running) },
         )
@@ -137,6 +140,7 @@ class TrainingViewModelTest {
     fun stopFailureShowsProblemAndReloads() = runTest {
         var loads = 0
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { loads++; ApiResult.Ok(listOf(running)) },
             stopJob = { ApiResult.Failed(ApiProblem.UnexpectedStatus(409)) },
         )
@@ -154,6 +158,7 @@ class TrainingViewModelTest {
         val gate = CompletableDeferred<ApiResult<TrainingJob>>()
         var calls = 0
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Ok(listOf(running)) },
             stopJob = { calls++; gate.await() },
         )
@@ -171,6 +176,7 @@ class TrainingViewModelTest {
     @Test
     fun stopTurnsUnexpectedExceptionIntoUnreachable() = runTest {
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Ok(listOf(running)) },
             stopJob = { error("想定外") },
         )

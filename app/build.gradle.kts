@@ -62,11 +62,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    testOptions {
-        // JVM の単体テストでは Android の部品 (SystemClock など) が本物でない. 0 を返す形にして, 時計を渡さない画面の ViewModel のテストも通す
-        unitTests.isReturnDefaultValues = true
-    }
-
     buildFeatures {
         compose = true
     }

@@ -2,14 +2,15 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -34,10 +35,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
@@ -310,7 +311,7 @@ fun TrainingContent(
  * 終わったジョブには終了時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
  * 実行中のジョブには「学習を止める」を出す.
  *
- * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分だけを押せる物 (`selectable`) にする.
+ * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
  * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.
  *
  * @param stopping このジョブに止める頼みを送っている途中か
@@ -337,38 +338,30 @@ private fun JobCard(
         border = if (selected && !showingSnapshot) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
-            // 状態の名前の行は, 下の押せる欄 (selectable. 中の文を 1 つにまとめて読む) の外に置く.
-            // liveRegion を欄の中に置くと, 経過時間が変わるたびに札全体が読み上げ直されるため.
-            // 欄の外なので押せる物にはせず, 指で押したときだけ同じ操作を受ける (読み上げの操作は下の欄が受ける)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pointerInput(showingSnapshot) {
-                        if (!showingSnapshot) detectTapGestures { onClick() }
-                    }
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
-            ) {
-                Text(
-                    text = stringResource(jobStateName(job.jobState)),
-                    style = MaterialTheme.typography.titleMedium,
-                    // 状態が変わったこと (実行中から完了など) を読み上げで知らせる. 札の他の欄は変わるたびに読み上げない
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                if (selected && !showingSnapshot) {
-                    Text(
-                        text = stringResource(R.string.training_selected),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+            // 札は 1 つの押せる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
+            // (付けると, 中の文が変わるたびに札全体が読み上げ直されるため)
+            val stateName = stringResource(jobStateName(job.jobState))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectable(selected = selected, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
-                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Row {
+                    Text(
+                        text = stateName,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected && !showingSnapshot) {
+                        Text(
+                            text = stringResource(R.string.training_selected),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 // 進みの棒. 全体のエポック数が分かるときだけ出す. 数は上の行が読むので, 棒は割合だけを読む
                 val fraction = epochFraction(job.epoch)
@@ -392,7 +385,15 @@ private fun JobCard(
                         if (finished != null) Message(R.string.training_time, listOf(finished)) else Message(R.string.value_none),
                     )
                     InfoRow(R.string.training_taken, elapsedMessage(takenSec(job)))
-                } else {
+                }
+            }
+            if (!job.isFinished) {
+                // 経過時間と残り時間は毎分変わるので, 押せる欄のまとめの外に置く (まとめに入れると, 変わるたびに札全体が読み直されるため).
+                // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても知らせない
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     // 経過時間は, 読み込んだ時刻から今までを足して出す. 最後に読めた一覧を出している間は
                     // (読み込んだ時刻が無いので) 読めた時点の値のままにする
                     val elapsed = if (showingSnapshot || loadedAtMs == null) {
@@ -404,6 +405,15 @@ private fun JobCard(
                     InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
                 }
             }
+            // 状態の名前が変わったときだけ知らせる, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.
+            // 最初に描いたときの状態は知らせない (画面を開くたびに全ての札を読まないため)
+            val firstState = remember(job.job) { job.jobState }
+            Spacer(
+                Modifier.size(1.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = if (job.jobState != firstState) stateName else ""
+                },
+            )
             if (job.canStop && !showingSnapshot) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -207,6 +208,24 @@ class TrainingScreenTest {
         }
 
         composeRule.onAllNodes(hasContentDescription("経過時間 4 分")).assertCountEquals(1)
+    }
+
+    @Test
+    fun eachJobCardIsOneSelectableThatIncludesStateName() {
+        showContent()
+
+        // 札ごとに押せる欄が 1 つで, 状態の名前を中に含む
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertCountEquals(2)
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("実行中") and hasText("3 / 20"),
+        ).assertCountEquals(1)
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("完了") and hasText("10 / 10"),
+        ).assertCountEquals(1)
+        // 欄には liveRegion を付けない
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+        ).assertCountEquals(0)
     }
 
     @Test
@@ -489,6 +508,7 @@ class TrainingScreenTest {
 
     private fun showScreen(jobsAnswers: ArrayDeque<List<TrainingJob>>, stopAnswer: ApiResult<TrainingJob>) {
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Ok(if (jobsAnswers.size > 1) jobsAnswers.removeFirst() else jobsAnswers.first()) },
             stopJob = { stopAnswer },
         )
