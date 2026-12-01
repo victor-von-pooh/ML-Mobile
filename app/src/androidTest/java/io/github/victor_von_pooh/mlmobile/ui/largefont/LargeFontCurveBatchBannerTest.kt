@@ -39,6 +39,13 @@ import io.github.victor_von_pooh.mlmobile.ui.training.CurveCompare
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
 import io.github.victor_von_pooh.mlmobile.ui.training.READOUT_OVERLAY_MAX_FONT_SCALE
+import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
+import io.github.victor_von_pooh.mlmobile.ui.training.plotBottomFor
+import io.github.victor_von_pooh.mlmobile.ui.training.plotLeftFor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -158,6 +165,31 @@ class LargeFontCurveBatchBannerTest {
         composeRule.onNodeWithText("後のエポックへ").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("全体を見る").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
+    }
+
+    /**
+     * 目盛りの文字は絵の中に描くので, 文字を測って, 左と下の余白に収まるかを確認する.
+     * 縦の目盛りは, 横線の左 4dp の位置に右端をそろえて描く. 一番長くなる値は, 負の数の指数の形 (-1.50e-04).
+     */
+    @Test
+    fun tickLabelsFitInsideChartMargins() {
+        val values = listOf(-1.5e-4, -123456.0, -12.34, 0.553, 0.0)
+        assertEquals(listOf("-1.50e-04", "-123456", "-12.34", "0.553", "0"), values.map { formatValue(it) })
+        var widestDp = 0f
+        var heightDp = 0f
+        showLarge {
+            val measurer = rememberTextMeasurer()
+            val style = MaterialTheme.typography.labelSmall
+            val density = LocalDensity.current
+            widestDp = values.maxOf { with(density) { measurer.measure(formatValue(it), style).size.width.toDp().value } }
+            heightDp = with(density) { measurer.measure("100.5", style).size.height.toDp().value }
+        }
+        composeRule.waitForIdle()
+
+        val availableWidth = plotLeftFor(LARGE_FONT_SCALE) - 4.dp
+        val availableHeight = plotBottomFor(LARGE_FONT_SCALE) - 4.dp
+        assertTrue("縦の目盛りの文字の幅 ${widestDp}dp が余白 ${availableWidth.value}dp を超えている", widestDp <= availableWidth.value)
+        assertTrue("横の目盛りの文字の高さ ${heightDp}dp が余白 ${availableHeight.value}dp を超えている", heightDp <= availableHeight.value)
     }
 
     // ---- 写真をまとめて送る画面 ----

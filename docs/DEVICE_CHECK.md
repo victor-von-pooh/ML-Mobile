@@ -536,11 +536,9 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 元の表示に戻る
 22. すること: 設定の「ディスプレイ」で「フォントサイズ」を最大にし, ML-Mobile の問題, 学習, 結果, 写真の 4 つのタブ, 設定, ML-Studio との接続の画面を順に見る
     - [ ] こうなれば良い: 文が切れたり重なったりせず, 横にはみ出さない. 上の帯の「ML-Studio との接続」は名前の下の行に出る. ボタンと選択肢を押し損ねない
-23. すること: 問題のタブで段階の行を開き, 学習のタブで曲線を出し, 結果のタブで札の「詳細を見る」を押す
-    - [ ] こうなれば良い: 曲線の目盛りの文字が線に重ならない. 開いた詳細の文が切れない
-24. すること: フォントサイズを最大にしたまま, ホーム画面のウィジェットを見て, クイック設定のタイルを開く
+23. すること: フォントサイズを最大にしたまま, ホーム画面のウィジェットを見て, クイック設定のタイルを開く
     - [ ] こうなれば良い: ウィジェットの文が切れて意味が変わらない. タイルの名前と副題が読める
-25. すること: フォントサイズを元に戻す
+24. すること: フォントサイズを元に戻す
     - [ ] こうなれば良い: 元の表示に戻る
 
 ### 自動テストで確認する
@@ -554,6 +552,8 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中. 最後の 1 つは隠せません」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
 - 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 まとまりで出ること. 両端で「最初のエポックです」「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
+- 文字を最大にしても, 曲線の目盛りの文字が左と下の余白に収まって線に重ならないこと: `LargeFontCurveBatchBannerTest` の `tickLabelsFitInsideChartMargins`
+- 文字を最大にしても, 開いた詳細の文が切れないこと. 段階の行の詳細は `LargeFontTest` の `problemsAndStageDetail`, 結果の詳細は `resultDetailGreen` と `resultDetailRedBeforeAndAfterAcknowledge`
 
 ## 9. 家の外から Tailscale を挟んで使う
 

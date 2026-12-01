@@ -482,7 +482,7 @@ private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0
 
 // 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける.
 // 文字を大きくしたときは目盛りの文字も大きくなるので, 左と下の余白を文字の倍率に合わせて広げる (1 倍未満では縮めない)
-private val PLOT_LEFT = 52.dp
+private val PLOT_LEFT = 56.dp
 private val PLOT_BOTTOM = 24.dp
 private val PLOT_TOP = 8.dp
 private val PLOT_RIGHT = 8.dp
