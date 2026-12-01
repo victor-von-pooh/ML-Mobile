@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -676,6 +677,75 @@ class TrainingScreenTest {
         composeRule.onAllNodesWithText("j1 の 学習の損失").assertCountEquals(0)
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("ほかの学習と比べる").performScrollTo().assertIsDisplayed()
+    }
+
+    /** 比べる相手の曲線. 自分の曲線と値が違うので, 値の表示でどちらの値か区別できる. */
+    private val partnerCurve = Curve(
+        monitor = "valid/loss",
+        series = listOf(
+            CurveSeries("train/loss", listOf(listOf(1.0, 0.5), listOf(2.0, 0.4))),
+            CurveSeries("valid/loss", listOf(listOf(1.0, 0.45), listOf(2.0, 0.35))),
+        ),
+    )
+
+    /** 曲線の左の端 ([atRight] が false) か右の端を 1 回タップする. 画面の大きさに頼らない. */
+    private fun tapChartAt(atRight: Boolean) {
+        val chart = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
+        chart.performScrollTo()
+        chart.performTouchInput { click(androidx.compose.ui.geometry.Offset(if (atRight) width - 3f else 2f, centerY)) }
+        composeRule.mainClock.advanceTimeBy(1_000)
+    }
+
+    @Test
+    fun comparingShowsPartnerNameAndBothJobsValuesInReadout() {
+        showCompareScreen(ApiResult.Ok(partnerCurve))
+        startComparing()
+        composeRule.waitUntilCount(hasText("j1 の 学習の損失"))
+        composeRule.onNodeWithText("比べている学習: j1").performScrollTo().assertIsDisplayed()
+
+        // 左の端はエポック 1. 2 つのジョブの値が並ぶ
+        tapChartAt(atRight = false)
+        composeRule.onNodeWithText("11/30 21:05 の 学習の損失: 0.900").assertExists()
+        composeRule.onNodeWithText("11/30 21:05 の 検証の損失: 0.800").assertExists()
+        composeRule.onNodeWithText("j1 の 学習の損失: 0.500").assertExists()
+        composeRule.onNodeWithText("j1 の 検証の損失: 0.450").assertExists()
+
+        // やめると, 1 つ目のジョブの値だけになる. 右の端 (エポック 2) の値で確かめる
+        composeRule.onNodeWithText("比べるのをやめる").performScrollTo().performClick()
+        composeRule.onAllNodesWithText("比べている学習: j1").assertCountEquals(0)
+        tapChartAt(atRight = true)
+        composeRule.onNodeWithText("学習の損失: 0.600").assertExists()
+        composeRule.onAllNodesWithText("j1 の ", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun comparingIsShownInSideBySideLayout() {
+        // 比較の状態は引数で渡す. 横向きの配置でも比較の表示が出ることを確認する (状態が残ることは comparingSurvivesRestoration)
+        val side = mutableStateOf(false)
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = listOf(running, completed)),
+                    problemName = "解約の引き止め",
+                    selectedJob = "j2",
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    sideBySide = side.value,
+                    compareJob = "j1",
+                    compareCurve = Loadable(value = partnerCurve),
+                )
+            }
+        }
+        composeRule.onNodeWithText("比べている学習: j1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("j1 の 学習の損失").performScrollTo().assertIsDisplayed()
+
+        composeRule.runOnIdle { side.value = true }
+
+        composeRule.onNodeWithText("比べている学習: j1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("j1 の 学習の損失").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の 学習の損失").performScrollTo().assertIsDisplayed()
     }
 
     @Test
