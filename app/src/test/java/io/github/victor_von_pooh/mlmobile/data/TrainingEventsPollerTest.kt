@@ -324,4 +324,43 @@ class TrainingEventsPollerTest {
         assertEquals(false, kinds.allows(JobState.Running))
         assertEquals(false, kinds.allows(JobState.Unknown))
     }
+
+    @Test
+    fun duplicateJobKeepsTheKindThatIsNotified() = runTest {
+        // 同じジョブが「中断」と「完了」で 2 件入った. 完了を切っていても, 通知する中断の方を落とさない
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed"), item("j1", "p1", "stopped")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.kinds = NotificationKinds(completed = false)
+
+        assertEquals(PollResult.Checked(1), f.poller.poll())
+
+        assertEquals(listOf(JobState.Stopped), f.shown.single().map { it.state })
+    }
+
+    @Test
+    fun failingToReadKindsKeepsSince() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        val broken = TrainingEventsPoller(
+            StudioClient(f.store, StudioApi(f.engine)),
+            f.store,
+            { throw java.io.IOException("settings unreadable") },
+        ) { items, _ -> f.shown += items }
+
+        try {
+            broken.poll()
+            org.junit.Assert.fail("例外が伝わるはず")
+        } catch (_: java.io.IOException) {
+            // 設定を読めない回は通知せず, 次の回に同じ範囲を読み直す
+        }
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
 }

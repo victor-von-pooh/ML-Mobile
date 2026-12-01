@@ -205,13 +205,29 @@ fun SettingsContent(
         }
         // 知らせを入れているのに通知が許されていないときだけ, 許可の案内が出る
         if (state.notificationsEnabled) permissionContent()
-        // 終わり方ごとのスイッチ. 全体の知らせが切れている間は押せない (値は覚えたまま)
+        // 終わり方ごとのスイッチ. 全体の知らせの子だと分かるよう, 補足を置き, 左の余白を深くする.
+        // 全体の知らせが切れている間は押せない (値は覚えたまま)
+        Text(
+            stringResource(R.string.settings_kinds_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 32.dp, end = 16.dp),
+        )
         NotificationKind.entries.forEach { kind ->
             KindSwitch(
                 kind = kind,
                 checked = state.kinds.isOn(kind),
                 enabled = state.notificationsEnabled,
                 onChange = { onKindsChange(kind, it) },
+            )
+        }
+        // 3 つとも切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
+        if (state.notificationsEnabled && !state.kinds.completed && !state.kinds.stopped && !state.kinds.failed) {
+            Text(
+                stringResource(R.string.settings_kinds_all_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 4.dp),
             )
         }
 
@@ -419,7 +435,8 @@ private fun KindSwitch(kind: NotificationKind, checked: Boolean, enabled: Boolea
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp),
+            // 左の余白を全体のスイッチより深くし, 子の項目だと見せる
+            .padding(start = 32.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

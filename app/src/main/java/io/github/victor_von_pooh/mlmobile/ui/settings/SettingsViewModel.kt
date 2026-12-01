@@ -63,6 +63,12 @@ enum class SwitchProblem {
     Failed,
 }
 
+/** 保存した設定の 3 つの値. 2 つの Flow に分けて束ね, 型を保ったまま 1 つの状態にするための入れ物. */
+private data class Preferences(val enabled: Boolean, val kinds: NotificationKinds, val interval: CheckInterval)
+
+/** つなぐ先の一覧と操作の途中の様子. [Preferences] と同じ理由の入れ物. */
+private data class Connections(val studios: List<SavedStudio>, val problem: SwitchProblem?, val busy: Boolean)
+
 /**
  * 設定の画面の動き.
  *
@@ -85,28 +91,17 @@ class SettingsViewModel(
 
     /** 画面に出す物. 保存した値が変わるたびに新しくなる. */
     val state: StateFlow<SettingsState> = combine(
-        settings.notificationsEnabled,
-        settings.notificationKinds,
-        settings.checkInterval,
-        connections.studios,
-        switchProblem,
-        busy,
-    ) { values ->
-        val enabled = values[0] as Boolean
-        val kinds = values[1] as NotificationKinds
-        val interval = values[2] as CheckInterval
-        @Suppress("UNCHECKED_CAST")
-        val studios = values[3] as List<SavedStudio>
-        val problem = values[4] as SwitchProblem?
-        val working = values[5] as Boolean
+        combine(settings.notificationsEnabled, settings.notificationKinds, settings.checkInterval, ::Preferences),
+        combine(connections.studios, switchProblem, busy, ::Connections),
+    ) { preferences, connection ->
         SettingsState(
             loaded = true,
-            notificationsEnabled = enabled,
-            kinds = kinds,
-            checkInterval = interval,
-            studios = studios,
-            switchProblem = problem,
-            busy = working,
+            notificationsEnabled = preferences.enabled,
+            kinds = preferences.kinds,
+            checkInterval = preferences.interval,
+            studios = connection.studios,
+            switchProblem = connection.problem,
+            busy = connection.busy,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsState())
 

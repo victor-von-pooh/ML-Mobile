@@ -48,7 +48,7 @@ enum class CheckInterval(val minutes: Long) {
 /**
  * 通知する学習の終わりの種類. 終わり方 (完了, 中断, 失敗) ごとに入れるか切るかを決める.
  *
- * 全て入りが初めの値 (今までの動きと同じ). 全体の知らせのスイッチ ([SettingsStore.notificationsEnabled]) とは別に覚える.
+ * 全てオンが初めの値 (今までの動きと同じ). 全体の知らせのスイッチ ([SettingsStore.notificationsEnabled]) とは別に覚える.
  *
  * @property completed 完了 ([JobState.Completed]) を知らせるか
  * @property stopped 中断 ([JobState.Stopped]) を知らせるか
@@ -77,7 +77,7 @@ data class NotificationKinds(
 /**
  * 設定の画面で変えられる値 (学習の終わりの知らせの有無と確認の間隔) を端末に覚える.
  *
- * 値は DataStore に書くので, アプリを開き直しても残る. 保存した値が無いときは, 知らせは入り ([notificationsEnabled]),
+ * 値は DataStore に書くので, アプリを開き直しても残る. 保存した値が無いときは, 知らせはオン ([notificationsEnabled]),
  * 間隔は [CheckInterval.Default] (今までの動きと同じ) になる.
  */
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -97,7 +97,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     }
 
-    /** 知らせる終わりの種類. 保存した値が無い種類は入り. */
+    /** 知らせる終わりの種類. 保存した値が無い種類はオン. */
     val notificationKinds: Flow<NotificationKinds> = data.map {
         NotificationKinds(
             completed = it[NOTIFY_COMPLETED] ?: true,

@@ -276,27 +276,38 @@ class SettingsScreenTest {
     @Test
     fun kindSwitchesToggleIndependentlyAndReadState() {
         show()
-        for (label in listOf("完了を知らせる", "中断を知らせる", "失敗を知らせる")) {
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
             // 既定は全て入り. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
         }
 
-        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).performClick()
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).performClick()
 
-        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).assertIsOff()
-        composeRule.onNode(hasText("完了を知らせる") and hasClickAction()).assertIsOn()
-        composeRule.onNode(hasText("失敗を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).assertIsOn()
     }
 
     @Test
     fun kindSwitchesAreDisabledWhileNotificationsAreOff() {
         show(SettingsState(loaded = true, notificationsEnabled = false, kinds = NotificationKinds(completed = false)))
 
-        for (label in listOf("完了を知らせる", "中断を知らせる", "失敗を知らせる")) {
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
         }
         // 全体を切っても, 覚えた値は変わらない
-        composeRule.onNode(hasText("完了を知らせる") and hasClickAction()).assertIsOff()
-        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOn()
+    }
+
+    @Test
+    fun allKindsOffShowsBatteryNoteOnlyThen() {
+        show(SettingsState(loaded = true, kinds = NotificationKinds(false, false, false)))
+        composeRule.onNodeWithText("3 つとも切ると通知は出ませんが", substring = true).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).performClick()
+
+        composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).assertIsDisplayed()
     }
 }
