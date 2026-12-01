@@ -55,7 +55,7 @@ class PhotoBatchScreenTest {
     fun showsProgressAndCancelWhileRunning() {
         show(PhotoBatch(total = 3, items = listOf(done(1, "丸", "丸です"), done(2, "四角", null))))
 
-        composeRule.onNodeWithText("3 / 3 枚を推論しています…").assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚中 3 枚目を推論しています…").assertIsDisplayed()
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2 枚目: 四角 87.3%").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("やめる").performScrollTo().performClick()
@@ -76,7 +76,7 @@ class PhotoBatchScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("3 枚中 1 枚の推論が終わりました").assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚のうち 1 枚で結果が出ました. 推論できなかったのは 2 枚です").assertIsDisplayed()
         composeRule.onNodeWithText("写真ごとの結果").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真が大きすぎて", substring = true).performScrollTo().assertIsDisplayed()
@@ -96,14 +96,18 @@ class PhotoBatchScreenTest {
         show(
             PhotoBatch(
                 total = 5,
-                items = listOf(done(1, "丸", null)),
+                items = listOf(done(1, "丸", null), BatchItem(2, BatchOutcome.Failed(ApiProblem.TooManyFailures), null)),
                 running = false,
                 stoppedBy = ApiProblem.TooManyFailures,
             ),
         )
 
-        composeRule.onNodeWithText("続けられないため, 途中で止めました", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("ML-Studio がいま写真を受け付けられません", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("残りの 4 枚は結果がありません", substring = true).performScrollTo().assertIsDisplayed()
+        // 止めた理由は読み上げの知らせの 1 行に入る
+        composeRule.onNodeWithText("続けられないため, 途中で止めました (ML-Studio が他の写真を処理中です)", substring = true).assertIsDisplayed()
+        // 止めた写真の行には「写真を選び直してください」で終わる文が出る (押す物は無い)
+        composeRule.onNodeWithText("写真を選び直してください", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚目から後は送っていません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚目: 送っていません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("5 枚目: 送っていません").performScrollTo().assertIsDisplayed()
     }
 }

@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.photo
 
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
@@ -40,12 +41,17 @@ class PhotoBatchViewModelTest {
     private fun photos(n: Int): List<suspend () -> PrepareResult> =
         (1..n).map { i -> suspend { PrepareResult.Ready(byteArrayOf(i.toByte())) } }
 
-    private fun create(upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction>): PhotoViewModel {
+    private fun create(
+        connection: () -> Connection? = { null },
+        upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction>,
+    ): PhotoViewModel {
         val viewModel = PhotoViewModel(
             loadBundles = { ApiResult.Ok(bundles) },
             upload = upload,
             makeThumbnail = { it },
             workDispatcher = Dispatchers.Unconfined,
+            currentConnection = { connection() },
+            busyRetryMillis = 0,
         )
         viewModel.refresh()
         return viewModel
@@ -169,13 +175,83 @@ class PhotoBatchViewModelTest {
 
         viewModel.submitBatch(photos(5))
 
-        // 429 の写真で止め, 続きは送らない
-        assertEquals(listOf(1, 2), order)
+        // 429 の写真は 1 回だけ送り直し (2 が 2 回), それでも 429 なら止めて続きは送らない
+        assertEquals(listOf(1, 2, 2), order)
         val batch = viewModel.batch()
         assertEquals(ApiProblem.TooManyFailures, batch.stoppedBy)
         assertFalse(batch.running)
-        assertEquals(listOf(1), batch.items.map { it.number })
-        assertEquals(4, batch.remaining)
+        // 止めた写真は理由つきで一覧に残り, 送っていないのは残りの 3 枚
+        assertEquals(listOf(1, 2), batch.items.map { it.number })
+        assertEquals(BatchOutcome.Failed(ApiProblem.TooManyFailures), batch.items[1].outcome)
+        assertEquals(3, batch.remaining)
+    }
+
+    @Test
+    fun retriesOnceWhenBusyThenContinues() = runTest {
+        var tries = 0
+        val viewModel = create { _, _ ->
+            tries++
+            if (tries == 1) ApiResult.Failed(ApiProblem.TooManyFailures) else ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submitBatch(photos(2))
+
+        assertEquals(3, tries)
+        assertEquals(2, viewModel.batch().doneCount)
+        assertNull(viewModel.batch().stoppedBy)
+    }
+
+    @Test
+    fun stopsAndRecordsNothingWhenConnectionChanges() = runTest {
+        var connection: Connection? = Connection("https://a.ts.net", "t1")
+        val order = mutableListOf<Int>()
+        val viewModel = create(connection = { connection }) { _, jpeg ->
+            order += jpeg[0].toInt()
+            // 1 枚目を送っている間に, つなぐ先が替わる
+            connection = Connection("https://b.ts.net", "t2")
+            ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submitBatch(photos(3))
+
+        // 替わった後の結果は出さず, 続きも送らない
+        assertEquals(listOf(1), order)
+        val batch = viewModel.batch()
+        assertEquals(ApiProblem.NoConnection, batch.stoppedBy)
+        assertEquals(0, batch.items.size)
+        assertEquals(3, batch.remaining)
+    }
+
+    @Test
+    fun singlePhotoDropsResultWhenConnectionChanges() = runTest {
+        var connection: Connection? = Connection("https://a.ts.net", "t1")
+        val viewModel = create(connection = { connection }) { _, _ ->
+            connection = null
+            ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submit { PrepareResult.Ready(byteArrayOf(1)) }
+
+        assertEquals(PhotoSend.Failed(ApiProblem.NoConnection), viewModel.send.value)
+    }
+
+    @Test
+    fun rejectedPhotoResetsTroubleCount() = runTest {
+        val viewModel = create { _, jpeg ->
+            if (jpeg[0].toInt() == 1 || jpeg[0].toInt() == 3) ApiResult.Failed(ApiProblem.Unreachable) else ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submitBatch(
+            listOf(
+                suspend { PrepareResult.Ready(byteArrayOf(1)) },
+                suspend { PrepareResult.Failed(PrepareFailure.Unreadable) },
+                suspend { PrepareResult.Ready(byteArrayOf(3)) },
+            ),
+        )
+
+        // 不調の間に端末で弾いた写真があれば, 続いたとは数えない
+        assertNull(viewModel.batch().stoppedBy)
+        assertEquals(3, viewModel.batch().items.size)
     }
 
     @Test
@@ -188,11 +264,12 @@ class PhotoBatchViewModelTest {
 
         viewModel.submitBatch(photos(5))
 
-        // 1 回目の不調は一覧に残して続け, 2 回続いたら止める
+        // 1 回目の不調は一覧に残して続け, 2 回続いたら止める (止めた写真も理由つきで一覧に残る)
         assertEquals(listOf(1, 2), order)
         val batch = viewModel.batch()
         assertEquals(ApiProblem.ServerError(502), batch.stoppedBy)
-        assertEquals(listOf(1), batch.items.map { it.number })
+        assertEquals(listOf(1, 2), batch.items.map { it.number })
+        assertEquals(3, batch.remaining)
     }
 
     @Test

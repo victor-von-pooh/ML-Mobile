@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
@@ -21,6 +22,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,7 +110,10 @@ data class PhotoBatch(
     /** 推論が成功した枚数. */
     val doneCount: Int get() = items.count { it.outcome is BatchOutcome.Done }
 
-    /** 結果が出ないまま残った枚数 (やめたか止めたときに知らせる). */
+    /** 推論できなかった枚数 (縮められなかった写真と, 送って失敗した写真). */
+    val failedCount: Int get() = items.size - doneCount
+
+    /** 送っていない枚数 (やめたか止めたときに知らせる). */
     val remaining: Int get() = total - items.size
 }
 
@@ -119,6 +125,9 @@ data class PhotoBatch(
  * 一覧を読む仕組みは他のタブと同じ [Loader].
  *
  * @param loadBundles 写真を受け付ける一式の一覧を 1 回読む処理
+ * @param currentConnection 今覚えているつなぐ先. 送り始めたときの物と比べ, 送っている間に接続先が替わったら
+ *   送るのをやめる (別の ML-Studio の結果を, 前の問題の履歴に書かないため). 単体テストでは決めた値を返す処理を渡す
+ * @param busyRetryMillis 429 (他の写真を処理中) のとき, 送り直すまで待つ時間
  * @param upload 縮めた写真 (JPEG の中身) を一式 (識別子) に送って推論する処理.
  *   アプリでは覚えたつなぐ先の ML-Studio へ送り, 単体テストでは決めた答えを返す処理を渡す
  */
@@ -130,6 +139,8 @@ class PhotoViewModel(
     private val makeThumbnail: (ByteArray) -> ByteArray? = PhotoThumbnail::make,
     private val now: () -> Long = System::currentTimeMillis,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val currentConnection: suspend () -> Connection? = { null },
+    private val busyRetryMillis: Long = BUSY_RETRY_MILLIS,
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, loadBundles)
 
@@ -257,6 +268,7 @@ class PhotoViewModel(
         val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return false
         if (!begin(PhotoSend.Preparing)) return false
         viewModelScope.launch {
+            val start = currentConnection()
             val prepared = try {
                 prepare()
             } catch (e: CancellationException) {
@@ -267,7 +279,7 @@ class PhotoViewModel(
             }
             when (prepared) {
                 is PrepareResult.Failed -> _send.value = PhotoSend.Rejected(prepared.failure)
-                is PrepareResult.Ready -> sendNow(bundle, prepared.jpeg)
+                is PrepareResult.Ready -> sendNow(bundle, prepared.jpeg, start)
             }
         }
         return true
@@ -275,11 +287,11 @@ class PhotoViewModel(
 
     /**
      * 複数枚の写真を, 選んだ順に 1 枚ずつ送る. 同時には送らない (ML-Studio の同時に受ける数と,
-     * 失敗が続いたときの制限に当たらないため). 1 枚を縮めて送り, 結果を受けてから次を縮める
+     * 他の写真を処理中の 429 に当たらないため). 1 枚を縮めて送り, 結果を受けてから次を縮める
      * (一度に全部を記憶に読み込まないため). 成功した写真は 1 枚ずつ履歴に残す.
      *
-     * 1 枚の失敗では止めず, 次の写真を続ける. 続けても通らない理由 ([BatchFailureKind.Stop]) と,
-     * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたときは止める (残りを送っても同じ失敗を重ねるだけのため).
+     * 1 枚の失敗では止めず, 次の写真を続ける. 続けても通らない理由 ([BatchFailureKind.Stop]. 429 は 1 回だけ送り直してから) と,
+     * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたとき, 送っている間につなぐ先が替わったときは止める (残りを送っても同じ失敗を重ねるだけのため).
      * 枚数は [MAX_PHOTOS] までに切る. 一式が無いなど受け付けない状況では偽を返し, [prepares] は動かない.
      *
      * @param prepares 写真ごとに縮める処理 (写真を開く Android の窓口は, 呼んだ画面が持つため)
@@ -313,8 +325,14 @@ class PhotoViewModel(
 
     private suspend fun runBatch(bundle: String, prepares: List<suspend () -> PrepareResult>) {
         var trouble = 0
+        val start = currentConnection()
         for ((index, prepare) in prepares.withIndex()) {
             val number = index + 1
+            // 送っている間につなぐ先が替わったら止める (別の ML-Studio に送り続けず, 結果を履歴にも残さないため)
+            if (currentConnection() != start) {
+                stopBatch(ApiProblem.NoConnection)
+                return
+            }
             val prepared = try {
                 prepare()
             } catch (e: CancellationException) {
@@ -323,16 +341,20 @@ class PhotoViewModel(
                 PrepareResult.Failed(PrepareFailure.Unreadable)
             }
             if (prepared is PrepareResult.Failed) {
+                trouble = 0
                 addItem(BatchItem(number, BatchOutcome.Rejected(prepared.failure), null))
                 continue
             }
             val jpeg = (prepared as PrepareResult.Ready).jpeg
-            val result = try {
-                upload(bundle, jpeg)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                ApiResult.Failed(ApiProblem.Unreachable)
+            var result = uploadSafely(bundle, jpeg)
+            // 429 は他の写真を処理中のこと. 少し待って 1 回だけ送り直し, それでも 429 なら止める
+            if (result is ApiResult.Failed && result.problem == ApiProblem.TooManyFailures) {
+                delay(busyRetryMillis)
+                result = uploadSafely(bundle, jpeg)
+            }
+            if (currentConnection() != start) {
+                stopBatch(ApiProblem.NoConnection)
+                return
             }
             when (result) {
                 is ApiResult.Ok -> {
@@ -345,22 +367,36 @@ class PhotoViewModel(
                 is ApiResult.Failed -> {
                     val kind = batchFailureKind(result.problem)
                     if (kind == BatchFailureKind.Trouble) trouble++ else trouble = 0
+                    val item = BatchItem(number, BatchOutcome.Failed(result.problem), thumbnailOf(jpeg))
                     if (kind == BatchFailureKind.Stop || trouble >= TROUBLE_LIMIT) {
-                        updateBatch { it.copy(running = false, stoppedBy = result.problem) }
+                        // 止めた写真も, 理由つきで一覧に残す (送っていない写真との境目が分かるように)
+                        updateBatch { it.copy(items = it.items + item, running = false, stoppedBy = result.problem) }
                         return
                     }
-                    addItem(BatchItem(number, BatchOutcome.Failed(result.problem), thumbnailOf(jpeg)))
+                    addItem(item)
                 }
             }
         }
         updateBatch { it.copy(running = false) }
     }
 
+    private suspend fun uploadSafely(bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
+        try {
+            upload(bundle, jpeg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+
+    /** 写真を 1 枚も送らずに, または結果を捨てて止める. [problem] は止めた理由. */
+    private fun stopBatch(problem: ApiProblem) = updateBatch { it.copy(running = false, stoppedBy = problem) }
+
     /** 前に送って失敗した写真を, 同じ一式にもう一度送る. 送り直す写真が無いか, 送っている最中なら何もしない. */
     fun resend() {
         val target = pending ?: return
         if (!begin(PhotoSend.Sending)) return
-        viewModelScope.launch { sendNow(target.bundle, target.jpeg) }
+        viewModelScope.launch { sendNow(target.bundle, target.jpeg, currentConnection()) }
     }
 
     /** 写真を送れる形にできなかったことを知らせる (カメラのアプリが無いときなど, 画面の側で分かった失敗). */
@@ -376,7 +412,7 @@ class PhotoViewModel(
     }
 
     /** [jpeg] を一式 [bundle] に送り, 結果を様子に入れる. */
-    private suspend fun sendNow(bundle: String, jpeg: ByteArray) {
+    private suspend fun sendNow(bundle: String, jpeg: ByteArray, start: Connection?) {
         pending = Pending(bundle, jpeg)
         _send.value = PhotoSend.Sending
         val result = try {
@@ -384,8 +420,14 @@ class PhotoViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // 思わない例外でもアプリを落とさず, 殻に届かなかったとして出す
+            // 思わない例外でもアプリを落とさず, ML-Studio に届かなかったとして出す
             ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        if (currentConnection() != start) {
+            // 送っている間につなぐ先が替わった. 結果は別の ML-Studio の物かもしれないので, 出さず履歴にも残さない
+            pending = null
+            _send.value = PhotoSend.Failed(ApiProblem.NoConnection)
+            return
         }
         when (result) {
             is ApiResult.Ok -> {
@@ -407,6 +449,9 @@ class PhotoViewModel(
         /** ギャラリーで一度に選べる枚数の上限. 1 枚ずつ送って待つので, 終わりまでの時間が長くなりすぎない枚数にする. */
         const val MAX_PHOTOS = 10
 
+        /** 429 (他の写真を処理中) のとき, 1 回だけ送り直すまで待つ時間. 数秒で空くことが多いため. */
+        const val BUSY_RETRY_MILLIS = 5_000L
+
         /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合) がこの回数続いたら, まとめて送るのを止める. */
         const val TROUBLE_LIMIT = 2
 
@@ -422,6 +467,7 @@ class PhotoViewModel(
                         upload = { bundle, jpeg -> container.studioClient.uploadPhoto(bundle, jpeg) },
                         problemId = problem,
                         history = container.photoHistory,
+                        currentConnection = { container.connectionStore.connection.first() },
                     )
                 }
             }

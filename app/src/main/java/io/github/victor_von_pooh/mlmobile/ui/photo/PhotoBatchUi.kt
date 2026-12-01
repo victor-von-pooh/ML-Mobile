@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import io.github.victor_von_pooh.mlmobile.data.needsConnect
 import androidx.compose.material3.CircularProgressIndicator
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
@@ -57,12 +58,18 @@ import kotlinx.coroutines.withContext
 /** まとめて送る様子の 1 行の知らせ. 読み上げの知らせ (liveRegion) の中に置くので, 1 枚ごとに変わる短い文だけにする. */
 @Composable
 internal fun BatchSummary(batch: PhotoBatch) {
-    val text = when {
-        batch.running -> stringResource(R.string.photo_batch_progress, batch.currentNumber, batch.total)
-        batch.stoppedBy != null -> stringResource(R.string.photo_batch_stopped, batch.doneCount, batch.total)
-        batch.cancelled -> stringResource(R.string.photo_batch_cancelled, batch.doneCount, batch.total)
+    val stopped = batch.stoppedBy
+    val head = when {
+        batch.running -> stringResource(R.string.photo_batch_progress, batch.total, batch.currentNumber)
+        // 止めた理由も知らせる (画面の色や一覧は読み上げに出ないため)
+        stopped != null -> stringResource(
+            R.string.photo_batch_stopped, messageText(batchStopReason(stopped)), batch.total, batch.doneCount,
+        )
+        batch.cancelled -> stringResource(R.string.photo_batch_cancelled, batch.total, batch.doneCount)
         else -> stringResource(R.string.photo_batch_finished, batch.total, batch.doneCount)
     }
+    val failed = batch.failedCount
+    val text = if (!batch.running && failed > 0) head + ". " + stringResource(R.string.photo_batch_failed_count, failed) else head
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -96,21 +103,17 @@ internal fun BatchResults(
             Text(stringResource(R.string.photo_batch_cancel))
         }
     }
-    batch.stoppedBy?.let { problem ->
-        ProblemPanel(
-            problem = problem,
-            onRetry = null,
-            onOpenConnect = onOpenConnect,
-            message = photoProblemMessage(problem),
-        )
+    // 止めた理由の文は止めた写真の行に出る. 接続の見直しが要るときだけ, 接続の画面を開くボタン付きの札を出す
+    batch.stoppedBy?.takeIf { it.needsConnect }?.let { problem ->
+        ProblemPanel(problem = problem, onRetry = null, onOpenConnect = onOpenConnect, message = batchProblemMessage(problem))
     }
     if (!batch.running && batch.remaining > 0) {
         Text(
-            text = stringResource(R.string.photo_batch_remaining, batch.remaining),
+            text = stringResource(R.string.photo_batch_remaining, batch.items.size + 1),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    if (batch.items.isNotEmpty()) {
+    if (batch.items.isNotEmpty() || (!batch.running && batch.remaining > 0)) {
         Text(
             text = stringResource(R.string.photo_batch_results_heading),
             style = MaterialTheme.typography.titleMedium,
@@ -119,12 +122,32 @@ internal fun BatchResults(
         batch.items.forEach { item ->
             BatchRow(item, onClick = { openedNumber = item.number })
         }
+        // 送っていない写真も番号つきで並べる (選び直すときの目印にするため)
+        if (!batch.running) {
+            for (number in batch.items.size + 1..batch.total) UnsentRow(number)
+        }
     }
 
     val opened = batch.items.firstOrNull { it.number == openedNumber }
     val outcome = opened?.outcome
     if (opened != null && outcome is BatchOutcome.Done) {
         BatchDetailDialog(opened, outcome, problemName, problemId, onClose = { openedNumber = null })
+    }
+}
+
+/** 送っていない写真の行. */
+@Composable
+private fun UnsentRow(number: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Text(
+            text = stringResource(R.string.photo_batch_row_unsent, number),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -170,7 +193,7 @@ private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
         }
         is BatchOutcome.Failed -> {
             title = stringResource(R.string.photo_batch_row_failed, item.number)
-            sub = messageText(photoProblemMessage(outcome.problem))
+            sub = messageText(batchProblemMessage(outcome.problem))
         }
     }
     val clickable = outcome is BatchOutcome.Done
@@ -180,9 +203,10 @@ private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = (
             if (clickable) {
-                base.clickable(onClickLabel = stringResource(R.string.photo_history_open), role = Role.Button, onClick = onClick)
+                base.clickable(onClickLabel = stringResource(R.string.photo_batch_open, item.number), role = Role.Button, onClick = onClick)
             } else {
-                base
+                // 失敗の行も, 題と理由を 1 つにまとめて読む
+                base.semantics(mergeDescendants = true) {}
             }
             ).heightIn(min = 56.dp).padding(vertical = 4.dp),
     ) {
