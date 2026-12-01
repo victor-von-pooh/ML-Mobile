@@ -124,7 +124,7 @@ GitHub の Releases のページに APK が上がっていれば, 次の手順�
 
 ```sh
 # 検査 (Android lint), 単体テスト, 組み立て (CI の android ジョブの中心. CI は画面のテストの組み立ても行う)
-./gradlew lint testDebugUnitTest assembleDebug
+./gradlew lint verifyRoborazziDebug assembleDebug
 
 # 画面のテスト (つないだ実機かエミュレータの上で動く. CI の android-ui も同じ物を回す)
 ./gradlew connectedDebugAndroidTest
@@ -136,7 +136,7 @@ GitHub の Releases のページに APK が上がっていれば, 次の手順�
 
 CI (GitHub Actions) は次のジョブで動く.
 
-- android: Android lint, 単体テスト, debug の版の組み立て. 画面のテストは組み立てまで行う
+- android: Android lint, 単体テスト, スクリーンショットの比較, debug の版のビルド. 画面のテストはビルドまで行う
 - android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を回す. カメラと Tailscale のように実機でしか見られないものは含まない
 - studio-e2e: 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す. 接続コードの交換と API の約束が ML-Studio と合っているかを見る. CI には Tailscale が無いので, この試験だけは ML-Studio をテスト用に手元のネットワーク (127.0.0.1) で待ち受けさせる
 

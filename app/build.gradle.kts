@@ -136,11 +136,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
 
-    // スクリーンショットのテスト (Robolectric の上で Compose の画面を撮り, 保存した画像と比べる. 端末は要らない)
+    // スクリーンショットのテスト (Robolectric の上で Compose の画面を撮影し, 保存した画像と比較する. 端末は不要)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
-    testImplementation(libs.roborazzi.junit.rule)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.ext.junit)
