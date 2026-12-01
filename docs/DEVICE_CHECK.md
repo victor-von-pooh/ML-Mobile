@@ -220,9 +220,9 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 詳細の文字が読める
 37. すること: TalkBack で段階の行に触れ, 二度押しする
     - [ ] こうなれば良い: 「データの分析, 古い, 〈理由の 1 行〉, ボタン, 閉じています」のように読まれ, 二度押しで詳細が開き「開いています」と読まれる. 行の高さは 48dp 以上
-38. すること: 比べているとき, TalkBack で曲線に触れる. 暗い表示でも見る
-    - [ ] こうなれば良い: 2 つのジョブの系列ごとの最新の値が読まれる. 暗い表示でも, 色が分からなくても実線と破線で見分けられる
-    - [ ] こうなれば良い: 凡例の名前の読み上げが長すぎず, どちらが選んだ学習でどちらが比べる学習か分かる
+38. すること: 比べているとき, 暗い表示で曲線を見る. TalkBack で曲線に触れて, 読み上げを聞く
+    - [ ] こうなれば良い: 暗い表示でも, 色が分からなくても実線と破線で見分けられる
+    - [ ] こうなれば良い: 読み上げが長すぎず, 聞き取れる速さで読まれる
 
 ### 自動テストで確認する
 
@@ -262,6 +262,10 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. OS が実際に戻るジェスチャーを実行しないことまでは確認していません
 - 比較中に「比べている学習: 〈名前〉」が出ること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
+- 比較中の曲線が, 2 つのジョブの系列ごとの最新の値と最初の値を読み上げ, どちらが実線でどちらが破線かも伝えること: `CurveReadAloudTest` の `descriptionReadsBothJobsLatestValuesAndWhichIsWhich`
+- 比較中に系列のボタンを押して隠すと, 読み上げからその系列が消えること. ボタンが「表示中」「非表示」と, 選んだ状態とチェックボックスの役割で読まれること: `CurveReadAloudTest` の `descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState`
+- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると 2 つのジョブの値が 1 まとまりで出ること. 点が無い所は「点なし」と読まれ, 最後で「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValuesOfBothJobsAndAnnounceTheEnd`
+- 値の表示が変化として読まれること (liveRegion) と, 「閉じる」で消えること: `CurveReadAloudTest` の `readoutIsReadAsOneBlockAndCanBeClosed`
 - 比較中の値の表示に, 2 つのジョブの値が並ぶこと: `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 「比べるのをやめる」で 1 つ目のジョブだけに戻ること: `comparingShowsTwoJobsAndStopReturnsToOne`
 - 比較中に横向きの配置に切り替えても, 比較の表示が出ること: `comparingIsShownInSideBySideLayout`
