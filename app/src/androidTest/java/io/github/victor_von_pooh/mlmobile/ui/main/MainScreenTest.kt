@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -395,13 +396,14 @@ class MainScreenTest {
         }
     }
 
-    private fun showWithRedResults(activity: ComponentActivity) {
+    private fun showWithRedResults(activity: ComponentActivity, mainViewModel: MainViewModel? = null) {
         activity.setContent {
             MLMobileTheme {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},
                     onOpenSettings = {},
+                    mainViewModel = mainViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(factory = MainViewModel.factory),
                     problemsViewModelFactory = fakeProblems,
                     resultsViewModelFactory = redResults,
                 )
@@ -423,6 +425,83 @@ class MainScreenTest {
 
         composeRule.onNodeWithText("承知の上で結論を見る").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
+    }
+
+    @Test
+    fun opensDetailFromCardAndKeepsRedHeldThenReturnsToList() {
+        composeRule.activityRule.scenario.onActivity(::showWithRedResults)
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+
+        // 札の「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
+        composeRule.onNodeWithText("結果").assertIsSelected()
+
+        // 詳細で結論を見ると, 戻った一覧でも出ている
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
+        composeRule.onNodeWithText("結果の一覧へ戻る").performClick()
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+        composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
+
+        // 他のタブへ移ると隠し直す
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
+    }
+
+    @Test
+    fun doesNotRestoreDetailOfAnotherProblem() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+
+        // 詳細を開いたまま他のタブで問題を選び替え, 結果のタブへ戻ると, 古い問題の詳細でなく一覧から始まる
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+        composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
+        composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearsAcknowledgedWhenProblemChanges() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
+
+        // 問題を替えて元へ戻しても, 前の問題の承知は残らない
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+
+        composeRule.onNodeWithText("承知の上で結論を見る").assertIsDisplayed()
+        composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
+    }
+
+    @Test
+    fun resultsTabTapReturnsFromDetailToList() {
+        composeRule.activityRule.scenario.onActivity(::showWithRedResults)
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
     }
 
     @Test

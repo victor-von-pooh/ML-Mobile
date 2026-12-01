@@ -202,8 +202,8 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("元の実験の判定: 比べる相手を上回りました")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("元の実験の判定: 差があるとは言えません")).assertIsDisplayed()
         // 知らない段階は灰と同じ. 見出しは「判定できません」で, 段階の文は次の行に別の文で出す
-        composeRule.onNode(hasContentDescription("元の実験の判定: 判定できません")).assertIsDisplayed()
-        composeRule.onNodeWithText("新しい段階の文").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("元の実験の判定: 判定できません")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("新しい段階の文").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("灰", substring = true).assertDoesNotExist()
         // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も出さない
@@ -324,5 +324,26 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("元の実験の判定: 下回りました")).assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
+    }
+
+    @Test
+    fun opensDetailWithResultIdFromEachCard() {
+        val opened = mutableListOf<String>()
+        composeRule.setContent {
+            MLMobileTheme {
+                ResultsContent(
+                    state = Loadable(value = listOf(withBrief, withoutBrief)),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    onOpenDetail = { opened += it },
+                )
+            }
+        }
+
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).assertHasClickAction().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 既製の分類")).performScrollTo().performClick()
+
+        assertEquals(listOf("r2", "r1"), opened)
     }
 }

@@ -18,4 +18,13 @@ class TimeFormatTest {
         assertNull(formatTime("", tokyo))
         assertNull(formatTime("きのう", tokyo))
     }
+
+    @Test
+    fun formatsFullTimeWithYear() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        assertEquals("2026/11/30 21:05", formatFullTime("2026-11-30T12:05:00+00:00", tokyo))
+        assertEquals("2026/1/5 09:30", formatFullTime("2026-01-05T09:30:00", tokyo))
+        assertNull(formatFullTime(null, tokyo))
+        assertNull(formatFullTime("きのう", tokyo))
+    }
 }
