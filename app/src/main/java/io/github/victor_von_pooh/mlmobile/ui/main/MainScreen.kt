@@ -4,10 +4,22 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -15,7 +27,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -26,6 +43,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -101,12 +122,18 @@ enum class MainTab(
  *
  * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブが選んだ問題の名前を出す.
  *
+ * 画面の幅 ([widthClass]) で並べ方を替える. 狭い幅 (縦の電話) は下のタブの帯を使い, 1 画面に 1 列を出す.
+ * 中くらいの幅 (横向きの電話など) は下の帯を左端の縦の帯 (NavigationRail) に替え, 広い幅 (大きなタブレット,
+ * 開いた折りたたみ) はさらに結果のタブで一覧と詳細を, 学習のタブでジョブの一覧と曲線を左右に並べる.
+ * 幅が変わっても, 選んだ問題や承知の上で見た状態は [MainViewModel] と行き先の履歴が持つので失われない.
+ *
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
  * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
+ * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
  * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
  *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
@@ -124,6 +151,7 @@ fun MainScreen(
     onOpenConnect: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    widthClass: WidthClass = currentWidthClass(),
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
@@ -163,154 +191,217 @@ fun MainScreen(
         if (wasOnResults && !onResultsTab) mainViewModel.clearAcknowledged()
         wasOnResults = onResultsTab
     }
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    TextButton(onClick = onOpenConnect) {
-                        Text(stringResource(R.string.main_open_connect))
-                    }
-                    // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            painterResource(R.drawable.ic_settings),
-                            contentDescription = stringResource(R.string.main_open_settings),
-                        )
-                    }
-                },
-            )
-        },
-        bottomBar = { MainTabBar(navController) },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = ProblemsRoute,
-            // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            composable<ProblemsRoute> {
-                // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
-                // タブを移るときは様子を覚えるので, 戻ってきたときは前の一覧を出したまま読み直す
-                val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
-                ProblemsScreen(
-                    viewModel = problemsViewModel,
-                    selectedId = selected?.id,
-                    onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
-                    onLoaded = mainViewModel::update,
-                    onOpenConnect = onOpenConnect,
+    val useRail = widthClass.usesRail
+    // 結果の一覧と詳細が別の行き先でも, 一覧を流した位置を保つために 1 か所で持つ (広い幅だけで使う).
+    // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
+    val resultsListScroll = key(selected?.id) { rememberScrollState() }
+    // 左端の縦の帯と, 上の帯とタブの画面を横に並べる. 狭い幅は帯が無いので Scaffold 1 つだけと同じ
+    Row(modifier = modifier.fillMaxSize()) {
+        if (useRail) MainTabRail(navController)
+        Scaffold(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            // 縦の帯が左の端 (切り欠きなど) を避けるので, 右の画面は左の余白を足さない (二重に空けないため)
+            contentWindowInsets = if (useRail) {
+                WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+            } else {
+                ScaffoldDefaults.contentWindowInsets
+            },
+            topBar = {
+                TopAppBar(
+                    windowInsets = if (useRail) {
+                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
+                    } else {
+                        TopAppBarDefaults.windowInsets
+                    },
+                    title = { Text(stringResource(R.string.app_name)) },
+                    actions = {
+                        TextButton(onClick = onOpenConnect) {
+                            Text(stringResource(R.string.main_open_connect))
+                        }
+                        // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                painterResource(R.drawable.ic_settings),
+                                contentDescription = stringResource(R.string.main_open_settings),
+                            )
+                        }
+                    },
                 )
-            }
-            composable<TrainingRoute> {
-                // 学習のタブの上に通知の許可の部品を置く. 許されていれば何も出ない
-                Column {
-                    NotificationPermissionGate()
-                    // weight(1f) は, 上の部品が使った残りの高さを全て使う印 (学習の一覧が引いて読み直せる高さを持つため)
-                    Box(modifier = Modifier.weight(1f)) {
-                        val problem = selected
-                        if (problem == null) {
-                            // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
-                            TabPlaceholder(MainTab.Training, null)
-                        } else {
-                            // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
-                            // 替えても (すでに RESUMED なので) 読み直しの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
-                            key(problem.id) {
-                                // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
-                                val trainingViewModel: TrainingViewModel = viewModel(
-                                    key = "training-${problem.id}",
-                                    factory = trainingViewModelFactory(problem.id),
-                                )
-                                TrainingScreen(
-                                    viewModel = trainingViewModel,
+            },
+            // 縦の帯を使う幅では下の帯は出さない
+            bottomBar = { if (!useRail) MainTabBar(navController) },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = ProblemsRoute,
+                // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
+                modifier = Modifier.padding(innerPadding),
+            ) {
+                composable<ProblemsRoute> {
+                    // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
+                    // タブを移るときは様子を覚えるので, 戻ってきたときは前の一覧を出したまま読み直す
+                    val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
+                    ProblemsScreen(
+                        viewModel = problemsViewModel,
+                        selectedId = selected?.id,
+                        onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
+                        onLoaded = mainViewModel::update,
+                        onOpenConnect = onOpenConnect,
+                    )
+                }
+                composable<TrainingRoute> {
+                    // 学習のタブの上に通知の許可の部品を置く. 許されていれば何も出ない
+                    Column {
+                        NotificationPermissionGate()
+                        // weight(1f) は, 上の部品が使った残りの高さを全て使う印 (学習の一覧が引いて読み直せる高さを持つため)
+                        Box(modifier = Modifier.weight(1f)) {
+                            val problem = selected
+                            if (problem == null) {
+                                // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
+                                TabPlaceholder(MainTab.Training, null)
+                            } else {
+                                // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
+                                // 替えても (すでに RESUMED なので) 読み直しの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
+                                key(problem.id) {
+                                    // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
+                                    val trainingViewModel: TrainingViewModel = viewModel(
+                                        key = "training-${problem.id}",
+                                        factory = trainingViewModelFactory(problem.id),
+                                    )
+                                    TrainingScreen(
+                                        viewModel = trainingViewModel,
+                                        problemName = problem.name,
+                                        curveViewModelFactory = curveViewModelFactory,
+                                        onOpenConnect = onOpenConnect,
+                                        sideBySide = widthClass.isExpanded,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, 一覧と詳細の間の行き先の移り変わりに動きを付けない
+                // (動かすと, 横に見えている一覧まで入れ替わって見えるため)
+                composable<ResultsRoute>(
+                    enterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    exitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                    popEnterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    popExitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                ) {
+                    val problem = selected
+                    if (problem == null) {
+                        TabPlaceholder(MainTab.Results, null)
+                    } else {
+                        // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
+                        key(problem.id) {
+                            val resultsViewModel: ResultsViewModel = viewModel(
+                                key = "results-${problem.id}",
+                                factory = resultsViewModelFactory(problem.id),
+                            )
+                            val openDetail: (String) -> Unit = {
+                                // launchSingleTop は, 二度押しで同じ詳細を重ねないため
+                                navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                            }
+                            if (widthClass.isExpanded) {
+                                ResultsPanes(
+                                    viewModel = resultsViewModel,
                                     problemName = problem.name,
-                                    curveViewModelFactory = curveViewModelFactory,
+                                    detailId = null,
+                                    acknowledged = acknowledged,
+                                    onAcknowledge = mainViewModel::acknowledge,
+                                    onOpenDetail = openDetail,
                                     onOpenConnect = onOpenConnect,
+                                    listScroll = resultsListScroll,
+                                )
+                            } else {
+                                ResultsScreen(
+                                    viewModel = resultsViewModel,
+                                    problemName = problem.name,
+                                    onOpenConnect = onOpenConnect,
+                                    acknowledged = acknowledged,
+                                    onAcknowledge = mainViewModel::acknowledge,
+                                    onOpenDetail = openDetail,
                                 )
                             }
                         }
                     }
                 }
-            }
-            composable<ResultsRoute> {
-                val problem = selected
-                if (problem == null) {
-                    TabPlaceholder(MainTab.Results, null)
-                } else {
-                    // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
-                    key(problem.id) {
-                        val resultsViewModel: ResultsViewModel = viewModel(
-                            key = "results-${problem.id}",
-                            factory = resultsViewModelFactory(problem.id),
-                        )
-                        ResultsScreen(
-                            viewModel = resultsViewModel,
-                            problemName = problem.name,
-                            onOpenConnect = onOpenConnect,
-                            acknowledged = acknowledged,
-                            onAcknowledge = mainViewModel::acknowledge,
-                            onOpenDetail = {
-                                // launchSingleTop は, 二度押しで同じ詳細を重ねないため
-                                navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
-                            },
-                        )
+                // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる).
+                // 広い幅では一覧と並べて出す
+                composable<ResultDetailRoute>(
+                    enterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    exitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                    popEnterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    popExitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                ) { entry ->
+                    val route: ResultDetailRoute = entry.toRoute()
+                    val problem = selected
+                    if (problem == null) {
+                        TabPlaceholder(MainTab.Results, null)
+                    } else {
+                        key(problem.id) {
+                            // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
+                            // (一覧と同じ ViewModel を使い, 読めた一覧と承知の上で見た状態を分けないため).
+                            // 履歴に無ければ別の ViewModel を黙って作らず, 詳細を閉じる
+                            val resultsEntry = remember(entry) {
+                                runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
+                            }
+                            if (resultsEntry == null || route.problemId != problem.id) {
+                                // タブの様子を戻したときに, 開いた後で問題が替わっていた詳細は出さず, 一覧から始める
+                                LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
+                            } else {
+                                val resultsViewModel: ResultsViewModel = viewModel(
+                                    viewModelStoreOwner = resultsEntry,
+                                    key = "results-${problem.id}",
+                                    factory = resultsViewModelFactory(problem.id),
+                                )
+                                if (widthClass.isExpanded) {
+                                    ResultsPanes(
+                                        viewModel = resultsViewModel,
+                                        problemName = problem.name,
+                                        detailId = route.id,
+                                        acknowledged = acknowledged,
+                                        onAcknowledge = mainViewModel::acknowledge,
+                                        onOpenDetail = {
+                                            navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                                        },
+                                        onOpenConnect = onOpenConnect,
+                                        listScroll = resultsListScroll,
+                                    )
+                                } else {
+                                    ResultDetailScreen(
+                                        viewModel = resultsViewModel,
+                                        resultId = route.id,
+                                        problemName = problem.name,
+                                        acknowledged = acknowledged,
+                                        onAcknowledge = mainViewModel::acknowledge,
+                                        onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
+                                        onOpenConnect = onOpenConnect,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
-            // 結果 1 件の詳細. 結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる)
-            composable<ResultDetailRoute> { entry ->
-                val route: ResultDetailRoute = entry.toRoute()
-                val problem = selected
-                if (problem == null) {
-                    TabPlaceholder(MainTab.Results, null)
-                } else {
-                    key(problem.id) {
-                        // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
-                        // (一覧と同じ ViewModel を使い, 読めた一覧と承知の上で見た状態を分けないため).
-                        // 履歴に無ければ別の ViewModel を黙って作らず, 詳細を閉じる
-                        val resultsEntry = remember(entry) {
-                            runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
-                        }
-                        if (resultsEntry == null || route.problemId != problem.id) {
-                            // タブの様子を戻したときに, 開いた後で問題が替わっていた詳細は出さず, 一覧から始める
-                            LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
-                        } else {
-                            val resultsViewModel: ResultsViewModel = viewModel(
-                                viewModelStoreOwner = resultsEntry,
-                                key = "results-${problem.id}",
-                                factory = resultsViewModelFactory(problem.id),
+                composable<PhotoRoute> {
+                    val problem = selected
+                    if (problem == null) {
+                        TabPlaceholder(MainTab.Photo, null)
+                    } else {
+                        // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME で一式を読むため, 同じ構成のまま
+                        // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題の一式を読まない
+                        key(problem.id) {
+                            // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
+                            val photoViewModel: PhotoViewModel = viewModel(
+                                key = "photo-${problem.id}",
+                                factory = photoViewModelFactory(problem.id),
                             )
-                            ResultDetailScreen(
-                                viewModel = resultsViewModel,
-                                resultId = route.id,
+                            PhotoScreen(
+                                viewModel = photoViewModel,
                                 problemName = problem.name,
-                                acknowledged = acknowledged,
-                                onAcknowledge = mainViewModel::acknowledge,
-                                onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
                                 onOpenConnect = onOpenConnect,
                             )
                         }
-                    }
-                }
-            }
-            composable<PhotoRoute> {
-                val problem = selected
-                if (problem == null) {
-                    TabPlaceholder(MainTab.Photo, null)
-                } else {
-                    // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME で一式を読むため, 同じ構成のまま
-                    // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題の一式を読まない
-                    key(problem.id) {
-                        // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
-                        val photoViewModel: PhotoViewModel = viewModel(
-                            key = "photo-${problem.id}",
-                            factory = photoViewModelFactory(problem.id),
-                        )
-                        PhotoScreen(
-                            viewModel = photoViewModel,
-                            problemName = problem.name,
-                            onOpenConnect = onOpenConnect,
-                        )
                     }
                 }
             }
@@ -318,29 +409,134 @@ fun MainScreen(
     }
 }
 
+/** 画面のテストが下の帯と左端の縦の帯のどちらが出ているかを見分ける目印. */
+internal const val TAB_BAR_TAG = "tab_bar"
+internal const val TAB_RAIL_TAG = "tab_rail"
+
+/** 行き先の移り変わりの淡い切り替えの長さ. NavHost の既定の長さと同じ. */
+private const val NAV_FADE_MILLIS = 700
+
 /** 下のタブの帯. 今のタブに印を付け, 押したタブへ移る. */
 @Composable
 private fun MainTabBar(navController: NavHostController) {
     // 今の行き先. 移るたびに新しい値になり, 帯を描き直す
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    NavigationBar {
+    NavigationBar(modifier = Modifier.testTag(TAB_BAR_TAG)) {
         MainTab.entries.forEach { tab ->
-            // hierarchy は行き先とその親の並び. 行き先の型 (route::class) で今のタブかを見る
-            val selected = if (tab == MainTab.Results) {
-                destination.isResultsArea()
-            } else {
-                destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
-            }
+            val selected = destination.isInTab(tab)
             NavigationBarItem(
                 selected = selected,
-                // 開いているタブをもう一度押すと, そのタブの最初の画面へ戻す (結果の詳細から一覧へ戻れるように)
-                onClick = { if (selected) navController.popBackStack(tab.route, inclusive = false) else navController.openTab(tab) },
+                onClick = { navController.onTabClick(tab, selected) },
                 // 名前を下に出すので, 印の読み上げの名前は付けない (同じ名前を 2 度読ませないため)
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                 label = { Text(stringResource(tab.label)) },
             )
         }
+    }
+}
+
+/**
+ * 左端の縦のタブの帯 (NavigationRail). 横向きの電話や大きな画面で, 下の帯の代わりに出す.
+ * 横向きでは縦の幅が足りず, 下の帯が画面の高さを使ってしまうので, 縦に並べて高さを空ける.
+ * 中身と押したときの動きは [MainTabBar] と同じ.
+ */
+@Composable
+private fun MainTabRail(navController: NavHostController) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG)) {
+        MainTab.entries.forEach { tab ->
+            val selected = destination.isInTab(tab)
+            NavigationRailItem(
+                selected = selected,
+                onClick = { navController.onTabClick(tab, selected) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                label = { Text(stringResource(tab.label)) },
+            )
+        }
+    }
+}
+
+/** [destination] がタブ [tab] の内か. 結果のタブは詳細も内とし, 詳細でも帯は「結果」を選んだままにする. */
+private fun NavDestination?.isInTab(tab: MainTab): Boolean =
+    // hierarchy は行き先とその親の並び. 行き先の型 (route::class) で今のタブかを見る
+    if (tab == MainTab.Results) {
+        isResultsArea()
+    } else {
+        this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+    }
+
+/** タブの印を押したとき. 開いているタブをもう一度押すと, そのタブの最初の画面へ戻す (結果の詳細から一覧へ戻れるように). */
+private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
+    if (selected) popBackStack(tab.route, inclusive = false) else openTab(tab)
+}
+
+/**
+ * 広い幅の結果のタブ. 左に一覧, 右に選んだ結果の詳細を並べる. 結果を選んでいなければ右に案内を出す.
+ *
+ * 一覧は結果を選ぶたびに作り直さない. 選ぶと行き先が結果のタブから詳細に替わるが, 流した位置は [listScroll] で引き継ぐ.
+ * 読み上げは左の一覧から右の詳細の順に進む (見出しの移動も同じ順).
+ *
+ * @param detailId 右に出す結果の識別子. 選んでいなければ null
+ * @param listScroll 一覧の流した位置
+ */
+@Composable
+private fun ResultsPanes(
+    viewModel: ResultsViewModel,
+    problemName: String,
+    detailId: String?,
+    acknowledged: Set<String>,
+    onAcknowledge: (String) -> Unit,
+    onOpenDetail: (String) -> Unit,
+    onOpenConnect: () -> Unit,
+    listScroll: ScrollState,
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
+            ResultsScreen(
+                viewModel = viewModel,
+                problemName = problemName,
+                onOpenConnect = onOpenConnect,
+                acknowledged = acknowledged,
+                onAcknowledge = onAcknowledge,
+                onOpenDetail = onOpenDetail,
+                scrollState = listScroll,
+            )
+        }
+        VerticalDivider()
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 1f }) {
+            if (detailId == null) {
+                ResultDetailPlaceholder()
+            } else {
+                ResultDetailScreen(
+                    viewModel = viewModel,
+                    resultId = detailId,
+                    problemName = problemName,
+                    acknowledged = acknowledged,
+                    onAcknowledge = onAcknowledge,
+                    // 一覧が横に見えているので「結果の一覧へ戻る」は出さない
+                    showBack = false,
+                    onBack = {},
+                    onOpenConnect = onOpenConnect,
+                )
+            }
+        }
+    }
+}
+
+/** 広い幅で結果を選んでいないときの, 右の欄. 見出しと案内を出す. */
+@Composable
+private fun ResultDetailPlaceholder() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ScreenHeading(stringResource(R.string.results_detail_title))
+        Text(stringResource(R.string.results_pick_detail), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

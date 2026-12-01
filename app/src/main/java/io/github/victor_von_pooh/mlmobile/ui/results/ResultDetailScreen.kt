@@ -54,6 +54,7 @@ import kotlinx.serialization.json.put
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onBack 結果の一覧へ戻るとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param showBack 「結果の一覧へ戻る」を出すか. 一覧と並べて出す広い画面では, 一覧が横に見えているので出さない
  */
 @Composable
 fun ResultDetailScreen(
@@ -65,6 +66,7 @@ fun ResultDetailScreen(
     onBack: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    showBack: Boolean = true,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // 一覧がまだ読めていなければ読む (読んでいる途中なら ViewModel 側が重ねて読まない)
@@ -79,6 +81,7 @@ fun ResultDetailScreen(
         onRefresh = viewModel::refresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        showBack = showBack,
     )
 }
 
@@ -98,6 +101,7 @@ fun ResultDetailScreen(
  * @param onBack 結果の一覧へ戻るとき
  * @param onRefresh 読み直すとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param showBack 「結果の一覧へ戻る」を出すか
  */
 @Composable
 fun ResultDetailContent(
@@ -110,6 +114,7 @@ fun ResultDetailContent(
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
     onOpenConnect: () -> Unit = {},
+    showBack: Boolean = true,
 ) {
     val result = findResult(state.value, resultId)
     Column(
@@ -121,7 +126,7 @@ fun ResultDetailContent(
     ) {
         ScreenHeading(stringResource(R.string.results_detail_title))
         // システムの戻る操作と同じ. TextButton は 48dp 以上の押せる大きさを保つ
-        TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
+        if (showBack) TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
         Text(
             text = stringResource(R.string.main_selected_problem, problemName),
             style = MaterialTheme.typography.bodyLarge,

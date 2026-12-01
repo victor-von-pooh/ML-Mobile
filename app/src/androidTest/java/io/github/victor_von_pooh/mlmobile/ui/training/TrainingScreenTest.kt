@@ -5,6 +5,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -67,6 +68,42 @@ class TrainingScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun sideBySidePutsCurveToTheRightOfJobs() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f),
+            ) {
+                MLMobileTheme {
+                    TrainingContent(
+                        state = Loadable(value = listOf(running, completed)),
+                        problemName = "解約の引き止め",
+                        selectedJob = "j2",
+                        curve = Loadable(value = curve),
+                        stop = StopState(),
+                        onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                        onDismissStopProblem = {}, onOpenConnect = {},
+                        sideBySide = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
+        val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
+        val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
+        assertTrue("曲線が札の右にあること", curveTitle.left > jobs.right)
+    }
+
+    @Test
+    fun stacksCurveBelowJobsByDefault() {
+        showContent(selectedJob = "j2")
+
+        val jobs = composeRule.onNodeWithText("10 / 10").getUnclippedBoundsInRoot()
+        val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
+        assertTrue("曲線が札の下にあること", curveTitle.top > jobs.bottom)
     }
 
     @Test

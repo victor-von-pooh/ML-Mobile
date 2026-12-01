@@ -1,6 +1,8 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,6 +62,7 @@ import kotlinx.serialization.json.put
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
+ * @param scrollState 一覧の流した位置. 広い画面で一覧と詳細が別の行き先になっても位置を保つため, 外から渡せる
  */
 @Composable
 fun ResultsScreen(
@@ -70,6 +73,7 @@ fun ResultsScreen(
     onAcknowledge: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -86,6 +90,7 @@ fun ResultsScreen(
         acknowledged = acknowledged,
         onAcknowledge = onAcknowledge,
         onOpenDetail = onOpenDetail,
+        scrollState = scrollState,
     )
 }
 
@@ -100,6 +105,7 @@ fun ResultsScreen(
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
+ * @param scrollState 一覧の流した位置
  */
 @Composable
 fun ResultsContent(
@@ -111,6 +117,7 @@ fun ResultsContent(
     acknowledged: Set<String> = emptySet(),
     onAcknowledge: (String) -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -118,6 +125,7 @@ fun ResultsContent(
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        scrollState = scrollState,
         header = {
             Text(
                 text = stringResource(R.string.main_selected_problem, problemName),

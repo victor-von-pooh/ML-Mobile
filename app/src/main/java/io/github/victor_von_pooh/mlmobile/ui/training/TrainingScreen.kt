@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -57,6 +60,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * @param problemName 選んだ問題の名前
  * @param curveViewModelFactory ジョブ (識別子) の曲線の ViewModel の作り方. 画面のテストでは決まった曲線を返す物を渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param sideBySide ジョブの一覧と曲線を左右に並べるか (広い画面)
  */
 @Composable
 fun TrainingScreen(
@@ -65,6 +69,7 @@ fun TrainingScreen(
     curveViewModelFactory: (String) -> ViewModelProvider.Factory,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    sideBySide: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
@@ -100,6 +105,7 @@ fun TrainingScreen(
         onDismissStopProblem = viewModel::dismissStopProblem,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        sideBySide = sideBySide,
     )
 }
 
@@ -120,6 +126,7 @@ fun TrainingScreen(
  * @param onStop 確認の窓で「止める」を押したとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param sideBySide ジョブの札を左に, 選んだジョブの曲線を右に並べるか. 並べないときは曲線を札の下に出す
  */
 @Composable
 fun TrainingContent(
@@ -135,6 +142,7 @@ fun TrainingContent(
     onDismissStopProblem: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    sideBySide: Boolean = false,
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
@@ -172,23 +180,42 @@ fun TrainingContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
-            jobs.forEach { job ->
-                JobCard(
-                    job = job,
-                    selected = job.job == selectedJob,
-                    stopping = stop.stopping == job.job,
-                    stopRequested = stop.requestedJob == job.job,
-                    onClick = { onSelect(job.job) },
-                    onStop = { confirmJob = job.job },
-                )
+            val showCurve = selectedJob != null && jobs.any { it.job == selectedJob }
+            val jobCards: @Composable ColumnScope.() -> Unit = {
+                jobs.forEach { job ->
+                    JobCard(
+                        job = job,
+                        selected = job.job == selectedJob,
+                        stopping = stop.stopping == job.job,
+                        stopRequested = stop.requestedJob == job.job,
+                        onClick = { onSelect(job.job) },
+                        onStop = { confirmJob = job.job },
+                    )
+                }
             }
-            if (selectedJob != null && jobs.any { it.job == selectedJob }) {
+            val curveSection: @Composable () -> Unit = {
                 CurveSection(
                     state = curve,
                     totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                     onRefresh = onRefreshCurve,
                     onOpenConnect = onOpenConnect,
                 )
+            }
+            if (sideBySide && showCurve) {
+                // 広い画面では札を左, 曲線を右に並べる. 読み上げは左から右の順 (札を選んでから曲線へ進む)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f).semantics { isTraversalGroup = true; traversalIndex = 0f },
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        content = jobCards,
+                    )
+                    Column(modifier = Modifier.weight(1f).semantics { isTraversalGroup = true; traversalIndex = 1f }) {
+                        curveSection()
+                    }
+                }
+            } else {
+                jobCards()
+                if (showCurve) curveSection()
             }
         }
     }

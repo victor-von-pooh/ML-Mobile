@@ -70,6 +70,7 @@ class MainScreenTest {
             MLMobileTheme {
                 MainScreen(
                     container = container,
+                    widthClass = WidthClass.Compact,
                     onOpenConnect = { openedConnect++ },
                     onOpenSettings = { openedSettings++ },
                     openRequests = openRequests,
@@ -123,7 +124,7 @@ class MainScreenTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             MLMobileTheme {
-                MainScreen(container = container, onOpenConnect = {}, onOpenSettings = {}, navController = navController)
+                MainScreen(container = container, widthClass = WidthClass.Compact, onOpenConnect = {}, onOpenSettings = {}, navController = navController)
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -216,7 +217,7 @@ class MainScreenTest {
     private fun showWithProblems(activity: ComponentActivity) {
         activity.setContent {
             MLMobileTheme {
-                MainScreen(container = container, onOpenConnect = {}, onOpenSettings = {}, problemsViewModelFactory = fakeProblems)
+                MainScreen(container = container, widthClass = WidthClass.Compact, onOpenConnect = {}, onOpenSettings = {}, problemsViewModelFactory = fakeProblems)
             }
         }
     }
@@ -268,6 +269,7 @@ class MainScreenTest {
             MLMobileTheme {
                 MainScreen(
                     container = container,
+                    widthClass = WidthClass.Compact,
                     onOpenConnect = {},
                     onOpenSettings = {},
                     mainViewModel = mainViewModel,
@@ -312,6 +314,7 @@ class MainScreenTest {
             MLMobileTheme {
                 MainScreen(
                     container = container,
+                    widthClass = WidthClass.Compact,
                     onOpenConnect = {},
                     onOpenSettings = {},
                     mainViewModel = mainViewModel,
@@ -358,6 +361,7 @@ class MainScreenTest {
             MLMobileTheme {
                 MainScreen(
                     container = container,
+                    widthClass = WidthClass.Compact,
                     onOpenConnect = {},
                     onOpenSettings = {},
                     mainViewModel = mainViewModel,
@@ -401,6 +405,7 @@ class MainScreenTest {
             MLMobileTheme {
                 MainScreen(
                     container = container,
+                    widthClass = WidthClass.Compact,
                     onOpenConnect = {},
                     onOpenSettings = {},
                     mainViewModel = mainViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(factory = MainViewModel.factory),
