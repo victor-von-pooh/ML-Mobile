@@ -113,4 +113,24 @@ class MainViewModelTest {
         viewModel.consumeRequestedJob("j9")
         assertNull(viewModel.requestedJob.value)
     }
+
+    @Test
+    fun dropsRequestedJobWhenAnotherProblemIsSelected() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.openJob(SelectedProblem("p1", "解約の引き止め"), "j1")
+
+        viewModel.select(SelectedProblem("p2", "図形の仕分け"))
+
+        assertNull(viewModel.requestedJob.value)
+    }
+
+    @Test
+    fun keepsRequestedJobWhenSameProblemIsSelectedAgain() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.openJob(SelectedProblem("p1", "解約の引き止め"), "j1")
+
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+
+        assertEquals("j1", viewModel.requestedJob.value)
+    }
 }

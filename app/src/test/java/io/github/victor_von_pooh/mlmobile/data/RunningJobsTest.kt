@@ -1,10 +1,16 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** 全ての問題の実行中の学習を集める関数を確かめる. */
@@ -114,18 +120,45 @@ class RunningJobsTest {
     }
 
     @Test
-    fun limitsConcurrentFetches() = runTest {
+    fun limitsConcurrentFetchesToExactlyTheLimitAndCallsEveryProblem() = runTest {
         val problems = (1..10).map { Problem(id = "p$it") }
         val active = AtomicInteger(0)
         val peak = AtomicInteger(0)
+        val called = CopyOnWriteArrayList<String>()
 
         collectRunningJobs(problems, concurrency = 3) {
+            called += it
             peak.accumulateAndGet(active.incrementAndGet()) { a, b -> maxOf(a, b) }
             delay(10)
             active.decrementAndGet()
             ApiResult.Ok(emptyList())
         }
 
-        assertTrue("同時に ${peak.get()} 件", peak.get() in 1..3)
+        // 上限ちょうどまで同時に動き (直列でも, 上限を超えても通らない), 全ての問題を呼ぶ
+        assertEquals(3, peak.get())
+        assertEquals(problems.map { it.id }.toSet(), called.toSet())
+        assertEquals(10, called.size)
+    }
+
+    @Test
+    fun propagatesCancellationInsteadOfCountingItAsFailure() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val job = async {
+            collectRunningJobs(listOf(p1, p2)) {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        started.await()
+
+        job.cancel()
+
+        try {
+            job.await()
+            fail("取り消しが投げ直されていない")
+        } catch (_: CancellationException) {
+            // 取り消しのまま止まる (失敗の件数にして結果を返さない)
+        }
+        assertTrue(job.isCancelled)
     }
 }

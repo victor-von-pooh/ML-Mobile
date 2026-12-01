@@ -1,11 +1,11 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +37,8 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * 全ての問題の実行中の学習の欄. 状態を読む ViewModel と, 動いているジョブの経過時間を進める時計を持つ.
- * 学習のタブの上に置く. 描くのは [RunningJobsContent] に任せる.
+ * 学習のタブにある「実行中の学習」の欄. 全ての問題で実行中の学習を読む ViewModel と, 動いているジョブの経過時間を進める時計を持つ.
+ * 描くのは [RunningJobsContent] に任せる.
  *
  * 読み直しは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブの引く操作と画面が見えたときに合わせるため).
  *
@@ -153,18 +153,19 @@ private fun RunningJobCards(
 
 /**
  * 実行中の学習 1 件の札. 問題の名前, 状態, エポックと進みの棒, 経過時間を出す. 語と部品は学習のジョブの札と同じ.
- * 上の部分 (問題の名前からエポックまで) を押せる物にする. 経過時間は毎分変わるので, 押せる欄の外に置く.
+ * 上の部分 (問題の名前からエポックまで) を押せる欄 (`clickable`) にする. 「選択中」の状態を持たないので, `selectable` でなく `clickable` を使う. 経過時間は毎分変わるので, 押せる欄の外に置く.
  */
 @Composable
 private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, onClick: () -> Unit) {
     val showingSnapshot = LocalShowingSnapshot.current
     val job: TrainingJob = running.job
+    val openLabel = stringResource(R.string.running_open_curve)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectable(selected = false, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
+                    .clickable(enabled = !showingSnapshot, onClickLabel = openLabel, role = Role.Button, onClick = onClick)
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

@@ -25,7 +25,7 @@ data class RunningJob(
 )
 
 /**
- * 全ての問題の実行中の学習を集めた結果.
+ * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読んだ結果.
  *
  * @property items 実行中の学習. 開始時刻の新しい順
  * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ
@@ -45,7 +45,7 @@ const val RUNNING_JOBS_CONCURRENCY = 4
 /**
  * 問題の並び [problems] の実行中の学習を集める.
  *
- * ML-Studio のスマホ用の API には全ての問題のジョブを返す口が無いので, 問題ごとのジョブの一覧 [fetch] を
+ * ML-Studio のスマホ用の API には全ての問題のジョブを返す経路が無いので, 問題ごとのジョブの一覧 [fetch] を
  * 最大 [concurrency] 件まで同時に呼んで組み立てる. 1 つの問題が失敗しても, ほかの問題の分は返し,
  * 失敗した数を [RunningJobs.failed] に入れる. 全ての問題が失敗したときだけ, 最初の問題の失敗を返す
  * (つなぎ直しが要る失敗などを, 画面の札で伝えるため).
@@ -104,7 +104,7 @@ private fun startMillis(iso: String?): Long? =
     }
 
 /**
- * 覚えたつなぐ先の ML-Studio の全ての問題について, 実行中の学習を読む.
+ * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読む.
  * 問題の一覧を読めなければ, その失敗を返す.
  */
 suspend fun StudioClient.fetchRunningJobs(): ApiResult<RunningJobs> =

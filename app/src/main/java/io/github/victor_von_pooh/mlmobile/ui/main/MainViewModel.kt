@@ -89,18 +89,19 @@ class MainViewModel(
     private val _requestedJob = MutableStateFlow<String?>(null)
 
     /**
-     * 学習のタブで曲線を開く頼みのジョブの識別子. 頼みが無ければ null.
-     * 学習のタブの「実行中の学習」で 1 件を押したとき [openJob] が置き, 学習のタブが受けたら [consumeRequestedJob] で空にする.
+     * 学習のタブで曲線を開くジョブの識別子. 開く要求が無ければ null.
+     * 「実行中の学習」で 1 件を押したとき [openJob] が置き, 学習のタブが受けたら [consumeRequestedJob] で空にする.
+     * 別の問題を選んだときも空にする.
      */
     val requestedJob: StateFlow<String?> = _requestedJob.asStateFlow()
 
-    /** 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開くよう頼む. */
+    /** 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開く要求を置く. */
     fun openJob(problem: SelectedProblem, job: String) {
         select(problem)
         _requestedJob.value = job
     }
 
-    /** ジョブ [job] の頼みを受けたことを知らせて空にする. 別のジョブの頼みに替わっていたら残す. */
+    /** ジョブ [job] の要求を受けたことを知らせて空にする. 別のジョブの要求に替わっていたら残す. */
     fun consumeRequestedJob(job: String) {
         _requestedJob.update { if (it == job) null else it }
     }
@@ -110,6 +111,8 @@ class MainViewModel(
         if (_selected.value?.id != problem.id) {
             clearAcknowledged()
             _resultsFilter.value = ResultsFilter()
+            // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
+            _requestedJob.value = null
         }
         // SavedStateHandle は `handle[鍵] = 値` で書く
         savedState[KEY_ID] = problem.id

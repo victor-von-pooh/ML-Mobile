@@ -237,6 +237,19 @@ class RunningJobsViewModelTest {
     }
 
     @Test
+    fun resetsFailedCountWhenReloadFails() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<RunningJobs>>(ApiResult.Ok(RunningJobs(listOf(item), failed = 2)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val viewModel = RunningJobsViewModel({ answers.removeFirst() }, clock = { 0L })
+
+        viewModel.refresh()
+        viewModel.refresh()
+
+        assertEquals(0, viewModel.failed.value)
+    }
+
+    @Test
     fun showsSnapshotWhenCannotReachStudio() = runTest {
         val saved = Snapshot(listOf(item), "2026-12-01T10:00:00+09:00")
         val viewModel = RunningJobsViewModel(

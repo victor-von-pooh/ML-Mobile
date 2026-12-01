@@ -327,7 +327,7 @@ fun MainScreen(
                                         key = "training-${problem.id}",
                                         factory = trainingViewModelFactory(problem.id),
                                     )
-                                    // 頼まれたジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま頼まれたとき)
+                                    // 開く要求のジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま要求が来たとき)
                                     LaunchedEffect(requestedJob) {
                                         requestedJob?.let { job ->
                                             trainingViewModel.select(job)

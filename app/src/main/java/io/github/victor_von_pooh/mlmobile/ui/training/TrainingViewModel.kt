@@ -187,7 +187,11 @@ class RunningJobsViewModel(
                 _failed.value = result.value.failed
                 ApiResult.Ok(result.value.items)
             }
-            is ApiResult.Failed -> result
+            is ApiResult.Failed -> {
+                // 前の読み込みの件数を残さない (読めなかった今の様子とずれるため)
+                _failed.value = 0
+                result
+            }
         }
     }
 

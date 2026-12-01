@@ -106,7 +106,52 @@ class RunningJobsTest {
         composeRule.waitUntil(5_000) { mainViewModel.selected.value == SelectedProblem("p2", "図形の仕分け") }
         composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
         composeRule.waitUntilCount(hasText("損失の曲線"))
+        composeRule.waitForIdle()
+        // 押したジョブの曲線だけを, 1 回だけ読む
+        assertEquals(listOf("job-b"), curveLoadedFor.toList())
         assertEquals(null, mainViewModel.requestedJob.value)
+    }
+
+    @Test
+    fun opensAnotherJobOfSameProblemAfterPressingOne() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        mainViewModel.select(SelectedProblem("p1", "解約の引き止め"))
+        val jobA2 = TrainingJob("job-a2", "running", epoch = EpochProgress(1.0, 20.0), elapsedSec = 30.0)
+        val running = RunningJobs(
+            listOf(RunningJob("p1", "解約の引き止め", jobA), RunningJob("p1", "解約の引き止め", jobA2)),
+        )
+        // 同じ問題の 2 つのジョブを学習の一覧に出す
+        val twoJobs: (String) -> ViewModelProvider.Factory = {
+            viewModelFactory {
+                initializer {
+                    TrainingViewModel(clock = { 0L }, loadJobs = { ApiResult.Ok(listOf(jobA, jobA2)) }, stopJob = { error("止めない") })
+                }
+            }
+        }
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    widthClass = WidthClass.Compact,
+                    onOpenConnect = {},
+                    onOpenSettings = {},
+                    mainViewModel = mainViewModel,
+                    runningJobsViewModelFactory = runningFactory(ApiResult.Ok(running)),
+                    trainingViewModelFactory = twoJobs,
+                    curveViewModelFactory = curveFactory,
+                )
+            }
+        }
+        composeRule.onNodeWithText("学習").performClick()
+
+        val cards = hasText("解約の引き止め", substring = true) and hasClickAction()
+        composeRule.waitUntilCount(cards, 2)
+        // 並びは開始時刻が無いので, ジョブの識別子の順 (job-a, job-a2)
+        composeRule.onAllNodes(cards)[0].performClick()
+        composeRule.waitUntil(5_000) { "job-a" in curveLoadedFor }
+        composeRule.onAllNodes(cards)[1].performClick()
+        composeRule.waitUntil(5_000) { "job-a2" in curveLoadedFor }
+        assertEquals(listOf("job-a", "job-a2"), curveLoadedFor.toList())
     }
 
     @Test
@@ -135,7 +180,7 @@ class RunningJobsTest {
         val running = RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)), failed = 1)
         show(MainViewModel(SavedStateHandle()), ApiResult.Ok(running))
 
-        composeRule.waitUntilCount(hasText("1 件の問題の学習を読めませんでした", substring = true))
+        composeRule.waitUntilCount(hasText("1 件の問題で学習の一覧を読めませんでした", substring = true))
         composeRule.onNodeWithText("解約の引き止め", substring = true).assertIsDisplayed()
     }
 
