@@ -179,8 +179,10 @@ class TrainingScreenTest {
 
         // 終わったジョブは終わった時刻と掛かった時間を出し, 動いているジョブは経過時間を出す
         composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
-        composeRule.onAllNodesWithText("掛かった時間").assertCountEquals(1)
-        composeRule.onAllNodesWithText("経過時間").assertCountEquals(1)
+        // 項目の名前は値と 1 つにつなげて読むので, 読み上げの文で確かめる
+        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分 0 秒")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("終了 11/30 21:35")).assertCountEquals(1)
         // 進みの棒は札ごとに 1 つで, 読み上げは「全体のエポック中 今のエポック」
         composeRule.onAllNodes(hasStateDescription("20 エポック中 3")).assertCountEquals(1)
         composeRule.onAllNodes(hasStateDescription("10 エポック中 10")).assertCountEquals(1)
