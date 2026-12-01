@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を出し,
  *   一覧と一緒に読み直す. 無ければ欄を出さない
  * @param onOpenRunning 「実行中の学習」の 1 件を押したとき
+ * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] の時計と同じ種類を渡す. 画面のテストでは, 進め方を決めた物を渡す
  */
 @Composable
 fun TrainingScreen(
@@ -98,6 +99,7 @@ fun TrainingScreen(
     sideBySide: Boolean = false,
     runningJobs: RunningJobsViewModel? = null,
     onOpenRunning: (RunningJob) -> Unit = {},
+    clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
@@ -133,7 +135,7 @@ fun TrainingScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshAll() }
 
     // 動いているジョブの経過時間を進める時計. 画面で 1 つだけ持つ
-    val nowMs by rememberElapsedClock(state.value, state.loadedAtMs)
+    val nowMs by rememberElapsedClock(state.value, state.loadedAtMs, clock)
 
     TrainingContent(
         state = state,
@@ -643,10 +645,16 @@ internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
  * 画面が見えている間 (`STARTED`) だけ動かす (見えない間は電池を使わないため. 戻ってきたら, 動かし始めに今の時刻へ直す).
  * 札ごとでなく画面で 1 つにし, 次の分の境目 ([millisUntilNextMinute]) に合わせて起きる.
  * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 控えを出している間 ([loadedAtMs] が無い) は動かさない.
+ *
+ * @param clock 今の時刻を読む時計. アプリでは `SystemClock.elapsedRealtime()`. 画面のテストでは, 進め方を決めた物を渡す
  */
 @Composable
-internal fun rememberElapsedClock(jobs: List<TrainingJob>?, loadedAtMs: Long?): State<Long> {
-    val now = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+internal fun rememberElapsedClock(
+    jobs: List<TrainingJob>?,
+    loadedAtMs: Long?,
+    clock: () -> Long = SystemClock::elapsedRealtime,
+): State<Long> {
+    val now = remember { mutableLongStateOf(clock()) }
     val latestJobs by rememberUpdatedState(jobs.orEmpty())
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, loadedAtMs) {
@@ -654,7 +662,7 @@ internal fun rememberElapsedClock(jobs: List<TrainingJob>?, loadedAtMs: Long?): 
         // repeatOnLifecycle は STARTED になるたびに中を動かし直し, 下回ると止める
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val current = SystemClock.elapsedRealtime()
+                val current = clock()
                 now.longValue = current
                 // 動いているジョブが無ければ, 次に読み込むまで待つ (読み込めば loadedAtMs が変わり, ここへ戻る)
                 val wait = millisUntilNextMinute(latestJobs, loadedAtMs, current) ?: awaitCancellation()

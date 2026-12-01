@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -159,6 +160,35 @@ class ProblemsScreenTest {
         composeRule.runOnIdle { state = Loadable(value = listOf(churn)) }
 
         composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+    }
+
+    @Test
+    fun keepsStageDetailOpenAfterRestorationAndRefresh() {
+        var state by mutableStateOf(Loadable(value = listOf(churn)))
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent {
+            MLMobileTheme {
+                ProblemsContent(state = state, selectedId = null, onRefresh = {}, onSelect = {}, onOpenConnect = {})
+            }
+        }
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+
+        // 横向きから縦向きへ戻るときのように, 画面を作り直す
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+        stageRow("データの分析").assertStateDescription("開いています")
+        // 押していない行は閉じたまま
+        stageRow("モデルの作成・選定").assertStateDescription("閉じています")
+        assertEquals(1, composeRule.onAllNodesWithText("理由:", substring = true).fetchSemanticsNodes().size)
+
+        // 下に引いて読み直して新しい一覧に替わっても, 開いたまま
+        composeRule.runOnIdle { state = Loadable(value = listOf(churn.copy(name = "解約の引き止め"))) }
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+        stageRow("データの分析").assertStateDescription("開いています")
+        stageRow("モデルの作成・選定").assertStateDescription("閉じています")
     }
 
     @Test
