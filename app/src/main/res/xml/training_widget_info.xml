@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 学習の進みのウィジェットの設定.
      widgetCategory はホーム画面だけ (ロック画面には置けない. 問題の名前をロック画面に出さない決めと合わせる).
+     minWidth と minHeight は, 置ける一番小さい大きさ (横 2 マス × 縦 1 マス). 最初に置く大きさは targetCellWidth と targetCellHeight (横 3 マス × 縦 2 マス) が決める.
      updatePeriodMillis=0 は Android 任せの定期更新を使わない印 (更新は学習の終わりの確認の仕事と更新のボタンで行う) -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
-    android:minWidth="180dp"
-    android:minHeight="110dp"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="2"

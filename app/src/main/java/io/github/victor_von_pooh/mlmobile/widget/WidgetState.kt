@@ -7,6 +7,8 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -167,6 +169,7 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
  * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックは言い換える)
  * @property notice 読み直しに失敗したときの 1 行. 失敗していなければ null
  * @property updated 最後に更新した時刻の行
+ * @property compactStatus 小さい大きさ ([WidgetSize.Small]) の 1 行に出す状態. 長い案内は短い言い方にする
  */
 data class WidgetText(
     val problem: Message?,
@@ -174,7 +177,40 @@ data class WidgetText(
     val statusSpoken: Message,
     val notice: Message?,
     val updated: Message,
+    val compactStatus: Message = status,
 )
+
+/** ウィジェットの出し方の大きさ. */
+enum class WidgetSize {
+    /** 横 2 マス × 縦 1 マスほど. 状態の 1 行だけを出し, 更新のボタンは出さない. */
+    Small,
+
+    /** 横 3 マス × 縦 2 マス以上. 問題の名前, 状態, 更新の時刻, 更新のボタンを出す. */
+    Regular,
+}
+
+/** この高さより低いか, この幅より狭いウィジェットを [WidgetSize.Small] にする. 縦 2 マスが約 110dp, 横 3 マスが約 180dp なので, 縦 1 マスは確実に下回る. */
+private val REGULAR_MIN_HEIGHT = 90.dp
+private val REGULAR_MIN_WIDTH = 150.dp
+
+/** ホーム画面で割り当てられた大きさ [width] × [height] から, 出し方を決める. */
+fun widgetSizeOf(width: Dp, height: Dp): WidgetSize =
+    if (width < REGULAR_MIN_WIDTH || height < REGULAR_MIN_HEIGHT) WidgetSize.Small else WidgetSize.Regular
+
+/**
+ * 読み上げる文を, 大きさ [size] ごとに並べる.
+ *
+ * どちらの大きさでも問題の名前と状態を含める (小さい大きさは見える文字が状態だけなので, 読み上げで補う).
+ * 最後に, 押すと学習のタブが開くことを添える. 小さい大きさでは更新の時刻を読まない (見えていないため).
+ */
+fun spokenParts(text: WidgetText, size: WidgetSize): List<Message> =
+    listOfNotNull(
+        text.problem,
+        text.statusSpoken,
+        text.notice,
+        text.updated.takeIf { size == WidgetSize.Regular },
+        Message(R.string.widget_open_spoken),
+    )
 
 private val UPDATED_FORMAT = DateTimeFormatter.ofPattern("H:mm")
 
@@ -186,7 +222,7 @@ private val UPDATED_FORMAT = DateTimeFormatter.ofPattern("H:mm")
 fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault()): WidgetText {
     if (snapshot == null) {
         val never = Message(R.string.widget_never_updated)
-        return WidgetText(null, never, never, null, Message(R.string.value_none))
+        return WidgetText(null, never, never, null, Message(R.string.value_none), never)
     }
     val state = snapshot.state
     val time = Instant.ofEpochMilli(snapshot.updatedAtMillis).atZone(zone).format(UPDATED_FORMAT)
@@ -204,13 +240,25 @@ fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault())
         null -> null
     }
     val status: Message
+    var compact: Message? = null
     var spoken: Message? = null
     when (state) {
-        WidgetState.NotConnected -> status = Message(R.string.widget_not_connected)
-        WidgetState.NoProblem -> status = Message(R.string.widget_no_problem)
-        is WidgetState.NoTraining -> status = Message(R.string.widget_no_training)
-        is WidgetState.Unreadable ->
+        WidgetState.NotConnected -> {
+            status = Message(R.string.widget_not_connected)
+            compact = Message(R.string.widget_not_connected_compact)
+        }
+        WidgetState.NoProblem -> {
+            status = Message(R.string.widget_no_problem)
+            compact = Message(R.string.widget_no_problem_compact)
+        }
+        is WidgetState.NoTraining -> {
+            status = Message(R.string.widget_no_training)
+            compact = Message(R.string.widget_no_training_compact)
+        }
+        is WidgetState.Unreadable -> {
             status = Message(if (state.needsReconnect) R.string.widget_reconnect else R.string.widget_unreadable)
+            compact = Message(if (state.needsReconnect) R.string.widget_reconnect_compact else R.string.widget_unreadable_compact)
+        }
         is WidgetState.Job -> {
             status = jobMessage(state)
             if (JobState.of(state.state) == JobState.Running && state.epoch != null && state.epochTotal != null) {
@@ -218,7 +266,7 @@ fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault())
             }
         }
     }
-    return WidgetText(problem, status, spoken ?: status, notice, updated)
+    return WidgetText(problem, status, spoken ?: status, notice, updated, compact ?: status)
 }
 
 /** ジョブの状態の行. 動いている間は「実行中 12 / 20」, 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
