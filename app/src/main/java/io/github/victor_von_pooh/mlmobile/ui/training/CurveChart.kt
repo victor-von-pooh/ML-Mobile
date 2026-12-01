@@ -112,7 +112,7 @@ fun CurveChart(
         )
     }
     val drawn = remember(styled) { styled.map { it.series } }
-    // 画面に出す名前. 系列を区別する名前 (隠す状態の key) とは別に持つ
+    // 画面に出す名前. 系列を区別する名前 (隠す状態を覚える名前) とは別に持つ
     val labels = remember(styled) { styled.associate { it.series.name to it.label } }
     val styles = remember(styled) { styled.associate { it.series.name to LineStyle(it.color, it.dash) } }
     val otherNames = remember(styled) { styled.filter { it.other }.map { it.series.name }.toSet() }

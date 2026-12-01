@@ -201,8 +201,8 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null, label: 
 }
 
 /**
- * 系列の名前 [name] の日本語の呼び名の strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
- * 知らない名前は null (呼ぶ側が値のまま出す. ML-Studio が系列を足しても空にならないようにするため).
+ * 系列 [name] を画面に出す日本語の名前の, strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
+ * 知らない名前は null (呼ぶ側が値のまま出す. 系列が増えても名前が空にならないようにするため).
  */
 @StringRes
 fun curveSeriesLabelRes(name: String): Int? =
