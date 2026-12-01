@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ActivityScenario
@@ -17,12 +18,14 @@ import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * クイック設定のタイルが開く Intent と, タイルの宣言を確かめる.
- * クイック設定に置いたときの見え方と押したときの動きは, 手元の端末で確かめる (docs/DEVICE_CHECK.md).
+ * タイルの文は TileDisplayTest と TileTextTest が見る. 並べる操作, ロック画面で押したときの解除, 暗い表示は, 実機で確認する (docs/DEVICE_CHECK.md).
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingTileIntentTest {
@@ -33,7 +36,7 @@ class TrainingTileIntentTest {
     fun intentPostsSameRequestAsShortcut() {
         val intent = trainingTileIntent(context)
         assertEquals(ComponentName(context, MainActivity::class.java), intent.component)
-        // 問題の名前などの extra は載せない
+        // 問題名などの extra は載せない
         assertFalse(intent.hasExtra(TrainingNotifier.EXTRA_PROBLEM_ID))
 
         container.shortcutRequests.consume(ShortcutTarget.Training)
@@ -41,6 +44,25 @@ class TrainingTileIntentTest {
             assertEquals(ShortcutTarget.Training, container.shortcutRequests.request.value)
         }
         container.shortcutRequests.consume(ShortcutTarget.Training)
+    }
+
+    @Test
+    fun intentOpensTrainingWithoutBreakingOpenApp() {
+        val intent = trainingTileIntent(context)
+        assertEquals(ShortcutTarget.Training.action, intent.action)
+        // 中身は action だけ. 問題名もトークンも載せない
+        assertNull(intent.extras)
+        // アプリが開いていれば作り直さず (CLEAR_TOP), 選んでいる問題を残す. 終了後は新しい作業の流れで開く
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
+        assertEquals(0, intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+
+    @Test
+    fun mainActivityIsSingleTopSoOpenAppReceivesNewIntent() {
+        // singleTop でないと, アプリを開いたままタイルを押したとき, 画面が作り直されて選んでいる問題が消える
+        val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
     }
 
     @Test
