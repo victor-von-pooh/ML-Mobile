@@ -8,10 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -62,6 +61,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.semantics.getOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -153,7 +153,7 @@ class LargeFontTest {
         composeRule.onNodeWithText("問題の一覧と進み").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
 
-        // 長い段階名が 1 語のまま収まる (高さが 1 行の段階名と同じ)
+        // 長い段階名が 1 行に収まる (高さが短い段階名と同じ)
         val longName = composeRule.onNodeWithText("モデルの作成・選定", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val shortName = composeRule.onNodeWithText("推論", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(shortName.height, longName.height)
