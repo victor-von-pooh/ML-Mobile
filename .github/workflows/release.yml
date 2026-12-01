@@ -78,7 +78,7 @@ jobs:
 
       - name: 単体テストを回す
         if: github.ref_type == 'tag'
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew verifyRoborazziDebug
 
       - name: release の APK を組み立てる
         if: github.ref_type == 'tag'

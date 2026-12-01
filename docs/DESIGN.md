@@ -622,10 +622,11 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 
 | 種類 | 置き場 | 動かし方 | 動く所 |
 | --- | --- | --- | --- |
-| 単体テスト (JUnit) | `app/src/test` | `./gradlew testDebugUnitTest` | JVM (端末なし) |
+| 単体テスト (JUnit) | `app/src/test` | `./gradlew testDebugUnitTest` (スクリーンショットは比較しない) | JVM (端末なし) |
+| スクリーンショットのテスト (Roborazzi) | `app/src/test` と `app/src/test/screenshots` | `./gradlew verifyRoborazziDebug` (画像の更新は `recordRoborazziDebug`) | JVM (端末なし) |
 | 画面のテスト (Compose の UI テスト) | `app/src/androidTest` | `./gradlew connectedDebugAndroidTest` | つないだ端末かエミュレータ |
 
-- CI (GitHub Actions) は 3 つのジョブを回す (他に Release の workflow). `android` は JDK を入れ, `./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest` を回す. `android-ui` は KVM を有効にした Linux のランナーで Android のエミュレータ (API 35, x86_64) を起動し, `./gradlew connectedDebugAndroidTest` で画面のテストを回す. 落ちたときはテストの報告 (`app/build/reports/androidTests`) を artifact に残す
+- CI (GitHub Actions) は 3 つのジョブを回す (他に Release の workflow). `android` は JDK を入れ, `./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest` を回す. `android-ui` は KVM を有効にした Linux のランナーで Android のエミュレータ (API 35, x86_64) を起動し, `./gradlew connectedDebugAndroidTest` で画面のテストを回す. 落ちたときはテストの報告 (`app/build/reports/androidTests`) を artifact に残す
 - `studio-e2e` は本物の ML-Studio を起動し, エミュレータの ML-Mobile (`StudioE2ETest`) から接続コードを交換してつなぎ, 4 つのタブ (問題, 学習, 結果, 写真) を通す. `android-ui` は偽の API で動くので, ML-Studio の API との約束 (4 つのタブが呼ぶ API の経路と答えの形) が合っているかを, ここで本物を相手に確認する
 - 手順は次の通り. ML-Studio は `studio` に checkout する (submodule を含む). `scripts/studio-e2e.sh` が先にアプリとテストの APK を組み立て, 次に ML-Studio を起動して接続コードを取り, 見本の問題「解約の引き止め」を 1 つ作る. そのあと `connectedDebugAndroidTest` を `StudioE2ETest` だけに絞って回す. 接続コードは 5 分で切れるので, 組み立てを済ませ, エミュレータが起動した後に ML-Studio を起動する. 落ちたときは ML-Studio のログ (接続コードを伏せた物) とテストの報告を artifact に残す
 - `studio-e2e` が通す道は 2 つの決まりで守る. 1 つ目は ML-Studio の側. CI には Tailscale が無いので, 環境変数 `ML_STUDIO_E2E_LOOPBACK=1` と `--host 127.0.0.1` の 2 つが揃った起動だけ, `--mobile` の待ち受けに 127.0.0.1 を通す. 127.0.0.1 は同じ Mac の中からしか届かず, 本番の Tailscale だけの待ち受けは緩めない (ML-Studio の docs/DESIGN.md の「起動と QR コード」)
@@ -634,6 +635,14 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 - 次の物は `studio-e2e` に含めず, 手元の Pixel 8 で確認する. 学習の実行と曲線, 学習を止める操作, 結果の詳細, 写真の推論の通し, カメラで QR コードを読むこと, Tailscale の道. 学習を回すと CI が重くなり, 写真の推論は初めての既製のモデルをネットワークから取得するため
 - 画面のテストは CI のエミュレータで回し, カメラと Tailscale など端末でしか見られない物は手元の Pixel 8 で確認する. 画面のテストの大半は端末に頼らないので, 手元で回さなくても, 壊れたら PR の時点で分かるようにするため. エミュレータの起動を速くするため AVD を cache し, アニメーションを切る
 - 端末で確認する物の手順は docs/DEVICE_CHECK.md に置く (順に通せるように, 「すること」と「こうなれば良い」の対にする)
+- スクリーンショットのテストは Roborazzi を使い, Robolectric の上で JVM の単体テストとして実行する (端末もエミュレータも不要). 今は問題のタブの画面 (`ProblemsScreenshotTest`) を, 明るい表示, 暗い表示, 文字の最大 (fontScale 2.0) の 3 通りで撮影する. 画像は `app/src/test/screenshots` に置き, git に入れる
+  - 画像を更新するとき: `./gradlew recordRoborazziDebug` を実行する. 画面を意図して変えたときだけ実行し, 変わった画像を目視で確認してから commit する
+  - 比較するとき: `./gradlew verifyRoborazziDebug` を実行する. 保存した画像と違えば失敗し, 差分の画像は `app/build/outputs/roborazzi` に出る. CI の `android` ジョブはこちらを実行し, 失敗したときは差分と単体テストの報告を artifact (`android-unit-reports`) にアップロードする
+  - 撮影の条件は `@Config` で固定する. Android は API 35, 画面の大きさ (dp) は Pixel 8 と同じ 411 x 891 dp, 密度は xxhdpi (480dpi), 言語は日本語にする. テーマは明るい表示 (`darkTheme = false`) を基本にし, 暗い表示は `darkTheme` の引数で渡す
+  - 許容する差は 1 つの値 (`MAX_DISTANCE`) にし, 3 枚とも同じにする. 1 ピクセルの色の距離がこの値以下なら同じ色と見なし, 超えるピクセルが 1 つでもあれば失敗する. 割合で許容しないのは, 文字 1 つの変更が全体の約 0.01% のピクセルしか変えず, 割合の許容では見逃すため. 許容する差を広げて通すのではなく, 差が出た原因を調べる
+  - 画像は macOS で保存する. macOS と CI (ubuntu) では文字の描画がわずかに変わることがある. CI で差が出たときは, 許容する差を広げず, CI で `recordRoborazziDebug` を実行した画像を artifact から取って使う
+  - 画像の色は Robolectric の既定のシステム色から作る (Android 12 以上の dynamic color). 実機の壁紙の色とは違う
+  - 時刻や乱数は使わない. データは `ProblemsScreenTest` と同じダミーの問題を渡す
 - 画面に頼らない決まり (行き先, QR コードの中身の解き方, 宛先の検査, ML-Studio の API の答えの読み方, 理由から文への振り分け, 読む様子の移り変わり, 保存) は単体テストで確かめ. トークンの保存は偽の暗号 (`FakeTokenCipher`) で, 保存の形 (平文が無い, IV が毎回違う), 平文からの移行と, 3 回の起動で続けて失敗したときの上限 (同じ起動では回数が 1 しか増えないことも), 恒久の失敗で消すことと一時の失敗で消さないこと, 暗号にできないときを確かめる. 本物の Keystore の暗号は画面のテスト (`KeystoreTokenCipherTest`) で, 往復, IV, 改ざん, 鍵が無いとき, 同時に暗号にしても 1 つの鍵で読めることを確かめる, 画面のテストは利用者に見える文で部品を探して確かめる
 - 通信の単体テストは Ktor の MockEngine を下の層に渡し, 網に出ずに ML-Studio の答えの見本 (JSON) を返させる. 送った経路とヘッダーも確かめる
 - ウィジェットの単体テストは, 出す様子の決め方 (動いているジョブを先に出す, 失敗の振り分け, 問題を選んでいないときの実行中の学習の 1 件と「ほか N 件」, 実行中が 0 件のとき, 問題を選んでいるときは一覧を読まないこと), 文の振り分け (エポック, 読み上げ, 状態ごとの文, 時刻), 読めなかったときに前の様子を残すこと, つなぐ先を消したり替えたりしたときに忘れること, 問題を選び替えたときに古い様子が残らないことを確かめる. Glance の画面の絵と, ホーム画面に置いたときの動きは, 手元の端末で確かめる
