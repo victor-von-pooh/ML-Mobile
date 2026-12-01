@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -43,9 +44,11 @@ class TrainingEventsPollerTest {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        var onRequest: suspend (String) -> Unit = {}
         val engine = MockEngine { request ->
             // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
             val path = request.url.encodedPath.removePrefix(StudioApi.BASE_PATH)
+            onRequest(path)
             respond(
                 bodies[path] ?: "{}",
                 statuses[path] ?: HttpStatusCode.OK,
@@ -216,6 +219,62 @@ class TrainingEventsPollerTest {
     }
 
     @Test
+    fun fallsBackToTrainingLossWhenAllValidationPointsAreNaN() = runTest {
+        val f = completedFixture(
+            curveJson(
+                """{"name": "valid/loss", "points": [[1, null], [2, null]]}""",
+                seriesJson("train/loss", 1 to 0.9, 2 to 0.4),
+            ),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(false, 0.4, 2.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun skipsNaNLastPointAndUsesPreviousOne() = runTest {
+        val f = completedFixture(
+            curveJson("""{"name": "valid/loss", "points": [[1, 0.8], [2, 0.6], [3, null]]}"""),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(true, 0.6, 2.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun fallsBackToTrainingLossWhenValidationSeriesIsEmpty() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss"), seriesJson("train/loss", 1 to 0.7)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(false, 0.7, 1.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun choosesPointWithLargestEpochWhenPointsAreUnordered() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 5 to 0.2, 1 to 0.9, 10 to 0.1, 3 to 0.5)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(true, 0.1, 10.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun doesNotNotifyOrAdvanceSinceWhenConnectionChangesWhileReadingCurve() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        val other = Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz999999")
+        // 曲線を読んでいる最中に, つなぐ先が替わったことにする
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") f.store.save(other) }
+
+        assertEquals(PollResult.NoConnection, f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertNull(f.store.eventsSince())
+    }
+
+    @Test
     fun notifiesWithoutLossWhenCurveCannotBeRead() = runTest {
         val f = completedFixture(null)
         f.statuses["/jobs/j1/curve"] = HttpStatusCode.InternalServerError
@@ -239,7 +298,7 @@ class TrainingEventsPollerTest {
         // 知らせる 10 件のうち完了の分だけ読む. 「ほか N 件」に回る古い分と, 中断と失敗は読まない
         val read = f.engine.requestHistory.map { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) }.filter { it.endsWith("/curve") }
         assertEquals(8, read.size)
-        assertEquals(false, "/jobs/s1/curve" in read || "/jobs/f1/curve" in read || "/jobs/c1/curve" in read)
+        for (job in listOf("s1", "f1", "c1", "c2", "c3", "c4")) assertFalse(job, "/jobs/$job/curve" in read)
         assertEquals(4, f.overflows.single())
         assertEquals(FinalLoss(true, 0.5, 1.0), f.shown.single().first { it.job == "c12" }.loss)
     }

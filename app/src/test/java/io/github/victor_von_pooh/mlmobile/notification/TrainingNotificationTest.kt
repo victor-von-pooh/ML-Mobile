@@ -27,6 +27,17 @@ class TrainingNotificationTest {
     }
 
     @Test
+    fun bodyCombinesProblemAndLossInAllFourCases() {
+        assertEquals(
+            NotificationBody("問題: A / 検証の損失 0.123 (10 エポック目)", "問題: A\n検証の損失 0.123 (10 エポック目)"),
+            notificationBody("問題: A", "検証の損失 0.123 (10 エポック目)"),
+        )
+        assertEquals(NotificationBody("問題: A", null), notificationBody("問題: A", null))
+        assertEquals(NotificationBody("検証の損失 0.123 (10 エポック目)", null), notificationBody(null, "検証の損失 0.123 (10 エポック目)"))
+        assertEquals(NotificationBody(null, null), notificationBody(null, null))
+    }
+
+    @Test
     fun noTitleForUnfinishedStates() {
         for (state in listOf(JobState.Running, JobState.Finishing, JobState.Unknown)) {
             assertNull(finishedTitle(state))

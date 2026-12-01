@@ -29,10 +29,27 @@ fun finishedTitle(state: JobState): Int? =
         JobState.Running, JobState.Finishing, JobState.Unknown -> null
     }
 
-/** 損失の行の文. 検証の損失か学習の損失かで分ける. 引数は値の文字, エポックの文字の順. */
+/** 損失の行の文字列を選ぶ. 書式引数は値, エポックの順. */
 @StringRes
 fun lossLineRes(loss: FinalLoss): Int =
     if (loss.validation) R.string.notification_training_loss_valid else R.string.notification_training_loss_train
+
+/**
+ * 通知の本文.
+ *
+ * @property collapsed 折りたたんだときの 1 行. 行が 2 つあれば「 / 」でつなぐ. 行が無ければ null
+ * @property expanded 広げたときの本文. 行が 2 つあるときだけ, 改行でつないで持つ. それ以外は null (折りたたんだ行のままでよいため)
+ */
+data class NotificationBody(val collapsed: String?, val expanded: String?)
+
+/** 問題の行 [problem] と損失の行 [loss] (どちらも無ければ null) から, 通知の本文を作る. */
+fun notificationBody(problem: String?, loss: String?): NotificationBody {
+    val lines = listOfNotNull(problem, loss)
+    return NotificationBody(
+        collapsed = lines.takeIf { it.isNotEmpty() }?.joinToString(" / "),
+        expanded = lines.takeIf { it.size > 1 }?.joinToString("\n"),
+    )
+}
 
 /**
  * 学習の終わりを端末の通知に出す.
@@ -60,13 +77,12 @@ class TrainingNotifier(private val context: Context) {
             val title = finishedTitle(item.state) ?: continue
             val builder = builder(context.getString(title), openIntent(item))
             // 問題の名前が無いときはその行を省く (「問題: -」と出しても意味が無いため)
-            val lines = listOfNotNull(
+            val body = notificationBody(
                 item.problemName?.let { context.getString(R.string.notification_training_problem, it) },
                 item.loss?.let { context.getString(lossLineRes(it), formatValue(it.value), formatEpoch(it.epoch)) },
             )
-            if (lines.isNotEmpty()) builder.setContentText(lines.first())
-            // 2 行あるときは, 広げたときに両方読めるようにする
-            if (lines.size > 1) builder.setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+            body.collapsed?.let { builder.setContentText(it) }
+            body.expanded?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
             manager.notify(item.job, NOTIFICATION_ID, builder.build())
         }
         if (overflow > 0) {

@@ -63,7 +63,7 @@ suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
  * @property connection 知らせたときのつなぐ先の印 ([connectionKeyOf]). 通知を押したとき, 今のつなぐ先と違えば開かないために載せる. 分からなければ null
- * @property loss 完了した学習の最後のエポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
+ * @property loss 完了した学習の最終エポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
  */
 data class FinishedTraining(
     val job: String,
@@ -75,7 +75,7 @@ data class FinishedTraining(
 )
 
 /**
- * 曲線の最後の点の損失. 通知の本文に添える.
+ * 曲線の最後の点にある損失. 通知の本文に付ける.
  *
  * @property validation 検証の損失 (`valid/loss`) なら true, 学習の損失 (`train/loss`) なら false
  * @property value 損失の値
@@ -83,10 +83,10 @@ data class FinishedTraining(
  */
 data class FinalLoss(val validation: Boolean, val value: Double, val epoch: Double)
 
-/** 検証の損失の系列の名前. */
+/** 検証の損失を表す系列の名前. */
 const val VALID_LOSS_SERIES = "valid/loss"
 
-/** 学習の損失の系列の名前. */
+/** 学習の損失を表す系列の名前. */
 const val TRAIN_LOSS_SERIES = "train/loss"
 
 /**
@@ -172,7 +172,13 @@ class TrainingEventsPoller(
         // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
         val overflow = all.size - finished.size
-        if (all.isNotEmpty()) show(finished.withNames(connectionKeyOf(connection.url)), overflow)
+        if (all.isNotEmpty()) {
+            val named = finished.withNames(connectionKeyOf(connection.url))
+            // 曲線を読んでいる間につなぐ先が替わったら, 前の ML-Studio の学習なので知らせず, since も進めない.
+            // 宛先だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
+            if (store.activeUrl() != connection.url) return PollResult.NoConnection
+            show(named, overflow)
+        }
 
         // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
         response.now?.let { store.saveEventsSince(connection, it) }
@@ -213,8 +219,8 @@ class TrainingEventsPoller(
     }
 
     /**
-     * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は添え物なので, 完了以外のジョブと, 曲線を読めないとき
-     * (失敗, 形が合わない) は null にして, 通知は今までどおり出す.
+     * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は通知に必須ではないので, 完了以外のジョブと, 曲線を読めないとき
+     * (通信の失敗, 形が合わない) は null にして, 通知は今までどおり出す.
      */
     private suspend fun finalLossOf(event: TrainingEvent): FinalLoss? {
         if (event.jobState != JobState.Completed) return null
