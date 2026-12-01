@@ -9,8 +9,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
@@ -22,7 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
-import io.github.victor_von_pooh.mlmobile.data.Connection
+import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -35,7 +40,9 @@ class SettingsScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private var disconnected = 0
+    private val switched = mutableListOf<String>()
+    private val removed = mutableListOf<String>()
+    private var addTapped = 0
     private var state by mutableStateOf(SettingsState(loaded = true))
 
     private fun show(initial: SettingsState = SettingsState(loaded = true), withPermissionCard: Boolean = false, versionName: String? = "0.1.0") {
@@ -48,18 +55,19 @@ class SettingsScreenTest {
                     // 押したら画面の様子に反映する (本物の ViewModel が保存して流す動きの代わり)
                     onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
                     onIntervalSelect = { state = state.copy(checkInterval = it) },
-                    onDisconnect = { disconnected++ },
+                    onSwitch = { switched += it },
+                    onRemove = { removed += it },
+                    onAddStudio = { addTapped++ },
                     permissionContent = { if (withPermissionCard) Text("通知の許可の案内") },
                 )
             }
         }
     }
 
-    private val connected = SettingsState(
-        loaded = true,
-        connection = Connection("https://mac.example.ts.net:8765", "token"),
-        studioName = "ML-Studio",
-    )
+    private val home = SavedStudio("https://home.example.ts.net:8765", "家の Mac", active = true)
+    private val lab = SavedStudio("https://lab.example.ts.net:8765", "研究室の Mac", active = false)
+    private val connected = SettingsState(loaded = true, studios = listOf(home))
+    private val two = SettingsState(loaded = true, studios = listOf(home, lab))
 
     @Test
     fun switchTogglesFromWholeRowAndReadsState() {
@@ -113,51 +121,131 @@ class SettingsScreenTest {
     fun showsStudioNameUrlAndVersion() {
         show(connected)
 
-        composeRule.onNodeWithText("ML-Studio", substring = false).assertIsDisplayed()
-        composeRule.onNodeWithText("https://mac.example.ts.net:8765").assertIsDisplayed()
+        composeRule.onNodeWithText("家の Mac").assertIsDisplayed()
+        composeRule.onNodeWithText("https://home.example.ts.net:8765").assertIsDisplayed()
+        composeRule.onNodeWithText("今使っています").assertIsDisplayed()
         composeRule.onNodeWithText("0.1.0").assertIsDisplayed()
     }
 
     @Test
-    fun withoutConnectionShowsNoteAndNoDisconnectButton() {
+    fun listsAllStudiosAndOnlyOthersCanBeSwitchedTo() {
+        show(two)
+
+        composeRule.onNodeWithText("家の Mac").assertIsDisplayed()
+        composeRule.onNodeWithText("研究室の Mac").assertIsDisplayed()
+        composeRule.onNodeWithText("https://lab.example.ts.net:8765").assertIsDisplayed()
+        // 切り替えは今使っていない 1 件だけ. 削除は両方に出る
+        composeRule.onAllNodesWithText("切り替える").assertCountEquals(1)
+        composeRule.onAllNodesWithText("削除").assertCountEquals(2)
+    }
+
+    @Test
+    fun switchAsksFirstThenSwitches() {
+        show(two)
+
+        composeRule.onNodeWithText("切り替える").performClick()
+        // 確認の窓が先に出て, まだ切り替えていない
+        composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
+        composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
+        assertEquals(emptyList<String>(), switched)
+
+        composeRule.onNode(hasText("切り替える") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+
+        assertEquals(listOf(lab.url), switched)
+    }
+
+    @Test
+    fun cancelingTheSwitchDialogDoesNotSwitch() {
+        show(two)
+
+        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("やめる").performClick()
+
+        assertEquals(emptyList<String>(), switched)
+    }
+
+    @Test
+    fun buttonsAreDisabledWhileBusy() {
+        show(two.copy(busy = true))
+
+        composeRule.onNodeWithText("切り替える").assertIsNotEnabled()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").assertIsNotEnabled()
+    }
+
+    @Test
+    fun unnamedStudioShowsAnExplanationInsteadOfDash() {
+        show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))))
+
+        composeRule.onNodeWithText("名前を読めていません").assertIsDisplayed()
+    }
+
+    @Test
+    fun removeAsksFirstThenRemoves() {
+        show(two)
+
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        // 確認の窓が先に出て, まだ消していない
+        composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
+        assertEquals(emptyList<String>(), removed)
+
+        composeRule.onNode(hasText("削除する") and hasClickAction()).performClick()
+
+        assertEquals(listOf(lab.url), removed)
+        composeRule.onNodeWithText("この ML-Studio を削除しますか").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancelingTheRemoveDialogKeepsEverything() {
+        show(two)
+
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        composeRule.onNodeWithText("やめる").performClick()
+
+        assertEquals(emptyList<String>(), removed)
+        composeRule.onNodeWithText("この ML-Studio を削除しますか").assertDoesNotExist()
+    }
+
+    @Test
+    fun addButtonOpensTheScanFlowWhileThereIsRoom() {
+        show(connected)
+
+        composeRule.onNodeWithText("新しい ML-Studio を追加").performClick()
+
+        assertEquals(1, addTapped)
+    }
+
+    @Test
+    fun addButtonIsReplacedByNoteWhenFull() {
+        val full = SettingsState(
+            loaded = true,
+            studios = List(5) { SavedStudio("https://s$it.example.ts.net:8765", "Mac $it", active = it == 0) },
+        )
+        show(full)
+
+        composeRule.onNodeWithText("新しい ML-Studio を追加").assertDoesNotExist()
+        composeRule.onNodeWithText("覚えられるのは 5 件までです", substring = true).assertExists()
+    }
+
+    @Test
+    fun switchProblemIsShown() {
+        show(two.copy(switchProblem = SwitchProblem.Temporary))
+
+        composeRule.onNodeWithText("保存した接続の情報を今は取り出せません", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutStudiosShowsNoteAndNoSwitchOrRemove() {
         show()
 
         composeRule.onNodeWithText("つないでいる ML-Studio はありません").assertIsDisplayed()
-        composeRule.onNodeWithText("接続を解除する").assertDoesNotExist()
-    }
-
-    @Test
-    fun disconnectAsksFirstThenDisconnects() {
-        show(connected)
-
-        composeRule.onNodeWithText("接続を解除する").performClick()
-        // 確認の窓が先に出て, まだ解除していない
-        composeRule.onNodeWithText("接続を解除しますか").assertIsDisplayed()
-        assertEquals(0, disconnected)
-
-        composeRule.onNode(hasText("解除する") and hasClickAction()).performClick()
-
-        assertEquals(1, disconnected)
-        composeRule.onNodeWithText("接続を解除しますか").assertDoesNotExist()
-    }
-
-    @Test
-    fun cancelingTheDialogKeepsConnection() {
-        show(connected)
-
-        composeRule.onNodeWithText("接続を解除する").performClick()
-        composeRule.onNodeWithText("やめる").performClick()
-
-        assertEquals(0, disconnected)
-        composeRule.onNodeWithText("接続を解除しますか").assertDoesNotExist()
+        composeRule.onAllNodesWithText("削除").assertCountEquals(0)
     }
 
     @Test
     fun missingNameAndVersionAreSpokenAsNone() {
-        show(connected.copy(studioName = null), versionName = null)
+        show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))), versionName = null)
 
         // 「-」は記号として読まれるので, 読み上げは「なし」にする
-        composeRule.onNode(hasContentDescription("ML-Studio の名前 なし")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("版 なし")).assertIsDisplayed()
     }
 

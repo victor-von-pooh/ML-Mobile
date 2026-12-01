@@ -16,7 +16,9 @@ import io.github.victor_von_pooh.mlmobile.data.PairResult
 import io.github.victor_von_pooh.mlmobile.data.PairingLink
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
+import io.github.victor_von_pooh.mlmobile.data.RemoveResult
 import io.github.victor_von_pooh.mlmobile.data.TokenCipherException
+import io.github.victor_von_pooh.mlmobile.data.TooManyStudiosException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -51,8 +53,9 @@ sealed interface ConnectStatus {
  *
  * @property status 今の様子
  * @property url 今つなぐ先 (試している物か覚えた物). 無ければ null
- * @property hasSaved つなぐ先を覚えているか (「つなぐ先を消す」を出すか)
+ * @property hasSaved つなぐ先を覚えているか (「つなぐ先を削除」を出すか)
  * @property scanning カメラで QR コードを読んでいる途中か
+ * @property forgetNotice 「つなぐ先を削除」で別の ML-Studio に替わったときの案内. 無ければ null
  * @property restored 今の様子が, アプリを開いたときに覚えたつなぐ先で問い合わせた物か
  *   (QR コードを読んだ後や「もう一度つなぐ」の後は偽)
  */
@@ -62,7 +65,14 @@ data class ConnectUiState(
     val hasSaved: Boolean = false,
     val scanning: Boolean = false,
     val restored: Boolean = false,
+    val forgetNotice: ForgetNotice? = null,
 )
+
+/**
+ * 「つなぐ先を削除」で, 消した ML-Studio の代わりに別の ML-Studio につないだことの案内.
+ * 名前が分からないときは宛先を入れる.
+ */
+data class ForgetNotice(val removed: String, val next: String)
 
 /**
  * 殻との接続の画面から, つながった後の画面へそのまま進むか.
@@ -175,13 +185,39 @@ class ConnectViewModel(
         }
     }
 
-    /** 覚えたつなぐ先を消す. */
+    /**
+     * 今のつなぐ先を消す. ほかに覚えた ML-Studio があれば, 読める先頭の 1 件に替えてつなぎ,
+     * 替えたことを [ConnectUiState.forgetNotice] に出す (覚えた物が使えないまま残らないようにするため).
+     * 替える間は「覚えた接続を読んでいます」を出し, 一瞬だけ何も無いように見せない.
+     */
     fun forget() {
         checkJob?.cancel()
         tried = null
         triedLink = null
-        _state.update { it.copy(status = ConnectStatus.NoConnection, url = null) }
-        viewModelScope.launch { store.clear() }
+        _state.update { it.copy(status = ConnectStatus.Loading, url = null, forgetNotice = null) }
+        checkJob = viewModelScope.launch {
+            val active = store.studios.first().firstOrNull { it.active }
+            val result = if (active == null) {
+                store.clear()
+                RemoveResult.Removed
+            } else {
+                store.remove(active.url)
+            }
+            when (result) {
+                is RemoveResult.SwitchedToOther -> {
+                    val saved = store.connection.first()
+                    if (saved == null) {
+                        _state.update { it.copy(status = ConnectStatus.NoConnection) }
+                    } else {
+                        _state.update {
+                            it.copy(forgetNotice = ForgetNotice(result.removed.name ?: result.removed.url, result.next.name ?: result.next.url))
+                        }
+                        connectSaved(saved)
+                    }
+                }
+                else -> _state.update { it.copy(status = ConnectStatus.NoConnection) }
+            }
+        }
     }
 
     /**
@@ -207,8 +243,14 @@ class ConnectViewModel(
         tried = null
         triedLink = link
         checkJob?.cancel()
-        _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
+        _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false, forgetNotice = null) }
         checkJob = viewModelScope.launch {
+            // 覚えられる件数に届いているときは, 使い捨ての接続コードを交換する前に断る
+            if (!store.canSave(link.url)) {
+                triedLink = null
+                _state.update { it.copy(status = ConnectStatus.Failed(ConnectProblem.StudioLimit)) }
+                return@launch
+            }
             // 名前の読み出しは端末の設定を引くので, 画面を動かす main のスレッドから外す
             val name = withContext(ioDispatcher) { deviceName() }
             when (val result = api.pair(link, name)) {
@@ -252,8 +294,10 @@ class ConnectViewModel(
     private suspend fun fetchAndSave(connection: Connection) {
         val status = when (val result = api.fetchInfo(connection)) {
             is InfoResult.Ok -> try {
-                store.save(connection)
+                store.save(connection, result.info.name)
                 ConnectStatus.Connected(result.info)
+            } catch (_: TooManyStudiosException) {
+                ConnectStatus.Failed(ConnectProblem.StudioLimit)
             } catch (_: TokenCipherException) {
                 // 暗号にできなければ覚えられない. 覚えないままつながったことにはしない (次の起動で切れるため)
                 ConnectStatus.Failed(ConnectProblem.CannotSaveToken)

@@ -72,7 +72,7 @@ class StudioE2ETest {
             }
         }
         container = AppContainer(context, engine)
-        // 前のテストが覚えたつなぐ先を消す
+        // 前のテストが覚えたつなぐ先を削除
         runBlocking { container.connectionStore.clear() }
     }
 

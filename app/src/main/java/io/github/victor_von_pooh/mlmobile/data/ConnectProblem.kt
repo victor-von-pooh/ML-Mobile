@@ -72,6 +72,9 @@ sealed interface ConnectProblem {
      */
     data object SavedTokenTemporarilyUnreadable : ConnectProblem
 
+    /** 覚えられる ML-Studio の件数の上限に届いていて, 新しい ML-Studio を足せない. 接続コードは使っていない. */
+    data object StudioLimit : ConnectProblem
+
     /** つながったが, トークンを暗号にして端末に覚えられなかった. */
     data object CannotSaveToken : ConnectProblem
 

@@ -129,6 +129,10 @@ class TrainingEventsPoller(
             }
         }
 
+        // 読んでいる間に別の ML-Studio へ切り替わっていたら, 答えは前の ML-Studio の since で読んだ物なので捨てる
+        // (別の ML-Studio の学習として知らせないため)
+        if (store.connection.first() != connection) return PollResult.NoConnection
+
         val all = finishedOf(response.items)
         // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
