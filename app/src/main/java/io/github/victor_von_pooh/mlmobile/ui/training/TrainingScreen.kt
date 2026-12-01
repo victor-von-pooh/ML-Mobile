@@ -199,6 +199,7 @@ fun TrainingContent(
                 }
                 if (!sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
+                        job = selectedJob,
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -228,6 +229,7 @@ fun TrainingContent(
                 val jobs = state.value.orEmpty()
                 if (selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
+                        job = selectedJob,
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -352,9 +354,12 @@ private fun JobCard(
 /**
  * 選んだジョブの損失の曲線の区画. 見出し, 読めなかったときの札, グラフの順に並べる.
  * 初めて読む間は「読んでいます…」を出し, 読み直す間は前のグラフを残す.
+ *
+ * @param job 曲線を出しているジョブ (グラフの拡大と隠した系列をジョブごとに覚えるため)
  */
 @Composable
 private fun CurveSection(
+    job: String,
     state: Loadable<Curve>,
     totalEpochs: Double?,
     onRefresh: () -> Unit,
@@ -369,7 +374,7 @@ private fun CurveSection(
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val curve = state.value
         if (curve != null) {
-            CurveChart(curve, totalEpochs = totalEpochs)
+            CurveChart(curve, totalEpochs = totalEpochs, stateKey = job)
         } else {
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (state.loading) Text(stringResource(R.string.common_loading))

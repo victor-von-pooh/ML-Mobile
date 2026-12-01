@@ -97,6 +97,17 @@
     <string name="curve_title">損失の曲線</string>
     <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>
     <string name="curve_description">損失の曲線のグラフ. 横はエポック, 縦は損失</string>
+    <string name="curve_zoom_in">拡大する</string>
+    <string name="curve_zoom_out">縮小する</string>
+    <string name="curve_zoom_reset">元に戻す</string>
+    <string name="curve_pan_left">左へ動かす</string>
+    <string name="curve_pan_right">右へ動かす</string>
+    <string name="curve_window">エポック %1$s から %2$s を表示中</string>
+    <string name="curve_gesture_hint">二本の指を横に開くと拡大します. 横になぞると動かせ, ダブルタップで元に戻ります. 曲線に指を置くと, その近くのエポックの値を読めます.</string>
+    <string name="curve_series_shown">表示中</string>
+    <string name="curve_series_hidden">非表示</string>
+    <string name="curve_readout_epoch">エポック %1$s</string>
+    <string name="curve_readout_value">%1$s: %2$s</string>
     <string name="curve_series_single">%1$s: エポック %2$s の値は %3$s</string>
     <string name="value_spoken">%1$s %2$s</string>
     <string name="value_none_spoken">なし</string>
