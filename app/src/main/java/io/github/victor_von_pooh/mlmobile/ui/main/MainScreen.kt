@@ -312,6 +312,7 @@ fun MainScreen(
                                 viewModel = resultsViewModel,
                                 resultId = route.id,
                                 problemName = problem.name,
+                                problemId = problem.id,
                                 acknowledged = acknowledged,
                                 onAcknowledge = mainViewModel::acknowledge,
                                 onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
@@ -337,6 +338,7 @@ fun MainScreen(
                         PhotoScreen(
                             viewModel = photoViewModel,
                             problemName = problem.name,
+                            problemId = problem.id,
                             onOpenConnect = onOpenConnect,
                         )
                     }

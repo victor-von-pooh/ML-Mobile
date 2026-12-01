@@ -185,6 +185,28 @@
     <string name="photo_history_more">もっと見る (残り %1$d 件)</string>
     <string name="photo_history_image_unreadable">縮小画像を読めませんでした</string>
 
+    <!-- 結果の共有 (ui/share/). 共有の文の中身の文と, 共有のボタンの文 -->
+    <string name="share_button">共有する</string>
+    <string name="share_button_spoken">%1$s の結果を共有する</string>
+    <string name="share_button_spoken_plain">推論の結果を共有する</string>
+    <string name="share_chooser_title">推論の結果を共有</string>
+    <string name="share_result_title">推論の結果: %1$s</string>
+    <string name="share_kind">種類: %1$s</string>
+    <string name="share_created">推論した時刻: %1$s</string>
+    <string name="share_problem">問題: %1$s</string>
+    <string name="share_failed">共有できませんでした. 共有を受ける他のアプリが無いか, 文が長すぎます</string>
+    <string name="share_experiment">元の実験の判定: %1$s</string>
+    <string name="share_decided">決めたこと: %1$s</string>
+    <string name="share_verdict">確かさ: %1$s</string>
+    <string name="share_next">次の手: %1$s</string>
+    <string name="share_brief_none">要約: -</string>
+    <string name="share_held">要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています</string>
+    <string name="share_photo_title">写真の推論の結果: %1$s</string>
+    <string name="share_photo_time">推論した時刻: %1$s</string>
+    <string name="share_photo_classes">確からしさの高い種類:</string>
+    <string name="share_photo_class">%1$s %2$s</string>
+    <string name="share_photo_conclusion">結論: %1$s</string>
+
     <!-- QR コードを読む画面 -->
     <string name="scan_title">QR コードを読む</string>
     <string name="scan_guide">Mac の端末に出た QR コードにカメラを向けてください</string>
