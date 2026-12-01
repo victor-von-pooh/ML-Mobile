@@ -69,7 +69,7 @@ fun ConnectScreen(
     LaunchedEffect(openNow) {
         if (openNow) currentOnOpenMain()
     }
-    // 設定の「新しい ML-Studio を足す」から来たときは, 開いてすぐ QR コードを読み始める.
+    // 設定の「新しい ML-Studio を追加」から来たときは, 開いてすぐ QR コードを読み始める.
     // 回転や「やめる」の後に読み直さないよう, 1 度使ったら印を倒す (回転では保たれる)
     var pendingScan by rememberSaveable { mutableStateOf(startScanning) }
     LaunchedEffect(pendingScan) {

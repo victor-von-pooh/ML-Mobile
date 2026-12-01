@@ -53,9 +53,9 @@ sealed interface ConnectStatus {
  *
  * @property status 今の様子
  * @property url 今つなぐ先 (試している物か覚えた物). 無ければ null
- * @property hasSaved つなぐ先を覚えているか (「つなぐ先を消す」を出すか)
+ * @property hasSaved つなぐ先を覚えているか (「つなぐ先を削除」を出すか)
  * @property scanning カメラで QR コードを読んでいる途中か
- * @property forgetNotice 「つなぐ先を消す」で別の ML-Studio に替わったときの案内. 無ければ null
+ * @property forgetNotice 「つなぐ先を削除」で別の ML-Studio に替わったときの案内. 無ければ null
  * @property restored 今の様子が, アプリを開いたときに覚えたつなぐ先で問い合わせた物か
  *   (QR コードを読んだ後や「もう一度つなぐ」の後は偽)
  */
@@ -69,7 +69,7 @@ data class ConnectUiState(
 )
 
 /**
- * 「つなぐ先を消す」で, 消した ML-Studio の代わりに別の ML-Studio につないだことの案内.
+ * 「つなぐ先を削除」で, 消した ML-Studio の代わりに別の ML-Studio につないだことの案内.
  * 名前が分からないときは宛先を入れる.
  */
 data class ForgetNotice(val removed: String, val next: String)

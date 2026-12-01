@@ -71,7 +71,7 @@ internal fun intervalLabel(interval: CheckInterval): Int =
  * @param onBack 戻る操作 (上の帯の矢印) のとき
  * @param onDisconnected 覚えた最後の ML-Studio を消し終えたとき (ML-Studio との接続の画面へ移る)
  * @param onSwitched つなぐ先を切り替え終えたとき (新しいつなぐ先につなぎ直す画面へ移る)
- * @param onAddStudio 「新しい ML-Studio を足す」を押したとき (QR コードを読む画面へ移る)
+ * @param onAddStudio 「新しい ML-Studio を追加」を押したとき (QR コードを読む画面へ移る)
  * @param permissionContent 知らせを入れているときに, スイッチの下へ出す通知の許可の案内.
  *   既定は学習のタブと同じ部品 (許されていれば何も出ない). 画面のテストでは端末に頼らない物に替えられる
  */

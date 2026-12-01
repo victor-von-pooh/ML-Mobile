@@ -93,7 +93,7 @@ internal fun NavController.openConnectAndOpen() {
     }
 }
 
-/** 新しい ML-Studio を足すため, QR コードを読む接続の画面へ移る (つながった後の画面は履歴から外す). */
+/** 新しい ML-Studio を追加するため, QR コードを読む接続の画面へ移る (つながった後の画面は履歴から外す). */
 internal fun NavController.openConnectToScan() {
     navigate(ConnectRoute(autoOpen = false, scan = true)) {
         popUpTo<MainRoute> { inclusive = true }
