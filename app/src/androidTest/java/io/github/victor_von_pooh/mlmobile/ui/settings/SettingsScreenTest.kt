@@ -159,7 +159,7 @@ class SettingsScreenTest {
     fun switchAsksFirstThenSwitches() {
         show(two)
 
-        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
         // 確認の窓が先に出て, まだ切り替えていない
         composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
         composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
@@ -174,7 +174,7 @@ class SettingsScreenTest {
     fun cancelingTheSwitchDialogDoesNotSwitch() {
         show(two)
 
-        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
         composeRule.onNodeWithText("やめる").performClick()
 
         assertEquals(emptyList<String>(), switched)
@@ -199,7 +199,7 @@ class SettingsScreenTest {
     fun removeAsksFirstThenRemoves() {
         show(two)
 
-        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
         // 確認の窓が先に出て, まだ消していない
         composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
         assertEquals(emptyList<String>(), removed)
@@ -214,7 +214,7 @@ class SettingsScreenTest {
     fun cancelingTheRemoveDialogKeepsEverything() {
         show(two)
 
-        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
         composeRule.onNodeWithText("やめる").performClick()
 
         assertEquals(emptyList<String>(), removed)
@@ -225,7 +225,7 @@ class SettingsScreenTest {
     fun addButtonOpensTheScanFlowWhileThereIsRoom() {
         show(connected)
 
-        composeRule.onNodeWithText("新しい ML-Studio を追加").performClick()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").performScrollTo().performClick()
 
         assertEquals(1, addTapped)
     }
