@@ -12,8 +12,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -75,8 +80,9 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
-        composeRule.onNodeWithText("画像").assertIsDisplayed()
-        composeRule.onNodeWithText("既製のモデル").assertIsDisplayed()
+        // 種類の語は絞り込みのチップにも出るので, 札の側は項目の名前とのつながりで確かめる
+        composeRule.onNode(hasContentDescription("推論の一式の種類 画像")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論の一式の種類 既製のモデル")).assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30").assertIsDisplayed()
         // 項目の名前の文字は読み上げでは値とつなげて読むので, 名前と値のつながりで確かめる
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
@@ -414,5 +420,125 @@ class ResultsScreenTest {
         showContent(Loadable(problem = ApiProblem.Unauthorized))
 
         composeRule.onNodeWithText(bannerText).assertDoesNotExist()
+    }
+
+    private fun levelResult(id: String, kind: String, level: String?, bundle: String) = InferenceResult(
+        id = id, bundle = bundle, kind = kind,
+        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
+        experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
+    )
+
+    /** 絞り込みを持つ画面を出す. 持ち主は MainViewModel だが, ここでは記憶で持つ. */
+    private fun showFilterable(results: List<InferenceResult>, initial: ResultsFilter = ResultsFilter()) {
+        composeRule.setContent {
+            MLMobileTheme {
+                var filter by remember { mutableStateOf(initial) }
+                ResultsContent(
+                    state = Loadable(value = results),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    filter = filter,
+                    onFilterChange = { filter = it },
+                )
+            }
+        }
+    }
+
+    /** 絞り込みのチップ. 札の中の同じ文字 (種類など) と区別するため, 押せる物に絞る. */
+    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+
+    private val filterTargets = listOf(
+        levelResult("g", "image", "good", "緑の画像"),
+        levelResult("y", "ready", "unclear", "黄の既製"),
+        levelResult("r", "image", "bad", "赤の画像"),
+        levelResult("n", "ready", null, "灰の既製"),
+    )
+
+    @Test
+    fun filterChipsShowTextAndOnlyPresentKinds() {
+        showFilterable(filterTargets.take(1))
+
+        chip("良い").assertIsDisplayed()
+        chip("注意").assertIsDisplayed()
+        chip("悪い").assertIsDisplayed()
+        chip("判定なし").assertIsDisplayed()
+        // 一覧にある種類だけがチップになる (札の種類は項目の名前とつなげて読むので, 文字ではチップだけに当たる)
+        chip("画像").assertIsDisplayed()
+        composeRule.onAllNodesWithText("既製のモデル").assertCountEquals(0)
+    }
+
+    @Test
+    fun levelChipNarrowsListAndReportsSelectedState() {
+        showFilterable(filterTargets)
+
+        chip("悪い").assertIsNotSelected().performClick()
+        chip("悪い").assertIsSelected()
+        composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
+        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+        composeRule.onNodeWithText("4 件のうち 1 件を出しています").assertIsDisplayed()
+        // 赤の結論は絞り込んでも隠れたまま
+        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた r").assertDoesNotExist()
+    }
+
+    @Test
+    fun kindAndLevelCombine() {
+        showFilterable(filterTargets)
+
+        chip("既製のモデル").performClick()
+        composeRule.onNodeWithText("黄の既製").assertIsDisplayed()
+        composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
+        composeRule.onAllNodesWithText("赤の画像").assertCountEquals(0)
+        chip("判定なし").performClick()
+        composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
+        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+    }
+
+    @Test
+    fun showsNoMatchMessageAndClearsFilter() {
+        showFilterable(filterTargets.filter { it.id != "r" })
+
+        chip("悪い").performClick()
+        composeRule.onNodeWithText("条件に合う結果はありません").assertIsDisplayed()
+        composeRule.onNodeWithText("絞り込みを外す").assertHasClickAction().performClick()
+        composeRule.onNodeWithText("緑の画像").assertIsDisplayed()
+        chip("悪い").assertIsNotSelected()
+        composeRule.onAllNodesWithText("条件に合う結果はありません").assertCountEquals(0)
+    }
+
+    @Test
+    fun filterChipsAreAtLeast48dpHigh() {
+        showFilterable(filterTargets)
+
+        chip("良い").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun filterWorksOnSnapshotToo() {
+        composeRule.setContent {
+            MLMobileTheme {
+                var filter by remember { mutableStateOf(ResultsFilter()) }
+                ResultsContent(
+                    state = Loadable(
+                        problem = ApiProblem.TimedOut,
+                        snapshot = Snapshot(filterTargets, "2026-11-30T21:05:00"),
+                    ),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    filter = filter,
+                    onFilterChange = { filter = it },
+                )
+            }
+        }
+
+        chip("悪い").performClick()
+        composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
+        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        // 赤で隠す決まりは控えでも同じ
+        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた r").assertDoesNotExist()
     }
 }

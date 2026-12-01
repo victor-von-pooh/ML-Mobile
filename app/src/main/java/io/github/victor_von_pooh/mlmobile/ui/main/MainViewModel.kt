@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,9 +73,25 @@ class MainViewModel(
         _acknowledged.value = emptySet()
     }
 
-    /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶も空にする. */
+    private val _resultsFilter = MutableStateFlow(ResultsFilter())
+
+    /**
+     * 結果の一覧の絞り込み. 結果のタブを離れても, 画面を回しても保ち, 問題を替えたときに外す
+     * (問題ごとに結果の中身が違うので, 前の問題の条件を持ち越さないため). 端末には保存しない.
+     */
+    val resultsFilter: StateFlow<ResultsFilter> = _resultsFilter.asStateFlow()
+
+    /** 結果の一覧の絞り込みを [filter] にする. */
+    fun setResultsFilter(filter: ResultsFilter) {
+        _resultsFilter.value = filter
+    }
+
+    /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶と結果の絞り込みも空にする. */
     fun select(problem: SelectedProblem) {
-        if (_selected.value?.id != problem.id) clearAcknowledged()
+        if (_selected.value?.id != problem.id) {
+            clearAcknowledged()
+            _resultsFilter.value = ResultsFilter()
+        }
         // SavedStateHandle は `handle[鍵] = 値` で書く
         savedState[KEY_ID] = problem.id
         savedState[KEY_NAME] = problem.name
