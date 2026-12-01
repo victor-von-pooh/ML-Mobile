@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -337,7 +338,8 @@ class MainScreenAdaptiveTest {
         }
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+        // 一覧は札まで流してあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)
+        composeRule.onNodeWithText("結果の要約").assertExists()
         // 縦の帯が流せるので, 一番下のタブにも届く
         composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
     }
