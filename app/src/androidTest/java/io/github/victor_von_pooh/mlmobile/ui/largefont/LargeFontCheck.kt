@@ -69,6 +69,8 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
     for (i in laidOut.indices) for (j in i + 1 until laidOut.size) {
         val a = laidOut[i].second
         val b = laidOut[j].second
+        // 別の窓 (確認の窓や詳細の窓) の文とは, 座標が別なので比べない
+        if (laidOut[i].first.root !== laidOut[j].first.root) continue
         val overlap = a.intersect(b)
         if (overlap.width <= 1f || overlap.height <= 1f) continue
         val smaller = minOf(a.width * a.height, b.width * b.height)
