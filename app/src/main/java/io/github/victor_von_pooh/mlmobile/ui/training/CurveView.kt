@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurvePoint
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import kotlin.math.abs
@@ -243,3 +244,48 @@ internal fun <T> sliceForWindow(points: List<T>, window: Pair<Double, Double>, e
     val to = if (lastIn == -1) 0 else (lastIn + 1).coerceAtMost(points.size - 1)
     return if (from <= to) points.subList(from, to + 1) else points.subList(minOf(from, to), maxOf(from, to) + 1)
 }
+
+/**
+ * 重ねて比べる別のジョブの曲線.
+ *
+ * @property label 選んだジョブの名前 (凡例, 値の表示, 読み上げに出す)
+ * @property otherLabel 比べる相手のジョブの名前
+ * @property other 比べる相手の曲線
+ */
+data class CurveCompare(val label: String, val otherLabel: String, val other: Curve)
+
+/** 線の見た目の番号. [color] は色の番号, [dash] は線の形の番号 (0 は実線, 1 は破線, 2 は点線). */
+data class LineStyle(val color: Int, val dash: Int)
+
+/** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. */
+internal data class CurveLine(val series: CurveSeries, val color: Int, val dash: Int, val other: Boolean)
+
+/**
+ * 選んだジョブの曲線 [curve] と, 比べる相手 [compare] の系列を 1 つの並びにする. 点の無い系列は除く.
+ *
+ * - 比べないときは, 系列の番号で色と線の形を決める (系列ごとに見分ける)
+ * - 比べるときは, 同じ名前の系列に同じ色を付け, ジョブごとに線の形を変える (選んだジョブは実線, 相手は破線).
+ *   系列の名前は [named] で「ジョブの名前 + 系列の名前」にする. 凡例と値の表示で, どのジョブの線か分かるようにするため
+ */
+internal fun overlayLines(curve: Curve, compare: CurveCompare?, named: (job: String, name: String) -> String): List<CurveLine> {
+    val own = curve.series.filter { it.pairs.isNotEmpty() }
+    if (compare == null) {
+        return own.mapIndexed { index, series -> CurveLine(series, index, index, other = false) }
+    }
+    val names = own.map { it.name }
+    val mine = own.mapIndexed { index, series -> CurveLine(series.copy(name = named(compare.label, series.name)), index, 0, other = false) }
+    var extra = 0
+    val theirs = compare.other.series.filter { it.pairs.isNotEmpty() }.map { series ->
+        val known = names.indexOf(series.name)
+        // 選んだジョブに無い系列には, 続きの色を付ける
+        val color = if (known >= 0) known else names.size + extra++
+        CurveLine(series.copy(name = named(compare.otherLabel, series.name)), color, 1, other = true)
+    }
+    return mine + theirs
+}
+
+/**
+ * 比べる相手の曲線を読んだ様子から, 重ねる相手を作る. 相手を読めていなければ null (元の曲線だけを描く).
+ */
+internal fun compareOf(label: String, otherLabel: String, other: Curve?): CurveCompare? =
+    other?.let { CurveCompare(label, otherLabel, it) }
