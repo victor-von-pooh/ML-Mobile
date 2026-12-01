@@ -138,8 +138,9 @@ fun openTrainingIntent(context: Context, state: WidgetState?, connection: Int? =
     return intent
 }
 
+/** ウィジェットの中身. 大きさは `LocalSize` で決まる. テストから直接描くため internal にしている. */
 @Composable
-private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?, connection: Int?) {
+internal fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?, connection: Int?) {
     val openIntent = openTrainingIntent(context, state, connection)
     val problem = text.problem?.resolve(context)
     val status = text.status.resolve(context)
