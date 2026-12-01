@@ -164,6 +164,9 @@ fun CurveChart(
         if (event != null && event.epoch == selected) {
             withFrameNanos { }
             edgeNotice = event.text
+        } else {
+            // 離れた後に同じエポックへ戻っても, 古い出来事を読み直さない
+            edge = null
         }
     }
 
