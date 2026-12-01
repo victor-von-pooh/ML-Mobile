@@ -149,9 +149,10 @@ fun ConnectContent(
 internal fun CameraScanner(
     onScanned: (String) -> Unit,
     onCancel: () -> Unit,
-    permissionGate: @Composable (onCancel: () -> Unit, content: @Composable () -> Unit) -> Unit = { cancel, content ->
-        CameraPermissionGate(onCancel = cancel, content = content)
-    },
+    permissionGate: @Composable (onCancel: () -> Unit, deniedModifier: Modifier, content: @Composable () -> Unit) -> Unit =
+        { cancel, deniedModifier, content ->
+            CameraPermissionGate(onCancel = cancel, deniedModifier = deniedModifier, content = content)
+        },
     qrScanner: @Composable (onScanned: (String) -> Unit, modifier: Modifier) -> Unit = { scanned, modifier ->
         QrScanner(onScanned = scanned, modifier = modifier)
     },
@@ -164,7 +165,8 @@ internal fun CameraScanner(
                 .padding(16.dp)
                 .semantics { heading() },
         )
-        permissionGate(onCancel) {
+        // 許可を断られた画面は, 残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが押し出されるため)
+        permissionGate(onCancel, Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 text = stringResource(R.string.scan_guide),
                 modifier = Modifier.padding(horizontal = 16.dp),

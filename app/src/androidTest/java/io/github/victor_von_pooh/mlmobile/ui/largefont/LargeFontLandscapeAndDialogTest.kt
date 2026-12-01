@@ -18,11 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionDenied
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.connect.CameraScanner
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsState
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -51,12 +54,39 @@ class LargeFontLandscapeAndDialogTest {
 
     // ---- カメラの許可が断られた画面 ----
 
+    /** 置く側 ([CameraScanner]) が渡す, 残りの高さでスクロールさせる [Modifier] で描く. */
     @Test
     fun cameraPermissionDeniedInLandscape() {
-        showLandscape { CameraPermissionDenied(onOpenSettings = {}, onCancel = {}) }
+        showLandscape {
+            CameraScanner(
+                onScanned = {},
+                onCancel = {},
+                permissionGate = { cancel, deniedModifier, _ ->
+                    CameraPermissionDenied(onOpenSettings = {}, onCancel = cancel, modifier = deniedModifier)
+                },
+            )
+        }
 
-        composeRule.onNodeWithText("設定を開く").assertIsDisplayed()
-        composeRule.onNode(hasText("やめる") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNodeWithText("設定を開く").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("やめる") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    /** 写真の画面 (スクロールする列) の中で許可を断られた画面を出しても落ちない. */
+    @Test
+    fun cameraPermissionDeniedInsidePhotoColumn() {
+        showLarge {
+            PhotoContent(
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"))),
+                selectedBundle = "b1",
+                send = PhotoSend.Idle,
+                problemName = "図形の仕分け",
+                onRefresh = {}, onOpenConnect = {}, onSelectBundle = {}, onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+                cameraGate = { CameraPermissionDenied(onOpenSettings = {}, onCancel = {}) },
+            )
+        }
+
+        composeRule.onNodeWithText("設定を開く").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -69,7 +99,7 @@ class LargeFontLandscapeAndDialogTest {
             CameraScanner(
                 onScanned = {},
                 onCancel = { cancelled++ },
-                permissionGate = { _, content -> content() },
+                permissionGate = { _, _, content -> content() },
                 qrScanner = { _, modifier -> Box(modifier) },
             )
         }
