@@ -165,7 +165,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
         - カメラの許可を断られた画面 (`CameraPermissionDenied`) は, 自分ではスクロールしない. 写真の画面のようにスクロールする列の中にも置かれ, 入れ子にすると高さの上限が無限になって落ちるため. 横向きの低い高さ (約 360dp) でボタンが押し出されないよう, QR の読み取りの画面 (`CameraScanner`) が `weight(1f)` と `verticalScroll` を付けた `Modifier` を渡してスクロールさせる
         - 確認の窓 (`AlertDialog`) の本文は, スクロールできるようにする (`verticalScroll`). 削除の確認は本文に名前と宛先が入って長くなり, 窓の本文は自動ではスクロールしないため
         - カメラで QR コードを読む画面 (`CameraScanner`) は, 許可を求める部品とカメラの部品を差し替えられる形にし, 画面のテストで本物の並びを低い高さで描く. 映像の部分だけが残りの高さを使い (`weight`), やめるボタンは高さを削られない
-        - 曲線の左と下の余白と絵の高さは, 倍率から決める関数 (`plotLeftFor`, `plotBottomFor`, `chartHeightFor`) にし, 線を描く高さ (188dp) が倍率によらず同じになることを単体テストで確かめる. 目盛りの文字が余白に収まって線に重ならないことは, 画面のテスト (`LargeFontCurveBatchBannerTest` の `tickLabelsFitInsideChartMargins`) が文字を測って確認する
+        - 曲線の左と下の余白と絵の高さは, 倍率から決める関数 (`plotLeftFor`, `plotBottomFor`, `chartHeightFor`) にし, 線を描く高さ (188dp) が倍率によらず同じになることを単体テストで確認する. 目盛りの文字が余白に収まって線に重ならないことは, 画面のテスト (`LargeFontCurveBatchBannerTest` の `tickLabelsFitInsideChartMargins`) が文字を測って確認する
         - 曲線の値の表示 (`ValueReadout`) は, 文字の倍率が 1.3 倍までなら曲線の右上に重ねる. それより大きいときは, 曲線の下に出す. 系列が 4 本のときと 2 つの学習を比べるときは, 表示が見出しと 4 つの値の 5 行になる. 倍率が大きいと, この表示と閉じるボタンが曲線の高さに収まらず切れるため
         - 画面のテスト (`LargeFontTest`, `LargeFontLandscapeAndDialogTest`, `LargeFontCurveBatchBannerTest`) が, fontScale 2.0 で各画面と部品を描き, 文が切れること, 横にはみ出すこと, 親に切られること, 重なること, 押せる大きさが 48dp 未満のことを調べる. 調べる関数が崩れを見つけることは `LargeFontCheckTest` が確かめる
     - 状態バーとナビゲーションバーは `enableEdgeToEdge()` に任せ, 中身は `Scaffold` の余白で避ける (端末の明暗の設定に合わせて状態バーとナビゲーションバーの文字の色が替わるため)
