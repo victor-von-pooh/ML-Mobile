@@ -320,7 +320,12 @@ class TrainingScreenTest {
 
         composeRule.onNode(hasDescription("損失の曲線のグラフ")).performTouchInput { longClick(center) }
 
-        composeRule.onNodeWithText("エポック", substring = true).assertExists()
+        // 札の見出し「エポック 10」の形 (案内の文は「エポック」を含むので, 形で絞る)
+        composeRule.onNode(
+            SemanticsMatcher("エポックの見出し") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("エポック \\d+").matches(it.text) } == true
+            },
+        ).assertExists()
         composeRule.onAllNodesWithText("train/loss: ", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("valid/loss: ", substring = true).assertCountEquals(1)
         composeRule.onNodeWithText("valid/loss", substring = false).performClick()
