@@ -104,6 +104,7 @@ fun RefreshableColumn(
  * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
  * @param header 見出しの下に, 読めたかどうかに関わらず出す物 (選んだ問題の名前など). 既定は何も出さない
  * @param footer 読めたかどうかに関わらず, 一番下に出す物 (端末の中にある物など. 読み込み中や未接続でも見せる). 既定は何も出さない
+ * @param snapshotNote 最後に読めた一覧の帯に添える 1 文. 控えの中で使えない操作を案内する. 既定は添えない
  * @param content 読めた物 [T] を描く部品
  */
 @Composable
@@ -115,6 +116,7 @@ fun <T> LoadableColumn(
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
     footer: @Composable ColumnScope.() -> Unit = {},
+    snapshotNote: String? = null,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     RefreshableColumn(
@@ -130,7 +132,7 @@ fun <T> LoadableColumn(
         if (value != null) {
             content(value)
         } else if (snapshot != null) {
-            SnapshotBanner(snapshot.savedAt)
+            SnapshotBanner(snapshot.savedAt, note = snapshotNote)
             CompositionLocalProvider(LocalShowingSnapshot provides true) { content(snapshot.value) }
         } else {
             // 読み込み中を読み上げで知らせる. 後から出る行でなく, 常に在る入れ物に liveRegion を付ける

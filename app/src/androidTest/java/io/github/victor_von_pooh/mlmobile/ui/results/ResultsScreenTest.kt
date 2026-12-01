@@ -369,6 +369,7 @@ class ResultsScreenTest {
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
         // 控えからは詳細 (と共有) を開かせない
         composeRule.onAllNodesWithText("詳細を見る").assertCountEquals(0)
+        composeRule.onNodeWithText("つながるまで結果の詳細は開けません").assertIsDisplayed()
     }
 
     @Test

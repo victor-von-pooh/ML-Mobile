@@ -10,6 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
 import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
+import io.github.victor_von_pooh.mlmobile.data.onlyWhile
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
@@ -60,7 +61,7 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     val photoHistory = PhotoHistoryStore(File(context.filesDir, "photo-history"))
 
     /**
-     * 最後に読めた一覧 (問題, ジョブ, 結果) の控え. アプリの内部の保存場所 (`filesDir`) に置き, 控えの規則で
+     * 最後に読めた一覧 (問題, ジョブ, 結果) の控え. アプリの内部の保存場所 (`filesDir`) に置き, バックアップの規則で
      * クラウドにも新しい端末にも写らない. つなぐ先を消したときと替えたときは [connectionStore] が消す.
      */
     val snapshotStore = SnapshotStore(File(context.filesDir, "snapshots"))
@@ -98,7 +99,7 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /**
      * 一覧の控えの出し入れ口を作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.
-     * 呼ぶと, そのときに覚えているつなぐ先の控えの出し入れ口を作る (つなぐ先が無ければ null).
+     * 呼ぶと, そのときに覚えているつなぐ先の控えの出し入れ口を作る (つなぐ先が無ければ null). 出し入れ口は, つなぐ先が替わった後は書かず読まない.
      *
      * @param name 控えの名前 ([SnapshotStore] の名前)
      * @param item 一覧の 1 件の型の serializer
@@ -106,7 +107,12 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     fun <T> snapshotAccess(name: String, item: KSerializer<T>): suspend () -> SnapshotSlot<List<T>>? {
         val serializer = ListSerializer(item)
         return {
-            connectionStore.connection.first()?.let { snapshotStore.slot(it.url, name, serializer) }
+            connectionStore.connection.first()?.let { connection ->
+                // 読み込みの本体 (StudioClient) は接続を別に読むので, 間につなぎ替えると新しい ML-Studio の答えが
+                // 古い置き場に入りうる. 書く前と読む前に, つなぐ先がまだ同じかを見て, 替わっていたら何もしない
+                snapshotStore.slot(connection.url, name, serializer)
+                    .onlyWhile { connectionStore.connection.first()?.url == connection.url }
+            }
         }
     }
 

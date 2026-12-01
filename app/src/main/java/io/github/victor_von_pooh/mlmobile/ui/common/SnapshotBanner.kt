@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -34,11 +36,12 @@ val LocalShowingSnapshot = compositionLocalOf { false }
  * 落ち着いた色にする (読めない理由は札が伝え, 帯は「古いかもしれない」ことだけを伝えるため).
  * 色は画面の配色から取るので, 暗い表示でも読める.
  *
- * @param savedAt 控えを作った時刻の文字 (時差付きの ISO 8601). 読めなければ「-」を出す
+ * @param savedAt 控えを作った時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
+ * @param note 帯に添える 1 文 (控えの中で使えない操作の案内など). 無ければ出さない
  */
 @Composable
-fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier) {
-    val time = formatTime(savedAt) ?: stringResource(R.string.value_none)
+fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String? = null) {
+    val time = formatTime(savedAt)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -46,12 +49,22 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier) {
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
-        Text(
-            text = stringResource(R.string.snapshot_banner, time),
+        // 2 つの文を 1 つにまとめて, 出たときに続けて読み上げる
+        Column(
             modifier = Modifier
                 .padding(16.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = if (time != null) {
+                    stringResource(R.string.snapshot_banner, time)
+                } else {
+                    stringResource(R.string.snapshot_banner_no_time)
+                },
+            )
+            if (note != null) Text(note)
+        }
     }
 }
 

@@ -119,6 +119,7 @@ fun ResultsContent(
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        snapshotNote = stringResource(R.string.results_snapshot_note),
         header = {
             Text(
                 text = stringResource(R.string.main_selected_problem, problemName),

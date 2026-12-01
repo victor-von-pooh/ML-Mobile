@@ -260,6 +260,9 @@ class TrainingScreenTest {
         // 実行中のジョブでも, 控えの中では止める操作と曲線を出さない
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
+        // 帯に使えない操作を 1 文で案内し, 「選択中」は隠す
+        composeRule.onNodeWithText("つながるまで「学習を止める」は使えません").assertIsDisplayed()
+        composeRule.onAllNodesWithText("選択中").assertCountEquals(0)
         composeRule.onAllNodesWithText("ジョブを押すと", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("実行中").performClick()
         assertTrue(selected.isEmpty())

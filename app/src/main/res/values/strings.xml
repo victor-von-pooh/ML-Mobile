@@ -66,6 +66,9 @@
     <string name="common_open_connect">ML-Studio との接続を開く</string>
     <!-- ML-Studio につながらないときに出す, 最後に読めた一覧の帯. %1$s は読めた時刻 (例: 11/30 21:05) -->
     <string name="snapshot_banner">%1$s の時点の一覧です. ML-Studio につながると新しくなります</string>
+    <string name="snapshot_banner_no_time">前に読めた一覧です. ML-Studio につながると新しくなります</string>
+    <string name="training_snapshot_note">つながるまで「学習を止める」は使えません</string>
+    <string name="results_snapshot_note">つながるまで結果の詳細は開けません</string>
 
     <!-- 学習の進み具合の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
     <string name="job_state_running">実行中</string>

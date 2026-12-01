@@ -149,6 +149,7 @@ fun TrainingContent(
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        snapshotNote = stringResource(R.string.training_snapshot_note),
         header = {
             Text(
                 text = stringResource(R.string.main_selected_problem, problemName),
@@ -245,7 +246,7 @@ private fun JobCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         // 選んだ札は枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も出す)
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (selected && !showingSnapshot) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             Column(
@@ -263,7 +264,7 @@ private fun JobCard(
                         // 札の他の欄 (エポックなど) は変わるたびに読み上げない
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    if (selected) {
+                    if (selected && !showingSnapshot) {
                         Text(
                             text = stringResource(R.string.training_selected),
                             style = MaterialTheme.typography.labelLarge,

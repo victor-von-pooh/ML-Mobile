@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import java.io.File
 import java.time.OffsetDateTime
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
 import org.junit.Assert.assertEquals
@@ -67,11 +68,14 @@ class SnapshotStoreTest {
         newStore(root).slot(url, "training-p1", serializer).save(listOf(job))
 
         val files = root.walkTopDown().filter { it.isFile }.toList()
-        assertEquals(1, files.size)
-        // ファイルの名前にも中身にも, 宛先は残らない. トークンはそもそも渡さない
-        assertFalse(files.single().path.contains("mac.example"))
-        assertFalse(files.single().readText().contains("mac.example"))
-        assertEquals(SnapshotStore.keyOf(url), files.single().parentFile.name)
+        // 控え 1 つと塩の 2 つ. ファイルの名前にも中身にも, 宛先は残らない. トークンはそもそも渡さない
+        assertEquals(2, files.size)
+        files.forEach {
+            assertFalse(it.path.contains("mac.example"))
+            assertFalse(it.readText().contains("mac.example"))
+        }
+        // 塩を混ぜるので, 宛先だけの SHA-256 とは別の名前になる
+        assertFalse(files.any { it.parentFile.name == SnapshotStore.keyOf(url) })
     }
 
     @Test
@@ -91,7 +95,7 @@ class SnapshotStoreTest {
         val root = File(folder.root, "snapshots")
         val slot = newStore(root).slot(url, "training-p1", serializer)
         slot.save(listOf(job))
-        val file = root.walkTopDown().first { it.isFile }
+        val file = root.walkTopDown().first { it.isFile && it.name.endsWith(".json") }
 
         file.writeText("{ 壊れた")
         assertNull(slot.restore())
@@ -112,5 +116,64 @@ class SnapshotStoreTest {
         assertNull(SnapshotStore.training("../x"))
         assertNull(SnapshotStore.results("a/b"))
         assertNull(SnapshotStore.results(""))
+    }
+
+    @Test
+    fun slotMadeBeforeClearAllNoLongerWritesOrReads() = runTest {
+        val store = newStore()
+        // 読み込みの前に出し入れ口を作り, その間に別のつなぐ先へ替わって全て消された, という流れ
+        val old = store.slot(url, "training-p1", serializer)
+        old.save(listOf(job))
+        store.clearAll()
+
+        old.save(listOf(job))
+
+        assertNull(old.restore())
+        assertNull(store.slot(url, "training-p1", serializer).restore())
+        // 消した後に作った出し入れ口は使える
+        val fresh = store.slot(url, "training-p1", serializer)
+        fresh.save(listOf(job))
+        assertEquals(listOf(job), fresh.restore()!!.value)
+    }
+
+    @Test
+    fun concurrentSavesLeaveOneReadableFile() = runTest {
+        val store = newStore()
+        val slot = store.slot(url, "training-p1", serializer)
+
+        kotlinx.coroutines.coroutineScope {
+            repeat(20) { n -> launch(kotlinx.coroutines.Dispatchers.IO) { slot.save(listOf(job.copy(job = "j$n"))) } }
+        }
+
+        assertEquals(1, slot.restore()!!.value.size)
+        val leftovers = File(folder.root, "snapshots").walkTopDown().filter { it.name.endsWith(".tmp") }.toList()
+        assertTrue(leftovers.isEmpty())
+    }
+
+    @Test
+    fun keepsSaltAcrossInstancesAndClearAll() = runTest {
+        val root = File(folder.root, "snapshots")
+        newStore(root).slot(url, "problems", serializer).save(listOf(job))
+        val salt = File(root, "salt").readText()
+
+        newStore(root).clearAll()
+
+        assertEquals(salt, File(root, "salt").readText())
+    }
+
+    @Test
+    fun switchingConnectionWhileLoadingWritesNothingToOldOrNewPlace() = runTest {
+        val store = newStore()
+        var current = url
+        val other = "http://other.example.ts.net:8000"
+        // 古いつなぐ先 (url) で読み込みを始め, その間につなぎ替える
+        val slot = store.slot(url, "training-p1", serializer).onlyWhile { current == url }
+        current = other
+
+        slot.save(listOf(job))
+
+        assertNull(slot.restore())
+        assertNull(store.slot(url, "training-p1", serializer).restore())
+        assertNull(store.slot(other, "training-p1", serializer).restore())
     }
 }
