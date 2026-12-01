@@ -24,7 +24,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 | `notification/` | 学習の終わりの通知. 通知を出す `TrainingNotifier`, 設定の間隔ごとの確認の仕事 `TrainingEventsWorker` と登録の入口 `TrainingEventsScheduler`, 通知を押して開く頼みの置き場 `TrainingOpenRequests` |
 | `widget/` | ホーム画面のウィジェット. 描く `TrainingWidget` (Jetpack Glance), 描く値の決め方 `WidgetState`, 覚える `WidgetStore`, 読み直す `TrainingWidgetUpdater` と定期の仕事 `TrainingWidgetWorker` |
 | `ui/<画面>/` | 画面ごとの Compose の部品と ViewModel (例: `ui/connect/`, つながった後の画面とタブの間で共有する様子の `ui/main/`, 問題の一覧と進みの `ui/problems/`, 学習の進み具合の `ui/training/`, 結果の要約の `ui/results/`, 写真で推論の `ui/photo/`, 通知の許可の `ui/notification/`, 設定の `ui/settings/`) |
-| `ui/common/` | ML-Studio から読む画面に共通の物. 失敗の理由から文への振り分け (`ApiMessages`), 読む様子と読み直し (`Loader`), 読めなかったときの札 (`ProblemPanel`, 殻の答えでない失敗にも使う `MessagePanel`), 引いて読み直す入れ物 (`RefreshableColumn`, `LoadableColumn`) |
+| `ui/common/` | ML-Studio から読む画面に共通の物. 失敗の理由から文への振り分け (`ApiMessages`), 読む様子と読み直し (`Loader`), 読めなかったときの札 (`ProblemPanel`, ML-Studio の答えでない失敗にも使う `MessagePanel`), 引いて読み直す入れ物 (`RefreshableColumn`, `LoadableColumn`) |
 | `ui/camera/` | カメラの許可を求める部品と, QR コードを読む部品 (許可の部品は ML-Studio との接続と写真で推論の画面が, QR コードの部品は接続の画面が使う) |
 | `ui/theme/` | Material 3 の色と文字 |
 | `res/values/strings.xml` | 画面に出る文 |

@@ -20,10 +20,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 外の行き先 (殻との接続と, つながった後の画面) の移り方を確かめる.
+ * 外の行き先 (ML-Studio との接続と, つながった後の画面) の移り方を確かめる.
  *
  * TestNavHostController は, 行き先の履歴をテストから読める navController.
- * 本物の画面は殻に問い合わせるので, 行き先ごとに文字だけを出す画面を結び, 移り方 (openMain, openConnect) だけを確かめる.
+ * 本物の画面は ML-Studio に問い合わせるので, 行き先ごとに文字だけを出す画面を結び, 移り方 (openMain, openConnect) だけを確かめる.
  */
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
@@ -53,7 +53,7 @@ class NavigationTest {
 
         composeRule.onNodeWithText("つながった後の画面").assertIsDisplayed()
         assertTrue(navController.currentDestination!!.hasRoute<MainRoute>())
-        // 戻る先が無い. 「戻る」でアプリが閉じ, 殻との接続の画面には戻らない
+        // 戻る先が無い. 「戻る」でアプリが閉じ, ML-Studio との接続の画面には戻らない
         assertNull(navController.previousBackStackEntry)
     }
 

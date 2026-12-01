@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 殻との接続の画面のテスト. 端末かエミュレータの上で動く (`./gradlew connectedDebugAndroidTest`).
+ * ML-Studio との接続の画面のテスト. 端末かエミュレータの上で動く (`./gradlew connectedDebugAndroidTest`).
  *
  * 描くだけの部品 (ConnectContent) に様子を渡し, 利用者に見える文で部品を探して確かめる.
  * カメラは使わず, 代わりに押すと決まった文字を「読んだ」とする部品を渡す.

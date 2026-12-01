@@ -93,7 +93,7 @@ fun RefreshableColumn(
 }
 
 /**
- * 殻から読む画面の共通の形. 見出し, 読めなかったときの札, 読めた物の順に並べ, 引いて読み直せる.
+ * ML-Studio から読む画面の共通の形. 見出し, 読めなかったときの札, 読めた物の順に並べ, 引いて読み直せる.
  *
  * - 初めて読んでいる間は「読んでいます…」を出す
  * - 読めなかったら [ProblemPanel] を出す. 前に読めた物があれば, その下に残す
@@ -103,9 +103,9 @@ fun RefreshableColumn(
  *   [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
  * @param title 画面の見出し
- * @param state 殻から読む様子 (ViewModel の [Loader] の state)
+ * @param state ML-Studio から読む様子 (ViewModel の [Loader] の state)
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
- * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき (トークンが合わないときなど)
  * @param header 見出しの下に, 読めたかどうかに関わらず出す物 (選んだ問題の名前など). 既定は何も出さない
  * @param scrollState 縦の流れの位置 ([RefreshableColumn] と同じ)
  * @param footer 読めたかどうかに関わらず, 一番下に出す物 (端末の中にある物など. 読み込み中や未接続でも見せる). 既定は何も出さない

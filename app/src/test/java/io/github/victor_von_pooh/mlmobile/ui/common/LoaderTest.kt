@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * 殻から読む様子の移り変わりを確かめる.
+ * ML-Studio から読む様子の移り変わりを確かめる.
  *
  * 答えを CompletableDeferred (後から値を入れる箱) で止めておき, 読んでいる途中の様子も確かめる.
  * runCurrent は, 今動ける処理だけを進めるテストの道具.

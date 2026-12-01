@@ -5,22 +5,22 @@ import io.ktor.http.content.PartData
 import kotlinx.serialization.DeserializationStrategy
 
 /**
- * 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面 (問題, 学習, 結果, 写真) はここを通して殻を読む.
+ * 覚えたつなぐ先の ML-Studio に問い合わせる層. つながった後の画面 (問題, 学習, 結果, 写真) はここを通して ML-Studio を読む.
  *
- * 殻との接続の画面は, まだ覚えていないつなぐ先を試すので [StudioApi] を直に使う.
+ * ML-Studio との接続の画面は, まだ覚えていないつなぐ先を試すので [StudioApi] を直に使う.
  * 他の画面は覚えた物を使うので, つなぐ先を読み出す手間をここにまとめ, 画面ごとに書かずに済むようにする.
  *
  * @param store つなぐ先の保存
- * @param api 殻のスマホ用の API
+ * @param api ML-Studio のスマホ用の API
  */
 class StudioClient(
     private val store: ConnectionStore,
     private val api: StudioApi,
 ) {
     /**
-     * 覚えたつなぐ先の殻の [path] を GET で読む. 覚えていなければ送らずに [ApiProblem.NoConnection] を返す.
+     * 覚えたつなぐ先の ML-Studio の [path] を GET で読む. 覚えていなければ送らずに [ApiProblem.NoConnection] を返す.
      *
-     * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, 殻のスマホ用の API に限った物.
+     * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, ML-Studio のスマホ用の API に限った物.
      */
     suspend fun <T> get(
         path: String,
@@ -33,7 +33,7 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先の殻の [path] を体なしの POST で呼ぶ (学習を止めるなど). 覚えていなければ送らずに
+     * 覚えたつなぐ先の ML-Studio の [path] を体なしの POST で呼ぶ (学習を止めるなど). 覚えていなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.post] と同じ.
      */
     suspend fun <T> post(
