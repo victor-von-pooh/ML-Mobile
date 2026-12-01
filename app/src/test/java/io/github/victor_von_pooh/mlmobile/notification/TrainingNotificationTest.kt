@@ -93,6 +93,17 @@ class TrainingNotificationTest {
     }
 
     @Test
+    fun requestKeepsValidResultIdAndDropsBadOne() {
+        assertEquals(
+            TrainingOpenRequest("a1", "名前", resultId = "r-20261201"),
+            trainingOpenRequestOf("a1", "名前", resultId = "r-20261201"),
+        )
+        for (result in listOf("", "../etc", "a/b", "a b", "a?b", "あ", "x".repeat(129))) {
+            assertNull("result=$result", trainingOpenRequestOf("a1", "名前", resultId = result)!!.resultId)
+        }
+    }
+
+    @Test
     fun requestRejectsBadIds() {
         for (id in listOf(null, "", "../etc", "a/b", "a b", "a?b", "あ", "x".repeat(129))) {
             assertNull("id=$id", trainingOpenRequestOf(id, "名前"))

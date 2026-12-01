@@ -117,9 +117,9 @@ sealed interface PollResult {
 
     /**
      * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを出した件数 (オフにした種類は数えない).
-     * [warned] は, 学習の警告を通知した件数.
+     * [warned] は, 学習の警告を通知した件数. [results] は, 新しい結果を通知した件数.
      */
-    data class Checked(val shown: Int, val warned: Int = 0) : PollResult
+    data class Checked(val shown: Int, val warned: Int = 0, val results: Int = 0) : PollResult
 
     /** 確認できなかった. 次の回を待つ. */
     data class Failed(val problem: ApiProblem) : PollResult
@@ -144,6 +144,9 @@ sealed interface PollResult {
  *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で知らせる)
  * @param showWarnings 学習の警告を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
  *   警告の確認は完了の確認と同じ回で行い, 判定は [decideWarnings] が行う
+ * @param showResults 新しい結果を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
+ *   結果の確認は完了の確認と同じ回で行い, 判定は [decideResults] が行う.
+ *   結果の一覧は問題ごとに取得するので, ML-Studio に全ての問題の新しい結果を返すエンドポイントがあれば, 1 回のリクエストにできる
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
@@ -153,6 +156,7 @@ class TrainingEventsPoller(
     private val kinds: suspend () -> NotificationKinds = { NotificationKinds.All },
     private val quiet: suspend () -> Boolean = { false },
     private val showWarnings: (alerts: List<WarningAlert>) -> Unit = {},
+    private val showResults: (alerts: List<ResultAlert>) -> Unit = {},
     private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
@@ -173,6 +177,15 @@ class TrainingEventsPoller(
         // 警告の処理で例外が出ても, 完了の確認は続ける (取り消しだけはそのまま伝える)
         val warned = try {
             checkWarnings(connection)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
+
+        // 結果も警告と同じように, 完了の確認の失敗の影響を受けないよう別に確認する
+        val newResults = try {
+            checkResults(connection)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -208,7 +221,41 @@ class TrainingEventsPoller(
 
         // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
         response.now?.let { store.saveEventsSince(connection, it) }
-        return PollResult.Checked(all.size, warned)
+        return PollResult.Checked(all.size, warned, newResults)
+    }
+
+    /**
+     * 新しい結果を 1 回確認して通知し, 通知した件数を返す.
+     *
+     * 「新しい結果」のスイッチが切れている間は, 結果の一覧を取得しない. 保存した確認済みの結果は消す.
+     * オンに戻したときに, 切っていた間の結果をまとめて通知しないため (次の確認が初回になる).
+     * 問題の一覧を取得できない, または全ての問題の結果を取得できなかったときは, 何も通知せず, 保存も変えない.
+     * 取得している間に接続先が切り替わったときは, 前の ML-Studio の結果なので通知せず, 保存もしない.
+     */
+    private suspend fun checkResults(connection: Connection): Int {
+        if (!kinds().results) {
+            if (store.resultsSeen() != null) store.saveResultsSeen(connection, null)
+            return 0
+        }
+        val problems = when (val result = client.fetchProblems()) {
+            is ApiResult.Ok -> result.value.filter { isIdentifier(it.id) }
+            is ApiResult.Failed -> return 0
+        }
+        val read = collectListedResults(problems) { client.fetchResults(it) }
+        if (read.allFailed) return 0
+        // 接続先の URL だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
+        if (store.activeUrl() != connection.url) return 0
+        val decision = decideResults(
+            listed = read.items,
+            seen = store.resultsSeen(),
+            problems = problems.mapTo(hashSetOf()) { it.id },
+            connection = connectionKeyOf(connection.url),
+            complete = read.complete,
+        )
+        // 通知した後に保存する. 保存する前に止まったときは, 次の確認で同じ通知を出す (tag が同じなので置き換わる)
+        if (decision.alerts.isNotEmpty()) showResults(decision.alerts)
+        decision.seen?.let { store.saveResultsSeen(connection, it) }
+        return decision.alerts.size
     }
 
     /**
@@ -245,6 +292,13 @@ class TrainingEventsPoller(
         when (val result = client.fetchInfo()) {
             is ApiResult.Ok -> {
                 result.value.now?.let { store.saveEventsSince(connection, it) }
+                // 接続した直後にある結果は通知しない. ここで記録する (失敗しても, 次の確認で記録する)
+                try {
+                    checkResults(connection)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
                 PollResult.Started
             }
             is ApiResult.Failed -> PollResult.Failed(result.problem)

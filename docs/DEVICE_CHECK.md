@@ -372,6 +372,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - 学習を 1 本完了させ, 時間帯の間に WorkManager の確認が 1 回以上動くまで待つ
     - 待った後で, 「知らせを出さない時間帯を使う」をオフに戻す
     - [ ] こうなれば良い: 時間帯の間は通知が出ず, ウィジェットとタイルは更新される (オフに戻した後に, 時間帯の間に終わった学習の通知が出ても良い)
+11. すること: 設定の画面で「新しい結果を知らせる」を見る
+    - [ ] こうなれば良い: オンになっていて, 「学習の警告を知らせる」の下に並ぶ
+12. すること: アプリを閉じて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. 接続してから 30 分以上たっていること
+    - [ ] こうなれば良い: 確認の間隔の 2 倍以内に, 「新しい結果があります」の通知が 1 件出る. 本文は「問題: 〈問題の名前〉」になる
+    - [ ] こうなれば良い: 今まであった結果の通知は出ない
+13. すること: その通知をタップする
+    - [ ] こうなれば良い: 結果のタブが開き, 増えた結果の詳細が出る
+    - [ ] こうなれば良い: 戻ると, 結果の一覧に戻る
+14. すること: 「新しい結果を知らせる」をオフにして, 結果をもう 1 件増やす. 確認の間隔の 2 倍待つ
+    - [ ] こうなれば良い: 通知が出ない
+15. すること: 「新しい結果を知らせる」をオンに戻して, 確認の間隔の 2 倍待つ
+    - [ ] こうなれば良い: オフの間に増えた結果の通知は出ない
 
 ### 自動テストで確認する
 
@@ -384,12 +396,12 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
 - オンに戻した後の最初の確認は時刻を覚えるだけで、通知は次の確認から出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
 - 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
-- 完了、中断、失敗、学習の警告の 4 つのスイッチが、初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
+- 完了、中断、失敗、学習の警告、新しい結果の 5 つのスイッチが、初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
 - 切った種類の通知は出ず、オンに戻しても後から出ないこと: `TrainingNotificationTest` (エミュレータ) の `offKindIsNotShownAndNotShownLaterEither`
-- 4 つとも切ると通知が出ないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが出ること: `onlyFailedOnShowsOnlyFailed`
-- 4 つとも切ると電池の補足が出て、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
-- 全体のスイッチをオフにすると 4 つのスイッチが押せなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
-- 保存した 4 つのスイッチの状態を読み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
+- 全ての種類を切ると通知が出ないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが出ること: `onlyFailedOnShowsOnlyFailed`
+- 全ての種類を切ると電池の補足が出て、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
+- 全体のスイッチをオフにすると種類のスイッチが押せなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
+- 保存した種類のスイッチの状態を読み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
 - 完了の通知に検証の損失の行が出て、広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
 - 検証の損失が無いときは学習の損失の行が出ること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
 - 中断の通知には損失の行が出ないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
@@ -413,6 +425,20 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 古い ML-Studio (`warning` が無い) では何も出ないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
 - 一覧とジョブのカードに、アイコンと文で警告が出て、「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`、`jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
+- 新しい結果が 1 件増えたら通知が 1 件出て、題が「新しい結果があります」、本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
+- 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
+- 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
+- 一部の問題の結果を取得できなかった回に、同じ結果を何度も通知しないこと: `TrainingEventsPollerTest` の `partialReadAtFirstCheckDoesNotSetTheBaseline`、`partialReadKeepsSeenResultsAndDoesNotRepeat`、`resultsMissingForOneRoundAreNotNotifiedWhenTheyReturn`、`failingToReadAllProblemsKeepsTheSavedState`
+- 新しい結果のスイッチをオフにすると通知せず、結果の一覧も取得しないこと。オンに戻しても、オフの間に増えた結果は通知しないこと: `TrainingNotificationTest` (エミュレータ) の `resultsSwitchOffShowsNothing`、`TrainingEventsPollerTest` の `resultsSwitchOffDoesNotReadResultsAndForgetsSeen`、`SettingsViewModelTest` の `turningOnResultsKindForgetsSeenResultsButTurningOffKeepsThem`
+- 「知らせを出さない時間帯」の間は通知せず、終わった後に通知すること: `TrainingNotificationTest` (エミュレータ) の `resultNotificationWaitsForQuietHoursToEnd`、`TrainingEventsPollerTest` の `quietHoursSkipResultsAndNotifyAfterwards`
+- 1 回に通知するのは 10 件までで、残りは次の確認で通知すること: `ResultAlertsTest` の `resultsBeyondTheLimitAreLeftForTheNextCheck`、`TrainingEventsPollerTest` の `resultsBeyondTheLimitAreNotifiedInTheNextCheck`
+- 警告がオンで動いている学習が無い普段の状態でも、確認済みの結果の記録が消えず、新しい結果を通知すること: `TrainingEventsPollerTest` の `emptyRunningListDoesNotClearSeenResultsAndResultsAreNotified`、`TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
+- 確認済みの記録が上限を超えても、一覧に載っている結果を通知し直さないこと: `ResultAlertsTest` の `listedResultsAreKeptWhenOverTheCapSoTheyAreNotNotifiedAgain`、`listedResultsAreAllKeptEvenWhenTheyAloneExceedTheCap`
+- 結果の通知の処理で例外が出ても、完了通知は出て、確認の時刻 (`since`) が進むこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
+- 接続先の ML-Studio を切り替えると、確認済みの結果の記録が消えること: `TrainingEventsPollerTest` の `switchingStudioForgetsSeenResults`
+- 通知をタップすると、その問題と結果を開くリクエストがアプリに届くこと: `TrainingNotificationTest` (エミュレータ) の `pressingTheResultNotificationAsksToOpenThatResult`、`TrainingNotificationTest` (JVM) の `requestKeepsValidResultIdAndDropsBadOne`
+- 通知をタップすると、結果のタブでその結果の詳細が開くこと。別の詳細を開いていても、通知の結果に替わること。一覧を取得した後に増えた結果も、取得し直して開くこと: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`、`opensAnotherNotifiedResultWhileADetailIsOpen`、`opensOnlyTheResultsTabWhenTheResultIsMissing`。リクエストの置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`、`dropsRequestedResultWhenAnotherProblemIsSelected`
+- 設定の「新しい結果を知らせる」のスイッチが、初期状態でオンで、押すと他のスイッチを変えずに切り替わること: `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`、`resultsKindSwitchTurnsOffAndOnWithoutChangingOthers`
 - 通知のジョブの曲線が開くこと: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob`
 - 別の問題を選んでいても、通知の問題に切り替わること: `NotificationOpensJobTest` の `opensCurveEvenWhenAnotherProblemIsSelected`
 - 曲線を開いたまま画面を回しても、曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
@@ -466,8 +492,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
    - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い
 2. すること: 問題のタブで, 状態 (済み, 古い, 実行中など) の札を見る
    - [ ] こうなれば良い: 状態ごとの色の違いが分かる
-3. すること: 設定の画面とホーム画面のウィジェットを見る. 設定の画面では, 「完了した学習を知らせる」「中断した学習を知らせる」「失敗した学習を知らせる」「学習の警告を知らせる」の 4 つのスイッチも見て, TalkBack で 1 つずつ触れる. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る
-   - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 4 つのスイッチは「スイッチ, オン」「スイッチ, オフ」と状態が読まれ, 二度押しで切り替わる. 上をオフにすると「無効」と読まれ, 薄く表示されても文字が読める. 行の高さは 48dp 以上で, 押し損ねない
+3. すること: 設定の画面とホーム画面のウィジェットを見る. 設定の画面では, 「完了した学習を知らせる」「中断した学習を知らせる」「失敗した学習を知らせる」「学習の警告を知らせる」「新しい結果を知らせる」の 5 つのスイッチも見て, TalkBack で 1 つずつ触れる. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る
+   - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 5 つのスイッチは「スイッチ, オン」「スイッチ, オフ」と状態が読まれ, 二度押しで切り替わる. 上をオフにすると「無効」と読まれ, 薄く表示されても文字が読める. 行の高さは 48dp 以上で, 押し損ねない
 4. すること: TalkBack で, 学習のタブの損失の曲線に触れる
    - [ ] こうなれば良い: 「損失の曲線のグラフ. 横はエポック, 縦は損失」と, 系列の要約が読まれる
 5. すること: TalkBack で, 系列のボタンを押して隠し, 隠した系列と最後の 1 つのボタンを聞く

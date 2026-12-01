@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
  * @property jobId 終わったジョブの識別子 (識別子の形に合った物だけ入る). 無ければ null (学習のタブを開くだけ)
+ * @property resultId 開く結果の識別子 (識別子の形に合ったものだけ入る). あれば, 学習ではなく結果のタブで詳細を開く. 無ければ null
  * @property connection 要求を作ったときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (つなぐ先は問わない)
  */
 data class TrainingOpenRequest(
@@ -18,6 +19,7 @@ data class TrainingOpenRequest(
     val problemName: String?,
     val jobId: String? = null,
     val connection: Int? = null,
+    val resultId: String? = null,
 ) {
     /**
      * 今のつなぐ先の印 [current] で開いてよい要求か. 印があって今と違えば開かない
@@ -37,11 +39,12 @@ fun trainingOpenRequestOf(
     problemName: String?,
     jobId: String? = null,
     connection: Int? = null,
+    resultId: String? = null,
 ): TrainingOpenRequest? {
     if (problemId == null || !isIdentifier(problemId)) return null
     val name = problemName?.trim()?.takeUnless { it.isEmpty() }?.take(MAX_NAME_LENGTH)
     // ジョブの識別子の形が合わなければ, ジョブだけを外す (問題を選んで学習のタブを開くことは続ける)
-    return TrainingOpenRequest(problemId, name, jobId?.takeIf(::isIdentifier), connection)
+    return TrainingOpenRequest(problemId, name, jobId?.takeIf(::isIdentifier), connection, resultId?.takeIf(::isIdentifier))
 }
 
 private const val MAX_NAME_LENGTH = 80
