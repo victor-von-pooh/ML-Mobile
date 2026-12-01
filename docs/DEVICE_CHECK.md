@@ -58,7 +58,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 | --- | --- | --- |
 | 4 章 | 1 本 | 動き続ける長い学習 (エポックが多い物). 動いているまま止める (「学習を止める」で中断になる) |
 | 6 章 | 3 本 (手順 7, 8, 13 で 1 本ずつ) | 数エポックで終わる短い学習 |
-| 7 章と 8 章 | 1 本 | 動き続ける長い学習 (4 章とは別の 1 本). 7 章から動かし, 8 章の手順 14 で止める. 7 章の最初の 1 本は動かしたままにして, 8 章の前提を残す |
+| 7 章と 8 章 | 1 本 | 動き続ける長い学習 (4 章とは別の 1 本). 7 章から動かし, 8 章の手順 15 で止める. 7 章の最初の 1 本は動かしたままにして, 8 章の前提を残す |
 | 9 章 | 1 本 | 完了 |
 | 14 章 | 5 本 (手順 2, 9, 15 で 1 本ずつ, 手順 18 で 2 本) | 表の下の「14 章の 5 本」を参照 |
 
@@ -437,28 +437,29 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 2. すること: ホーム画面の空きを長押しして「ウィジェット」を開く
    - [ ] こうなれば良い: 「学習の進み」と「選んでいる問題の学習の状態とエポックを出します」が出る
 3. すること: 「学習の進み」をホーム画面に置く
-   - [ ] こうなれば良い: ホーム画面に置かれ, 「問題: 〈名前〉」と「実行中 12 / 20」のような文が, 本物の ML-Studio の様子で出る
+   - [ ] こうなれば良い: ホーム画面に置かれ, 「問題: 〈名前〉」と「実行中 12 / 20」のような文が, 動いている ML-Studio の状態どおりに出る
 4. すること: 何も触らずに待つ (通知はオフのまま)
    - [ ] こうなれば良い: 置いてから, ML-Studio につながっている間に 30 分以内に, 時刻とエポックが新しくなる
-5. すること: Android 12 以降の端末で, 端末を暗い表示にして, ウィジェットを長押しして横 2 マス × 縦 1 マスまで小さくする
+5. すること: Android 12 以降の端末を暗い表示にして, ウィジェットを長押しし, 横 2 マス × 縦 1 マスまで小さくする
    - [ ] こうなれば良い: 文字と背景の差が十分で, 読める
+   - 見終わったら, ウィジェットの大きさを横 3 マス × 縦 2 マスに戻す (8 章で「更新」のボタンを使うため)
 
 ### 自動のテストで確認する
 
 次の確認は, エミュレータの自動のテストで行います. 実機では見ません.
-ウィジェットの描き方は `TrainingWidgetContentTest` で, Glance のテスト用の API (glance-appwidget-testing) を使い, 大きさと状態を変えて文とボタンを読みます.
+`TrainingWidgetContentTest` が, Glance のテスト用の API で, 大きさと状態を変えながらウィジェットの文とボタンを読みます.
 
 - 置いた直後に, 問題の名前, 状態とエポック, 更新の時刻, 「更新」のボタンが出ること: `regularShowsProblemStatusUpdatedTimeAndRefreshButton`
-- 「更新」のボタンを押すと, 読み直しの処理 (`RefreshAction`) が動くこと. 更新の時刻が, 読んだ様子の時刻に替わること: `refreshButtonRunsRefreshActionAndIsLabeledRefresh`、`updatedTimeFollowsTheSnapshot`
-- ウィジェットの本体を押すと, その問題の学習のタブを開く Intent になること: `regularBodyOpensTrainingOfThatProblem`、`smallBodyOpensTrainingOfThatProblem`
+- 「更新」のボタンが, 押すと `RefreshAction` が動くボタンで, 文字が「更新」であること: `refreshButtonRunsRefreshActionAndIsLabeledRefresh`. 更新の時刻の行が, 読んだ様子の時刻の文になること: `updatedTimeFollowsTheSnapshot`. 押して読み直す処理は `TrainingWidgetUpdaterTest`
+- ウィジェットの本体を押すと, MainActivity を開く Intent になり, 問題の ID と名前, つなぐ先の ID が extras に入っていること (固定の値で比べる): `regularBodyOpensTrainingOfThatProblem`, `smallBodyOpensTrainingOfThatProblem`. つながっていないときは extras が無いこと: `notConnectedShowsNoProblemAndAsksToConnect`
 - ML-Studio を止めて読めなかったときに, 前の様子が残り「最新の様子は読めませんでした」が出ること: `staleReadKeepsPreviousStatusAndShowsNotice`
 - 接続を削除した後に, 問題と様子が消えて「ML-Studio につないでいません. アプリでつないでください」が出ること: `notConnectedShowsNoProblemAndAsksToConnect`。覚えた問題を忘れることは `TrainingWidgetUpdaterTest` の `forgetsProblemAndStateWhenConnectionIsCleared`
 - つなぎ直した後に, 選んだ問題の様子だけが出ること: `reconnectedWidgetShowsOnlyTheNewProblem`
-- 横 2 マス × 縦 1 マスでは, 状態の 1 行だけが出て「更新」のボタンが出ないこと, 小さくして押すと学習のタブを開くこと, 古い様子には「(古い)」が付くこと: `smallShowsOnlyOneStatusLineWithoutRefreshButton`、`smallBodyOpensTrainingOfThatProblem`、`smallMarksStaleStatus`
+- 横 2 マス × 縦 1 マスでは, 状態の 1 行だけが出て「更新」のボタンが出ないこと, 小さくして押すと学習のタブを開くこと, 古い様子には「(古い)」が付くこと: `smallShowsOnlyOneStatusLineWithoutRefreshButton`, `smallBodyOpensTrainingOfThatProblem`, `smallMarksStaleStatus`
 - 大きさを戻すと, 問題の名前と「更新」のボタンが戻ること: `backToRegularShowsAllPartsAgain`
 - 問題を選んでいないときに, 実行中の 1 本が問題の名前つきで出ること: `noProblemShowsRunningJobWithItsProblemName`。読み直しの条件は `TrainingWidgetUpdaterTest` の `noProblemReadsRunningJobsAndKeepsNewest`
 - 実行中の学習が 2 本あるときに「(ほか 1 件)」が出て, 1 本に戻ると消えること: `otherRunningJobsAreShownAsOthersAndDisappearAfterwards`
-- 実行中の学習を押すと, その学習の曲線を開く Intent になること: `runningJobBodyOpensTheCurveOfThatJob`。Intent を受けて曲線が開くことは `NotificationOpensJobTest`
+- 問題を選んでいないときに実行中の学習を押すと, Intent にその学習の ID も入ること: `runningJobBodyOpensTheCurveOfThatJob`. Intent を受けて曲線が開くことは `NotificationOpensJobTest`
 - 読み上げの文が, 「12 / 20」の「/」を読まず, 押すと学習のタブが開くことを伝えること: `spokenTextReadsEpochWithoutSlashAndTellsWhatPressingDoes`
 
 ## 8. 暗い表示と TalkBack

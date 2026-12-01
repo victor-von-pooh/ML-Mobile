@@ -4,14 +4,20 @@ import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceTheme
-import androidx.glance.appwidget.testing.unit.assertHasStartActivityClickAction
+import androidx.glance.action.ActionModifier
+import androidx.glance.appwidget.action.StartActivityIntentAction
+import androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.glance.testing.GlanceNodeMatcher
+import androidx.glance.testing.unit.MappedNode
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +25,7 @@ import org.junit.runner.RunWith
 /**
  * ウィジェットの中身が, 状態と大きさに合った文とボタンになることを確認する.
  *
- * Glance のテスト用の API で, [WidgetContent] が出す部品の木を直接読む. ホーム画面にウィジェットを置く操作は実機で確認する (docs/DEVICE_CHECK.md).
+ * Glance のテスト用の API で, [WidgetContent] が出す部品 (Glance のノード) を直接読む. ホーム画面にウィジェットを置く操作は実機で確認する (docs/DEVICE_CHECK.md).
  * 大きさは dp で渡すだけなので, 画面の広さには左右されない.
  */
 @RunWith(AndroidJUnit4::class)
@@ -39,7 +45,7 @@ class TrainingWidgetContentTest {
         snapshot: WidgetSnapshot?,
         size: DpSize,
         connection: Int? = null,
-        check: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit,
+        check: GlanceAppWidgetUnitTest.() -> Unit,
     ) = runGlanceAppWidgetUnitTest {
         setContext(context)
         setAppWidgetSize(size)
@@ -49,8 +55,31 @@ class TrainingWidgetContentTest {
         check()
     }
 
-    /** 「更新」のボタン. 文では探せない (「更新 9:00」の行にも当たるため) ので, 押すと RefreshAction が動くことで探す. */
+    /** 「更新」のボタン. 文字で探すと「更新 9:00」の行にも当たるので, 押すと RefreshAction が動く部品として探す. */
     private val refreshButton = hasRunCallbackClickAction<RefreshAction>()
+
+    /**
+     * 押すと MainActivity を開く部品. 開く Intent の extras が, 渡した値と全く同じ (無いものは無い) ときだけ当たる.
+     * Glance の `assertHasStartActivityClickAction` は extras を比べないので, Intent を取り出して直接読む.
+     */
+    private fun opensTraining(
+        problemId: String? = null,
+        problemName: String? = null,
+        jobId: String? = null,
+        connection: Int? = null,
+    ) = GlanceNodeMatcher<MappedNode>("opens MainActivity with problem=$problemId job=$jobId connection=$connection") { node ->
+        val action = node.value.emittable.modifier.foldIn<androidx.glance.action.Action?>(null) { found, element ->
+            (element as? ActionModifier)?.action ?: found
+        }
+        val intent = (action as? StartActivityIntentAction)?.intent
+        intent != null &&
+            intent.component?.className == MainActivity::class.java.name &&
+            intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID) == problemId &&
+            intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME) == problemName &&
+            intent.getStringExtra(TrainingNotifier.EXTRA_JOB) == jobId &&
+            (if (connection == null) !intent.hasExtra(TrainingNotifier.EXTRA_CONNECTION)
+            else intent.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0) == connection)
+    }
 
     private fun updatedLine(snapshot: WidgetSnapshot) = widgetText(snapshot).updated.resolve(context)
 
@@ -78,7 +107,7 @@ class TrainingWidgetContentTest {
     @Test
     fun refreshButtonRunsRefreshActionAndIsLabeledRefresh() {
         render(snapshot(job()), regular) {
-            onNode(refreshButton and hasText("更新")).assertExists()
+            onNode(refreshButton.and(hasText("更新"))).assertExists()
         }
     }
 
@@ -87,8 +116,7 @@ class TrainingWidgetContentTest {
         val s = snapshot(job())
         val spoken = spokenParts(widgetText(s), WidgetSize.Regular).joinToString(". ") { it.resolve(context) }
         render(s, regular, connection = 77) {
-            onNode(hasContentDescription(spoken))
-                .assertHasStartActivityClickAction(openTrainingIntent(context, s.state, 77))
+            onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
     }
 
@@ -105,6 +133,7 @@ class TrainingWidgetContentTest {
         render(snapshot(WidgetState.NotConnected), regular) {
             onNode(hasText("ML-Studio につないでいません. アプリでつないでください")).assertExists()
             onNode(hasText("問題: 解約の引き止め")).assertDoesNotExist()
+            onNode(opensTraining()).assertExists()
         }
     }
 
@@ -132,8 +161,7 @@ class TrainingWidgetContentTest {
         val s = snapshot(job())
         val spoken = spokenParts(widgetText(s), WidgetSize.Small).joinToString(". ") { it.resolve(context) }
         render(s, small, connection = 77) {
-            onNode(hasContentDescription(spoken))
-                .assertHasStartActivityClickAction(openTrainingIntent(context, s.state, 77))
+            onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
     }
 
@@ -175,11 +203,11 @@ class TrainingWidgetContentTest {
 
     @Test
     fun runningJobBodyOpensTheCurveOfThatJob() {
-        val s = snapshot(job(jobId = "j2"))
+        val s = snapshot(job(jobId = "job-a"))
         val spoken = spokenParts(widgetText(s), WidgetSize.Regular).joinToString(". ") { it.resolve(context) }
         render(s, regular) {
-            onNode(hasContentDescription(spoken))
-                .assertHasStartActivityClickAction(openTrainingIntent(context, s.state))
+            onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", "job-a", 77))).assertExists()
+            onNode(opensTraining("p1", "解約の引き止め", "job-b", 77)).assertDoesNotExist()
         }
     }
 
