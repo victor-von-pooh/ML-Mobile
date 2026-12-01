@@ -2,6 +2,9 @@ package io.github.victor_von_pooh.mlmobile.ui.common
 
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
+import io.github.victor_von_pooh.mlmobile.data.canShowSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,11 +22,14 @@ import kotlinx.coroutines.launch
  * @property value 最後に読めた物. まだ 1 度も読めていなければ null
  * @property problem 最後の読み込みの失敗の理由. 最後に読めたら null
  * @property loading 読んでいる途中か
+ * @property snapshot 読めなかったときに出す, 前に読めた物の控え. 読めた物 [value] が無く, 理由が控えを出してよい物
+ *   ([canShowSnapshot]) で, 控えがあるときだけ入る. 読めたら null に戻る
  */
 data class Loadable<out T>(
     val value: T? = null,
     val problem: ApiProblem? = null,
     val loading: Boolean = false,
+    val snapshot: Snapshot<T>? = null,
 )
 
 /**
@@ -40,10 +46,14 @@ data class Loadable<out T>(
  *
  * @param scope 読む処理を動かすコルーチンの範囲. ViewModel の viewModelScope を渡す
  *   (画面を閉じて ViewModel が要らなくなると, 途中の読み込みも止まるため)
+ * @param openSnapshot 1 回の読み込みの前に呼び, 控えの出し入れ口を作る. 読めたら控え, ML-Studio に届かないなどで
+ *   読めず, まだ 1 度も読めていなければ控えを [Loadable.snapshot] に入れる. 既定は控えを使わない.
+ *   つなぐ先が無いときは null を返す. `load` を最後の引数にしてあるのは, `Loader(scope) { ... }` と後ろの波括弧で渡せるようにするため
  * @param load 1 回の読み込み. 殻への問い合わせの結果を返す
  */
 class Loader<T>(
     private val scope: CoroutineScope,
+    private val openSnapshot: (suspend () -> SnapshotSlot<T>?)? = null,
     private val load: suspend () -> ApiResult<T>,
 ) {
     private val _state = MutableStateFlow(Loadable<T>())
@@ -93,6 +103,8 @@ class Loader<T>(
 
     /** 1 回読み, 結果を様子に入れる. */
     private suspend fun loadOnce() {
+        // つなぐ先は読む前に決める (読んでいる間につなぎ替えても, 別の ML-Studio の控えに書かないため)
+        val slot = openSlot()
         val result = try {
             load()
         } catch (e: CancellationException) {
@@ -103,9 +115,33 @@ class Loader<T>(
             ApiResult.Failed(ApiProblem.Unreachable)
         }
         when (result) {
-            is ApiResult.Ok -> _state.value = Loadable(value = result.value)
+            is ApiResult.Ok -> {
+                _state.value = Loadable(value = result.value)
+                slot?.let { guarded { it.save(result.value) } }
+            }
             // 失敗しても前に読めた物は残し, 理由だけを足す
-            is ApiResult.Failed -> _state.update { it.copy(problem = result.problem) }
+            is ApiResult.Failed -> {
+                // 読めた物が無く, 控えを出してよい理由なら, 控えを読む (読めた物があるときは, それを残すので要らない)
+                val snapshot = if (_state.value.value == null && result.problem.canShowSnapshot) {
+                    slot?.let { guarded { it.restore() } }
+                } else {
+                    null
+                }
+                _state.update { it.copy(problem = result.problem, snapshot = snapshot) }
+            }
         }
     }
+
+    /** 控えの出し入れ口を作る. 作れなくても読み込みは止めない. */
+    private suspend fun openSlot(): SnapshotSlot<T>? = openSnapshot?.let { guarded { it() } }
+
+    /** 控えの出し入れの失敗 (保存場所の不具合など) で, 読み込みの流れを止めない. 止められた知らせは投げ直す. */
+    private suspend fun <R> guarded(block: suspend () -> R): R? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 }

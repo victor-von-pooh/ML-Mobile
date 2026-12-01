@@ -81,7 +81,7 @@ class PhotoViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val loader = Loader(viewModelScope, loadBundles)
+    private val loader = Loader(viewModelScope, load = loadBundles)
 
     /** 写真を受け付ける一式の一覧を読む様子. */
     val bundles: StateFlow<Loadable<List<PhotoBundle>>> = loader.state

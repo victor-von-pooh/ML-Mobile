@@ -19,7 +19,8 @@
     <string name="connect_scan">QR コードを読む</string>
     <string name="connect_rescan">QR コードを読み直す</string>
     <string name="connect_retry">もう一度つなぐ</string>
-    <string name="connect_forget">つなぐ先を消す</string>
+    <string name="connect_forget">つなぐ先を削除</string>
+    <string name="connect_forget_notice">「%1$s」を削除して, 「%2$s」につなぎました</string>
     <string name="connect_open_main">問題を見る</string>
 
     <!-- つながった後の画面 (上の帯と下のタブ) -->
@@ -64,6 +65,11 @@
     <string name="common_loading">ML-Studio から読んでいます…</string>
     <string name="common_retry">もう一度読む</string>
     <string name="common_open_connect">ML-Studio との接続を開く</string>
+    <!-- ML-Studio につながらないときに出す, 最後に読めた一覧の帯. %1$s は読めた時刻 (例: 11/30 21:05) -->
+    <string name="snapshot_banner">%1$s の時点の一覧です. ML-Studio につながると新しくなります</string>
+    <string name="snapshot_banner_no_time">前に読めた一覧です. ML-Studio につながると新しくなります</string>
+    <string name="training_snapshot_note">つながるまで「学習を止める」は使えません</string>
+    <string name="results_snapshot_note">つながるまで結果の詳細は開けません</string>
 
     <!-- 学習の進み具合の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
     <string name="job_state_running">実行中</string>
@@ -247,6 +253,7 @@
     <string name="problem_unexpected_status">ML-Studio から想定外の応答がありました. Mac の ML-Studio の端末の表示を確認してください</string>
     <string name="problem_saved_token_unreadable">覚えていた ML-Studio との接続が読めなかったため, 消しました. Mac の端末に出た QR コードを読み直してください. QR コードが切れているときは, Mac の端末で Enter を押して出し直してください</string>
     <string name="problem_saved_token_temporarily_unreadable">保存した接続情報を今は読み込めません. アプリを開き直してください</string>
+    <string name="problem_studio_limit">覚えられる ML-Studio は %1$d 件までで, これ以上は追加できません. 設定で使わない ML-Studio を削除してから, QR コードを読み直してください</string>
     <string name="problem_cannot_save_token">この端末に接続を覚えられませんでした. もう一度つないでください. 直らないときは, QR コードを読み直してください</string>
     <string name="problem_unreadable_body">ML-Studio の答えが読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
 
@@ -303,10 +310,27 @@
     <string name="settings_interval_3_hours">3 時間</string>
     <string name="settings_section_connection">接続先</string>
     <string name="settings_no_connection">つないでいる ML-Studio はありません</string>
-    <string name="settings_disconnect">接続を解除する</string>
-    <string name="settings_disconnect_title">接続を解除しますか</string>
-    <string name="settings_disconnect_message">この端末が覚えている ML-Studio との接続を消します. 解除すると, 学習の終わりの知らせも届かなくなります. 使い続けるには, QR コードを読み直してください</string>
-    <string name="settings_disconnect_confirm">解除する</string>
+    <string name="settings_studios_summary">学習の終わりの知らせは, 今使っている ML-Studio の分だけ届きます</string>
+    <string name="settings_studios_summary_switch">切り替えると, 写真の履歴と選んでいる問題は消えます</string>
+    <string name="settings_studio_name_unknown">名前を読めていません</string>
+    <string name="settings_switch_title">ML-Studio を切り替えますか</string>
+    <string name="settings_switch_message">「%1$s」に切り替えると, 写真の履歴と選んでいる問題は消えます</string>
+    <string name="settings_switch_confirm">切り替える</string>
+    <string name="settings_studio_in_use">今使っています</string>
+    <string name="settings_studio_spoken">%1$s, %2$s</string>
+    <string name="settings_studio_spoken_active">%1$s, %2$s, 今使っています</string>
+    <string name="settings_switch">切り替える</string>
+    <string name="settings_switch_named">%1$s に切り替える</string>
+    <string name="settings_switch_temporary">保存した接続の情報を今は取り出せません. しばらくしてからもう一度試すか, アプリを開き直してください</string>
+    <string name="settings_switch_unreadable">保存した接続の情報を取り出せなかったので, この ML-Studio を一覧から削除しました. QR コードを読んで追加し直してください</string>
+    <string name="settings_remove">削除</string>
+    <string name="settings_remove_named">%1$s を削除</string>
+    <string name="settings_add_studio">新しい ML-Studio を追加</string>
+    <string name="settings_studios_full">覚えられるのは %1$d 件までです. 新しく追加するには, 使わない ML-Studio を削除してください</string>
+    <string name="settings_remove_title">この ML-Studio を削除しますか</string>
+    <string name="settings_remove_message">「%1$s」(%2$s) の接続を, この端末から消します. 使うには, QR コードを読んで追加し直してください</string>
+    <string name="settings_remove_message_active">「%1$s」(%2$s) は今使っています. 削除すると, 覚えた別の ML-Studio があればそちらに切り替え, 無ければ接続の画面に戻ります. 写真の履歴も消えます</string>
+    <string name="settings_remove_confirm">削除する</string>
     <string name="settings_section_about">アプリ</string>
     <string name="settings_version">版</string>
     <string name="settings_value">%1$s</string>

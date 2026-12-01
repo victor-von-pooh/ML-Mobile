@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -345,5 +347,72 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("詳細を見る: 既製の分類")).performScrollTo().performClick()
 
         assertEquals(listOf("r2", "r1"), opened)
+    }
+
+    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります"
+
+    @Test
+    fun showsSnapshotWithBannerAndProblemAndNoDetailButton() {
+        showContent(
+            Loadable(
+                problem = ApiProblem.Unreachable,
+                snapshot = Snapshot(listOf(withBrief, withoutBrief), "2026-11-30T21:05:00"),
+            ),
+        )
+
+        // 誤りの文, 帯, 控えの中身が一緒に出る
+        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText(bannerText).assertIsDisplayed()
+        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+        composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
+        // 値の無い欄は「-」
+        assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
+        // 控えからは詳細 (と共有) を開かせない
+        composeRule.onAllNodesWithText("詳細を見る").assertCountEquals(0)
+        composeRule.onNodeWithText("つながるまで結果の詳細は開けません").assertIsDisplayed()
+    }
+
+    @Test
+    fun keepsRedVerdictHoldInSnapshot() {
+        showContent(
+            Loadable(
+                problem = ApiProblem.TimedOut,
+                snapshot = Snapshot(listOf(withVerdict("bad", "比べる相手を明らかに下回りました")), "2026-11-30T21:05:00"),
+            ),
+        )
+
+        // 控えでも, 赤の判定の結論は隠したまま
+        composeRule.onNodeWithText(bannerText).assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("決めた v").assertDoesNotExist()
+    }
+
+    @Test
+    fun readsBannerForScreenReaderAndInDarkTheme() {
+        composeRule.setContent {
+            MLMobileTheme(darkTheme = true) {
+                ResultsContent(
+                    state = Loadable(
+                        problem = ApiProblem.Unreachable,
+                        snapshot = Snapshot(listOf(withBrief), "2026-11-30T21:05:00"),
+                    ),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                )
+            }
+        }
+
+        // 出たときに読み上げる帯 (liveRegion)
+        composeRule.onNode(
+            hasText(bannerText) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoSnapshotForUnauthorized() {
+        showContent(Loadable(problem = ApiProblem.Unauthorized))
+
+        composeRule.onNodeWithText(bannerText).assertDoesNotExist()
     }
 }

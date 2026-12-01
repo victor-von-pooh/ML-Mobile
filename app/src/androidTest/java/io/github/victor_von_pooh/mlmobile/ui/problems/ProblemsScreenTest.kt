@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.problems
 
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -174,5 +175,19 @@ class ProblemsScreenTest {
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         card("解約の引き止め").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(2, loads) }
+    }
+
+    @Test
+    fun showsSnapshotOfProblemsWithBanner() {
+        show(
+            Loadable(
+                problem = ApiProblem.Unreachable,
+                snapshot = Snapshot(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め")), "2026-11-30T21:05:00"),
+            ),
+        )
+
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
+        composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
     }
 }

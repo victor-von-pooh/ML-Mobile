@@ -3,6 +3,8 @@ package io.github.victor_von_pooh.mlmobile.ui.problems
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,5 +53,17 @@ class ProblemsViewModelTest {
         // 読み直しが失敗しても, 前に読めた一覧は残す
         viewModel.refresh()
         assertEquals(Loadable(value = problems, problem = ApiProblem.Unreachable), viewModel.state.value)
+    }
+
+    @Test
+    fun showsSnapshotWhenCannotReachStudio() = runTest {
+        val saved = Snapshot(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め")), "2026-12-01T10:00:00+09:00")
+        val viewModel = ProblemsViewModel(openSnapshot = { FakeSnapshotSlot(saved) }) {
+            ApiResult.Failed(ApiProblem.TimedOut)
+        }
+
+        viewModel.refresh()
+
+        assertEquals(Loadable(problem = ApiProblem.TimedOut, snapshot = saved), viewModel.state.value)
     }
 }
