@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +87,19 @@ class MainViewModel(
         _resultsFilter.value = filter
     }
 
+    private val _photoHistoryFilter = MutableStateFlow(PhotoHistoryFilter())
+
+    /**
+     * 写真のタブの履歴の絞り込み. 画面を回しても, タブを離れても保ち, 別の問題を選んだときに空にする
+     * (問題ごとに履歴の中身が違うため). 端末には保存しない.
+     */
+    val photoHistoryFilter: StateFlow<PhotoHistoryFilter> = _photoHistoryFilter.asStateFlow()
+
+    /** 写真の履歴の絞り込みを [filter] にする. */
+    fun setPhotoHistoryFilter(filter: PhotoHistoryFilter) {
+        _photoHistoryFilter.value = filter
+    }
+
     private val _requestedJob = MutableStateFlow<String?>(null)
 
     /**
@@ -111,6 +125,7 @@ class MainViewModel(
         if (_selected.value?.id != problem.id) {
             clearAcknowledged()
             _resultsFilter.value = ResultsFilter()
+            _photoHistoryFilter.value = PhotoHistoryFilter()
             // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
             _requestedJob.value = null
         }

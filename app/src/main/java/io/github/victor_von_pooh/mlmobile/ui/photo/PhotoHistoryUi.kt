@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,11 +17,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +37,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.results.FilterGroupLabel
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
@@ -70,8 +78,10 @@ fun historyTopClassText(entry: PhotoHistoryEntry): String? =
  * @param history 今の問題の履歴 (新しい順)
  * @param limit 問題ごとに残す件数の上限 (注意書きに出す)
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
+ * @param filter 履歴の絞り込み (持ち主は `MainViewModel`. 回転しても保つため)
+ * @param onFilterChange 絞り込みを替えるとき
  * @param onDelete 履歴を 1 件消すとき (識別子)
- * @param onClear 今の問題の履歴を全て消すとき
+ * @param onClear 今の問題の履歴を全て消すとき. 絞り込みに関わらず, 今の問題の全てを消す
  */
 @Composable
 fun ColumnScope.PhotoHistorySection(
@@ -80,6 +90,8 @@ fun ColumnScope.PhotoHistorySection(
     loadThumbnail: suspend (String) -> ImageBitmap?,
     onDelete: (String) -> Unit,
     onClear: () -> Unit,
+    filter: PhotoHistoryFilter = PhotoHistoryFilter(),
+    onFilterChange: (PhotoHistoryFilter) -> Unit = {},
 ) {
     // 開いている詳細の履歴の識別子. 画面の回転で閉じないよう rememberSaveable に置く
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -96,16 +108,31 @@ fun ColumnScope.PhotoHistorySection(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // 履歴を消して無くなった一式と種類の選びは外す. 履歴が空の間は外さない
+    // (画面を作り直した直後は, 履歴を読み込むまで一覧が空で, 回転で残した選びまで消えるため)
+    LaunchedEffect(history, filter) {
+        val pruned = filter.pruned(history)
+        if (history.isNotEmpty() && pruned != filter) onFilterChange(pruned)
+    }
+    val effective = filter.pruned(history)
+    val matched = filterHistory(history, effective)
+    val changeFilter: (PhotoHistoryFilter) -> Unit = {
+        // 絞り込みを替えたら, 先頭の 10 件から出し直す
+        shown = PAGE_SIZE
+        onFilterChange(it)
+    }
     if (history.isEmpty()) {
         Text(stringResource(R.string.photo_history_empty))
     } else {
-        // 最初は新しい 10 件だけ出し, 続きは「もっと見る」で出す (縮小画像を一度に大量に読まないため)
-        history.take(shown).forEach { entry ->
+        PhotoHistoryFilterBar(history, matched.size, effective, changeFilter)
+        // 最初は新しい 10 件だけ出し, 続きは「もっと見る」で出す (縮小画像を一度に大量に読まないため).
+        // 「もっと見る」は絞り込んだ後の一覧に効く
+        matched.take(shown).forEach { entry ->
             HistoryRow(entry, loadThumbnail, onClick = { openedId = entry.id })
         }
-        if (history.size > shown) {
+        if (matched.size > shown) {
             TextButton(onClick = { shown += PAGE_SIZE }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.photo_history_more, history.size - shown))
+                Text(stringResource(R.string.photo_history_more, matched.size - shown))
             }
         }
         TextButton(onClick = { confirmingClear = true }, modifier = Modifier.fillMaxWidth()) {
@@ -130,10 +157,16 @@ fun ColumnScope.PhotoHistorySection(
         AlertDialog(
             onDismissRequest = { confirmingClear = false },
             title = { Text(stringResource(R.string.photo_history_clear_title)) },
-            text = { Text(stringResource(R.string.photo_history_clear_message, history.size)) },
+            // 絞り込んでいても全てを消す. 窓の文で, 出ている件数だけでないと分かるようにする
+            text = {
+                val message = if (effective.isActive) R.string.photo_history_clear_message_filtered else R.string.photo_history_clear_message
+                Text(stringResource(message, history.size))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmingClear = false
+                    // 全て消したら, 履歴の無い絞り込みを残さない
+                    onFilterChange(PhotoHistoryFilter())
                     onClear()
                 }) { Text(stringResource(R.string.photo_history_clear_confirm)) }
             },
@@ -300,4 +333,75 @@ private fun HistoryDetailDialog(
             }
         },
     )
+}
+
+/**
+ * 履歴の一覧の上に置く絞り込み. 一式のチップと, 最も確からしい種類のチップを並べる.
+ * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilterBar]) と同じ部品と決まりにそろえる.
+ * 選んでいないチップは「全て」の意味 (何も選ばなければ絞り込まない). 組は, 選べる物が 2 つ以上あるとき (か, 選んでいるとき) だけ出す.
+ * 件数の文は常にある入れ物 (liveRegion) の中に出し, 0 件のときは案内と「絞り込みを外す」を出す.
+ *
+ * @param history 絞り込む前の履歴
+ * @param shownCount 絞り込みに当たる履歴の数
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PhotoHistoryFilterBar(
+    history: List<PhotoHistoryEntry>,
+    shownCount: Int,
+    filter: PhotoHistoryFilter,
+    onFilterChange: (PhotoHistoryFilter) -> Unit,
+) {
+    val bundles = historyBundleOptions(history)
+    val classes = historyClassOptions(history)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (bundles.size >= 2 || filter.bundleIds.isNotEmpty()) {
+            FilterGroupLabel(R.string.photo_history_filter_bundle)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                bundles.forEach { bundle ->
+                    FilterChip(
+                        selected = bundle.id in filter.bundleIds,
+                        onClick = { onFilterChange(filter.toggleBundle(bundle.id)) },
+                        label = { Text(bundle.name ?: stringResource(R.string.photo_history_filter_bundle_unnamed)) },
+                    )
+                }
+            }
+        }
+        if (classes.size >= 2 || filter.classNames.isNotEmpty()) {
+            FilterGroupLabel(R.string.photo_history_filter_class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                classes.forEach { name ->
+                    FilterChip(
+                        selected = name in filter.classNames,
+                        onClick = { onFilterChange(filter.toggleClass(name)) },
+                        label = { Text(name) },
+                    )
+                }
+            }
+        }
+        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            if (filter.isActive) {
+                Text(
+                    text = if (shownCount == 0) {
+                        stringResource(R.string.photo_history_filter_no_match)
+                    } else {
+                        stringResource(R.string.photo_history_filter_count, shownCount, history.size)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (filter.isActive && shownCount == 0) {
+            OutlinedButton(onClick = { onFilterChange(PhotoHistoryFilter()) }) {
+                Text(stringResource(R.string.photo_history_filter_clear))
+            }
+        }
+    }
 }

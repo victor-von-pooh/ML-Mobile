@@ -133,4 +133,19 @@ class MainViewModelTest {
 
         assertEquals("j1", viewModel.requestedJob.value)
     }
+
+    @Test
+    fun dropsPhotoHistoryFilterOnlyWhenProblemChanges() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+        val filter = io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter(bundleIds = setOf("b1"))
+        viewModel.setPhotoHistoryFilter(filter)
+
+        // 同じ問題の選び直しでは外さない
+        viewModel.select(SelectedProblem("p1", "解約の予測"))
+        assertEquals(filter, viewModel.photoHistoryFilter.value)
+        // 別の問題へ替えると外す
+        viewModel.select(SelectedProblem("p2", "図形の仕分け"))
+        assertEquals(io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter(), viewModel.photoHistoryFilter.value)
+    }
 }

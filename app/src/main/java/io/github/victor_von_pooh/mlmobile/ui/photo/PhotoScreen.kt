@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +88,8 @@ import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
  * @param problemName 選んだ問題の名前
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param historyFilter 履歴の絞り込み (持ち主は `MainViewModel`). null なら画面の中で持つ
+ * @param onHistoryFilterChange 履歴の絞り込みを替えるとき. [historyFilter] を渡すときに合わせて渡す
  */
 @Composable
 fun PhotoScreen(
@@ -95,7 +98,13 @@ fun PhotoScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     problemId: String? = null,
+    historyFilter: PhotoHistoryFilter? = null,
+    onHistoryFilterChange: ((PhotoHistoryFilter) -> Unit)? = null,
 ) {
+    // 絞り込みを外から渡されないときは, この画面の中で持つ
+    var ownFilter by remember { mutableStateOf(PhotoHistoryFilter()) }
+    val filter = historyFilter ?: ownFilter
+    val changeFilter = onHistoryFilterChange ?: { ownFilter = it }
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val bundles by viewModel.bundles.collectAsStateWithLifecycle()
     val selectedBundle by viewModel.selectedBundle.collectAsStateWithLifecycle()
@@ -179,6 +188,8 @@ fun PhotoScreen(
         },
         onDeleteHistory = viewModel::deleteHistory,
         onClearHistory = viewModel::clearHistory,
+        historyFilter = filter,
+        onHistoryFilterChange = changeFilter,
         cameraGate = {
             if (askingCamera) {
                 CameraPermissionGate(onCancel = { askingCamera = false }) {
@@ -221,6 +232,8 @@ fun PhotoScreen(
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
  * @param onDeleteHistory 履歴を 1 件消すとき (識別子)
  * @param onClearHistory 今の問題の履歴を全て消すとき
+ * @param historyFilter 履歴の絞り込み
+ * @param onHistoryFilterChange 履歴の絞り込みを替えるとき
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  */
 @Composable
@@ -244,6 +257,8 @@ fun PhotoContent(
     onDeleteHistory: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
     problemId: String? = null,
+    historyFilter: PhotoHistoryFilter = PhotoHistoryFilter(),
+    onHistoryFilterChange: (PhotoHistoryFilter) -> Unit = {},
 ) {
     LoadableColumn(
         title = stringResource(R.string.photo_title),
@@ -265,6 +280,8 @@ fun PhotoContent(
                 loadThumbnail = loadThumbnail,
                 onDelete = onDeleteHistory,
                 onClear = onClearHistory,
+                filter = historyFilter,
+                onFilterChange = onHistoryFilterChange,
             )
         },
     ) { list ->

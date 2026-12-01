@@ -227,6 +227,7 @@ fun MainScreen(
     // 問題を替えたときは MainViewModel.select が消す
     val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
     val resultsFilter by mainViewModel.resultsFilter.collectAsStateWithLifecycle()
+    val photoHistoryFilter by mainViewModel.photoHistoryFilter.collectAsStateWithLifecycle()
     // 結果のタブの内から外へ移ったときだけ消す (画面を作り直した直後の最初の「外」では, 回転で残した記憶を消さない)
     var wasOnResults by remember { mutableStateOf(false) }
     // 結果のタブの中で結果を選んだ直後か. 次に作る結果の行き先が一覧を読み直すかどうかを決める
@@ -480,6 +481,8 @@ fun MainScreen(
                                 problemName = problem.name,
                                 problemId = problem.id,
                                 onOpenConnect = onOpenConnect,
+                                historyFilter = photoHistoryFilter,
+                                onHistoryFilterChange = mainViewModel::setPhotoHistoryFilter,
                             )
                         }
                     }
