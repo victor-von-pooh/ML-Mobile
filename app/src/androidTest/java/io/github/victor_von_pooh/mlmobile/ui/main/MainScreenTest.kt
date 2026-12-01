@@ -418,6 +418,7 @@ class MainScreenTest {
             viewModelFactory {
                 initializer {
                     TrainingViewModel(
+                        clock = { 0L },
                         loadJobs = {
                             loadedFor += problem
                             ApiResult.Ok(emptyList())

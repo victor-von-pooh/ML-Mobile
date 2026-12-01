@@ -23,6 +23,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +48,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private fun hasStateDescription(text: String): SemanticsMatcher =
+    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
+
 /** 学習の進み具合の画面のテスト. 通信はせず, 決まった一覧と曲線を渡す. */
 @RunWith(AndroidJUnit4::class)
 class TrainingScreenTest {
@@ -56,7 +61,10 @@ class TrainingScreenTest {
         job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null,
     )
-    private val completed = TrainingJob(job = "j1", state = "completed", epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0)
+    private val completed = TrainingJob(
+        job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
+        epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
+    )
     private val curve = Curve(
         monitor = "valid/loss",
         series = listOf(
@@ -160,10 +168,85 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        composeRule.onNodeWithText("2 分 5 秒").assertIsDisplayed()
+        // 経過時間も掛かった時間も分の単位
+        composeRule.onNodeWithText("2 分").assertIsDisplayed()
+        composeRule.onNodeWithText("10 分").assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
         // 値の無い欄 (実行中の残り時間, 完了の開始) は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun showsFinishedTimeTakenAndProgressBar() {
+        showContent()
+
+        // 終わったジョブは終わった時刻と掛かった時間を出し, 動いているジョブは経過時間を出す
+        composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
+        // 項目の名前は値と 1 つにつなげて読むので, 読み上げの文で確かめる
+        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("終了時刻 11/30 21:35")).assertCountEquals(1)
+        // 進みの棒は札ごとに 1 つで, 読み上げは割合だけ
+        composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
+        composeRule.onAllNodes(hasStateDescription("100%")).assertCountEquals(1)
+    }
+
+    @Test
+    fun advancesRunningElapsedFromLoadedTime() {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    // 読み込んだのは 1 秒目, 今は 121 秒目. 読み込んだ時点の経過 125 秒に 2 分が足される
+                    state = Loadable(value = listOf(running), loadedAtMs = 1_000L),
+                    nowMs = 121_000L,
+                    problemName = "解約の引き止め",
+                    selectedJob = null,
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(hasContentDescription("経過時間 4 分")).assertCountEquals(1)
+    }
+
+    @Test
+    fun eachJobCardIsOneSelectableThatIncludesStateName() {
+        showContent()
+
+        // 札ごとに押せる欄が 1 つで, 状態の名前を中に含む
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertCountEquals(2)
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("実行中") and hasText("3 / 20"),
+        ).assertCountEquals(1)
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("完了") and hasText("10 / 10"),
+        ).assertCountEquals(1)
+        // 欄には liveRegion を付けない
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun omitsProgressBarWithoutTotalEpochs() {
+        showContent(jobs = listOf(running.copy(epoch = EpochProgress(3.0, null))))
+
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).assertCountEquals(0)
+        composeRule.onNodeWithText("3").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsDashForMissingTimes() {
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "failed")))
+
+        composeRule.onNodeWithText("失敗").assertIsDisplayed()
+        // 開始, 終了, 掛かった時間は「-」, 読み上げでは「なし」
+        composeRule.onNodeWithContentDescription("開始時刻 なし").assertExists()
+        composeRule.onNodeWithContentDescription("終了時刻 なし").assertExists()
+        composeRule.onNodeWithContentDescription("掛かった時間 なし").assertExists()
     }
 
     @Test
@@ -427,6 +510,7 @@ class TrainingScreenTest {
 
     private fun showScreen(jobsAnswers: ArrayDeque<List<TrainingJob>>, stopAnswer: ApiResult<TrainingJob>) {
         val viewModel = TrainingViewModel(
+            clock = { 0L },
             loadJobs = { ApiResult.Ok(if (jobsAnswers.size > 1) jobsAnswers.removeFirst() else jobsAnswers.first()) },
             stopJob = { stopAnswer },
         )
@@ -489,6 +573,8 @@ class TrainingScreenTest {
                         snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
                     ),
                     problemName = "解約の引き止め",
+                    // 控えの間は今の時刻が進んでも, 経過時間は読めた時点の値のまま
+                    nowMs = 9_999_000L,
                     // 控えを出す前に選んでいたジョブがあっても, 曲線は出さない
                     selectedJob = "j2",
                     curve = Loadable(value = curve),
@@ -503,6 +589,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
+        composeRule.onNodeWithText("2 分").assertIsDisplayed()
         // 実行中のジョブでも, 控えの中では止める操作と曲線を出さない
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
