@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -25,7 +24,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -327,17 +325,51 @@ class MainScreenAdaptiveTest {
                 }
             }
         }
-        // 狭い高さでは押す位置が帯や上の帯に隠れうるので, 座標でなく操作の動作で押す
+        // 見えている物を座標で押す (見えない, 他の物に覆われている配置の不具合を隠さないため)
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction())
-            .performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithText("結果").performSemanticsAction(SemanticsActions.OnClick)
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(hasContentDescription("詳細を見る: 解約の予測")).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         // 縦の帯が流せるので, 一番下のタブにも届く
         composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun expandedReloadsWhenReenteringResultsTabWithDetailSelected() {
+        val loads = java.util.concurrent.atomic.AtomicInteger()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    MLMobileTheme {
+                        MainScreen(
+                            container = container,
+                            onOpenConnect = {},
+                            onOpenSettings = {},
+                            widthClass = WidthClass.Expanded,
+                            problemsViewModelFactory = fakeProblems,
+                            resultsViewModelFactory = twoResults(loads),
+                        )
+                    }
+                }
+            }
+        }
+        openResultsTab()
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.waitForIdle()
+        val beforeLeaving = loads.get()
+
+        // 詳細を選んだまま他のタブへ出て戻ると, 詳細が戻り, 一覧を読み直す
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertTrue("戻ったときに読み直すこと", loads.get() > beforeLeaving)
     }
 }

@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
@@ -65,7 +68,8 @@ import kotlinx.serialization.json.put
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
  * @param scrollState 一覧の流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
  * @param selectedId 詳細を並べて出しているときの, 右に出している結果の識別子 (一覧で強調する). 並べないときは null
- * @param refreshOnResume 画面が前に出るたびに読み直すか. 一覧を作り直しても読み直したくないとき (広い幅で結果を選んだとき) は false
+ * @param skipInitialRefresh この画面を作った直後の 1 回目の読み直しを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
+ *   結果のタブの中の移り変わりなので読み直したくない. その 1 回だけ省き, アプリが前に戻ったときなど後の読み直しは行う
  */
 @Composable
 fun ResultsScreen(
@@ -78,13 +82,16 @@ fun ResultsScreen(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     selectedId: String? = null,
-    refreshOnResume: Boolean = true,
+    skipInitialRefresh: Boolean = false,
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (refreshOnResume) viewModel.refresh() }
+    var skipNext by remember { mutableStateOf(skipInitialRefresh) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (skipNext) skipNext = false else viewModel.refresh()
+    }
 
     ResultsContent(
         state = state,

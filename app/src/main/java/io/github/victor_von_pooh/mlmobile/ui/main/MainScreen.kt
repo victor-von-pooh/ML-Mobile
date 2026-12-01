@@ -45,6 +45,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -317,6 +318,8 @@ fun MainScreen(
                     }
                 }
                 composable<ResultsRoute> {
+                    // この行き先を作った時点で結果のタブの内にいたか (一覧と詳細の間の移り変わりか). 他のタブから入ったときは false
+                    val skipInitialRefresh = remember { wasOnResults }
                     val problem = selected
                     if (problem == null) {
                         TabPlaceholder(MainTab.Results, null)
@@ -341,6 +344,7 @@ fun MainScreen(
                                     onOpenDetail = openDetail,
                                     onOpenConnect = onOpenConnect,
                                     listScroll = resultsListScroll,
+                                    skipInitialRefresh = skipInitialRefresh,
                                 )
                             } else {
                                 ResultsScreen(
@@ -359,6 +363,8 @@ fun MainScreen(
                 // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる).
                 // 広い幅では一覧と並べて出す
                 composable<ResultDetailRoute> { entry ->
+                    // この行き先を作った時点で結果のタブの内にいたか (一覧と詳細の間の移り変わりか). 他のタブから入ったときは false
+                    val skipInitialRefresh = remember { wasOnResults }
                     val route: ResultDetailRoute = entry.toRoute()
                     val problem = selected
                     if (problem == null) {
@@ -392,6 +398,7 @@ fun MainScreen(
                                         },
                                         onOpenConnect = onOpenConnect,
                                         listScroll = resultsListScroll,
+                                        skipInitialRefresh = skipInitialRefresh,
                                     )
                                 } else {
                                     ResultDetailScreen(
@@ -470,15 +477,22 @@ private fun MainTabBar(navController: NavHostController) {
 private fun MainTabRail(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG).verticalScroll(rememberScrollState())) {
-        MainTab.entries.forEach { tab ->
-            val selected = destination.isInTab(tab)
-            NavigationRailItem(
-                selected = selected,
-                onClick = { navController.onTabClick(tab, selected) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(stringResource(tab.label)) },
-            )
+    NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG)) {
+        // 背景は画面の高さまで伸ばし, 項目の並びだけを縦に流せる. weight(1f) は帯の残りの高さを使う印
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MainTab.entries.forEach { tab ->
+                val selected = destination.isInTab(tab)
+                NavigationRailItem(
+                    selected = selected,
+                    onClick = { navController.onTabClick(tab, selected) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                    label = { Text(stringResource(tab.label)) },
+                )
+            }
         }
     }
 }
@@ -505,6 +519,7 @@ private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
  *
  * @param detailId 右に出す結果の識別子. 選んでいなければ null
  * @param listScroll 一覧の流した位置
+ * @param skipInitialRefresh 一覧を最初に出すときの読み直しを省くか (結果のタブの中で結果を選んだときだけ true)
  */
 @Composable
 private fun ResultsPanes(
@@ -516,6 +531,7 @@ private fun ResultsPanes(
     onOpenDetail: (String) -> Unit,
     onOpenConnect: () -> Unit,
     listScroll: ScrollState,
+    skipInitialRefresh: Boolean,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
@@ -528,9 +544,9 @@ private fun ResultsPanes(
                 onOpenDetail = onOpenDetail,
                 scrollState = listScroll,
                 selectedId = detailId,
-                // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. そのたびに読み直さないよう,
-                // 読み直しは結果のタブを開いたとき (詳細を選んでいない一覧) だけにする
-                refreshOnResume = detailId == null,
+                // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. 結果のタブの中の移り変わりでは読み直さず,
+                // 他のタブから入ったときは (詳細を選んだまま戻ったときも) 読み直す
+                skipInitialRefresh = skipInitialRefresh,
             )
         }
         VerticalDivider()

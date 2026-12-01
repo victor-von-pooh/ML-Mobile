@@ -233,7 +233,8 @@ fun TrainingContent(
                         onRefresh = onRefreshCurve,
                         onOpenConnect = onOpenConnect,
                     )
-                } else {
+                } else if (jobs.isNotEmpty()) {
+                    // 札が 1 つも無いときは案内を出さない (選ぶ札が無いため)
                     Text(stringResource(R.string.training_pick_curve), style = MaterialTheme.typography.bodyLarge)
                 }
             }
