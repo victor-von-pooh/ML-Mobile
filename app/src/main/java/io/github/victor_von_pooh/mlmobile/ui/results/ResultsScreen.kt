@@ -1,24 +1,30 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +67,10 @@ import kotlinx.serialization.json.put
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
+ * @param scrollState 一覧の流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
+ * @param selectedId 詳細を並べて出しているときの, 右に出している結果の識別子 (一覧で強調する). 並べないときは null
+ * @param skipInitialRefresh この画面を作った直後の 1 回目の読み直しを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
+ *   結果のタブの中の移り変わりなので読み直したくない. その 1 回だけ省き, アプリが前に戻ったときなど後の読み直しは行う
  */
 @Composable
 fun ResultsScreen(
@@ -71,12 +81,18 @@ fun ResultsScreen(
     onAcknowledge: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+    selectedId: String? = null,
+    skipInitialRefresh: Boolean = false,
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    var skipNext by remember { mutableStateOf(skipInitialRefresh) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (skipNext) skipNext = false else viewModel.refresh()
+    }
 
     ResultsContent(
         state = state,
@@ -87,6 +103,8 @@ fun ResultsScreen(
         acknowledged = acknowledged,
         onAcknowledge = onAcknowledge,
         onOpenDetail = onOpenDetail,
+        scrollState = scrollState,
+        selectedId = selectedId,
     )
 }
 
@@ -101,6 +119,8 @@ fun ResultsScreen(
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
+ * @param scrollState 一覧の流した位置
+ * @param selectedId 右に詳細を出している結果の識別子. その札に枠と「選択中」を付ける. 無ければ null
  */
 @Composable
 fun ResultsContent(
@@ -112,6 +132,8 @@ fun ResultsContent(
     acknowledged: Set<String> = emptySet(),
     onAcknowledge: (String) -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
+    scrollState: ScrollState = rememberScrollState(),
+    selectedId: String? = null,
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -119,6 +141,7 @@ fun ResultsContent(
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        scrollState = scrollState,
         snapshotNote = stringResource(R.string.results_snapshot_note),
         header = {
             Text(
@@ -136,6 +159,7 @@ fun ResultsContent(
                 ResultCard(
                     result = result,
                     acknowledged = result.id in acknowledged,
+                    selected = result.id == selectedId,
                     onAcknowledge = { onAcknowledge(result.id) },
                     onOpenDetail = { onOpenDetail(result.id) },
                 )
@@ -148,7 +172,7 @@ fun ResultsContent(
  * 結果 1 件の札. 一式の名前, 一式の種類, 作った時刻, 元の実験の判定, 要約を出す.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す. 控えを出す間も同じ).
- * 最後に読めた一覧の控えを出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
+ * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
  * (詳細は一覧を読めたときの物から出すので, 控えからは開けないため. 共有も詳細から行うので出ない).
  */
 @Composable
@@ -157,8 +181,13 @@ private fun ResultCard(
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     onOpenDetail: () -> Unit,
+    selected: Boolean = false,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        // 右に詳細を出している札は枠を太くする (色だけに頼らず「選択中」の文も出す)
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -175,6 +204,13 @@ private fun ResultCard(
                     if (name == null) contentDescription = noneSpoken
                 },
             )
+            if (selected) {
+                Text(
+                    text = stringResource(R.string.results_selected),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
             result.experimentVerdict?.let { ExperimentVerdictLine(it) }

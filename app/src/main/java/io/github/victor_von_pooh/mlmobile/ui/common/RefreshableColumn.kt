@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.common
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,9 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
@@ -52,6 +53,8 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier) {
  *
  * @param refreshing 読み直している途中か
  * @param onRefresh 引いて読み直したとき
+ * @param scrollState 縦の流れの位置. 既定は画面ごとに覚える物. 2 つの行き先で同じ一覧を出し分けるとき (広い画面の結果) は,
+ *   流した位置を引き継ぐために外から同じ物を渡す
  * @param content 中身. `ColumnScope.() -> Unit` は, 中で Column の中だけの書き方 (weight など) を使える部品の型
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,7 @@ fun RefreshableColumn(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val refreshLabel = stringResource(R.string.common_retry)
@@ -80,7 +84,7 @@ fun RefreshableColumn(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
@@ -103,6 +107,7 @@ fun RefreshableColumn(
  * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect 殻との接続の画面を開くとき (トークンが合わないときなど)
  * @param header 見出しの下に, 読めたかどうかに関わらず出す物 (選んだ問題の名前など). 既定は何も出さない
+ * @param scrollState 縦の流れの位置 ([RefreshableColumn] と同じ)
  * @param footer 読めたかどうかに関わらず, 一番下に出す物 (端末の中にある物など. 読み込み中や未接続でも見せる). 既定は何も出さない
  * @param snapshotNote 最後に読めた一覧の帯に添える 1 文. 控えの中で使えない操作を案内する. 既定は添えない
  * @param content 読めた物 [T] を描く部品
@@ -114,6 +119,7 @@ fun <T> LoadableColumn(
     onRefresh: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
     header: @Composable ColumnScope.() -> Unit = {},
     footer: @Composable ColumnScope.() -> Unit = {},
     snapshotNote: String? = null,
@@ -123,6 +129,7 @@ fun <T> LoadableColumn(
         refreshing = state.loading && (state.value != null || state.snapshot != null),
         onRefresh = onRefresh,
         modifier = modifier,
+        scrollState = scrollState,
     ) {
         ScreenHeading(title)
         header()

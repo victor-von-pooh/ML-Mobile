@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -68,6 +69,69 @@ class TrainingScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun sideBySidePutsCurveToTheRightOfJobs() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f),
+            ) {
+                MLMobileTheme {
+                    TrainingContent(
+                        state = Loadable(value = listOf(running, completed)),
+                        problemName = "解約の引き止め",
+                        selectedJob = "j2",
+                        curve = Loadable(value = curve),
+                        stop = StopState(),
+                        onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                        onDismissStopProblem = {}, onOpenConnect = {},
+                        sideBySide = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
+        val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
+        val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
+        assertTrue("曲線が札の右にあること", curveTitle.left > jobs.right)
+    }
+
+    @Test
+    fun sideBySideKeepsJobsInLeftHalfBeforeSelecting() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f),
+            ) {
+                MLMobileTheme {
+                    TrainingContent(
+                        state = Loadable(value = listOf(running, completed)),
+                        problemName = "解約の引き止め",
+                        selectedJob = null,
+                        curve = Loadable(),
+                        stop = StopState(),
+                        onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                        onDismissStopProblem = {}, onOpenConnect = {},
+                        sideBySide = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").assertIsDisplayed()
+        val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
+        val hint = composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").getUnclippedBoundsInRoot()
+        assertTrue("札が左の欄にあること", hint.left > jobs.right)
+    }
+
+    @Test
+    fun stacksCurveBelowJobsByDefault() {
+        showContent(selectedJob = "j2")
+
+        val jobs = composeRule.onNodeWithText("10 / 10").getUnclippedBoundsInRoot()
+        val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
+        assertTrue("曲線が札の下にあること", curveTitle.top > jobs.bottom)
     }
 
     @Test
@@ -269,4 +333,31 @@ class TrainingScreenTest {
     }
 
     private val selected = mutableListOf<String>()
+
+    @Test
+    fun showsSnapshotInTwoColumnsWithoutStopOrCurve() {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(
+                        problem = ApiProblem.Unreachable,
+                        snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
+                    ),
+                    problemName = "解約の引き止め",
+                    selectedJob = "j2",
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = { stopped += it },
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    sideBySide = true,
+                )
+            }
+        }
+
+        // 2 列でも, 帯と案内が出て, 止める操作と曲線は出ない
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
+        composeRule.onNodeWithText("つながるまで「学習を止める」は使えません").assertIsDisplayed()
+        composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
+        composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
+    }
 }
