@@ -8,6 +8,9 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
+import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
+import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
+import io.github.victor_von_pooh.mlmobile.data.onlyWhile
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
@@ -31,7 +34,10 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * アプリ全体で 1 つずつ使う物 (通信の層と保存) をまとめる箱.
@@ -55,8 +61,14 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     val photoHistory = PhotoHistoryStore(File(context.filesDir, "photo-history"))
 
     /**
+     * 最後に読めた一覧 (問題, ジョブ, 結果) の控え. アプリの内部の保存場所 (`filesDir`) に置き, バックアップの規則で
+     * クラウドにも新しい端末にも写らない. つなぐ先を消したときと替えたときは [connectionStore] が消す.
+     */
+    val snapshotStore = SnapshotStore(File(context.filesDir, "snapshots"))
+
+    /**
      * つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
-     * つなぐ先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴も消す.
+     * つなぐ先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴と一覧の控えも消す.
      */
     val connectionStore = ConnectionStore(
         context.connectionDataStore,
@@ -69,6 +81,13 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
             } catch (_: Exception) {
                 // 履歴を消せなくても, つなぐ先を消す流れは止めない
             }
+            try {
+                snapshotStore.clearAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 控えを消せなくても, つなぐ先を消す流れは止めない (控えはつなぐ先ごとに分けてあるので, 別の ML-Studio には出ない)
+            }
         },
     )
 
@@ -77,6 +96,25 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /** 覚えたつなぐ先の殻に問い合わせる層. つながった後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)
+
+    /**
+     * 一覧の控えの出し入れ口を作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.
+     * 呼ぶと, そのときに覚えているつなぐ先の控えの出し入れ口を作る (つなぐ先が無ければ null). 出し入れ口は, つなぐ先が替わった後は書かず読まない.
+     *
+     * @param name 控えの名前 ([SnapshotStore] の名前)
+     * @param item 一覧の 1 件の型の serializer
+     */
+    fun <T> snapshotAccess(name: String, item: KSerializer<T>): suspend () -> SnapshotSlot<List<T>>? {
+        val serializer = ListSerializer(item)
+        return {
+            connectionStore.connection.first()?.let { connection ->
+                // 読み込みの本体 (StudioClient) は接続を別に読むので, 間につなぎ替えると新しい ML-Studio の答えが
+                // 古い置き場に入りうる. 書く前と読む前に, つなぐ先がまだ同じかを見て, 替わっていたら何もしない
+                snapshotStore.slot(connection.url, name, serializer)
+                    .onlyWhile { connectionStore.connection.first()?.url == connection.url }
+            }
+        }
+    }
 
     /** 設定 (学習の終わりの知らせの有無と確認の間隔) の保存. */
     val settingsStore = SettingsStore(context.settingsDataStore)

@@ -2,6 +2,8 @@ package io.github.victor_von_pooh.mlmobile.ui.common
 
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -134,5 +136,111 @@ class LoaderTest {
         runCurrent()
 
         assertEquals(Loadable<String>(), loader.state.value)
+    }
+
+    private val oldSnapshot = Snapshot(listOf("前の一覧"), "2026-11-30T21:05:00+09:00")
+
+    @Test
+    fun showsSnapshotWhenFirstLoadCannotReach() = runTest {
+        val slot = FakeSnapshotSlot(oldSnapshot)
+        val loader = Loader<List<String>>(backgroundScope, { slot }) { ApiResult.Failed(ApiProblem.Unreachable) }
+
+        loader.refresh()
+        runCurrent()
+
+        assertEquals(Loadable(problem = ApiProblem.Unreachable, snapshot = oldSnapshot), loader.state.value)
+    }
+
+    @Test
+    fun showsSnapshotForTimeoutAndServerErrorOnly() = runTest {
+        val problems = listOf(ApiProblem.TimedOut, ApiProblem.ServerError(502))
+        problems.forEach { problem ->
+            val loader = Loader<List<String>>(backgroundScope, { FakeSnapshotSlot(oldSnapshot) }) { ApiResult.Failed(problem) }
+            loader.refresh()
+            runCurrent()
+            assertEquals(oldSnapshot, loader.state.value.snapshot)
+        }
+        // つなぐ先を読み直すべき理由, 読む物が無い, 読めない答えでは, 控えを出さない
+        val hidden = listOf(
+            ApiProblem.Unauthorized, ApiProblem.NoConnection, ApiProblem.TooManyFailures,
+            ApiProblem.NotFound, ApiProblem.UnreadableBody, ApiProblem.UnexpectedStatus(302),
+        )
+        hidden.forEach { problem ->
+            val slot = FakeSnapshotSlot(oldSnapshot)
+            val loader = Loader<List<String>>(backgroundScope, { slot }) { ApiResult.Failed(problem) }
+            loader.refresh()
+            runCurrent()
+            assertEquals(Loadable<List<String>>(problem = problem), loader.state.value)
+            assertEquals(0, slot.restores)
+        }
+    }
+
+    @Test
+    fun savesOnSuccessAndDropsSnapshotOnceLoaded() = runTest {
+        val slot = FakeSnapshotSlot<List<String>>()
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<String>>>(ApiResult.Failed(ApiProblem.Unreachable), ApiResult.Ok(listOf("新しい一覧"))),
+        )
+        slot.saved = oldSnapshot
+        val loader = Loader(backgroundScope, { slot }) { answers.removeFirst() }
+
+        loader.refresh()
+        runCurrent()
+        assertEquals(oldSnapshot, loader.state.value.snapshot)
+
+        loader.refresh()
+        runCurrent()
+        // 読めたら控えは新しい一覧になり, 画面の様子から控えは消える
+        assertEquals(Loadable(value = listOf("新しい一覧")), loader.state.value)
+        assertEquals(listOf("新しい一覧"), slot.saved!!.value)
+    }
+
+    @Test
+    fun keepsLoadedValueInsteadOfSnapshotOnLaterFailure() = runTest {
+        val slot = FakeSnapshotSlot<List<String>>()
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<String>>>(ApiResult.Ok(listOf("一覧")), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val loader = Loader(backgroundScope, { slot }) { answers.removeFirst() }
+
+        loader.refresh()
+        runCurrent()
+        loader.refresh()
+        runCurrent()
+
+        // 読めた物が画面に残っているので, 控えは読まない
+        assertEquals(Loadable(value = listOf("一覧"), problem = ApiProblem.Unreachable), loader.state.value)
+        assertEquals(0, slot.restores)
+    }
+
+    @Test
+    fun noConnectionSlotMeansNoSnapshot() = runTest {
+        val loader = Loader<List<String>>(backgroundScope, { null }) { ApiResult.Failed(ApiProblem.Unreachable) }
+
+        loader.refresh()
+        runCurrent()
+
+        assertEquals(Loadable<List<String>>(problem = ApiProblem.Unreachable), loader.state.value)
+    }
+
+    @Test
+    fun snapshotTroubleDoesNotBreakLoading() = runTest {
+        val broken = object : io.github.victor_von_pooh.mlmobile.data.SnapshotSlot<List<String>> {
+            override suspend fun save(value: List<String>) = throw IllegalStateException("書けない")
+            override suspend fun restore(): Snapshot<List<String>>? = throw IllegalStateException("読めない")
+        }
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<String>>>(ApiResult.Ok(listOf("一覧")), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val loader = Loader(backgroundScope, { broken }) { answers.removeFirst() }
+
+        loader.refresh()
+        runCurrent()
+        assertEquals(Loadable(value = listOf("一覧")), loader.state.value)
+
+        val second = Loader<List<String>>(backgroundScope, { broken }) { ApiResult.Failed(ApiProblem.Unreachable) }
+        second.refresh()
+        runCurrent()
+        assertEquals(Loadable<List<String>>(problem = ApiProblem.Unreachable), second.state.value)
     }
 }

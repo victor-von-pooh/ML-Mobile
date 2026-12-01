@@ -9,6 +9,8 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
+import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.fetchCurve
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
@@ -44,12 +46,15 @@ data class StopState(
  * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
  *   単体テストでは決めた答えを返す処理を渡す
  * @param stopJob ジョブ (識別子) に止める頼みを送る処理
+ * @param openSnapshot 最後に読めたジョブの一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
+ *   曲線は控えない (点が多く, 一覧の控えと同じ大きさに収まらないため)
  */
 class TrainingViewModel(
     loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
     private val stopJob: suspend (String) -> ApiResult<TrainingJob>,
+    openSnapshot: (suspend () -> SnapshotSlot<List<TrainingJob>>?)? = null,
 ) : ViewModel() {
-    private val loader = Loader(viewModelScope, loadJobs)
+    private val loader = Loader(viewModelScope, openSnapshot, loadJobs)
 
     /** ジョブの一覧を読む様子. 読めた物は新しい順のジョブの並び. */
     val state: StateFlow<Loadable<List<TrainingJob>>> = loader.state
@@ -111,6 +116,8 @@ class TrainingViewModel(
                     TrainingViewModel(
                         loadJobs = { container.studioClient.fetchTraining(problem) },
                         stopJob = { container.studioClient.stopJob(it) },
+                        openSnapshot = SnapshotStore.training(problem)
+                            ?.let { container.snapshotAccess(it, TrainingJob.serializer()) },
                     )
                 }
             }
@@ -123,7 +130,7 @@ class TrainingViewModel(
  * @param load 曲線を 1 回読む処理
  */
 class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
-    private val loader = Loader(viewModelScope, load)
+    private val loader = Loader(viewModelScope, load = load)
 
     /** 曲線を読む様子. */
     val state: StateFlow<Loadable<Curve>> = loader.state

@@ -219,6 +219,58 @@ class ConnectionStoreTest {
     }
 
     @Test
+    fun clearingOrSwitchingConnectionDropsSnapshots() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("s.preferences_pb") }
+        val snapshots = SnapshotStore(java.io.File(folder.root, "snapshots"))
+        val serializer = kotlinx.serialization.builtins.ListSerializer(Problem.serializer())
+        val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { snapshots.clearAll() })
+        suspend fun saveSnapshot() = snapshots.slot(url, SnapshotStore.PROBLEMS, serializer).save(listOf(Problem(id = "a1b2c3d4e5f6")))
+        suspend fun hasSnapshot() = snapshots.slot(url, SnapshotStore.PROBLEMS, serializer).restore() != null
+        store.save(Connection(url, "secret-token"))
+
+        // 同じ宛先でトークンだけ替えたときは残す
+        saveSnapshot()
+        store.save(Connection(url, "new-token"))
+        assertTrue(hasSnapshot())
+
+        // 別の ML-Studio につなぎ替えたら消す
+        store.save(Connection("http://other.example.ts.net:8000", "other-token"))
+        assertFalse(hasSnapshot())
+
+        // つなぐ先を消したときも消す
+        saveSnapshot()
+        store.clear()
+        assertFalse(hasSnapshot())
+    }
+
+    @Test
+    fun switchingOrRemovingActiveConnectionDropsSnapshots() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("m.preferences_pb") }
+        val snapshots = SnapshotStore(java.io.File(folder.root, "snapshots-multi"))
+        val serializer = kotlinx.serialization.builtins.ListSerializer(Problem.serializer())
+        val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { snapshots.clearAll() })
+        val urlB = "http://other.example.ts.net:8000"
+        suspend fun saveSnapshot() = snapshots.slot(url, SnapshotStore.PROBLEMS, serializer).save(listOf(Problem(id = "a1b2c3d4e5f6")))
+        suspend fun hasSnapshot() = snapshots.slot(url, SnapshotStore.PROBLEMS, serializer).restore() != null
+        store.save(Connection(url, "token-a"))
+        store.save(Connection(urlB, "token-b"))
+
+        // 今使う件を替えたら消す (B から A へ)
+        saveSnapshot()
+        assertEquals(SwitchResult.Switched, store.switchTo(url))
+        assertFalse(hasSnapshot())
+
+        // 今と同じ件へは何も変わらないので残す
+        saveSnapshot()
+        assertEquals(SwitchResult.Switched, store.switchTo(url))
+        assertTrue(hasSnapshot())
+
+        // 今使う件を消して, ほかの件に替わるときも消す
+        store.remove(url)
+        assertFalse(hasSnapshot())
+    }
+
+    @Test
     fun tellsAnUnreadableSavedConnectionApartFromNoConnection() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
         val cipher = FakeTokenCipher()
