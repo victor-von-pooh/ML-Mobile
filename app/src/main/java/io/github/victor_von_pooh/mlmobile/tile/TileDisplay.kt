@@ -7,7 +7,7 @@ import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import kotlinx.coroutines.Deferred
 
 /**
- * タイルに実際に出す文字列. [tileTextOf] で決めた文を, Context で文字列にした物.
+ * タイルに実際に出す文字列. [tileTextOf] で決めた文を, Context で文字列にしたもの.
  *
  * TileService は, システムがバインドするまで `qsTile` が null で, テストで動かせない.
  * そこで, タイルに出す値はここまでで作り, [TrainingTileService] は受け取った値をタイルに反映するだけにする.
@@ -24,7 +24,7 @@ data class TileDisplay(
     val spoken: String,
     val active: Boolean,
 ) {
-    /** Android 10 は stateDescription が無いので, 見出しと状態を 1 つの文にまとめた物. */
+    /** Android 10 は stateDescription が無いので, 見出しと状態を 1 つの文にまとめたもの. */
     val combinedDescription: String get() = "$label. $spoken"
 }
 
@@ -37,7 +37,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     val spoken = listOfNotNull(statusSpoken, text.notice?.resolve(context)).joinToString(". ")
     return TileDisplay(
         label = context.getString(R.string.tile_label),
-        // 前の様子を出しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
+        // 前の状態を出しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
         subtitle = if (text.notice != null) context.getString(R.string.widget_compact_stale, status) else status,
         spoken = spoken,
         active = text.active,
@@ -48,7 +48,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
  * タイルを開いたときの流れ. 保存してある状態をすぐ表示し, 再取得が要るときだけ再取得して表示を更新する.
  *
  * @param readRemembered 保存してある状態を読む
- * @param reload 再取得する. 走っている再取得があれば使い回す
+ * @param reload 再取得する. 実行中の再取得があれば使い回す
  * @param nowMillis 今の時刻 (エポックミリ秒)
  * @param render タイルに表示する
  */

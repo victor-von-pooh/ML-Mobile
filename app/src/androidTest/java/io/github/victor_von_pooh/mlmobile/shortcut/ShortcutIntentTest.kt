@@ -93,7 +93,7 @@ class ShortcutIntentTest {
 
     @Test
     fun forgettingConnectionDropsHeldShortcutRequest() {
-        // つなぐ先を消す (接続を削除する) と, 預けたリクエストは捨てる. 再接続した後に前のリクエストで開かない
+        // 接続を削除すると, 保留中のリクエストは捨てる. 再接続した後に前のリクエストで開かない
         runBlocking {
             container.connectionStore.save(Connection("http://mac.example.ts.net:8765", "token-for-test"))
             try {

@@ -151,7 +151,7 @@ class TileRefreshTest {
 
     @Test
     fun tileAndWidgetUseSameWordsForRunningJob() {
-        // タイルとウィジェットは同じ様子から文を作る. 動いている間の 2 行目は同じ文
+        // タイルとウィジェットは同じ状態から文を作る. 動いている間の 2 行目は同じ文
         val states = listOf(
             running,
             WidgetState.Job("p1", "解約の引き止め", "running", 3, 10, jobId = "j1", others = 2),

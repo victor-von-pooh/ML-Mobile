@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * タイルに出す文字列を, 本物の strings.xml で確かめる.
+ * タイルに出す文字列を, 本物の strings.xml で確認する.
  * TileService は, システムがバインドするまで動かせないので, タイルに出す値を作る [tileDisplayOf] を見る.
  */
 @RunWith(AndroidJUnit4::class)
