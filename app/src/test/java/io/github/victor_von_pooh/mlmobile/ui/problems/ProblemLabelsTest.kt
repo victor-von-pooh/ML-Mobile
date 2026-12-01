@@ -5,6 +5,7 @@ import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 段階と状態から画面の文への振り分けを確かめる. */
@@ -33,5 +34,39 @@ class ProblemLabelsTest {
         assertEquals(R.string.value_none, progressValue(null))
         assertEquals(R.string.state_done, progressValue(StageProgress("done")))
         assertEquals(R.string.state_unknown, progressValue(StageProgress("paused")))
+    }
+
+    @Test
+    fun detailKeepsFullReasonAndState() {
+        val detail = stageDetail(StageProgress("stale", "データセットを書き出した後に問題の答えが変わりました", "data"))
+
+        assertEquals(R.string.state_stale, detail.state)
+        assertEquals("データセットを書き出した後に問題の答えが変わりました", detail.reason)
+        assertEquals(Stage.Data, detail.back)
+    }
+
+    @Test
+    fun detailWithoutReasonUsesNoReasonText() {
+        listOf(null, "", "  ").forEach { summary ->
+            val detail = stageDetail(StageProgress("done", summary))
+            assertNull(detail.reason)
+            assertEquals(R.string.stage_detail_no_reason, detail.noReason)
+            assertNull(detail.back)
+        }
+    }
+
+    @Test
+    fun detailOfUnreadableStageSaysSo() {
+        val detail = stageDetail(null)
+
+        assertEquals(R.string.value_none, detail.state)
+        assertNull(detail.reason)
+        assertEquals(R.string.stage_detail_unreadable, detail.noReason)
+    }
+
+    @Test
+    fun detailIgnoresUnknownBackKey() {
+        assertNull(stageDetail(StageProgress("blocked", "x", "unknown_stage")).back)
+        assertEquals(R.string.state_unknown, stageDetail(StageProgress("paused", "x")).state)
     }
 }

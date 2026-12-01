@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -105,7 +106,7 @@ class StudioE2ETest {
 
         // 3. 問題のタブ: 見本の問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
-        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         // 4. 学習のタブ: 選んだ問題の名前と, 学習がまだ無い案内

@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
@@ -283,7 +284,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity(::showWithProblems)
 
         // 問題の札を押して選ぶ
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         for (tab in listOf("学習", "結果", "写真")) {
@@ -295,7 +296,7 @@ class MainScreenTest {
     @Test
     fun keepsSelectedProblemAfterRecreate() {
         composeRule.activityRule.scenario.onActivity(::showWithProblems)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         // 画面の回転と同じに Activity を作り直す. 中身は作り直した Activity に載せ直す
@@ -476,7 +477,7 @@ class MainScreenTest {
     @Test
     fun hidesRedBriefAgainAfterLeavingResultsTab() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("承知の上で結論を見る").performClick()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
@@ -492,7 +493,7 @@ class MainScreenTest {
     @Test
     fun opensDetailFromCardAndKeepsRedHeldThenReturnsToList() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
 
         // 札の「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
@@ -521,7 +522,7 @@ class MainScreenTest {
     fun doesNotRestoreDetailOfAnotherProblem() {
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -540,7 +541,7 @@ class MainScreenTest {
     fun clearsAcknowledgedWhenProblemChanges() {
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("承知の上で結論を見る").performClick()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
@@ -556,7 +557,7 @@ class MainScreenTest {
     @Test
     fun resultsTabTapReturnsFromDetailToList() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -569,7 +570,7 @@ class MainScreenTest {
     @Test
     fun keepsAcknowledgedRedBriefAfterRecreate() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("承知の上で結論を見る").performClick()
 
