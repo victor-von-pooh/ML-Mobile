@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.camera
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -100,8 +102,9 @@ fun CameraPermissionDenied(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 横向きで文字を大きくしても 2 つのボタンまで届くように, 縦に流せるようにする
     Column(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
