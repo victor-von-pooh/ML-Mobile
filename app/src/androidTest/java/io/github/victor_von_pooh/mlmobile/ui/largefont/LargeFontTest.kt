@@ -58,6 +58,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.getOrNull
@@ -454,7 +455,7 @@ class LargeFontTest {
         // 文字が普通の大きさの広い幅 (800dp) では並ぶ
         composeRule.setContent {
             MLMobileTheme {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(800.dp)) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredWidth(800.dp)) {
                     io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {})
                 }
             }
@@ -462,7 +463,8 @@ class LargeFontTest {
 
         val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
         val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
-        assertTrue("ボタンが名前と同じ行にある", kotlin.math.abs(connect - name) < 60f)
+        val gapDp = kotlin.math.abs(connect - name) / composeRule.density.density
+        assertTrue("ボタンが名前と同じ行にある (差 ${gapDp}dp)", gapDp < 24f)
         assertEquals(listOf("ML-Mobile", "ML-Studio との接続", "設定を開く"), topBarReadingOrder())
     }
 

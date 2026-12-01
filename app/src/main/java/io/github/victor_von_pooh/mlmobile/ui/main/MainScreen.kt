@@ -599,7 +599,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
                 )
                 if (!stacked) openConnect()
                 // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
-                IconButton(onClick = onOpenSettings, modifier = Modifier.semantics { traversalIndex = 2f }) {
+                IconButton(onClick = onOpenSettings, modifier = Modifier.padding(end = 4.dp).semantics { traversalIndex = 2f }) {
                     Icon(
                         painterResource(R.drawable.ic_settings),
                         contentDescription = stringResource(R.string.main_open_settings),
