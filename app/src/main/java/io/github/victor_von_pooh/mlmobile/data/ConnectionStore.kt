@@ -39,10 +39,13 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
  * このインスタンスの寿命 (= アプリの 1 回の起動) につき 1 回までしか増やさない ([recordMigrationFailure]).
  *
  * @param cipher トークンの暗号と復号. 本物は [KeystoreTokenCipher], 単体テストでは偽物を渡す
+ * @param onForget つなぐ先を消したとき, 替えたとき, 読めなくて捨てたときに呼ぶ. 別の ML-Studio の問題の履歴 (写真の履歴) が
+ *   残らないよう, 端末に残した物を消す側が渡す
  */
 class ConnectionStore(
     private val dataStore: DataStore<Preferences>,
     private val cipher: TokenCipher,
+    private val onForget: suspend () -> Unit = {},
 ) {
     /**
      * 覚えたつなぐ先. 覚えていなければ null.
@@ -105,7 +108,10 @@ class ConnectionStore(
         // 暗号にするのは edit の外で先に行う (失敗したら何も書かずに投げ, edit の中を短く保つ)
         val encrypted = cipher.encrypt(connection.token).encode()
         // edit の中の書き換えはまとめて 1 度にファイルへ書かれる (途中で止まっても半分だけ書かれない)
+        var changed = false
         dataStore.edit { preferences ->
+            // 宛先が前と違う (別の ML-Studio). 初めて覚えるときは消す物が無いので呼ばない
+            changed = preferences[URL] != null && preferences[URL] != connection.url
             if (preferences[URL] != connection.url) preferences.remove(EVENTS_SINCE)
             preferences[URL] = connection.url
             preferences[ENCRYPTED_TOKEN] = encrypted
@@ -113,9 +119,10 @@ class ConnectionStore(
             preferences.remove(DISCARDED)
             preferences.remove(MIGRATION_FAILURES)
         }
+        if (changed) onForget()
     }
 
-    /** 覚えたつなぐ先を消す. */
+    /** 覚えたつなぐ先を消す. 写真の履歴なども消す ([onForget]). */
     suspend fun clear() {
         dataStore.edit { preferences ->
             preferences.remove(URL)
@@ -125,6 +132,7 @@ class ConnectionStore(
             preferences.remove(DISCARDED)
             preferences.remove(MIGRATION_FAILURES)
         }
+        onForget()
     }
 
     /** 学習の終わりを読んだ所までの時刻 (ML-Studio が返した `now`). まだ無ければ null. */
@@ -221,6 +229,8 @@ class ConnectionStore(
                 preferences[MIGRATION_FAILURES] = failures
             }
         }
+        // 捨てたときは, 別の ML-Studio の履歴を残さないよう edit の外で知らせる
+        if (!usable) onForget()
         return usable
     }
 
@@ -231,14 +241,17 @@ class ConnectionStore(
      * 読んでいる間に [save] で新しく覚え直されたかもしれないので, 覚えている物が読んだ物のときだけ消す.
      */
     private suspend fun discardUnreadable(encrypted: String) {
+        var discarded = false
         dataStore.edit { preferences ->
             if (preferences[ENCRYPTED_TOKEN] == encrypted) {
+                discarded = true
                 preferences.remove(URL)
                 preferences.remove(ENCRYPTED_TOKEN)
                 preferences.remove(EVENTS_SINCE)
                 preferences[DISCARDED] = true
             }
         }
+        if (discarded) onForget()
     }
 
     /** この起動で, 平文の移行の失敗をもう数えたか. */
