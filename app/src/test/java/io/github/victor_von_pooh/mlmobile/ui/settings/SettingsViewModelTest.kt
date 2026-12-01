@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.settings
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
@@ -319,5 +320,35 @@ class SettingsViewModelTest {
     @Test
     fun stateIsNotLoadedUntilFirstRead() {
         assertFalse(SettingsState().loaded)
+    }
+
+    @Test
+    fun kindsDefaultToAllOn() = runTest {
+        assertEquals(NotificationKinds.All, settings.notificationKinds.first())
+    }
+
+    @Test
+    fun changingKindsSavesAndDoesNotTouchWork() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.setNotifyStopped(false)
+        viewModel.setNotifyFailed(false)
+
+        assertEquals(NotificationKinds(completed = true, stopped = false, failed = false), settings.notificationKinds.first())
+        // 3 つとも切っても確認の仕事は止めない (since を進め続けるため)
+        viewModel.setNotifyCompleted(false)
+        assertEquals(NotificationKinds(false, false, false), settings.notificationKinds.first())
+        assertTrue(scheduler.calls.isEmpty())
+    }
+
+    @Test
+    fun kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff() = runTest {
+        settings.setNotifyFailed(false)
+        settings.setNotificationsEnabled(false)
+
+        val reopened = SettingsStore(dataStore)
+
+        assertEquals(NotificationKinds(failed = false), reopened.notificationKinds.first())
+        assertFalse(reopened.notificationsEnabled.first())
     }
 }

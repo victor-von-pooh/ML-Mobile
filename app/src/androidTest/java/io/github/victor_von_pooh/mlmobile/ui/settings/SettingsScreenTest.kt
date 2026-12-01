@@ -24,9 +24,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
+import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
@@ -54,6 +56,16 @@ class SettingsScreenTest {
                     versionName = versionName,
                     // 押したら画面の様子に反映する (本物の ViewModel が保存して流す動きの代わり)
                     onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
+                    onKindsChange = { kind, on ->
+                        val k = state.kinds
+                        state = state.copy(
+                            kinds = when (kind) {
+                                NotificationKind.Completed -> k.copy(completed = on)
+                                NotificationKind.Stopped -> k.copy(stopped = on)
+                                NotificationKind.Failed -> k.copy(failed = on)
+                            },
+                        )
+                    },
                     onIntervalSelect = { state = state.copy(checkInterval = it) },
                     onSwitch = { switched += it },
                     onRemove = { removed += it },
@@ -64,6 +76,10 @@ class SettingsScreenTest {
         }
     }
 
+    /** 「学習の終わりを通知で知らせる」の行. 終わり方ごとのスイッチも Role.Switch なので, 文でも絞る. */
+    private val masterSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and
+        hasText("学習の終わりを通知で知らせる")
+
     private val home = SavedStudio("https://home.example.ts.net:8765", "家の Mac", active = true)
     private val lab = SavedStudio("https://lab.example.ts.net:8765", "研究室の Mac", active = false)
     private val connected = SettingsState(loaded = true, studios = listOf(home))
@@ -73,7 +89,7 @@ class SettingsScreenTest {
     fun switchTogglesFromWholeRowAndReadsState() {
         show()
         val row = composeRule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
+            masterSwitch,
         )
 
         // 読み上げで状態が分かる (Role.Switch と on/off の状態を持つ)
@@ -89,7 +105,7 @@ class SettingsScreenTest {
     fun switchRowIsAtLeast48dpTall() {
         show()
 
-        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        composeRule.onNode(masterSwitch)
             .assertHeightIsAtLeast(48.dp)
     }
 
@@ -124,7 +140,7 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("家の Mac").assertIsDisplayed()
         composeRule.onNodeWithText("https://home.example.ts.net:8765").assertIsDisplayed()
         composeRule.onNodeWithText("今使っています").assertIsDisplayed()
-        composeRule.onNodeWithText("0.1.0").assertIsDisplayed()
+        composeRule.onNodeWithText("0.1.0").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -143,7 +159,7 @@ class SettingsScreenTest {
     fun switchAsksFirstThenSwitches() {
         show(two)
 
-        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
         // 確認の窓が先に出て, まだ切り替えていない
         composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
         composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
@@ -158,7 +174,7 @@ class SettingsScreenTest {
     fun cancelingTheSwitchDialogDoesNotSwitch() {
         show(two)
 
-        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
         composeRule.onNodeWithText("やめる").performClick()
 
         assertEquals(emptyList<String>(), switched)
@@ -183,7 +199,7 @@ class SettingsScreenTest {
     fun removeAsksFirstThenRemoves() {
         show(two)
 
-        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
         // 確認の窓が先に出て, まだ消していない
         composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
         assertEquals(emptyList<String>(), removed)
@@ -198,7 +214,7 @@ class SettingsScreenTest {
     fun cancelingTheRemoveDialogKeepsEverything() {
         show(two)
 
-        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performClick()
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
         composeRule.onNodeWithText("やめる").performClick()
 
         assertEquals(emptyList<String>(), removed)
@@ -209,7 +225,7 @@ class SettingsScreenTest {
     fun addButtonOpensTheScanFlowWhileThereIsRoom() {
         show(connected)
 
-        composeRule.onNodeWithText("新しい ML-Studio を追加").performClick()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").performScrollTo().performClick()
 
         assertEquals(1, addTapped)
     }
@@ -230,7 +246,7 @@ class SettingsScreenTest {
     fun switchProblemIsShown() {
         show(two.copy(switchProblem = SwitchProblem.Temporary))
 
-        composeRule.onNodeWithText("保存した接続の情報を今は取り出せません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("保存した接続の情報を今は取り出せません", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -246,7 +262,7 @@ class SettingsScreenTest {
         show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))), versionName = null)
 
         // 「-」は記号として読まれるので, 読み上げは「なし」にする
-        composeRule.onNode(hasContentDescription("版 なし")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("版 なし")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -255,5 +271,43 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("学習の終わりを通知で知らせる").assertDoesNotExist()
         composeRule.onNodeWithText("つないでいる ML-Studio はありません").assertDoesNotExist()
+    }
+
+    @Test
+    fun kindSwitchesToggleIndependentlyAndReadState() {
+        show()
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+            // 既定は全て入り. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
+            composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
+        }
+
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).performClick()
+
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).assertIsOn()
+    }
+
+    @Test
+    fun kindSwitchesAreDisabledWhileNotificationsAreOff() {
+        show(SettingsState(loaded = true, notificationsEnabled = false, kinds = NotificationKinds(completed = false)))
+
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+            composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
+        }
+        // 全体を切っても, 覚えた値は変わらない
+        composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOn()
+    }
+
+    @Test
+    fun allKindsOffShowsBatteryNoteOnlyThen() {
+        show(SettingsState(loaded = true, kinds = NotificationKinds(false, false, false)))
+        composeRule.onNodeWithText("3 つとも切ると通知は出ませんが", substring = true).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).performClick()
+
+        composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).assertIsDisplayed()
     }
 }

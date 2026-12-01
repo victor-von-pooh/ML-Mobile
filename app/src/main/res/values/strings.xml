@@ -346,6 +346,11 @@
     <string name="settings_section_notifications">学習の終わりの知らせ</string>
     <string name="settings_notifications_switch">学習の終わりを通知で知らせる</string>
     <string name="settings_notifications_summary">切ると, 学習が終わっても知らせません</string>
+    <string name="settings_kind_completed">完了した学習を知らせる</string>
+    <string name="settings_kind_stopped">中断した学習を知らせる</string>
+    <string name="settings_kind_failed">失敗した学習を知らせる</string>
+    <string name="settings_kinds_summary">知らせる終わり方を選びます. 上のスイッチを切っている間は選べません</string>
+    <string name="settings_kinds_all_off">3 つとも切ると通知は出ませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
     <string name="settings_section_interval">確認の間隔</string>
     <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く知らせますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
     <string name="settings_interval_15_minutes">15 分</string>
