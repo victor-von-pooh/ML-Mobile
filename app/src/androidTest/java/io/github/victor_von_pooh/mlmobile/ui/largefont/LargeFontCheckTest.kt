@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -55,7 +54,7 @@ class LargeFontCheckTest {
         assertFound(
             "押せる大きさが 48dp 未満",
             problemsOf {
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                     Button(onClick = {}, modifier = Modifier.height(30.dp)) { Text("押す") }
                 }
             },
