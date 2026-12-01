@@ -101,12 +101,15 @@ sealed interface PollResult {
  *
  * @param client 覚えたつなぐ先の ML-Studio に問い合わせる層
  * @param store つなぐ先と `since` の保存
+ * @param kinds 知らせる終わりの種類を読む処理. 確認のたびに呼ぶ (設定を変えたらすぐ効くため).
+ *   切った種類の終わりは知らせないが, `since` は同じに進める (入れ直したときに古い終わりをまとめて知らせないため)
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
 class TrainingEventsPoller(
     private val client: StudioClient,
     private val store: ConnectionStore,
+    private val kinds: suspend () -> NotificationKinds = { NotificationKinds.All },
     private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
@@ -133,7 +136,9 @@ class TrainingEventsPoller(
         // (別の ML-Studio の学習として知らせないため)
         if (store.connection.first() != connection) return PollResult.NoConnection
 
-        val all = finishedOf(response.items)
+        // 知らせる種類だけに絞る. 「ほか N 件」も, 知らせる分だけで数える
+        val allowed = kinds()
+        val all = finishedOf(response.items).filter { allowed.allows(it.jobState) }
         // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
         val overflow = all.size - finished.size

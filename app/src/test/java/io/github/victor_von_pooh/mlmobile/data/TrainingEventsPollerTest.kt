@@ -48,7 +48,8 @@ class TrainingEventsPollerTest {
                 headersOf(HttpHeaders.ContentType, "application/json"),
             )
         }
-        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store) { items, overflow ->
+        var kinds = NotificationKinds.All
+        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store, { kinds }) { items, overflow ->
             shown += items
             overflows += overflow
         }
@@ -260,5 +261,67 @@ class TrainingEventsPollerTest {
         assertEquals(PollResult.Failed(ApiProblem.UnreadableBody), f.poller.poll())
 
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyDisabledKindsButAdvancesSince() = runTest {
+        val f = fixture(
+            "/events" to eventsJson(
+                "2026-12-01T10:15:00+09:00",
+                item("j1", "p1", "completed"),
+                item("j2", "p1", "stopped"),
+                item("j3", "p1", "failed"),
+            ),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.kinds = NotificationKinds(completed = false, stopped = true, failed = true)
+
+        assertEquals(PollResult.Checked(2), f.poller.poll())
+
+        assertEquals(listOf("j2", "j3"), f.shown.single().map { it.job })
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun allKindsOffNotifiesNothingButStillAdvancesSince() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed"), item("j2", "p1", "failed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.kinds = NotificationKinds(false, false, false)
+
+        assertEquals(PollResult.Checked(0), f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals(emptyList<Int>(), f.overflows)
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+        // 知らせない回は問題の一覧も読まない
+        assertEquals(0, f.requested("/problems").size)
+    }
+
+    @Test
+    fun overflowCountsOnlyNotifiedKinds() = runTest {
+        // 失敗 12 件の間に完了 3 件. 完了を切ると, 数えるのは失敗の 12 件だけ
+        val jobs = (1..12).map { item("f$it", "p1", "failed") } + (1..3).map { item("c$it", "p1", "completed") }
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *jobs.toTypedArray()), "/problems" to problemsJson)
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.kinds = NotificationKinds(completed = false)
+
+        assertEquals(PollResult.Checked(12), f.poller.poll())
+
+        assertEquals((3..12).map { "f$it" }, f.shown.single().map { it.job })
+        assertEquals(listOf(2), f.overflows)
+    }
+
+    @Test
+    fun allowsOnlyFinishedStatesOfEnabledKinds() {
+        val kinds = NotificationKinds(completed = true, stopped = false, failed = true)
+        assertEquals(true, kinds.allows(JobState.Completed))
+        assertEquals(false, kinds.allows(JobState.Stopped))
+        assertEquals(true, kinds.allows(JobState.Failed))
+        assertEquals(false, kinds.allows(JobState.Running))
+        assertEquals(false, kinds.allows(JobState.Unknown))
     }
 }

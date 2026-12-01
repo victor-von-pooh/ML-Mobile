@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
+import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
@@ -54,6 +55,16 @@ class SettingsScreenTest {
                     versionName = versionName,
                     // 押したら画面の様子に反映する (本物の ViewModel が保存して流す動きの代わり)
                     onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
+                    onKindsChange = { kind, on ->
+                        val k = state.kinds
+                        state = state.copy(
+                            kinds = when (kind) {
+                                NotificationKind.Completed -> k.copy(completed = on)
+                                NotificationKind.Stopped -> k.copy(stopped = on)
+                                NotificationKind.Failed -> k.copy(failed = on)
+                            },
+                        )
+                    },
                     onIntervalSelect = { state = state.copy(checkInterval = it) },
                     onSwitch = { switched += it },
                     onRemove = { removed += it },
@@ -255,5 +266,32 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("学習の終わりを通知で知らせる").assertDoesNotExist()
         composeRule.onNodeWithText("つないでいる ML-Studio はありません").assertDoesNotExist()
+    }
+
+    @Test
+    fun kindSwitchesToggleIndependentlyAndReadState() {
+        show()
+        for (label in listOf("完了を知らせる", "中断を知らせる", "失敗を知らせる")) {
+            // 既定は全て入り. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
+            composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
+        }
+
+        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).performClick()
+
+        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("完了を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("失敗を知らせる") and hasClickAction()).assertIsOn()
+    }
+
+    @Test
+    fun kindSwitchesAreDisabledWhileNotificationsAreOff() {
+        show(SettingsState(loaded = true, notificationsEnabled = false, kinds = NotificationKinds(completed = false)))
+
+        for (label in listOf("完了を知らせる", "中断を知らせる", "失敗を知らせる")) {
+            composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
+        }
+        // 全体を切っても, 覚えた値は変わらない
+        composeRule.onNode(hasText("完了を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("中断を知らせる") and hasClickAction()).assertIsOn()
     }
 }

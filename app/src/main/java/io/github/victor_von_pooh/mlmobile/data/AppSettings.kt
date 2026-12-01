@@ -46,6 +46,35 @@ enum class CheckInterval(val minutes: Long) {
 }
 
 /**
+ * 通知する学習の終わりの種類. 終わり方 (完了, 中断, 失敗) ごとに入れるか切るかを決める.
+ *
+ * 全て入りが初めの値 (今までの動きと同じ). 全体の知らせのスイッチ ([SettingsStore.notificationsEnabled]) とは別に覚える.
+ *
+ * @property completed 完了 ([JobState.Completed]) を知らせるか
+ * @property stopped 中断 ([JobState.Stopped]) を知らせるか
+ * @property failed 失敗 ([JobState.Failed]) を知らせるか
+ */
+data class NotificationKinds(
+    val completed: Boolean = true,
+    val stopped: Boolean = true,
+    val failed: Boolean = true,
+) {
+    /** 終わった状態 [state] を知らせるか. 終わっていない状態と知らない値は知らせない. */
+    fun allows(state: JobState): Boolean =
+        when (state) {
+            JobState.Completed -> completed
+            JobState.Stopped -> stopped
+            JobState.Failed -> failed
+            JobState.Running, JobState.Finishing, JobState.Unknown -> false
+        }
+
+    companion object {
+        /** 全ての種類を知らせる. */
+        val All = NotificationKinds()
+    }
+}
+
+/**
  * 設定の画面で変えられる値 (学習の終わりの知らせの有無と確認の間隔) を端末に覚える.
  *
  * 値は DataStore に書くので, アプリを開き直しても残る. 保存した値が無いときは, 知らせは入り ([notificationsEnabled]),
@@ -68,6 +97,30 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     }
 
+    /** 知らせる終わりの種類. 保存した値が無い種類は入り. */
+    val notificationKinds: Flow<NotificationKinds> = data.map {
+        NotificationKinds(
+            completed = it[NOTIFY_COMPLETED] ?: true,
+            stopped = it[NOTIFY_STOPPED] ?: true,
+            failed = it[NOTIFY_FAILED] ?: true,
+        )
+    }
+
+    /** 完了の知らせを入れるか切るかを覚える. */
+    suspend fun setNotifyCompleted(enabled: Boolean) {
+        dataStore.edit { it[NOTIFY_COMPLETED] = enabled }
+    }
+
+    /** 中断の知らせを入れるか切るかを覚える. */
+    suspend fun setNotifyStopped(enabled: Boolean) {
+        dataStore.edit { it[NOTIFY_STOPPED] = enabled }
+    }
+
+    /** 失敗の知らせを入れるか切るかを覚える. */
+    suspend fun setNotifyFailed(enabled: Boolean) {
+        dataStore.edit { it[NOTIFY_FAILED] = enabled }
+    }
+
     /** 確認の間隔を覚える. */
     suspend fun setCheckInterval(interval: CheckInterval) {
         dataStore.edit { it[CHECK_INTERVAL_MINUTES] = interval.minutes.toInt() }
@@ -81,6 +134,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     private companion object {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val NOTIFY_COMPLETED = booleanPreferencesKey("notify_completed")
+        val NOTIFY_STOPPED = booleanPreferencesKey("notify_stopped")
+        val NOTIFY_FAILED = booleanPreferencesKey("notify_failed")
         val CHECK_INTERVAL_MINUTES = intPreferencesKey("check_interval_minutes")
     }
 }

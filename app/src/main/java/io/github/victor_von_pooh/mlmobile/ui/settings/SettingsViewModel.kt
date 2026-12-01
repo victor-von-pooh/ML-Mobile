@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.RemoveResult
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.data.SwitchResult
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
  *
  * @property loaded 保存した値を読み終えたか. 読み終えるまでは画面に何も出さない (初めの値を見せて, すぐ替わらないようにするため)
  * @property notificationsEnabled 学習の終わりを通知で知らせるか
+ * @property kinds 知らせる終わりの種類 (完了, 中断, 失敗). 全体の知らせが切れていても値は覚えている
  * @property checkInterval 学習の終わりを確認する間隔
  * @property studios 覚えた ML-Studio の一覧 (今使う 1 件が先頭). 覚えていなければ空
  * @property switchProblem 直前の切り替えができなかった理由. 無ければ null
@@ -39,6 +41,7 @@ import kotlinx.coroutines.withContext
 data class SettingsState(
     val loaded: Boolean = false,
     val notificationsEnabled: Boolean = true,
+    val kinds: NotificationKinds = NotificationKinds.All,
     val checkInterval: CheckInterval = CheckInterval.Default,
     val studios: List<SavedStudio> = emptyList(),
     val switchProblem: SwitchProblem? = null,
@@ -83,14 +86,23 @@ class SettingsViewModel(
     /** 画面に出す物. 保存した値が変わるたびに新しくなる. */
     val state: StateFlow<SettingsState> = combine(
         settings.notificationsEnabled,
+        settings.notificationKinds,
         settings.checkInterval,
         connections.studios,
         switchProblem,
         busy,
-    ) { enabled, interval, studios, problem, working ->
+    ) { values ->
+        val enabled = values[0] as Boolean
+        val kinds = values[1] as NotificationKinds
+        val interval = values[2] as CheckInterval
+        @Suppress("UNCHECKED_CAST")
+        val studios = values[3] as List<SavedStudio>
+        val problem = values[4] as SwitchProblem?
+        val working = values[5] as Boolean
         SettingsState(
             loaded = true,
             notificationsEnabled = enabled,
+            kinds = kinds,
             checkInterval = interval,
             studios = studios,
             switchProblem = problem,
@@ -128,6 +140,19 @@ class SettingsViewModel(
             }
         }
     }
+
+    /**
+     * 知らせる終わりの種類を替える. 3 つとも切っても確認は続ける (全体の知らせを切るのとは別).
+     * 確認の仕事は止めないので, since は進み続け, 後で入れ直しても古い終わりはまとめて知らせない.
+     * 確認のたびに設定を読むので, 仕事の入れ直しは要らない.
+     */
+    fun setNotifyCompleted(enabled: Boolean) = apply { settings.setNotifyCompleted(enabled) }
+
+    /** 中断の知らせを入れるか切るか. */
+    fun setNotifyStopped(enabled: Boolean) = apply { settings.setNotifyStopped(enabled) }
+
+    /** 失敗の知らせを入れるか切るか. */
+    fun setNotifyFailed(enabled: Boolean) = apply { settings.setNotifyFailed(enabled) }
 
     /** 確認の間隔を [interval] にする. 知らせが入っているときだけ, 仕事を新しい間隔で入れ直す (切っているときは動かさない). */
     fun setCheckInterval(interval: CheckInterval) {
