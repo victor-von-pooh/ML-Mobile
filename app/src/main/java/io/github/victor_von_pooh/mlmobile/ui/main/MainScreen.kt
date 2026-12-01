@@ -185,7 +185,9 @@ fun MainScreen(
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
 
-    // 通知を押して開いたときは, 通知の問題を選んで学習のタブへ移る. 頼みは受けたら空にする (同じ頼みを繰り返さないため).
+    // 通知を押して開いたときは, 通知の問題を選んで学習のタブへ移る.
+    // 通知にジョブの識別子があれば, そのジョブの曲線も開く.
+    // 要求は処理したら空にする (同じ要求を繰り返さないため).
     // 通知に名前が無ければ (名前の無い問題か, 通知を出すときに引けなかったとき) 問題の一覧から名前を引き,
     // 引けなければ「-」を出す (識別子は人が読む名前でないため)
     val noName = stringResource(R.string.value_none)
@@ -193,7 +195,9 @@ fun MainScreen(
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
         val name = request.problemName ?: findProblemName(request.problemId) ?: noName
-        mainViewModel.select(SelectedProblem(request.problemId, name))
+        val problem = SelectedProblem(request.problemId, name)
+        // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く
+        if (request.jobId != null) mainViewModel.openJob(problem, request.jobId) else mainViewModel.select(problem)
         navController.openTab(MainTab.Training)
         openRequests.consume(request)
     }
