@@ -102,11 +102,15 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         for ((index, pair) in named.withIndex()) {
             val (name, node) = pair
             val id = node.id
-            val info = checkNotNull(provider.createAccessibilityNodeInfo(id)) { "「$name」の AccessibilityNodeInfo を作れなかった" }
+            // 画面の外にある部品は, Compose が AccessibilityNodeInfo を作らないことがある (画面の大きさで変わる).
+            // 名前を指定する場合は見つからないので失敗にし, 全部を調べる場合は順番の指定を見ずに位置だけで並べる
+            val info = provider.createAccessibilityNodeInfo(id)
+            if (info == null) check(!requireTraversalExtras) { "「$name」の AccessibilityNodeInfo を作れなかった" }
             // 画面の外に出た部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で見る
             val left = node.positionInRoot.x
             val top = node.positionInRoot.y
             bounds[index] = RectF(left, top, left + node.size.width, top + node.size.height)
+            if (info == null) continue
             indexById[extra(provider, id, info, EXTRA_TRAVERSAL_BEFORE)]?.let { next[index] = it }
             indexById[extra(provider, id, info, EXTRA_TRAVERSAL_AFTER)]?.let { next[it] = index }
         }
