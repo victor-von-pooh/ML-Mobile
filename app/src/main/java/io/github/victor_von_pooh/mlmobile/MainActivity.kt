@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity() {
             problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
             problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
             jobId = intent?.getStringExtra(TrainingNotifier.EXTRA_JOB),
+            connection = intent?.takeIf { it.hasExtra(TrainingNotifier.EXTRA_CONNECTION) }
+                ?.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0),
         ) ?: return
         (application as MLMobileApplication).container.trainingOpenRequests.post(request)
     }

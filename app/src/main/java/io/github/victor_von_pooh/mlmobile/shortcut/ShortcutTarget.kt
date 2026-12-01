@@ -32,6 +32,7 @@ fun shortcutTargetOf(action: String?): ShortcutTarget? = ShortcutTarget.entries.
  * ショートカットを押した時点では, 画面がまだ ML-Studio との接続の画面にいることがある. そこで頼みを預け,
  * つながった後の画面ができたら読んで [consume] で空にする (通知の
  * [io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests] と同じ流れ). つながらないままなら接続の画面が出る.
+ * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする.
  */
 class ShortcutRequests {
     private val _request = MutableStateFlow<ShortcutTarget?>(null)
@@ -42,6 +43,11 @@ class ShortcutRequests {
     /** 頼みを預ける. まだ受けていない頼みは置き換える. */
     fun post(target: ShortcutTarget) {
         _request.value = target
+    }
+
+    /** 預かっている頼みを捨てる. */
+    fun clear() {
+        _request.value = null
     }
 
     /** 頼み [target] を受けたので空にする. その間に別の頼みが来ていたら残す. */

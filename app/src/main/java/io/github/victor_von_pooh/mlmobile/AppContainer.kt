@@ -74,6 +74,9 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
         context.connectionDataStore,
         KeystoreTokenCipher(),
         onForget = {
+            // 前の ML-Studio のために預かった頼みは, 切り替えた先で効かせない
+            trainingOpenRequests.clear()
+            shortcutRequests.clear()
             try {
                 photoHistory.clearAll()
             } catch (e: CancellationException) {

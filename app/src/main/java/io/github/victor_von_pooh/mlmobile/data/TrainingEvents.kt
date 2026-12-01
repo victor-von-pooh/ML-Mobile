@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -61,12 +62,14 @@ suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
  * @property problemId 問題の識別子. 通知を押したときに選ぶ問題. 分からなければ null
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
+ * @property connection 知らせたときのつなぐ先の印 ([connectionKeyOf]). 通知を押したとき, 今のつなぐ先と違えば開かないために載せる. 分からなければ null
  */
 data class FinishedTraining(
     val job: String,
     val problemId: String?,
     val problemName: String?,
     val state: JobState,
+    val connection: Int? = null,
 )
 
 /** 知らせる状態か. 終わった 3 つだけ (動いている途中と, 知らない値は知らせない). */
@@ -142,7 +145,7 @@ class TrainingEventsPoller(
         // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
         val overflow = all.size - finished.size
-        if (all.isNotEmpty()) show(finished.withNames(), overflow)
+        if (all.isNotEmpty()) show(finished.withNames(connectionKeyOf(connection.url)), overflow)
 
         // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
         response.now?.let { store.saveEventsSince(connection, it) }
@@ -169,7 +172,7 @@ class TrainingEventsPoller(
             .distinctBy { it.job }
 
     /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
-    private suspend fun List<TrainingEvent>.withNames(): List<FinishedTraining> {
+    private suspend fun List<TrainingEvent>.withNames(connection: Int): List<FinishedTraining> {
         val names: Map<String, String?> = when (val result = client.fetchProblems()) {
             // 名前が空の問題は null にする (画面は「-」を出す)
             is ApiResult.Ok -> result.value.associate { it.id to it.name?.takeUnless { name -> name.isBlank() } }
@@ -178,7 +181,7 @@ class TrainingEventsPoller(
         return map { event ->
             // 問題の識別子は通知の中の行き先に入れるので, 形が合わなければ捨てる
             val problem = event.problem?.takeIf { isIdentifier(it) }
-            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState)
+            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState, connection)
         }
     }
 

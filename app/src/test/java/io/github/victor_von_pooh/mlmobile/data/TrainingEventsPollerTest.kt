@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -15,6 +16,9 @@ import org.junit.Test
 /** 学習の終わりの確認 ([TrainingEventsPoller]) の, since の扱い, 重複しないこと, 問題の名前の引き方を確かめる. */
 class TrainingEventsPollerTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
+
+    // 通知を押したときに今のつなぐ先と合わせる印. 知らせる件に付く
+    private val key = connectionKeyOf(connection.url)
 
     private val infoJson = """{"name": "ML-Studio", "versions": [1], "now": "2026-12-01T10:00:00+09:00"}"""
 
@@ -124,12 +128,12 @@ class TrainingEventsPollerTest {
         assertEquals(listOf(0), f.overflows)
         assertEquals(
             listOf(
-                FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed),
-                FinishedTraining("j2", "p1", "解約の引き止め", JobState.Stopped),
+                FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed, key),
+                FinishedTraining("j2", "p1", "解約の引き止め", JobState.Stopped, key),
                 // 名前が空白だけの問題と, 問題の無いジョブと, 一覧に無い問題は名前が null (画面は「-」)
-                FinishedTraining("j3", "p2", null, JobState.Failed),
-                FinishedTraining("j4", null, null, JobState.Completed),
-                FinishedTraining("j5", "unknown-problem", null, JobState.Completed),
+                FinishedTraining("j3", "p2", null, JobState.Failed, key),
+                FinishedTraining("j4", null, null, JobState.Completed, key),
+                FinishedTraining("j5", "unknown-problem", null, JobState.Completed, key),
             ),
             shown,
         )
@@ -143,7 +147,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(PollResult.Checked(1), f.poller.poll())
 
-        assertEquals(listOf(FinishedTraining("j1", "p1", null, JobState.Completed)), f.shown.single())
+        assertEquals(listOf(FinishedTraining("j1", "p1", null, JobState.Completed, key)), f.shown.single())
     }
 
     @Test

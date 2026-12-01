@@ -116,6 +116,9 @@ class TrainingNotifier(private val context: Context) {
         /** 終わったジョブの識別子を運ぶ extra のキー. */
         const val EXTRA_JOB = "io.github.victor_von_pooh.mlmobile.JOB"
 
+        /** 通知を出したときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]) を運ぶ extra のキー. */
+        const val EXTRA_CONNECTION = "io.github.victor_von_pooh.mlmobile.CONNECTION"
+
         /** 通知を押したときに運ぶ問題の名前の名前. */
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
 
@@ -158,6 +161,7 @@ internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
                 uri.appendPath(it)
             }
             putExtra(TrainingNotifier.EXTRA_JOB, item.job)
+            item.connection?.let { putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
             uri.appendPath(item.job)
         }
         data = uri.build()

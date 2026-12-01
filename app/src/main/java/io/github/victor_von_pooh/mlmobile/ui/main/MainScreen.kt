@@ -55,8 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,8 +74,8 @@ import androidx.navigation.toRoute
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
-import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
@@ -94,8 +94,8 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailScreen
-import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
@@ -103,7 +103,9 @@ import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsSection
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
 
 /**
  * 下のタブ 1 つ分の決まり.
@@ -147,6 +149,7 @@ enum class MainTab(
  * @param shortcutRequests アイコンの長押しのショートカットの頼みの置き場. 頼みが来たら, 選んでいる問題はそのままでそのタブを開く
  * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に覚えた問題. 今のつなぐ先の物だけ).
  *   戻す問題が無ければ null
+ * @param currentConnection 今のつなぐ先の印 ([connectionKeyOf]). 通知の頼みが別のつなぐ先の物かを見分ける. つないでいなければ null
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
@@ -173,6 +176,7 @@ fun MainScreen(
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     shortcutRequests: ShortcutRequests = container.shortcutRequests,
     rememberedProblem: suspend () -> SelectedProblem? = { rememberedProblemOf(container.widgetStore, container.connectionStore) },
+    currentConnection: suspend () -> Int? = { container.connectionStore.connection.first()?.let { connectionKeyOf(it.url) } },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
@@ -194,6 +198,11 @@ fun MainScreen(
     val openRequest by openRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
+        // 別のつなぐ先の通知は開かない (空にするだけ). 前の ML-Studio の問題とジョブを新しい ML-Studio で選ばないため
+        if (!request.isFor(currentConnection())) {
+            openRequests.consume(request)
+            return@LaunchedEffect
+        }
         val name = request.problemName ?: findProblemName(request.problemId) ?: noName
         val problem = SelectedProblem(request.problemId, name)
         // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く
