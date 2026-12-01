@@ -72,8 +72,8 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("QR コードを読む").performClick()
 
         assertEquals(listOf("scan"), calls)
-        // 覚えたつなぐ先が無いので「つなぐ先を消す」は出ない
-        composeRule.onNodeWithText("つなぐ先を消す").assertDoesNotExist()
+        // 覚えたつなぐ先が無いので「つなぐ先を削除」は出ない
+        composeRule.onNodeWithText("つなぐ先を削除").assertDoesNotExist()
     }
 
     @Test
@@ -104,7 +104,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
 
         composeRule.onNodeWithText("問題を見る").performScrollTo().performClick()
-        composeRule.onNodeWithText("つなぐ先を消す").performScrollTo().performClick()
+        composeRule.onNodeWithText("つなぐ先を削除").performScrollTo().performClick()
         assertEquals(listOf("main", "forget"), calls)
     }
 
@@ -173,7 +173,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("ML-Studio につないでいます…").assertIsDisplayed()
         composeRule.onNodeWithText("QR コードを読み直す").assertDoesNotExist()
-        composeRule.onNodeWithText("つなぐ先を消す").assertDoesNotExist()
+        composeRule.onNodeWithText("つなぐ先を削除").assertDoesNotExist()
     }
 
     @Test
