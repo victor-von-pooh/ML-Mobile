@@ -42,15 +42,17 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
     waitForIdle()
     enableAccessibilityForTesting()
     // Compose の semantics の id は, AccessibilityNodeProvider の仮想 ID と同じ
-    val semanticsNodes = names.associateWith { name ->
-        onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first()
+    val semanticsNodes = names.map { name ->
+        name to onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first()
     }
     return talkBackOrderOf(semanticsNodes)
 }
 
 /**
  * 画面にある, 文か contentDescription を持つ部品を全て集め, TalkBack が読み上げる順に並べた名前を返す.
- * 名前は, 部品の文と contentDescription を ", " でつないだもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
+ * 名前は, 部品の contentDescription (無ければ文) を " | " でつないだもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
+ * 状態の説明 (stateDescription) があれば, 名前の最後に足す. スイッチなどの役割と, 状態の説明の無い状態 (オン, オフ) は含めない.
+ * 同じ名前の部品があれば, 名前も同じ回数だけ返す. 名前の付いた部品を中に持つ部品 (グループの見出しなど) は, 中の最初の部品の直前に置く.
  * 画面の外にあっても, 木に出ている部品は含める. LazyColumn のように, 画面の外の部品が木に出ない場合は含まれない.
  */
 fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
@@ -59,14 +61,15 @@ fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
     val labelled = onAllNodes(
         SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
     ).fetchSemanticsNodes()
-    val byName = linkedMapOf<String, SemanticsNode>()
-    for (node in labelled) {
+    val named = labelled.mapNotNull { node ->
+        val description = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        val descriptions = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-        val name = (texts + descriptions).joinToString(", ")
-        check(byName.put(name, node) == null) { "同じ名前の部品が 2 つある: $name" }
+        // TalkBack は contentDescription があれば文より先にそれを読む. 状態の説明は, その後に読む
+        val state = node.config.getOrNull(SemanticsProperties.StateDescription)
+        val name = (description.ifEmpty { texts } + listOfNotNull(state)).joinToString(" | ")
+        if (name.isEmpty()) null else name to node
     }
-    return talkBackOrderOf(byName, requireTraversalExtras = false)
+    return talkBackOrderOf(named, requireTraversalExtras = false)
 }
 
 /** Compose に, TalkBack が有効なときと同じ順番の指定を作らせる. */
@@ -86,36 +89,40 @@ private fun ComposeContentTestRule.enableAccessibilityForTesting() {
 }
 
 private fun ComposeContentTestRule.talkBackOrderOf(
-    semanticsNodes: Map<String, SemanticsNode>,
+    named: List<Pair<String, SemanticsNode>>,
     requireTraversalExtras: Boolean = true,
 ): List<String> {
-    val names = semanticsNodes.keys.toList()
+    // 同じ名前の部品があるので, 以降は並びの番号で部品を区別する
     val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
-    val ids = semanticsNodes.mapValues { it.value.id }
-    val nameById = ids.entries.associate { it.value to it.key }
-    val bounds = mutableMapOf<String, RectF>()
-    val next = mutableMapOf<String, String>()
+    val indexById = named.withIndex().associate { (index, pair) -> pair.second.id to index }
+    val bounds = mutableMapOf<Int, RectF>()
+    val next = mutableMapOf<Int, Int>()
     runOnUiThread {
         val provider = checkNotNull(view.accessibilityNodeProvider) { "accessibilityNodeProvider が無い" }
-        for ((name, id) in ids) {
+        for ((index, pair) in named.withIndex()) {
+            val (name, node) = pair
+            val id = node.id
             val info = checkNotNull(provider.createAccessibilityNodeInfo(id)) { "「$name」の AccessibilityNodeInfo を作れなかった" }
             // 画面の外に出た部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で見る
-            val node = semanticsNodes.getValue(name)
             val left = node.positionInRoot.x
             val top = node.positionInRoot.y
-            bounds[name] = RectF(left, top, left + node.size.width, top + node.size.height)
-            nameById[extra(provider, id, info, EXTRA_TRAVERSAL_BEFORE)]?.let { next[name] = it }
-            nameById[extra(provider, id, info, EXTRA_TRAVERSAL_AFTER)]?.let { next[it] = name }
+            bounds[index] = RectF(left, top, left + node.size.width, top + node.size.height)
+            indexById[extra(provider, id, info, EXTRA_TRAVERSAL_BEFORE)]?.let { next[index] = it }
+            indexById[extra(provider, id, info, EXTRA_TRAVERSAL_AFTER)]?.let { next[it] = index }
         }
     }
     check(!requireTraversalExtras || next.isNotEmpty()) {
         "順番の指定が 1 つも取れなかった. Compose の extra のキー名が変わった可能性がある"
     }
 
-    // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読まれる. 先にこの順に並べる
+    // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読まれる. 先にこの順に並べる.
+    // 名前の付いた部品を中に持つ部品は, 範囲が中の部品と重なって位置では並べられない. 先に外し, 後で中の最初の部品の前に置く
+    fun descendantIndexes(node: SemanticsNode): List<Int> =
+        node.children.flatMap { child -> listOfNotNull(indexById[child.id]) + descendantIndexes(child) }
+    val containers = named.indices.filter { descendantIndexes(named[it].second).isNotEmpty() }
     // 上から順に見て, 先頭の部品と縦に重なる部品を同じ行にまとめる
-    val ordered = mutableListOf<String>()
-    val remaining = names.sortedBy { bounds.getValue(it).top }.toMutableList()
+    val ordered = mutableListOf<Int>()
+    val remaining = (named.indices - containers.toSet()).sortedBy { bounds.getValue(it).top }.toMutableList()
     while (remaining.isNotEmpty()) {
         val head = bounds.getValue(remaining.first())
         val row = remaining.filter { bounds.getValue(it).top < head.bottom }
@@ -124,10 +131,16 @@ private fun ComposeContentTestRule.talkBackOrderOf(
     }
     // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す
     for ((first, second) in next) {
+        if (first in containers || second in containers) continue
         ordered.remove(second)
         ordered.add(ordered.indexOf(first) + 1, second)
     }
-    return ordered
+    // 外側のグループから順に, 中の最初の部品の前に置く
+    for (container in containers.sortedByDescending { descendantIndexes(named[it].second).size }) {
+        val firstInside = descendantIndexes(named[container].second).minOf { ordered.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+        ordered.add(if (firstInside == Int.MAX_VALUE) ordered.size else firstInside, container)
+    }
+    return ordered.map { named[it].first }
 }
 
 /** [key] の extra の値 (隣の部品の仮想 ID) を返す. 無ければ -1. */
