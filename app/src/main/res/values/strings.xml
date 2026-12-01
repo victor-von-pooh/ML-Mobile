@@ -131,6 +131,9 @@
     <string name="curve_compare_stop">比べるのをやめる</string>
     <string name="curve_compare_loading">比べる学習の曲線を読んでいます</string>
     <string name="curve_compare_failed">比べる学習の曲線を読めませんでした. 元の曲線だけを出しています</string>
+    <string name="curve_compare_refresh_failed">比べる学習の曲線を読み直せませんでした. 前に読めた曲線を出しています</string>
+    <string name="curve_compare_retry">もう一度読む</string>
+    <string name="curve_compare_description">選んだ学習は %1$s の実線, 比べる学習は %2$s の破線</string>
     <string name="curve_compare_series">%1$s の %2$s</string>
     <string name="curve_title">損失の曲線</string>
     <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>

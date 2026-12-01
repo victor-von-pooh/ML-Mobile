@@ -248,13 +248,13 @@ internal fun <T> sliceForWindow(points: List<T>, window: Pair<Double, Double>, e
 /**
  * 重ねて比べる別のジョブの曲線.
  *
- * @property label 選んだジョブの名前 (凡例と読み上げに出す)
+ * @property label 選んだジョブの名前 (凡例, 値の表示, 読み上げに出す)
  * @property otherLabel 比べる相手のジョブの名前
  * @property other 比べる相手の曲線
  */
 data class CurveCompare(val label: String, val otherLabel: String, val other: Curve)
 
-/** 線の見た目の番号. [color] は色の番号, [dash] は線の形 (0 実線, 1 破線, 2 点線) の番号. */
+/** 線の見た目の番号. [color] は色の番号, [dash] は線の形の番号 (0 は実線, 1 は破線, 2 は点線). */
 data class LineStyle(val color: Int, val dash: Int)
 
 /** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. */

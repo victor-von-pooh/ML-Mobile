@@ -89,7 +89,7 @@ import kotlinx.coroutines.delay
  * @param view 曲線の見え方
  * @param onViewChange 見え方を変えるとき. 今の見え方を受け取って新しい見え方を返す関数を渡す (操作が続けて来ても, 後の操作が前の結果を上書きしないため)
  * @param totalEpochs 学習全体のエポックの数 (読み上げで「エポック 12 / 20」と伝えるため). 分からなければ null
- * @param compare 重ねて比べる別のジョブの曲線. 無ければ [curve] だけを描く
+ * @param compare 重ねて比べる別のジョブの曲線. 比べる曲線が無ければ [curve] だけを描く
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -138,9 +138,12 @@ fun CurveChart(
         }
     }
     val intro = stringResource(R.string.curve_description)
-    val description = remember(intro, windowText, zoomedIn, summary) {
+    // 比べているときは, どちらが選んだ学習でどちらが比べる学習かを伝える
+    val compareIntro = compare?.let { stringResource(R.string.curve_compare_description, it.label, it.otherLabel) }
+    val description = remember(intro, compareIntro, windowText, zoomedIn, summary) {
         buildString {
             append(intro)
+            if (compareIntro != null) append(". ").append(compareIntro)
             if (zoomedIn) append(". ").append(windowText)
             summary.forEach { append(". ").append(it) }
         }

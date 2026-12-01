@@ -119,6 +119,8 @@ fun TrainingScreen(
     }
     val compareState by (compareViewModel?.state ?: EMPTY_CURVE).collectAsStateWithLifecycle()
     LaunchedEffect(compareViewModel) { compareViewModel?.refresh() }
+    // 曲線を開いていないのに相手だけが戻ったとき (プロセスが終わった後など) は外す
+    LaunchedEffect(selectedJob, compareJob) { if (selectedJob == null && compareJob != null) compareJob = null }
 
     // 一覧と曲線を一緒に読み直す
     val refreshAll: () -> Unit = {
@@ -148,6 +150,7 @@ fun TrainingScreen(
         compareJob = compareJob,
         compareCurve = compareState,
         onCompare = { compareJob = it },
+        onRefreshCompare = { compareViewModel?.refresh() },
         onSelect = viewModel::toggleSelect,
         onStop = viewModel::stop,
         onDismissStopProblem = viewModel::dismissStopProblem,
@@ -181,6 +184,7 @@ fun TrainingScreen(
  * @param compareJob 曲線を重ねて比べる相手のジョブの識別子. 比べていなければ null
  * @param compareCurve 比べる相手の曲線を読む様子
  * @param onCompare 比べる相手を選ぶとき (識別子), やめるとき (null)
+ * @param onRefreshCompare 比べる相手の曲線を読み直すとき
  * @param onSelect ジョブの札を押したとき
  * @param onStop 確認の窓で「止める」を押したとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
@@ -207,6 +211,7 @@ fun TrainingContent(
     compareJob: String? = null,
     compareCurve: Loadable<Curve> = Loadable(),
     onCompare: (String?) -> Unit = {},
+    onRefreshCompare: () -> Unit = {},
     runningSection: (@Composable () -> Unit)? = null,
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
@@ -214,6 +219,11 @@ fun TrainingContent(
     // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で覚える.
     // ここに置かないと, 向きを替えたときに見え方が初めに戻る. ジョブを替えたときは初めに戻す
     var curveView by rememberSaveable(selectedJob, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
+    // 比べ始めたときと相手を替えたときは, 隠していた系列を全て出す (系列の名前が変わり, 隠した状態が合わなくなるため)
+    val onCompareChange: (String?) -> Unit = { job ->
+        if (job != null) curveView = curveView.copy(hidden = emptySet())
+        onCompare(job)
+    }
 
     // 札の欄 (見出しから札まで). 並べないときは, 選んだジョブの曲線も札の下に続ける
     val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
@@ -282,7 +292,8 @@ fun TrainingContent(
                         selectedJob = selectedJob,
                         compareJob = compareJob,
                         compareState = compareCurve,
-                        onCompare = onCompare,
+                        onCompare = onCompareChange,
+                        onRefreshCompare = onRefreshCompare,
                     )
                 }
             }
@@ -318,7 +329,8 @@ fun TrainingContent(
                         selectedJob = selectedJob,
                         compareJob = compareJob,
                         compareState = compareCurve,
-                        onCompare = onCompare,
+                        onCompare = onCompareChange,
+                        onRefreshCompare = onRefreshCompare,
                     )
                 } else if (jobs.isNotEmpty()) {
                     // 札が 1 つも無いときは案内を出さない (選ぶ札が無いため)
@@ -507,12 +519,15 @@ private fun CurveSection(
     compareJob: String?,
     compareState: Loadable<Curve>,
     onCompare: (String?) -> Unit,
+    onRefreshCompare: () -> Unit,
 ) {
     val labels = remember(jobs) { jobLabels(jobs) }
     val others = jobs.filter { it.job != selectedJob }
     // 比べる相手は, 今の一覧にあり, 選んだジョブと別のときだけ有効にする
     val partner = others.firstOrNull { it.job == compareJob }
     var picking by remember { mutableStateOf(false) }
+    // 相手が一覧から消えたときは外す (見えない相手を読み続けず, 一覧に戻ったときに重ね描きが戻らないようにするため)
+    LaunchedEffect(compareJob, partner == null) { if (compareJob != null && partner == null) onCompare(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(R.string.curve_title),
@@ -541,13 +556,21 @@ private fun CurveSection(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // 相手を読めていないときは, 元の曲線を残したまま短い文で知らせる
-                if (other == null) {
-                    Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        if (compareState.problem != null) {
-                            Text(stringResource(R.string.curve_compare_failed), color = MaterialTheme.colorScheme.error)
-                        } else if (compareState.loading) {
-                            Text(stringResource(R.string.curve_compare_loading))
-                        }
+                // 読めた後の読み直しに失敗したときは, 前に読めた曲線が残っていることも伝える
+                val failed = compareState.problem != null
+                Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    if (failed) {
+                        Text(
+                            stringResource(if (other == null) R.string.curve_compare_failed else R.string.curve_compare_refresh_failed),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (compareState.loading && other == null) {
+                        Text(stringResource(R.string.curve_compare_loading))
+                    }
+                }
+                if (failed) {
+                    OutlinedButton(onClick = onRefreshCompare, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.curve_compare_retry))
                     }
                 }
                 OutlinedButton(onClick = { onCompare(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -594,8 +617,8 @@ private fun CurveSection(
 }
 
 /**
- * 比べる相手を選ぶ窓の中身を作るための, ジョブごとの名前. 開始時刻 (「11/30 21:05」) を使い,
- * 開始時刻が無いか他のジョブと重なるときは識別子にする (一覧で見分けるため).
+ * ジョブごとの表示名を返す. 比べる相手を選ぶ窓と凡例に使う.
+ * 開始時刻 (「11/30 21:05」) を使い, 開始時刻が無いか他のジョブと重なるときは識別子にする.
  */
 internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
     val times = jobs.associate { it.job to formatTime(it.startedAt) }
