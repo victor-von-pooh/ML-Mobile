@@ -29,6 +29,11 @@
     <string name="tab_training">学習</string>
     <string name="tab_results">結果</string>
     <string name="tab_photo">写真</string>
+    <!-- アプリのアイコンを長押しして出るショートカット (res/xml/shortcuts.xml). 短い名前は 10 字までに収める -->
+    <string name="shortcut_training_short">学習</string>
+    <string name="shortcut_training_long">学習の様子を見る</string>
+    <string name="shortcut_photo_short">写真</string>
+    <string name="shortcut_photo_long">写真で推論する</string>
     <string name="problems_title">問題の一覧と進み</string>
     <string name="training_title">学習の進み具合</string>
     <string name="results_title">結果の要約</string>

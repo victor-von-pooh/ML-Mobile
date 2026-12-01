@@ -16,6 +16,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.notification.WorkTrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidget
@@ -90,6 +91,9 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
+
+    /** アプリのアイコンを長押ししたショートカットの「このタブを開く」頼みの置き場. 流れは [trainingOpenRequests] と同じ. */
+    val shortcutRequests = ShortcutRequests()
 
     /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の様子) の保存. */
     val widgetStore = WidgetStore(context.widgetDataStore)

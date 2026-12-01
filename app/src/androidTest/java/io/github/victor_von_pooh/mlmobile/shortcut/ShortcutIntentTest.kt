@@ -1,0 +1,84 @@
+package io.github.victor_von_pooh.mlmobile.shortcut
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ShortcutManager
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.MLMobileApplication
+import io.github.victor_von_pooh.mlmobile.MainActivity
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * ショートカットの Intent で MainActivity を開いたときの預け方と, 宣言したショートカットの中身を確かめる.
+ * タブが開くところまでは MainScreenTest が見る (ここで開く Activity は, つなぐ先が無いので接続の画面で止まる).
+ */
+@RunWith(AndroidJUnit4::class)
+class ShortcutIntentTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val container get() = (context as MLMobileApplication).container
+
+    private fun launch(target: ShortcutTarget?, extras: Intent.() -> Unit = {}) =
+        ActivityScenario.launch<MainActivity>(
+            Intent(context, MainActivity::class.java).apply {
+                // ランチャーは新しい作業の流れで開く. 同じ形にする
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                if (target != null) action = target.action
+                extras()
+            },
+        )
+
+    @Test
+    fun postsTargetForEachShortcut() {
+        for (target in ShortcutTarget.entries) {
+            container.shortcutRequests.consume(target)
+            launch(target).use {
+                assertEquals(target, container.shortcutRequests.request.value)
+            }
+            container.shortcutRequests.consume(target)
+        }
+    }
+
+    @Test
+    fun ignoresPlainLaunch() {
+        launch(null).use {
+            assertNull(container.shortcutRequests.request.value)
+        }
+    }
+
+    @Test
+    fun shortcutDoesNotCarryProblemFromExtras() {
+        // 外から問題の識別子を載せられても, ショートカットは読まない (問題は今選んでいる物のまま)
+        container.shortcutRequests.consume(ShortcutTarget.Photo)
+        launch(ShortcutTarget.Photo) {
+            putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, "a1b2c3d4e5f6")
+        }.use {
+            assertEquals(ShortcutTarget.Photo, container.shortcutRequests.request.value)
+        }
+        container.shortcutRequests.consume(ShortcutTarget.Photo)
+    }
+
+    @Test
+    fun manifestDeclaresShortcutForEachTarget() {
+        val manager = context.getSystemService(ShortcutManager::class.java)
+        val shortcuts = manager.manifestShortcuts.associateBy { it.id }
+
+        assertEquals(setOf("open_training", "open_photo"), shortcuts.keys)
+        val training = shortcuts.getValue("open_training")
+        val photo = shortcuts.getValue("open_photo")
+        assertEquals("学習", training.shortLabel)
+        assertEquals("学習の様子を見る", training.longLabel)
+        assertEquals("写真", photo.shortLabel)
+        assertEquals("写真で推論する", photo.longLabel)
+        // ショートカットの action が, アプリが受ける行き先と一致する. extra は載せない
+        assertEquals(ShortcutTarget.Training, shortcutTargetOf(training.intent?.action))
+        assertEquals(ShortcutTarget.Photo, shortcutTargetOf(photo.intent?.action))
+        assertEquals(MainActivity::class.java.name, photo.intent?.component?.className)
+        assertNull(photo.intent?.extras)
+    }
+}
