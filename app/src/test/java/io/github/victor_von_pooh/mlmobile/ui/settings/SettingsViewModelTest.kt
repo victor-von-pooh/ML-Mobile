@@ -19,6 +19,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,6 +136,18 @@ class SettingsViewModelTest {
         settings.setQuietEnd(-5)
 
         assertEquals(QuietHours(false, 24 * 60 - 1, 0), settings.quietHours.first())
+    }
+
+    @Test
+    fun outOfRangeSavedQuietMinutesFallBackToDefaultOnRead() = runTest {
+        // 保存の関数を通さず, DataStore に範囲の外の値を直に書く (書き換わった, 壊れたファイル)
+        dataStore.edit {
+            it[booleanPreferencesKey("quiet_enabled")] = true
+            it[intPreferencesKey("quiet_start_minute")] = 99999
+            it[intPreferencesKey("quiet_end_minute")] = -1
+        }
+
+        assertEquals(QuietHours(true, QuietHours.DEFAULT_START_MINUTE, QuietHours.DEFAULT_END_MINUTE), settings.quietHours.first())
     }
 
     @Test

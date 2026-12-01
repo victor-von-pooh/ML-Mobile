@@ -19,7 +19,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -354,6 +359,58 @@ class SettingsScreenTest {
         // 何も変えずに決めると, 同じ時刻のまま. 窓は閉じる
         composeRule.waitUntilCount(decide, count = 0)
         composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).assertIsDisplayed()
+    }
+
+    @Test
+    fun timePickerCanSwitchToNumberInputAndBack() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().performClick()
+
+        val toInput = hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(toInput)
+        composeRule.onNode(toInput).assertHeightIsAtLeast(48.dp).performClick()
+
+        val toDial = hasText("時計の盤で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(toDial)
+        composeRule.onNode(toDial).performClick()
+        composeRule.waitUntilCount(toInput)
+    }
+
+    @Test
+    fun openTimePickerAndPartialInputSurviveRecreation() {
+        val restoration = StateRestorationTester(composeRule)
+        state = SettingsState(loaded = true, quietHours = QuietHours(enabled = true))
+        restoration.setContent {
+            MLMobileTheme {
+                SettingsContent(
+                    state = state,
+                    versionName = "0.1.0",
+                    onNotificationsChange = {},
+                    onKindsChange = { _, _ -> },
+                    onIntervalSelect = {},
+                    onSwitch = {},
+                    onRemove = {},
+                    onAddStudio = {},
+                )
+            }
+        }
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().performClick()
+        val toDial = hasText("時計の盤で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog()))
+        composeRule.onNode(hasText("数字で入力する") and hasAnyAncestor(isDialog())).performClick()
+        composeRule.waitUntilCount(toDial)
+        // 選びかけの時刻: 時の欄を 5 に替える
+        val fields = hasSetTextAction() and hasAnyAncestor(isDialog())
+        composeRule.onAllNodes(fields).onFirst().performTextReplacement("5")
+
+        // 画面の回転と同じに, 状態を保存して作り直す
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.waitUntilCount(toDial)
+        composeRule.onNode(hasText("始まりの時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onAllNodes(fields).onFirst().assertTextContains("5", substring = true)
+        // 窓の外の行の時刻は, 決めるまで変わらない
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).assertExists()
     }
 
     @Test

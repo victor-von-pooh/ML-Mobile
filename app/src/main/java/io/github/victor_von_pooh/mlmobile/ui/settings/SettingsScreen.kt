@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
@@ -568,12 +569,18 @@ private fun QuietHoursSection(quiet: QuietHours, onEnabledChange: (Boolean) -> U
 @Composable
 private fun QuietTimeDialog(edge: QuietEdge, initialMinute: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     val pickerState = rememberTimePickerState(initialHour = initialMinute / 60, initialMinute = initialMinute % 60, is24Hour = true)
+    // 時計の盤は TalkBack で操作しにくいことがあるので, 数字の入力 (TimeInput) に切り替えられるようにする. 回転でも残す
+    var inputMode by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_quiet_pick, stringResource(quietEdgeLabel(edge)))) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                TimePicker(state = pickerState)
+                if (inputMode) TimeInput(state = pickerState) else TimePicker(state = pickerState)
+                // TextButton は 48dp の押せる大きさを持つ. 文が切り替え先を表すので, 読み上げでも切り替え先が分かる
+                TextButton(onClick = { inputMode = !inputMode }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(if (inputMode) R.string.settings_quiet_to_dial else R.string.settings_quiet_to_input))
+                }
             }
         },
         confirmButton = {
