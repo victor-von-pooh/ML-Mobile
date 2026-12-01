@@ -6,11 +6,14 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
+import io.github.victor_von_pooh.mlmobile.testing.HookedDataStore
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -240,6 +243,77 @@ class SettingsViewModelTest {
 
         // 切っていた間に終わった学習をまとめて知らせないよう, 次の確認を最初の回にする
         assertNull(connections.eventsSince())
+    }
+
+    @Test
+    fun switchToFailureReturnsBusyAndShowsProblem() = runTest {
+        val hooked = HookedDataStore()
+        val store = ConnectionStore(hooked, FakeTokenCipher())
+        store.save(home)
+        store.save(lab)
+        val viewModel = SettingsViewModel(settings, store, scheduler)
+        backgroundScope.launch { viewModel.state.collect {} }
+        hooked.failure = java.io.IOException("disk")
+        var switched = false
+
+        viewModel.switchTo(home.url) { switched = true }
+
+        advanceUntilIdle()
+        val state = viewModel.state.value
+        assertEquals(SwitchProblem.Failed, state.switchProblem)
+        assertFalse(state.busy)
+        assertFalse(switched)
+    }
+
+    @Test
+    fun removeFailureReturnsBusyAndShowsProblem() = runTest {
+        val hooked = HookedDataStore()
+        val store = ConnectionStore(hooked, FakeTokenCipher())
+        store.save(home)
+        store.save(lab)
+        val viewModel = SettingsViewModel(settings, store, scheduler)
+        backgroundScope.launch { viewModel.state.collect {} }
+        hooked.failure = java.io.IOException("disk")
+        var left = false
+
+        viewModel.remove(lab.url, onSwitched = { left = true }, onDisconnected = { left = true })
+
+        advanceUntilIdle()
+        val state = viewModel.state.value
+        assertEquals(SwitchProblem.Failed, state.switchProblem)
+        assertFalse(state.busy)
+        assertFalse(left)
+    }
+
+    @Test
+    fun switchToCallbackFailureReturnsBusy() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+
+        viewModel.switchTo(home.url) { error("画面の移動に失敗") }
+
+        advanceUntilIdle()
+        val state = viewModel.state.value
+        assertEquals(SwitchProblem.Failed, state.switchProblem)
+        assertFalse(state.busy)
+    }
+
+    @Test
+    fun removeCallbackFailureReturnsBusy() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+
+        // 今使う件 (lab) を消すと home に替わる. その移動が投げる場合
+        viewModel.remove(lab.url, onSwitched = { error("画面の移動に失敗") }, onDisconnected = {})
+
+        advanceUntilIdle()
+        val state = viewModel.state.value
+        assertEquals(SwitchProblem.Failed, state.switchProblem)
+        assertFalse(state.busy)
     }
 
     @Test

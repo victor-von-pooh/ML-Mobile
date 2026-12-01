@@ -495,7 +495,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("結果").performClick()
 
         // 札の「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
@@ -509,7 +509,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
 
         // 他のタブへ移ると隠し直す
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -522,7 +522,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         // 詳細を開いたまま他のタブで問題を選び替え, 結果のタブへ戻ると, 古い問題の詳細でなく一覧から始まる
@@ -557,7 +557,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         composeRule.onNodeWithText("結果").performClick()

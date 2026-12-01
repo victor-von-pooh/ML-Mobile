@@ -246,6 +246,7 @@ fun SettingsContent(
                         when (problem) {
                             SwitchProblem.Temporary -> R.string.settings_switch_temporary
                             SwitchProblem.Unreadable -> R.string.settings_switch_unreadable
+                            SwitchProblem.Failed -> R.string.settings_switch_failed
                         },
                     ),
                     color = MaterialTheme.colorScheme.error,

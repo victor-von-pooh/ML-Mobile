@@ -13,6 +13,7 @@ import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.data.SwitchResult
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,7 +34,7 @@ import kotlinx.coroutines.withContext
  * @property checkInterval 学習の終わりを確認する間隔
  * @property studios 覚えた ML-Studio の一覧 (今使う 1 件が先頭). 覚えていなければ空
  * @property switchProblem 直前の切り替えができなかった理由. 無ければ null
- * @property busy 切り替えか削除の途中か (二度押しで画面の移動が重ならないよう, 押せなくする)
+ * @property busy 切り替えや削除の途中か (二度押しで画面の移動が重ならないよう, 押せなくする)
  */
 data class SettingsState(
     val loaded: Boolean = false,
@@ -54,6 +55,9 @@ enum class SwitchProblem {
 
     /** 覚えたトークンを読めず, その件を消した. QR コードを読み直して足し直す. */
     Unreadable,
+
+    /** 予期しない失敗で切り替えや削除を終えられなかった. もう一度試せる. */
+    Failed,
 }
 
 /**
@@ -73,7 +77,7 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val switchProblem = MutableStateFlow<SwitchProblem?>(null)
 
-    /** 切り替えか削除の途中か. 成功すると画面を移るので, 戻すのは失敗して画面に留まるときだけ. */
+    /** 切り替えや削除の途中か. 成功すると画面を移るので, 戻すのは失敗して画面に留まるときだけ. */
     private val busy = MutableStateFlow(false)
 
     /** 画面に出す物. 保存した値が変わるたびに新しくなる. */
@@ -142,17 +146,24 @@ class SettingsViewModel(
         if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
-            when (connections.switchTo(url)) {
-                SwitchResult.Switched -> onSwitched()
-                SwitchResult.TemporarilyUnreadable -> {
-                    switchProblem.value = SwitchProblem.Temporary
-                    busy.value = false
+            // 画面を移る (成功) 以外では必ず戻す. 移る処理が投げたときも戻す (leaving は移り終えてから立てる). 例外で戻らないと, 設定のボタンが押せないままになる
+            var leaving = false
+            try {
+                when (connections.switchTo(url)) {
+                    SwitchResult.Switched -> {
+                        onSwitched()
+                        leaving = true
+                    }
+                    SwitchResult.TemporarilyUnreadable -> switchProblem.value = SwitchProblem.Temporary
+                    SwitchResult.Unreadable -> switchProblem.value = SwitchProblem.Unreadable
+                    SwitchResult.NotFound -> Unit
                 }
-                SwitchResult.Unreadable -> {
-                    switchProblem.value = SwitchProblem.Unreadable
-                    busy.value = false
-                }
-                SwitchResult.NotFound -> busy.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                switchProblem.value = SwitchProblem.Failed
+            } finally {
+                if (!leaving) busy.value = false
             }
         }
     }
@@ -165,10 +176,25 @@ class SettingsViewModel(
         if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
-            when (connections.remove(url)) {
-                RemoveResult.Removed -> busy.value = false
-                is RemoveResult.SwitchedToOther -> onSwitched()
-                is RemoveResult.NoneLeft -> onDisconnected()
+            var leaving = false
+            try {
+                when (connections.remove(url)) {
+                    RemoveResult.Removed -> Unit
+                    is RemoveResult.SwitchedToOther -> {
+                        onSwitched()
+                        leaving = true
+                    }
+                    is RemoveResult.NoneLeft -> {
+                        onDisconnected()
+                        leaving = true
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                switchProblem.value = SwitchProblem.Failed
+            } finally {
+                if (!leaving) busy.value = false
             }
         }
     }
