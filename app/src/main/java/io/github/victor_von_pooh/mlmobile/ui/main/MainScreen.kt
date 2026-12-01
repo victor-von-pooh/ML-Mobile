@@ -11,6 +11,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -275,25 +284,10 @@ fun MainScreen(
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                TopAppBar(
-                    windowInsets = if (useRail) {
-                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
-                    } else {
-                        TopAppBarDefaults.windowInsets
-                    },
-                    title = { Text(stringResource(R.string.app_name)) },
-                    actions = {
-                        TextButton(onClick = onOpenConnect) {
-                            Text(stringResource(R.string.main_open_connect))
-                        }
-                        // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                painterResource(R.drawable.ic_settings),
-                                contentDescription = stringResource(R.string.main_open_settings),
-                            )
-                        }
-                    },
+                MainTopBar(
+                    useRail = useRail,
+                    onOpenConnect = onOpenConnect,
+                    onOpenSettings = onOpenSettings,
                 )
             },
             // 縦の帯を使う幅では下の帯は出さない
@@ -533,6 +527,96 @@ internal const val TAB_RAIL_TAG = "tab_rail"
 
 /** 行き先の移り変わりの淡い切り替えの長さ. NavHost の既定の長さと同じ. */
 private const val NAV_FADE_MILLIS = 700
+
+
+/**
+ * 上の帯. 名前, 「ML-Studio との接続」のボタン, 設定の印を並べる.
+ *
+ * 3 つが 1 行に収まらない幅 (文字を大きくした端末や狭い画面) では, ボタンを名前の下の行へ回す.
+ * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定の印 (48dp) を足して決める
+ * (文字の倍率だけで決めると, 幅の広い端末で無駄に回し, 狭い端末で回し損ねるため).
+ * 下の行はシステムの帯と切り欠きの横の余白を避ける (横向きで切り欠きに隠れないため).
+ * 読み上げの順は, 回しても「名前, 接続, 設定」のまま (`TopAppBar` は使わず, 全体を 1 つの `isTraversalGroup` にして, 名前, ボタン, 設定の印を直下に置き, 通しの `traversalIndex` を付ける.
+ * `TopAppBar` は中身を自分の group に入れるので, 下の行へ回したボタンが group の外になり, 順を保てないため).
+ */
+@Composable
+internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
+    val appName = stringResource(R.string.app_name)
+    val connectLabel = stringResource(R.string.main_open_connect)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val buttonStyle = MaterialTheme.typography.labelLarge
+    // 横の余白. 名前の左 16dp, ボタンの内側の左右 12dp ずつ, 設定の印 48dp, 右の余白 4dp
+    val needed = with(density) {
+        measurer.measure(appName, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
+    } + 16.dp + 24.dp + 48.dp + 4.dp
+    val horizontal = if (useRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
+    // 上の帯の中身は, 切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
+    val layoutDirection = LocalLayoutDirection.current
+    val sideInset = with(density) {
+        val sides = TopAppBarDefaults.windowInsets.only(horizontal)
+        (sides.getLeft(this, layoutDirection) + sides.getRight(this, layoutDirection)).toDp()
+    }
+    // 上の帯の余白. 上は状態バー, 横は切り欠き. 縦の帯 (NavigationRail) を使う幅では, 左は縦の帯が避けるので右だけ
+    val barInsets = if (useRail) {
+        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
+    } else {
+        TopAppBarDefaults.windowInsets
+    }
+    BoxWithConstraints {
+        val stacked = maxWidth - sideInset < needed
+        val openConnect = @Composable {
+            TextButton(onClick = onOpenConnect, modifier = Modifier.semantics { traversalIndex = 1f }) {
+                Text(connectLabel)
+            }
+        }
+        // TopAppBar は使わない. TopAppBar は中身を自分の group (isTraversalGroup) に入れるので,
+        // 下の行へ回したボタンが group の外になり, 読み上げの順を名前, 接続, 設定にできないため.
+        // 名前, ボタン, 設定の印を同じ group の直下に置き, 通しの traversalIndex を付ける
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(barInsets)
+                .semantics { isTraversalGroup = true },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = appName,
+                    style = titleStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 16.dp)
+                        .semantics {
+                            heading()
+                            traversalIndex = 0f
+                        },
+                )
+                if (!stacked) openConnect()
+                // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                IconButton(onClick = onOpenSettings, modifier = Modifier.padding(end = 4.dp).semantics { traversalIndex = 2f }) {
+                    Icon(
+                        painterResource(R.drawable.ic_settings),
+                        contentDescription = stringResource(R.string.main_open_settings),
+                    )
+                }
+            }
+            if (stacked) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    openConnect()
+                }
+            }
+        }
+    }
+}
 
 /** 下のタブの帯. 今のタブに印を付け, 押したタブへ移る. */
 @Composable

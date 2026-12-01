@@ -63,6 +63,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
@@ -214,7 +215,7 @@ fun CurveChart(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
+                    .height(chartHeightFor(labelScale()))
                     // 横向きの右の列では, 右の縁から始めた横のドラッグが「戻る」の操作と取り違えられないようにする.
                     // システムが除外できるのは 1 つの縁につき縦 200dp までなので, 高さの真ん中の 200dp だけにする
                     .systemGestureExclusion { coordinates ->
@@ -463,11 +464,30 @@ private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0
     return PathEffect.dashPathEffect(intervals, dashPhase(startX - anchorX, intervals.sum()))
 }
 
-// 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける
+// 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける.
+// 文字を大きくしたときは目盛りの文字も大きくなるので, 左と下の余白を文字の倍率に合わせて広げる (1 倍未満では縮めない)
 private val PLOT_LEFT = 52.dp
 private val PLOT_BOTTOM = 24.dp
 private val PLOT_TOP = 8.dp
 private val PLOT_RIGHT = 8.dp
+
+/** 目盛りの文字の倍率. 端末の文字の大きさに合わせ, 1 倍より小さくはしない. */
+@Composable
+private fun labelScale(): Float = LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+/** 倍率 [fontScale] のときの, 絵の左の余白 (縦の目盛りの文字の幅). */
+internal fun plotLeftFor(fontScale: Float): Dp = PLOT_LEFT * fontScale.coerceAtLeast(1f)
+
+/** 倍率 [fontScale] のときの, 絵の下の余白 (横の目盛りの文字の高さ). */
+internal fun plotBottomFor(fontScale: Float): Dp = PLOT_BOTTOM * fontScale.coerceAtLeast(1f)
+
+/** 倍率 [fontScale] のときの絵の高さ. 下の余白が増えた分だけ足し, 線を描く高さが縮まないようにする. */
+internal fun chartHeightFor(fontScale: Float): Dp = BASE_CHART_HEIGHT + PLOT_BOTTOM * (fontScale.coerceAtLeast(1f) - 1f)
+
+/** 倍率 [fontScale] のときの線を描く高さ (絵の高さから上と下の余白を引いた値). 倍率によらず同じになる. */
+internal fun plotHeightFor(fontScale: Float): Dp = chartHeightFor(fontScale) - PLOT_TOP - plotBottomFor(fontScale)
+
+private val BASE_CHART_HEIGHT = 220.dp
 
 /**
  * 折れ線のグラフの絵. 縦と横の目盛りの文字, 薄い横線, 系列ごとの折れ線と点を描く.
@@ -498,6 +518,9 @@ private fun LineChart(
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
+    val scale = labelScale()
+    val plotLeft = plotLeftFor(scale)
+    val plotBottom = plotBottomFor(scale)
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val markerColor = MaterialTheme.colorScheme.outline
@@ -516,11 +539,11 @@ private fun LineChart(
 
     Canvas(
         modifier = modifier
-            .pointerInput(Unit) {
+            .pointerInput(plotLeft) {
                 // タップ: 指を置くか長押しで値を表示し, ダブルタップで全体に戻す.
                 // 絵の幅は回転などで変わるので, 位置はタップのたびに今の幅で計算する
                 fun epochAt(x: Float): Double {
-                    val left = PLOT_LEFT.toPx()
+                    val left = plotLeft.toPx()
                     val plotWidth = size.width - left - PLOT_RIGHT.toPx()
                     val w = currentWindow
                     val ratio = if (plotWidth > 0f) ((x - left) / plotWidth).coerceIn(0f, 1f) else 0f
@@ -532,10 +555,10 @@ private fun LineChart(
                     onTap = { currentSelect(epochAt(it.x)) },
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(plotLeft) {
                 // 横の動きだけを受け取る. 縦に動き出した指は消費しないので, 縦スクロールが動く
                 detectHorizontalTransform { centerX, factor, panPx ->
-                    val left = PLOT_LEFT.toPx()
+                    val left = plotLeft.toPx()
                     val plotWidth = size.width - left - PLOT_RIGHT.toPx()
                     if (plotWidth <= 0f) return@detectHorizontalTransform
                     val w = currentWindow
@@ -548,8 +571,8 @@ private fun LineChart(
                 }
             },
     ) {
-        val left = PLOT_LEFT.toPx()
-        val bottom = PLOT_BOTTOM.toPx()
+        val left = plotLeft.toPx()
+        val bottom = plotBottom.toPx()
         val top = PLOT_TOP.toPx()
         val right = PLOT_RIGHT.toPx()
         val plotWidth = size.width - left - right
