@@ -70,6 +70,7 @@ class MainScreenTest {
         shortcutRequests: ShortcutRequests = ShortcutRequests(),
         rememberedProblem: suspend () -> SelectedProblem? = { null },
         findProblemName: suspend (String) -> String? = { null },
+        currentConnection: suspend () -> Int? = { CONNECTION_KEY },
     ) {
         composeRule.setContent {
             MLMobileTheme {
@@ -82,6 +83,7 @@ class MainScreenTest {
                     shortcutRequests = shortcutRequests,
                     rememberedProblem = rememberedProblem,
                     findProblemName = findProblemName,
+                    currentConnection = currentConnection,
                     mainViewModel = mainViewModel,
                 )
             }
@@ -233,6 +235,48 @@ class MainScreenTest {
         composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
         composeRule.waitUntil(5_000) { requests.request.value == null }
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun dropsNotificationRequestOfOtherConnection() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, requests)
+
+        // 切り替える前の ML-Studio の通知 (つなぐ先の印が今と違う) は, 問題を選ばず学習のタブも開かずに空にする
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY + 1)) }
+
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        composeRule.runOnIdle {
+            assertNull(mainViewModel.selected.value)
+        }
+        composeRule.onNodeWithText("問題").assertIsSelected()
+    }
+
+    @Test
+    fun dropsNotificationRequestWhenCurrentConnectionCannotBeRead() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        // 今のつなぐ先を読むときに保存の失敗が起きても, アプリは落ちず, 印の付いた要求は開かずに空にする
+        show(mainViewModel, requests, currentConnection = { throw java.io.IOException("読めない") })
+
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY)) }
+
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        composeRule.runOnIdle { assertNull(mainViewModel.selected.value) }
+        composeRule.onNodeWithText("問題").assertIsSelected()
+    }
+
+    @Test
+    fun opensNotificationRequestOfCurrentConnection() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, requests)
+
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY)) }
+
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
+        composeRule.onNodeWithText("学習").assertIsSelected()
     }
 
     @Test
@@ -695,5 +739,10 @@ class MainScreenTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    private companion object {
+        /** 画面のテストで今のつなぐ先とする印. */
+        const val CONNECTION_KEY = 111
     }
 }

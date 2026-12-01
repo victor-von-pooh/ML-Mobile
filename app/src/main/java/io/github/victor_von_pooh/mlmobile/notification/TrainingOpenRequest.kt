@@ -11,8 +11,20 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
  * @property jobId 終わったジョブの識別子 (識別子の形に合った物だけ入る). 無ければ null (学習のタブを開くだけ)
+ * @property connection 要求を作ったときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (つなぐ先は問わない)
  */
-data class TrainingOpenRequest(val problemId: String, val problemName: String?, val jobId: String? = null)
+data class TrainingOpenRequest(
+    val problemId: String,
+    val problemName: String?,
+    val jobId: String? = null,
+    val connection: Int? = null,
+) {
+    /**
+     * 今のつなぐ先の印 [current] で開いてよい要求か. 印があって今と違えば開かない
+     * (切り替える前の ML-Studio の通知を押しても, 前の問題とジョブを新しい ML-Studio で選ばないため).
+     */
+    fun isFor(current: Int?): Boolean = connection == null || connection == current
+}
 
 /**
  * 通知の中身 (Intent の extra) から [TrainingOpenRequest] を作る. 形に合わなければ null を返す.
@@ -20,11 +32,16 @@ data class TrainingOpenRequest(val problemId: String, val problemName: String?, 
  * 通知の Intent は, アプリを開く窓 (Activity) が外に公開されているので, 他のアプリも似た Intent を送れる.
  * そのため問題とジョブの識別子は ML-Studio の識別子の形かを調べ, 名前は長すぎれば切る (画面に好きな文字を出させないため).
  */
-fun trainingOpenRequestOf(problemId: String?, problemName: String?, jobId: String? = null): TrainingOpenRequest? {
+fun trainingOpenRequestOf(
+    problemId: String?,
+    problemName: String?,
+    jobId: String? = null,
+    connection: Int? = null,
+): TrainingOpenRequest? {
     if (problemId == null || !isIdentifier(problemId)) return null
     val name = problemName?.trim()?.takeUnless { it.isEmpty() }?.take(MAX_NAME_LENGTH)
     // ジョブの識別子の形が合わなければ, ジョブだけを外す (問題を選んで学習のタブを開くことは続ける)
-    return TrainingOpenRequest(problemId, name, jobId?.takeIf(::isIdentifier))
+    return TrainingOpenRequest(problemId, name, jobId?.takeIf(::isIdentifier), connection)
 }
 
 private const val MAX_NAME_LENGTH = 80
@@ -35,6 +52,7 @@ private const val MAX_NAME_LENGTH = 80
  * 通知を押すと Activity ができる (または新しい Intent が届く) が, そのとき画面はまだ「つながった後の画面」に
  * いないことがある (ML-Studio との接続の画面を経由するため). そこで頼みを置き場に預け,
  * つながった後の画面ができたら読んで [consume] で空にする.
+ * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする (別の ML-Studio の要求を新しい ML-Studio で効かせないため).
  */
 class TrainingOpenRequests {
     private val _request = MutableStateFlow<TrainingOpenRequest?>(null)
@@ -45,6 +63,11 @@ class TrainingOpenRequests {
     /** 頼みを預ける. まだ受けていない頼みは置き換える. */
     fun post(request: TrainingOpenRequest) {
         _request.value = request
+    }
+
+    /** 預かっている要求を捨てる. */
+    fun clear() {
+        _request.value = null
     }
 
     /** 頼み [request] を受けたので空にする. その間に別の頼みが来ていたら残す. */

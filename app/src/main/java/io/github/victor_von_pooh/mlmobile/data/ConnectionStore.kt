@@ -268,6 +268,14 @@ class ConnectionStore(
         return digest.joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * 今使うつなぐ先の宛先. 覚えていなければ null.
+     *
+     * トークンを復号しない (宛先は暗号にしていない). [connection] と違い, 復号に失敗しても何も消さず, [onForget] も呼ばない.
+     * 通知の要求が今のつなぐ先の物かを見るために使う (確認のために保存したつなぐ先を消さないため).
+     */
+    suspend fun activeUrl(): String? = dataStore.data.first()[URL]
+
     /** 学習の終わりを読んだ所までの時刻 (ML-Studio が返した `now`). まだ無ければ null. */
     suspend fun eventsSince(): String? = dataStore.data.first()[EVENTS_SINCE]
 

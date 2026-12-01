@@ -93,4 +93,23 @@ class TrainingNotificationTest {
         requests.consume(first)
         assertEquals(second, requests.request.value)
     }
+
+    @Test
+    fun requestOfOtherConnectionIsNotForCurrentOne() {
+        val request = trainingOpenRequestOf("p1", "A", "j1", connection = 111)
+        assertTrue(request!!.isFor(111))
+        // 切り替えた先 (印が違う) や, つないでいないときは受けない
+        assertFalse(request.isFor(222))
+        assertFalse(request.isFor(null))
+        // 印の無い要求 (ウィジェットなど) はつなぐ先を問わない
+        assertTrue(TrainingOpenRequest("p1", "A").isFor(222))
+    }
+
+    @Test
+    fun clearEmptiesHeldRequest() {
+        val requests = TrainingOpenRequests()
+        requests.post(TrainingOpenRequest("p1", "A", connection = 111))
+        requests.clear()
+        assertNull(requests.request.value)
+    }
 }

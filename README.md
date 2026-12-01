@@ -75,6 +75,42 @@ GitHub の Releases のページに APK が上がっていれば, 次の手順�
 
 入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し (起動の命令と, Tailscale の IP と MagicDNS の名前の調べ方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある), Mac のターミナルに出た QR コードをアプリの「QR コードを読む」で読むとつながる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
 
+### 家の外から使う
+
+家の Wi-Fi の外 (モバイル回線や別の Wi-Fi) からも, Tailscale を挟めば家の中と同じようにつながる. ML-Studio は Tailscale の中でだけ待ち受けるので, ルーターの設定は要らない.
+
+用語は次の通り.
+
+- tailnet: 同じアカウントでつながる自分の機器の集まり
+- MagicDNS: IP の代わりに `<名前>.ts.net` で機器を呼べる機能
+- IP: 機器の番号
+
+1. Mac と Pixel 8 に Tailscale を入れ, 同じアカウントでログインして同じ tailnet に入れる. Mac は Tailscale の[公式の案内](https://tailscale.com/docs/how-to/quickstart)の手順で入れ, Pixel 8 は Play ストアの「Tailscale」を入れる
+2. Tailscale の Web の管理画面 (ブラウザーで Tailscale のサイトにログインして開く) の DNS の項目で, MagicDNS を有効にする (公式の[案内](https://tailscale.com/docs/features/magicdns)). ML-Mobile は `.ts.net` で終わる名前 (`<Mac の名前>.<tailnet の名前>.ts.net`) にだけつなぐ. このため MagicDNS が要る
+3. Mac の画面上部のメニューバーにある Tailscale のアイコンを開き, この Mac の IP (`100.` で始まる) と MagicDNS の名前を見る
+4. ML-Studio を次の命令で起動する. `--mobile` を付けないと, ML-Mobile 向けの API が載らず, `--mobile-host` を渡すと起動できない. 命令の書き方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にそろえている
+
+    ```sh
+    make serve ARGS="--mobile --host 100.x.y.z --mobile-host <名前>.ts.net"
+    ```
+
+    - `--host`: 3 で見た IP
+    - `--mobile-host`: 3 で見た MagicDNS の名前. `.ts.net` で終わる名前だけ受け付け, `100.` で始まる IP は渡せない
+5. 家の中で, Pixel 8 の Tailscale をつないだ状態で, Mac のターミナルに出た QR コードを Pixel 8 の「QR コードを読む」で読む. 一度つなげば, 次からは QR コードなしでつながる
+6. Pixel 8 の Wi-Fi を切り, モバイル回線にする. Tailscale がつながっていることを見てから, 「問題」「学習」「結果」「写真」のタブを開いて使えることを確認する
+
+次の点に注意する.
+
+- ML-Studio のポートを, ルーターのポート開放などでインターネットに出さない. ML-Studio は Tailscale の IP だけで待ち受け, 外からは Tailscale を通してだけ届く
+- ML-Mobile は `http` の通信を `ts.net` の宛先にだけ許す. Tailscale の通信は暗号化されるので, この `http` の内容が, 暗号化されないままインターネットに出ることはない
+- tailnet に入れる端末と人は, 自分の物だけにする (要るときは Tailscale の ACL で絞る). ポートにはそれらの端末からも届き, 守っているのはトークンだけであるため
+- QR コードの接続コードは 5 分で切れ, 1 回しか使えない. 人に見せず, 写真に撮って残さない. 切れたときは, Mac のターミナルで Enter を押して QR コードを出し直す. Enter が効かないときは ML-Studio を起動し直す
+- Mac がスリープしているときは, つながらない. ML-Studio を起動し直したときは, 新しい QR コードを読み直す
+- つながらないときは, Pixel 8 の Tailscale がオンで, DNS を使う設定になっているかを確かめる
+- Tailscale の画面の名前や操作は変わることがある. 迷ったときは Tailscale の[公式の文書](https://tailscale.com/docs)を見る
+
+実機で通す確認の手順は [docs/DEVICE_CHECK.md](docs/DEVICE_CHECK.md) の 9 章にある.
+
 ## 文書
 
 | ファイル | 中身 |
