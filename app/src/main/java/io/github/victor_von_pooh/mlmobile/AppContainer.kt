@@ -23,6 +23,7 @@ import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetScheduler
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
 import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
 import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -38,22 +39,13 @@ import kotlinx.coroutines.launch
  * 画面の ViewModel の作り方 (factory) はこの箱を 1 つ受け取り, 要る物を中から取り出す
  * (使う物が増えても, factory と呼ぶ側の引数を増やさずに済むようにするため).
  * 箱は [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
+ *
+ * @param engine 通信の下の層. 既定は [defaultEngine]. 本物の ML-Studio につなぐ通しの確認 (androidTest の
+ *   `StudioE2ETest`) だけが, 名前の引き方を替えた物を渡す
  */
-class AppContainer(context: Context) {
-    /**
-     * 殻のスマホ用の API. 下の層は OkHttp.
-     *
-     * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
-     * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
-     */
-    val studioApi = StudioApi(
-        OkHttp.create {
-            config {
-                followRedirects(false)
-                followSslRedirects(false)
-            }
-        },
-    )
+class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine()) {
+    /** ML-Studio のスマホ用の API. 下の層は [engine] (既定は OkHttp). */
+    val studioApi = StudioApi(engine)
 
     /**
      * 写真の推論の履歴 (結果と縮小画像). アプリの内部の保存場所 (`filesDir`) に置き, 他のアプリからは読めない.
@@ -115,6 +107,20 @@ class AppContainer(context: Context) {
         redraw = { TrainingWidget().updateAll(context) },
     ).also { it.watchConnection() }
 }
+
+/**
+ * 通信の下の層の既定. OkHttp を使う.
+ *
+ * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
+ * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
+ */
+fun defaultEngine(): HttpClientEngine =
+    OkHttp.create {
+        config {
+            followRedirects(false)
+            followSslRedirects(false)
+        }
+    }
 
 /**
  * アプリの始まりに 1 度だけ作られる物. AndroidManifest.xml の `android:name` で指す.
