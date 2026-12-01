@@ -20,14 +20,18 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 結果のタブの画面を, 明るい表示と暗い表示で撮影するテスト.
- * 絞り込みのチップ (DEVICE_CHECK の 4 章で外した手順 16), 判定の色の違い, 隠した赤の結論, つながらないときの帯 (13 章で外した手順 10) を撮る.
+ * 結果のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 4 つを撮る.
  *
- * 撮影の条件と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `ResultsScreenTest` と同じ形のダミーを渡す.
+ * - 絞り込みのチップを選んでいない画面
+ * - 絞り込みのチップを選んだ画面 (DEVICE_CHECK から外した, チップの暗い表示の確認)
+ * - 判定の色の違いと, 隠した赤の結論
+ * - つながらないときの帯 (同じく外した, 帯の暗い表示の確認)
+ *
+ * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `ResultsScreenTest` と同じ形のダミーを渡す.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = Screenshots.QUALIFIERS)
 class ResultsScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()

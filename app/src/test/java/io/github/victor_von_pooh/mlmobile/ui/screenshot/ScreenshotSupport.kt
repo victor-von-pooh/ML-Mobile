@@ -13,11 +13,17 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.robolectric.RuntimeEnvironment
 
 /**
- * スクリーンショットのテストで共通の決まり.
+ * スクリーンショットのテストで共通の設定.
  *
- * 撮影の条件 (`@Config`) は各テストのクラスに同じ値で書く. 画像は `app/src/test/screenshots` に置く.
+ * 画像は `app/src/test/screenshots` に置く.
  */
 internal object Screenshots {
+    /**
+     * 撮影する `@Config` の qualifiers. 言語は日本語, 画面は Pixel 8 と同じ 411 x 891 dp の縦向き,
+     * 密度は xxhdpi (480dpi). 表示は明るい表示にして, 暗い表示は `darkTheme` の引数で替える.
+     */
+    const val QUALIFIERS = "ja-w411dp-h891dp-port-notnight-xxhdpi"
+
     /**
      * 許容する差. 1 ピクセルの色の距離 (0 から 1) がこの値以下なら, 同じ色と見なす. 全ての画像で同じ値.
      * 文字の縁のわずかな色の揺れだけを吸収する. 距離がこれより大きいピクセルが 1 つでもあれば失敗する

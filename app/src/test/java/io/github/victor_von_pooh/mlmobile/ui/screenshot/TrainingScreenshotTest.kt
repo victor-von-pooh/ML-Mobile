@@ -30,16 +30,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト.
- * ジョブのカード (DEVICE_CHECK の 4 章で外した手順 20, 8 章で外した手順 2), 曲線の値の表示 (8 章で外した手順 8),
- * つながらないときの帯 (13 章で外した手順 10) を撮る.
+ * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 4 つを撮る.
  *
- * 経過時間は, 読み込んだ時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過の秒のまま出す. 開始時刻は時差の無い文字を渡す.
- * 撮影の条件と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `TrainingScreenTest` と同じ形のダミーを渡す.
+ * - 実行中, 後の処理中, 完了のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
+ * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
+ * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
+ * - つながらないときの帯 (同じく外した, 帯の暗い表示の確認)
+ *
+ * 経過時間は, 取得した時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過秒数のまま出す. 開始時刻はタイムゾーンを付けない文字列を渡す.
+ * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `TrainingScreenTest` と同じ形のダミーを渡す.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = Screenshots.QUALIFIERS)
 class TrainingScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -57,6 +60,10 @@ class TrainingScreenshotTest {
             job = "j2", state = "completed", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
             epoch = EpochProgress(10.0, 10.0), elapsedSec = 2100.0,
         ),
+    )
+
+    /** 終わり方が違う 2 つのジョブ. 上のカードと同じ画面には収まらないので, 別の画面で撮る. */
+    private val ended = listOf(
         TrainingJob(
             job = "j1", state = "stopped", startedAt = "2026-11-30T18:00:00", finishedAt = "2026-11-30T18:12:00",
             epoch = EpochProgress(4.0, 10.0), elapsedSec = 720.0,
@@ -88,6 +95,7 @@ class TrainingScreenshotTest {
         }
 
     private val live = Loadable(value = jobs, loadedAtMs = 0L)
+    private val liveEnded = Loadable(value = ended, loadedAtMs = 0L)
     private val snapshot = Loadable(
         problem = ApiProblem.Unreachable,
         snapshot = Snapshot(jobs, "2026-11-30T21:05:00"),
@@ -113,6 +121,12 @@ class TrainingScreenshotTest {
 
     @Test
     fun dark() = capture("training_dark", darkTheme = true, state = live)
+
+    @Test
+    fun endedLight() = capture("training_ended_light", darkTheme = false, state = liveEnded)
+
+    @Test
+    fun endedDark() = capture("training_ended_dark", darkTheme = true, state = liveEnded)
 
     @Test
     fun snapshotLight() = capture("training_snapshot_light", darkTheme = false, state = snapshot)

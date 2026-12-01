@@ -16,14 +16,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 写真のタブの画面を, 明るい表示と暗い表示で撮影するテスト (DEVICE_CHECK の 8 章で外した手順 1 のうち写真のタブ).
- * 結果が出た後の画面を撮る. 履歴は時刻が端末の時差で変わるため, 空のままにする.
+ * 写真のタブの画面を, 明るい表示と暗い表示で撮影するテスト (DEVICE_CHECK から外した, 4 つのタブの暗い表示の確認のうち写真のタブ).
+ * 結果が出た後の画面を撮る. 履歴の時刻は端末のタイムゾーンで変わるため, 履歴は空のままにする.
  *
- * 撮影の条件と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `PhotoScreenTest` と同じダミーを渡す.
+ * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `PhotoScreenTest` と同じダミーを渡す.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = Screenshots.QUALIFIERS)
 class PhotoScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()

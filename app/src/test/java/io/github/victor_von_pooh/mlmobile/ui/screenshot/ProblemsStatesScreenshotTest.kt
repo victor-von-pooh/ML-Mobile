@@ -21,14 +21,14 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 問題のタブのうち, `ProblemsScreenshotTest` に無い 2 つの画面を, 明るい表示と暗い表示で撮影するテスト.
  *
- * - 段階の行を開いて詳細を出した画面 (DEVICE_CHECK の 4 章で外した手順 24 の暗い表示)
- * - つながらないときの最後に読めた一覧と帯 (同 13 章で外した手順 10 の暗い表示)
+ * - 段階の行を開いて詳細を出した画面 (DEVICE_CHECK から外した, 段階の詳細の暗い表示の確認)
+ * - つながらないときの最後に読めた一覧と帯 (同じく外した, 帯の暗い表示の確認)
  *
- * 撮影の条件と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `ProblemsScreenTest` と同じダミーの問題を渡す.
+ * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `ProblemsScreenTest` と同じダミーの問題を渡す.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = Screenshots.QUALIFIERS)
 class ProblemsStatesScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -54,7 +54,7 @@ class ProblemsStatesScreenshotTest {
         Screenshots.capture(
             composeRule, name, darkTheme,
             beforeCapture = {
-                // 押せる行は中の文を 1 つにまとめるので, 段階の名前を含む押せる物で探す
+                // クリックできる行は中の文を 1 つにまとめるので, 段階の名前を含むクリックできる要素で探す
                 if (openStage != null) {
                     composeRule.onAllNodes(hasText(openStage, substring = true) and hasClickAction())[0].performClick()
                 }

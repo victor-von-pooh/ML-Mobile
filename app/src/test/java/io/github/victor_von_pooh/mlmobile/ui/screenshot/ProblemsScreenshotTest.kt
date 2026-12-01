@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "ja-w411dp-h891dp-port-notnight-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = Screenshots.QUALIFIERS)
 class ProblemsScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
