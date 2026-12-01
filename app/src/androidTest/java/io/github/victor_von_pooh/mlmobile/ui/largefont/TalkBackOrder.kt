@@ -5,6 +5,10 @@ import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -36,6 +40,37 @@ private const val EXTRA_TRAVERSAL_AFTER = "android.view.accessibility.extra.EXTR
  */
 fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
     waitForIdle()
+    enableAccessibilityForTesting()
+    // Compose の semantics の id は, AccessibilityNodeProvider の仮想 ID と同じ
+    val semanticsNodes = names.associateWith { name ->
+        onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first()
+    }
+    return talkBackOrderOf(semanticsNodes)
+}
+
+/**
+ * 画面にある, 文か contentDescription を持つ部品を全て集め, TalkBack が読み上げる順に並べた名前を返す.
+ * 名前は, 部品の文と contentDescription を ", " でつないだもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
+ * 画面の外にあっても, 木に出ている部品は含める. LazyColumn のように, 画面の外の部品が木に出ない場合は含まれない.
+ */
+fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
+    waitForIdle()
+    enableAccessibilityForTesting()
+    val labelled = onAllNodes(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
+    ).fetchSemanticsNodes()
+    val byName = linkedMapOf<String, SemanticsNode>()
+    for (node in labelled) {
+        val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        val descriptions = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        val name = (texts + descriptions).joinToString(", ")
+        check(byName.put(name, node) == null) { "同じ名前の部品が 2 つある: $name" }
+    }
+    return talkBackOrderOf(byName, requireTraversalExtras = false)
+}
+
+/** Compose に, TalkBack が有効なときと同じ順番の指定を作らせる. */
+private fun ComposeContentTestRule.enableAccessibilityForTesting() {
     val viewRoot = onRoot().fetchSemanticsNode().root as ViewRootForTest
     val view = viewRoot.view
     runOnUiThread {
@@ -48,11 +83,14 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
         viewRoot.invalidateDescendants()
     }
     waitForIdle()
+}
 
-    // Compose の semantics の id は, AccessibilityNodeProvider の仮想 ID と同じ
-    val semanticsNodes = names.associateWith { name ->
-        onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first()
-    }
+private fun ComposeContentTestRule.talkBackOrderOf(
+    semanticsNodes: Map<String, SemanticsNode>,
+    requireTraversalExtras: Boolean = true,
+): List<String> {
+    val names = semanticsNodes.keys.toList()
+    val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
     val ids = semanticsNodes.mapValues { it.value.id }
     val nameById = ids.entries.associate { it.value to it.key }
     val bounds = mutableMapOf<String, RectF>()
@@ -70,17 +108,20 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
             nameById[extra(provider, id, info, EXTRA_TRAVERSAL_AFTER)]?.let { next[it] = name }
         }
     }
-    check(next.isNotEmpty()) {
+    check(!requireTraversalExtras || next.isNotEmpty()) {
         "順番の指定が 1 つも取れなかった. Compose の extra のキー名が変わった可能性がある"
     }
 
     // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読まれる. 先にこの順に並べる
-    val ordered = names.sortedWith { a, b ->
-        val ra = bounds.getValue(a)
-        val rb = bounds.getValue(b)
-        val sameRow = minOf(ra.bottom, rb.bottom) > maxOf(ra.top, rb.top)
-        if (sameRow) ra.left.compareTo(rb.left) else ra.top.compareTo(rb.top)
-    }.toMutableList()
+    // 上から順に見て, 先頭の部品と縦に重なる部品を同じ行にまとめる
+    val ordered = mutableListOf<String>()
+    val remaining = names.sortedBy { bounds.getValue(it).top }.toMutableList()
+    while (remaining.isNotEmpty()) {
+        val head = bounds.getValue(remaining.first())
+        val row = remaining.filter { bounds.getValue(it).top < head.bottom }
+        remaining.removeAll(row)
+        ordered += row.sortedBy { bounds.getValue(it).left }
+    }
     // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す
     for ((first, second) in next) {
         ordered.remove(second)
