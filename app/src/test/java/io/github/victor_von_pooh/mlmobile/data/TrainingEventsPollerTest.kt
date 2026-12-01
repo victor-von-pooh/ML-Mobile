@@ -697,7 +697,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(0, f.requested("/training/running").size)
         assertEquals(emptyList<WarningAlert>(), f.warnings)
-        // 切っている間に覚えた物は変えず, 入れ直したら今の警告を知らせる
+        // オフの間は保存した警告を変えず, 入れ直したら今の警告を通知する
         f.kinds = NotificationKinds()
         assertEquals(PollResult.Checked(0, 1), f.poller.poll())
     }

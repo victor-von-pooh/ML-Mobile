@@ -317,7 +317,7 @@ class ConnectionStore(
     /**
      * 通知した警告を [notified] に置き換えて保存する. 空なら削除する. [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
      *
-     * @return 書いたら true. つなぐ先が替わっていて書かなかったら false
+     * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
      */
     suspend fun saveWarningsNotified(connection: Connection, notified: Map<String, String>): Boolean {
         var written = false
