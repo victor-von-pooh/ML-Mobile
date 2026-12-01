@@ -105,7 +105,7 @@ class PhotoBatchScreenTest {
         // 止めた理由は読み上げの知らせの 1 行に入る
         composeRule.onNodeWithText("続けられないため, 途中で止めました (ML-Studio が他の写真を処理中です)", substring = true).assertIsDisplayed()
         // 止めた写真の行には「写真を選び直してください」で終わる文が出る (押す物は無い)
-        composeRule.onNodeWithText("写真を選び直してください", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio がいま他の写真を処理中で, 受け付けられません", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("3 枚目から後は送っていません", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("3 枚目: 送っていません").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("5 枚目: 送っていません").performScrollTo().assertIsDisplayed()
