@@ -253,6 +253,21 @@ class ConnectionStore(
         editAndForget(forget = { true }) { preferences -> clearActive(preferences) }
     }
 
+    /**
+     * 今使うつなぐ先の印. 宛先と, 保存した暗号文 (復号しない) の SHA-256. 覚えていなければ null.
+     *
+     * つなぐ先が替わったか (別の ML-Studio か, 同じ宛先で QR コードを読み直したか) を, 復号せずに軽く比べるための値.
+     * [connection] と違い, 復号に失敗しても何も消さず, [onForget] も呼ばない. だから他の書き込みの順番待ちの中
+     * (写真の履歴を書く直前) からも呼べる. 印そのものからトークンは取り出せない.
+     */
+    suspend fun identity(): String? {
+        val preferences = dataStore.data.first()
+        val url = preferences[URL] ?: return null
+        val token = preferences[ENCRYPTED_TOKEN] ?: preferences[TOKEN] ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest("$url\n$token".toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
     /** 学習の終わりを読んだ所までの時刻 (ML-Studio が返した `now`). まだ無ければ null. */
     suspend fun eventsSince(): String? = dataStore.data.first()[EVENTS_SINCE]
 

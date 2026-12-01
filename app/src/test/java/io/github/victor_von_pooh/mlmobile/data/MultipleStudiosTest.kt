@@ -325,4 +325,21 @@ class MultipleStudiosTest {
         prepare = { it.save(home) },
         action = { it.clear() },
     )
+
+    @Test
+    fun identityChangesWithTheActiveStudioAndNeverForgets() = runTest {
+        assertNull(store.identity())
+        store.save(home, "家")
+        val homeId = store.identity()
+        store.save(lab, "研究室")
+        val labId = store.identity()
+        // 印は宛先と暗号文で決まり, トークンの平文は含まない. 読むだけでは履歴を消さない
+        assertTrue(homeId != null && labId != null && homeId != labId)
+        assertFalse(homeId!!.contains("home-token"))
+        val forgotBefore = forgot
+        store.identity()
+        assertEquals(forgotBefore, forgot)
+        store.switchTo(home.url)
+        assertEquals(homeId.length, store.identity()!!.length)
+    }
 }

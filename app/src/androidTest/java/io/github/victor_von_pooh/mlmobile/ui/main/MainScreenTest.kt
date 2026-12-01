@@ -360,7 +360,7 @@ class MainScreenTest {
                             loadedFor += problem
                             ApiResult.Ok(listOf(PhotoBundle("b-$problem", "一式 $problem", "image")))
                         },
-                        upload = { _, _ -> error("送らない") },
+                        upload = { _, _, _ -> error("送らない") },
                     )
                 }
             }
