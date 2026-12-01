@@ -75,6 +75,28 @@ GitHub の Releases のページに APK が上がっていれば, 次の手順�
 
 入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し (起動の命令と, Tailscale の IP と MagicDNS の名前の調べ方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある), Mac のターミナルに出た QR コードをアプリの「QR コードを読む」で読むとつながる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
 
+### 家の外から使う
+
+家の Wi-Fi の外 (モバイル回線や別の Wi-Fi) からも, Tailscale を挟めば同じにつながる. ML-Studio は Tailscale の中でだけ待ち受けるので, ルーターの設定は要らない.
+
+1. Mac と Pixel 8 に Tailscale を入れ, 同じアカウントでログインして同じ tailnet に入れる. 入れ方は Tailscale の[公式の案内](https://tailscale.com/kb/1017/install)にある
+2. Tailscale の管理画面で MagicDNS を有効にする (公式の[案内](https://tailscale.com/kb/1081/magicdns)). ML-Mobile は MagicDNS の名前 (`<Mac の名前>.<tailnet の名前>.ts.net`) の宛先にだけつなぐので, 名前が要る
+3. Mac のメニューバーの Tailscale のアイコンで, この Mac の Tailscale の IP (`100.` で始まる) と MagicDNS の名前を見る
+4. ML-Studio を, 2 つの値を別々に渡して起動する. 起動の命令は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある
+    - `--host`: 3 で見た Tailscale の IP
+    - `--mobile-host`: 3 で見た MagicDNS の名前. `.ts.net` で終わる名前だけ受け付け, `100.` で始まる IP は渡せない
+5. Mac のターミナルに出た QR コードを, Pixel 8 の「QR コードを読む」で読む. 家の中で一度つないでおけば, 次からは QR コードなしでつながる
+6. Pixel 8 の Wi-Fi を切り, モバイル回線にする. Tailscale がつながっていることを見てから, 「問題」「学習」「結果」「写真」のタブを開いて使えることを確認する
+
+注意.
+
+- ML-Studio のポートを, ルーターのポート開放などでインターネットに出さない. ML-Studio は Tailscale の IP だけで待ち受け, 外からは Tailscale を通してだけ届く. ML-Mobile は `http` の通信を `ts.net` の宛先にだけ許す. Tailscale の道は暗号になっているので, この `http` は平文のまま網に流れない
+- QR コードの接続コードは 5 分で切れ, 1 回しか使えない. 人に見せず, 写真に撮って残さない. 切れたときは, Mac のターミナルで Enter を押して QR コードを出し直す
+- Mac が眠っているときや, ML-Studio を起動し直した後は, つながらない. 起動し直した後は新しい QR コードを読み直す
+- Tailscale の画面の名前や操作は変わることがある. 迷ったときは Tailscale の[公式の文書](https://tailscale.com/kb)を見る
+
+実機で通す確認の手順は [docs/DEVICE_CHECK.md](docs/DEVICE_CHECK.md) の 9 章にある.
+
 ## 文書
 
 | ファイル | 中身 |
