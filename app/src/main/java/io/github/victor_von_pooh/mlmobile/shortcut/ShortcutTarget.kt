@@ -45,7 +45,7 @@ class ShortcutRequests {
         _request.value = target
     }
 
-    /** 預かっている頼みを捨てる. */
+    /** 預かっている要求を捨てる. */
     fun clear() {
         _request.value = null
     }

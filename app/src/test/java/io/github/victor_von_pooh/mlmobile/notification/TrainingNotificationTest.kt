@@ -101,7 +101,7 @@ class TrainingNotificationTest {
         // 切り替えた先 (印が違う) や, つないでいないときは受けない
         assertFalse(request.isFor(222))
         assertFalse(request.isFor(null))
-        // 印の無い頼み (ウィジェットなど) はつなぐ先を問わない
+        // 印の無い要求 (ウィジェットなど) はつなぐ先を問わない
         assertTrue(TrainingOpenRequest("p1", "A").isFor(222))
     }
 

@@ -53,9 +53,13 @@ class MainActivity : ComponentActivity() {
             problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
             problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
             jobId = intent?.getStringExtra(TrainingNotifier.EXTRA_JOB),
-            connection = intent?.takeIf { it.hasExtra(TrainingNotifier.EXTRA_CONNECTION) }
-                ?.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0),
+            // 印が無いか Int でないときは null (他のアプリが違う型で送っても読まない)
+            connection = intent?.extras?.connectionOrNull(),
         ) ?: return
         (application as MLMobileApplication).container.trainingOpenRequests.post(request)
     }
 }
+
+/** 通知の Intent の extra から, つなぐ先の印を読む. 無いとき, Int でないときは null. */
+@Suppress("DEPRECATION") // 型を問わず読んで Int かを調べるため, 型ごとの読み出しでは足りない
+private fun Bundle.connectionOrNull(): Int? = get(TrainingNotifier.EXTRA_CONNECTION) as? Int

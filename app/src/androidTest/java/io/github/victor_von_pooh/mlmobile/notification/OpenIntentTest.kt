@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 通知を押したときの Intent に, 問題とジョブの識別子が載ることを確かめる. */
+/** 通知を押したときの Intent に, 問題とジョブの識別子とつなぐ先の印が載ることを確かめる. */
 @RunWith(AndroidJUnit4::class)
 class OpenIntentTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -42,5 +42,20 @@ class OpenIntentTest {
         assertNull(intent.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID))
         assertNull(intent.getStringExtra(TrainingNotifier.EXTRA_JOB))
         assertFalse(intent.filterEquals(openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed))))
+    }
+
+    @Test
+    fun carriesConnectionExtraWhenKnown() {
+        val intent = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed, connection = 111))
+
+        assertEquals(true, intent.hasExtra(TrainingNotifier.EXTRA_CONNECTION))
+        assertEquals(111, intent.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0))
+    }
+
+    @Test
+    fun omitsConnectionExtraWhenUnknown() {
+        val intent = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed, connection = null))
+
+        assertFalse(intent.hasExtra(TrainingNotifier.EXTRA_CONNECTION))
     }
 }

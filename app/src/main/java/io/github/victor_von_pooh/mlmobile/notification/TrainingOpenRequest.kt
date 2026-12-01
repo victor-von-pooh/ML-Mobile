@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
  * @property jobId 終わったジョブの識別子 (識別子の形に合った物だけ入る). 無ければ null (学習のタブを開くだけ)
- * @property connection 頼みを作ったときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (つなぐ先は問わない)
+ * @property connection 要求を作ったときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (つなぐ先は問わない)
  */
 data class TrainingOpenRequest(
     val problemId: String,
@@ -20,7 +20,7 @@ data class TrainingOpenRequest(
     val connection: Int? = null,
 ) {
     /**
-     * 今のつなぐ先の印 [current] で受けてよい頼みか. 印があって今と違えば受けない
+     * 今のつなぐ先の印 [current] で開いてよい要求か. 印があって今と違えば開かない
      * (切り替える前の ML-Studio の通知を押しても, 前の問題とジョブを新しい ML-Studio で選ばないため).
      */
     fun isFor(current: Int?): Boolean = connection == null || connection == current
@@ -52,7 +52,7 @@ private const val MAX_NAME_LENGTH = 80
  * 通知を押すと Activity ができる (または新しい Intent が届く) が, そのとき画面はまだ「つながった後の画面」に
  * いないことがある (ML-Studio との接続の画面を経由するため). そこで頼みを置き場に預け,
  * つながった後の画面ができたら読んで [consume] で空にする.
- * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする (別の ML-Studio の頼みを新しい ML-Studio で効かせないため).
+ * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする (別の ML-Studio の要求を新しい ML-Studio で効かせないため).
  */
 class TrainingOpenRequests {
     private val _request = MutableStateFlow<TrainingOpenRequest?>(null)
@@ -65,7 +65,7 @@ class TrainingOpenRequests {
         _request.value = request
     }
 
-    /** 預かっている頼みを捨てる. */
+    /** 預かっている要求を捨てる. */
     fun clear() {
         _request.value = null
     }

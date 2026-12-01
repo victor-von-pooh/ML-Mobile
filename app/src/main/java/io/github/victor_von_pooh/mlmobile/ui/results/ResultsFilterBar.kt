@@ -112,7 +112,7 @@ internal fun ResultsFilterBar(
 
 /** チップの組の名前. 読み上げでは見出しとして読ませる (チップだけでは何の組か分からないため). */
 @Composable
-private fun FilterGroupLabel(@StringRes label: Int) {
+internal fun FilterGroupLabel(@StringRes label: Int) {
     Text(
         text = stringResource(label),
         style = MaterialTheme.typography.labelMedium,
