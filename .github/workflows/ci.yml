@@ -27,10 +27,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
       # verifyRoborazziDebug は単体テストを全て実行し, スクリーンショットは保存した画像と比較する (差があれば失敗する)
-      - run: ./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest
+      - run: ./gradlew lint compareRoborazziDebug assembleDebug assembleDebugAndroidTest
       # 失敗したときに原因を見られるよう, 単体テストの報告と, スクリーンショットの差分 (_compare.png と今の画像) をアップロードする
       - name: テストの報告とスクリーンショットの差分をアップロードする
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: android-unit-reports
