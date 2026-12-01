@@ -356,7 +356,7 @@
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに知らせます</string>
     <string name="notification_result_channel_name">新しい結果</string>
-    <string name="notification_result_channel_description">結果の一覧に新しい結果が増えたときに知らせます</string>
+    <string name="notification_result_channel_description">新しい結果が増えたときに知らせます</string>
     <string name="notification_result_new">新しい結果があります</string>
     <string name="notification_training_completed">学習が終わりました</string>
     <string name="notification_training_stopped">学習を中断しました</string>

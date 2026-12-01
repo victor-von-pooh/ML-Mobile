@@ -84,6 +84,30 @@ class ResultAlertsTest {
     }
 
     @Test
+    fun listedResultsAreKeptWhenOverTheCapSoTheyAreNotNotifiedAgain() {
+        // 一番古いキーが一覧に載っている. 上限で捨てると, 次の確認で新しい結果として通知され続ける
+        val old = listOf("p1/listed") + (1..MAX_RESULTS_SEEN).map { "p1/o$it" }
+        val first = decideResults(listed("p1", "listed"), seen = old, problems = problems)
+
+        assertEquals(emptyList<ResultAlert>(), first.alerts)
+        assertEquals(true, first.seen?.contains("p1/listed"))
+        assertEquals(MAX_RESULTS_SEEN, first.seen?.size)
+        val second = decideResults(listed("p1", "listed"), seen = first.seen, problems = problems)
+        assertEquals(emptyList<ResultAlert>(), second.alerts)
+    }
+
+    @Test
+    fun listedResultsAreAllKeptEvenWhenTheyAloneExceedTheCap() {
+        val ids = (1..MAX_RESULTS_SEEN + 3).map { "r$it" }
+        val first = decideResults(listed("p1", *ids.toTypedArray()), seen = null, problems = problems)
+        assertEquals(ids.size, first.seen?.size)
+
+        val second = decideResults(listed("p1", *ids.toTypedArray()), seen = first.seen, problems = problems)
+        assertEquals(emptyList<ResultAlert>(), second.alerts)
+        assertEquals(ids.size, second.seen?.size)
+    }
+
+    @Test
     fun keepsOnlyTheNewestSeenWhenOverTheCap() {
         val old = (1..MAX_RESULTS_SEEN).map { "p1/o$it" }
         val decision = decideResults(listed("p1", "new"), seen = old, problems = problems)

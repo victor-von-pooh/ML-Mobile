@@ -834,6 +834,8 @@ class TrainingEventsPollerTest {
         val f = fixture(
             "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
             "/problems" to problemsJson,
+            // 学習の警告 (既定でオン) の確認も同じ回に動くので, 空の一覧を返す
+            "/training/running" to runningJson(),
             "/problems/p1/results" to resultsJson(*p1.toTypedArray()),
             "/problems/p2/results" to resultsJson(*p2.toTypedArray()),
         )
@@ -875,6 +877,21 @@ class TrainingEventsPollerTest {
 
         assertEquals(listOf(ResultAlert("p1", "解約の引き止め", "r2", key)), f.resultAlerts)
         assertEquals(listOf("p1/r1", "p2/r3", "p1/r2"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun emptyRunningListDoesNotClearSeenResultsAndResultsAreNotified() = runTest {
+        // 警告がオンで, 動いている学習が無い (通知済みの警告も無い) 普通の状態
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        assertEquals(listOf("p1/r1"), f.store.resultsSeen())
+
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        f.poller.poll()
+
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+        assertEquals(listOf("p1/r1", "p1/r2"), f.store.resultsSeen())
+        assertEquals(true, f.requested("/training/running").isNotEmpty())
     }
 
     @Test

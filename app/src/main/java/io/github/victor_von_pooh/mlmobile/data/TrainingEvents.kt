@@ -146,7 +146,7 @@ sealed interface PollResult {
  *   警告の確認は完了の確認と同じ回で行い, 判定は [decideWarnings] が行う
  * @param showResults 新しい結果を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
  *   結果の確認は完了の確認と同じ回で行い, 判定は [decideResults] が行う.
- *   結果の一覧は問題ごとに読むので, ML-Studio が結果の更新を返す経路を持てば 1 回の問い合わせにできる
+ *   結果の一覧は問題ごとに取得するので, ML-Studio に全ての問題の新しい結果を返すエンドポイントがあれば, 1 回のリクエストにできる
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
@@ -183,7 +183,7 @@ class TrainingEventsPoller(
             0
         }
 
-        // 結果も警告と同じに, 完了の確認の失敗に引きずられないよう別に確認する
+        // 結果も警告と同じように, 完了の確認の失敗の影響を受けないよう別に確認する
         val newResults = try {
             checkResults(connection)
         } catch (e: CancellationException) {
@@ -227,10 +227,10 @@ class TrainingEventsPoller(
     /**
      * 新しい結果を 1 回確認して通知し, 通知した件数を返す.
      *
-     * 「新しい結果」のスイッチが切れている間は, 結果の一覧を読まない. 保存した「もう見た結果」は消す.
-     * 入れ直したときに, 切っていた間の結果をまとめて通知しないため (次の確認が最初の回になる).
-     * 問題の一覧を読めない, または全ての問題の結果を読めなかったときは, 何も通知せず, 保存も変えない.
-     * 読んでいる間に接続先が切り替わったときは, 前の ML-Studio の結果なので通知せず, 保存もしない.
+     * 「新しい結果」のスイッチが切れている間は, 結果の一覧を取得しない. 保存した確認済みの結果は消す.
+     * オンに戻したときに, 切っていた間の結果をまとめて通知しないため (次の確認が初回になる).
+     * 問題の一覧を取得できない, または全ての問題の結果を取得できなかったときは, 何も通知せず, 保存も変えない.
+     * 取得している間に接続先が切り替わったときは, 前の ML-Studio の結果なので通知せず, 保存もしない.
      */
     private suspend fun checkResults(connection: Connection): Int {
         if (!kinds().results) {
@@ -252,7 +252,7 @@ class TrainingEventsPoller(
             connection = connectionKeyOf(connection.url),
             complete = read.complete,
         )
-        // 通知した後に保存する. 保存する前に止まったときは, 次の回で同じ通知を出す (tag が同じなので置き換わる)
+        // 通知した後に保存する. 保存する前に止まったときは, 次の確認で同じ通知を出す (tag が同じなので置き換わる)
         if (decision.alerts.isNotEmpty()) showResults(decision.alerts)
         decision.seen?.let { store.saveResultsSeen(connection, it) }
         return decision.alerts.size
@@ -292,7 +292,7 @@ class TrainingEventsPoller(
         when (val result = client.fetchInfo()) {
             is ApiResult.Ok -> {
                 result.value.now?.let { store.saveEventsSince(connection, it) }
-                // つないだ直後にある結果は通知しない. ここで基準を決める (失敗しても, 次の確認で決め直す)
+                // 接続した直後にある結果は通知しない. ここで記録する (失敗しても, 次の確認で記録する)
                 try {
                     checkResults(connection)
                 } catch (e: CancellationException) {

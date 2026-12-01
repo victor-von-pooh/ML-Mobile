@@ -72,6 +72,7 @@ class TrainingNotificationTest {
                 }
                 path == "/info" -> """{"name":"mac","now":"2026-12-01T10:00:00+09:00"}"""
                 path == "/problems" -> """{"items":[{"id":"p1","name":"解約の引き止め"},{"id":"p2","name":"図形の仕分け"}]}"""
+                path == "/training/running" -> """{"items":[]}"""
                 path.startsWith("/problems/") && path.endsWith("/results") -> {
                     val ids = results[path.removePrefix("/problems/").removeSuffix("/results")].orEmpty()
                     """{"items":[${ids.joinToString(",") { """{"id":"$it","bundle":"b1","kind":"image"}""" }}]}"""
@@ -362,6 +363,8 @@ class TrainingNotificationTest {
         assertEquals("新しい結果があります", note.title())
         assertEquals("問題: 解約の引き止め", note.text())
         assertEquals("result!p1!r2", note.tag)
+        // 警告の確認 (オン) が同じ回に動いても, 確認済みの記録は消えない
+        assertEquals(listOf("p1/r1", "p1/r2"), runBlocking { container.connectionStore.resultsSeen() })
     }
 
     @Test

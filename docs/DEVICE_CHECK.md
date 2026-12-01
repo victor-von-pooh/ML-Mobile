@@ -380,12 +380,16 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 時間帯の間は通知が出ず, ウィジェットとタイルは更新される (オフに戻した後に, 時間帯の間に終わった学習の通知が出ても良い)
 11. すること: 設定の画面で「新しい結果を知らせる」を見る
     - [ ] こうなれば良い: オンになっていて, 「学習の警告を知らせる」の下に並ぶ
-12. すること: 最初の確認が済んでいることを確かめて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. アプリは閉じて, 確認の間隔の 2 倍待つ
-    - [ ] こうなれば良い: 「新しい結果があります」の通知が 1 件出て, 本文は「問題: 〈問題の名前〉」になる. 今まであった結果の通知は出ない
+12. すること: アプリを閉じて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. 接続してから 30 分以上たっていること
+    - [ ] こうなれば良い: 確認の間隔の 2 倍以内に, 「新しい結果があります」の通知が 1 件出る. 本文は「問題: 〈問題の名前〉」になる
+    - [ ] こうなれば良い: 今まであった結果の通知は出ない
 13. すること: その通知をタップする
-    - [ ] こうなれば良い: 結果のタブが開き, 増えた結果の詳細が出る. 戻ると結果の一覧に戻る
-14. すること: 「新しい結果を知らせる」をオフにし, 結果をもう 1 件増やして, 確認の間隔の 2 倍待つ. 続けてオンに戻し, 同じだけ待つ
-    - [ ] こうなれば良い: オフの間は通知が出ない. オンに戻した後も, オフの間に増えた結果の通知は出ない
+    - [ ] こうなれば良い: 結果のタブが開き, 増えた結果の詳細が出る
+    - [ ] こうなれば良い: 戻ると, 結果の一覧に戻る
+14. すること: 「新しい結果を知らせる」をオフにして, 結果をもう 1 件増やす. 確認の間隔の 2 倍待つ
+    - [ ] こうなれば良い: 通知が出ない
+15. すること: 「新しい結果を知らせる」をオンに戻して, 確認の間隔の 2 倍待つ
+    - [ ] こうなれば良い: オフの間に増えた結果の通知は出ない
 
 ### 自動のテストで確認する
 
@@ -428,16 +432,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 一覧とジョブのカードに、アイコンと文で警告が出て、「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`、`jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
 - 新しい結果が 1 件増えたら通知が 1 件出て、題が「新しい結果があります」、本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
-- 最初の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
+- 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
 - 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
-- 一部の問題しか読めなかった回に、同じ結果を何度も通知しないこと: `TrainingEventsPollerTest` の `partialReadAtFirstCheckDoesNotSetTheBaseline`、`partialReadKeepsSeenResultsAndDoesNotRepeat`、`resultsMissingForOneRoundAreNotNotifiedWhenTheyReturn`、`failingToReadAllProblemsKeepsTheSavedState`
-- 新しい結果のスイッチをオフにすると通知せず、結果の一覧も読まないこと。オンに戻しても、オフの間に増えた結果は通知しないこと: `TrainingNotificationTest` (エミュレータ) の `resultsSwitchOffShowsNothing`、`TrainingEventsPollerTest` の `resultsSwitchOffDoesNotReadResultsAndForgetsSeen`
+- 一部の問題の結果を取得できなかった回に、同じ結果を何度も通知しないこと: `TrainingEventsPollerTest` の `partialReadAtFirstCheckDoesNotSetTheBaseline`、`partialReadKeepsSeenResultsAndDoesNotRepeat`、`resultsMissingForOneRoundAreNotNotifiedWhenTheyReturn`、`failingToReadAllProblemsKeepsTheSavedState`
+- 新しい結果のスイッチをオフにすると通知せず、結果の一覧も取得しないこと。オンに戻しても、オフの間に増えた結果は通知しないこと: `TrainingNotificationTest` (エミュレータ) の `resultsSwitchOffShowsNothing`、`TrainingEventsPollerTest` の `resultsSwitchOffDoesNotReadResultsAndForgetsSeen`、`SettingsViewModelTest` の `turningOnResultsKindForgetsSeenResultsButTurningOffKeepsThem`
 - 「知らせを出さない時間帯」の間は通知せず、終わった後に通知すること: `TrainingNotificationTest` (エミュレータ) の `resultNotificationWaitsForQuietHoursToEnd`、`TrainingEventsPollerTest` の `quietHoursSkipResultsAndNotifyAfterwards`
 - 1 回に通知するのは 10 件までで、残りは次の確認で通知すること: `ResultAlertsTest` の `resultsBeyondTheLimitAreLeftForTheNextCheck`、`TrainingEventsPollerTest` の `resultsBeyondTheLimitAreNotifiedInTheNextCheck`
+- 警告がオンで動いている学習が無い普段の状態でも、確認済みの結果の記録が消えず、新しい結果を通知すること: `TrainingEventsPollerTest` の `emptyRunningListDoesNotClearSeenResultsAndResultsAreNotified`、`TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
+- 確認済みの記録が上限を超えても、一覧に載っている結果を通知し直さないこと: `ResultAlertsTest` の `listedResultsAreKeptWhenOverTheCapSoTheyAreNotNotifiedAgain`、`listedResultsAreAllKeptEvenWhenTheyAloneExceedTheCap`
 - 結果の確認で例外が出ても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
-- ML-Studio を切り替えると、見た結果を忘れること: `TrainingEventsPollerTest` の `switchingStudioForgetsSeenResults`
+- 接続先の ML-Studio を切り替えると、確認済みの結果の記録が消えること: `TrainingEventsPollerTest` の `switchingStudioForgetsSeenResults`
 - 通知をタップすると、その問題と結果を開くリクエストがアプリに届くこと: `TrainingNotificationTest` (エミュレータ) の `pressingTheResultNotificationAsksToOpenThatResult`、`TrainingNotificationTest` (JVM) の `requestKeepsValidResultIdAndDropsBadOne`
-- 通知をタップすると、結果のタブでその結果の詳細が開くこと。別の詳細を開いていても、通知の結果に替わること: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`、`opensAnotherNotifiedResultWhileADetailIsOpen`、`opensOnlyTheResultsTabWhenTheResultIsMissing`。要求の置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`、`dropsRequestedResultWhenAnotherProblemIsSelected`
+- 通知をタップすると、結果のタブでその結果の詳細が開くこと。別の詳細を開いていても、通知の結果に替わること。一覧を取得した後に増えた結果も、取得し直して開くこと: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`、`opensAnotherNotifiedResultWhileADetailIsOpen`、`opensOnlyTheResultsTabWhenTheResultIsMissing`。リクエストの置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`、`dropsRequestedResultWhenAnotherProblemIsSelected`
 - 設定の「新しい結果を知らせる」のスイッチが、初期状態でオンで、押すと他のスイッチを変えずに切り替わること: `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`、`resultsKindSwitchTurnsOffAndOnWithoutChangingOthers`
 - 通知のジョブの曲線が開くこと: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob`
 - 別の問題を選んでいても、通知の問題に切り替わること: `NotificationOpensJobTest` の `opensCurveEvenWhenAnotherProblemIsSelected`

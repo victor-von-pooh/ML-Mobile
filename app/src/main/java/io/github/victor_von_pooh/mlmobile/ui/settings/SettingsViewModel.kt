@@ -165,7 +165,11 @@ class SettingsViewModel(
     fun setNotifyWarning(enabled: Boolean) = apply { settings.setNotifyWarning(enabled) }
 
     /** 新しい結果の通知をオンにするかオフにするか. */
-    fun setNotifyResults(enabled: Boolean) = apply { settings.setNotifyResults(enabled) }
+    fun setNotifyResults(enabled: Boolean) = apply {
+        settings.setNotifyResults(enabled)
+        // オンに戻したとき, オフの間に増えた結果をまとめて通知しないよう, 確認済みの記録を消す (次の確認は初回になる)
+        if (enabled) connections.connection.first()?.let { connections.saveResultsSeen(it, null) }
+    }
 
     /**
      * 知らせを出さない時間帯を使うか切るか. 確認のたびに設定を読むので, 仕事の入れ直しは要らない.

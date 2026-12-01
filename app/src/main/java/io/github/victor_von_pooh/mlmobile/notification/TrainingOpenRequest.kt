@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
  * @property jobId 終わったジョブの識別子 (識別子の形に合った物だけ入る). 無ければ null (学習のタブを開くだけ)
- * @property resultId 開く結果の識別子 (識別子の形に合った物だけ入る). あれば, 学習でなく結果のタブで詳細を開く. 無ければ null
+ * @property resultId 開く結果の識別子 (識別子の形に合ったものだけ入る). あれば, 学習ではなく結果のタブで詳細を開く. 無ければ null
  * @property connection 要求を作ったときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (つなぐ先は問わない)
  */
 data class TrainingOpenRequest(

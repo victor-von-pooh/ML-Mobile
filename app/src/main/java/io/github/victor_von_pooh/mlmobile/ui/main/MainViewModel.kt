@@ -124,7 +124,7 @@ class MainViewModel(
 
     /**
      * 結果のタブで詳細を開く結果の識別子. 開く要求が無ければ null.
-     * 新しい結果の通知をタップしたとき [openResult] が置き, 結果のタブが受けたら [consumeRequestedResult] で空にする.
+     * 新しい結果の通知をタップしたとき [openResult] が置き, 結果のタブが処理したら [consumeRequestedResult] で空にする.
      * 別の問題を選んだときも空にする.
      */
     val requestedResult: StateFlow<String?> = _requestedResult.asStateFlow()
@@ -135,7 +135,7 @@ class MainViewModel(
         _requestedResult.value = result
     }
 
-    /** 結果 [result] の要求を受けたことを知らせて空にする. 別の結果の要求に替わっていたら残す. */
+    /** 結果 [result] の要求を処理したので空にする. 別の結果の要求に替わっていたら残す. */
     fun consumeRequestedResult(result: String) {
         _requestedResult.update { if (it == result) null else it }
     }

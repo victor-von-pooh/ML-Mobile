@@ -278,17 +278,11 @@ fun MainScreen(
     // 結果の一覧を流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
     // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
-    // 通知で開く結果があれば, 結果のタブの中でその詳細へ移る. 結果のタブにいるときだけ行う.
-    // 前に開いていた詳細が重なっているときは, 一覧まで戻ってから開く (戻るで前の詳細に戻らないため)
+    // 通知で開く結果があるときは, 前に開いていた詳細が重なっていれば, 一覧まで戻る (戻るで前の詳細に戻らないため).
+    // 詳細へ移る処理は, 一覧の行き先 (ResultsRoute) が一覧を取得し直した後に行う
     val requestedResult by mainViewModel.requestedResult.collectAsStateWithLifecycle()
-    LaunchedEffect(requestedResult, selected, onResultsTab) {
-        val id = requestedResult ?: return@LaunchedEffect
-        val problem = selected ?: return@LaunchedEffect
-        if (!onResultsTab) return@LaunchedEffect
-        navController.popBackStack(ResultsRoute, inclusive = false)
-        selectionSwitch.armed = true
-        navController.navigate(ResultDetailRoute(id, problem.id)) { launchSingleTop = true }
-        mainViewModel.consumeRequestedResult(id)
+    LaunchedEffect(requestedResult, onResultsTab) {
+        if (requestedResult != null && onResultsTab) navController.popBackStack(ResultsRoute, inclusive = false)
     }
     // 左端の縦の帯と, 上の帯とタブの画面を横に並べる. 狭い幅は帯が無いので Scaffold 1 つだけと同じ
     Row(modifier = modifier.fillMaxSize()) {
@@ -399,6 +393,14 @@ fun MainScreen(
                                 // launchSingleTop は, 二度押しで同じ詳細を重ねないため
                                 selectionSwitch.armed = true
                                 navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                            }
+                            // 通知で開く結果があれば, 一覧を取得し直してから詳細を開く.
+                            // 一覧を取得した後に増えた結果は, 取得し直さないと一覧に無く, 詳細が見つからないため
+                            LaunchedEffect(requestedResult) {
+                                val id = requestedResult ?: return@LaunchedEffect
+                                resultsViewModel.reloadAndWait()
+                                openDetail(id)
+                                mainViewModel.consumeRequestedResult(id)
                             }
                             if (widthClass.isExpanded) {
                                 ResultsPanes(

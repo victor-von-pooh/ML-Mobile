@@ -125,7 +125,7 @@ class TrainingNotifier(private val context: Context) {
     /**
      * 新しい結果を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
      *
-     * 学習の通知とは別のチャネル ([RESULT_CHANNEL_ID]) で出す. 通知の tag は `result!` に問題の ID と結果の ID を付けた物にして,
+     * 学習の通知とは別のチャネル ([RESULT_CHANNEL_ID]) で出す. 通知の tag は `result!<問題の ID>!<結果の ID>` の形にして,
      * 学習の通知と置き換わらないようにする. 同じ結果をもう一度出したときは置き換わる.
      * タップすると, 結果のタブでその結果の詳細を開く ([resultIntentOf]).
      */
@@ -288,7 +288,7 @@ internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
 /**
  * 新しい結果の通知をタップしたときにアプリを開く Intent.
  *
- * extra には, 問題の ID, 問題の名前, 結果の ID, 接続先の印を載せる. [MainActivity] はこれを読み, 結果のタブで詳細を開く.
+ * extra には, 問題の ID, 問題の名前, 結果の ID, 接続先のキーを載せる. [MainActivity] はこれを読み, 結果のタブで詳細を開く.
  * `data` には結果ごとに違う Uri (`mlmobile://result/<問題>/<結果>`) を入れる. 同じ Intent かどうかを区別するためだけの値で,
  * [MainActivity] は読まない.
  */

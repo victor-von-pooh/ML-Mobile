@@ -291,7 +291,7 @@ class SettingsScreenTest {
         show()
         for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる", "学習の警告を知らせる", "新しい結果を知らせる")) {
             // 既定は全てオン. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
-            composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
+            composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsOn().assertHeightIsAtLeast(48.dp)
         }
 
         composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).performClick()
@@ -300,7 +300,7 @@ class SettingsScreenTest {
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
         composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).assertIsOn()
         composeRule.onNode(hasText("学習の警告を知らせる") and hasClickAction()).assertIsOn()
-        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performScrollTo().assertIsOn()
     }
 
     @Test
@@ -309,13 +309,13 @@ class SettingsScreenTest {
 
         composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performScrollTo().performClick()
 
-        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).assertIsOff()
+        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performScrollTo().assertIsOff()
         composeRule.onNode(hasText("学習の警告を知らせる") and hasClickAction()).assertIsOn()
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
 
-        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performClick()
+        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performScrollTo().performClick()
 
-        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("新しい結果を知らせる") and hasClickAction()).performScrollTo().assertIsOn()
     }
 
     @Test
@@ -337,7 +337,7 @@ class SettingsScreenTest {
         show(SettingsState(loaded = true, notificationsEnabled = false, kinds = NotificationKinds(completed = false)))
 
         for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる", "学習の警告を知らせる", "新しい結果を知らせる")) {
-            composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
+            composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsNotEnabled()
         }
         // 全体を切っても, 保存した値は変わらない
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOff()

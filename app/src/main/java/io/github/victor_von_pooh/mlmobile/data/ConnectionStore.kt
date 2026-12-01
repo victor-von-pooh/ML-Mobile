@@ -326,7 +326,6 @@ class ConnectionStore(
             if (preferences[URL] == connection.url && storedToken(preferences) == connection.token) {
                 if (notified.isEmpty()) {
                     preferences.remove(WARNINGS_NOTIFIED)
-                    preferences.remove(RESULTS_SEEN)
                 } else {
                     preferences[WARNINGS_NOTIFIED] = json.encodeToString(notified)
                 }
@@ -337,9 +336,9 @@ class ConnectionStore(
     }
 
     /**
-     * 結果の通知で, もう見た結果. 要素は `問題の ID/結果の ID`.
-     * まだ基準を決めていない (最初の確認がまだ), または読めなければ null.
-     * 空の一覧と null は違う. 空は「基準を決めたが, 結果が 1 件も無い」ことを表す.
+     * 結果の通知で, 確認済みの結果のキー. キーは `問題の ID/結果の ID`.
+     * まだ記録していない (初回の確認がまだ), または読み込めなければ null.
+     * 空の一覧と null は違う. 空は「記録したが, 結果が 1 件も無い」ことを表す.
      */
     suspend fun resultsSeen(): List<String>? =
         dataStore.data.first()[RESULTS_SEEN]?.let {
@@ -351,8 +350,8 @@ class ConnectionStore(
         }
 
     /**
-     * もう見た結果を [seen] に置き換えて保存する. null なら削除し, 次の確認を最初の回 (基準を決めるだけ) にする.
-     * [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
+     * 確認済みの結果を [seen] に置き換えて保存する. null なら削除し, 次の確認を初回 (記録するだけ) にする.
+     * [saveEventsSince] と同じように, [connection] が今の接続先と同じときだけ書く.
      *
      * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
      */

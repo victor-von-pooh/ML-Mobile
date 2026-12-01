@@ -297,6 +297,21 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun turningOnResultsKindForgetsSeenResultsButTurningOffKeepsThem() = runTest {
+        val connection = Connection("https://mac.example.ts.net:8765", "token")
+        connections.save(connection)
+        connections.saveResultsSeen(connection, listOf("p1/r1"))
+        val viewModel = viewModel()
+
+        viewModel.setNotifyResults(false)
+        assertEquals(listOf("p1/r1"), connections.resultsSeen())
+
+        // オフの間に増えた結果をまとめて通知しないよう, 次の確認を初回にする
+        viewModel.setNotifyResults(true)
+        assertNull(connections.resultsSeen())
+    }
+
+    @Test
     fun switchToFailureReturnsBusyAndShowsProblem() = runTest {
         val hooked = HookedDataStore()
         val store = ConnectionStore(hooked, FakeTokenCipher())
