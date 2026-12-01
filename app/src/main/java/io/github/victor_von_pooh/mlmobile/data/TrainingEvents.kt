@@ -63,6 +63,7 @@ suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
  * @property connection 知らせたときのつなぐ先の印 ([connectionKeyOf]). 通知を押したとき, 今のつなぐ先と違えば開かないために載せる. 分からなければ null
+ * @property loss 完了した学習の最後のエポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
  */
 data class FinishedTraining(
     val job: String,
@@ -70,7 +71,33 @@ data class FinishedTraining(
     val problemName: String?,
     val state: JobState,
     val connection: Int? = null,
+    val loss: FinalLoss? = null,
 )
+
+/**
+ * 曲線の最後の点の損失. 通知の本文に添える.
+ *
+ * @property validation 検証の損失 (`valid/loss`) なら true, 学習の損失 (`train/loss`) なら false
+ * @property value 損失の値
+ * @property epoch その点のエポック
+ */
+data class FinalLoss(val validation: Boolean, val value: Double, val epoch: Double)
+
+/** 検証の損失の系列の名前. */
+const val VALID_LOSS_SERIES = "valid/loss"
+
+/** 学習の損失の系列の名前. */
+const val TRAIN_LOSS_SERIES = "train/loss"
+
+/**
+ * 曲線から最後の損失を選ぶ. 検証の損失の最後の点があればそれを, 無ければ学習の損失の最後の点を使う. どちらも無ければ null.
+ */
+fun Curve.finalLoss(): FinalLoss? {
+    series.firstOrNull { it.name == VALID_LOSS_SERIES }?.pairs?.lastOrNull()
+        ?.let { return FinalLoss(validation = true, value = it.value, epoch = it.epoch) }
+    return series.firstOrNull { it.name == TRAIN_LOSS_SERIES }?.pairs?.lastOrNull()
+        ?.let { FinalLoss(validation = false, value = it.value, epoch = it.epoch) }
+}
 
 /** 知らせる状態か. 終わった 3 つだけ (動いている途中と, 知らない値は知らせない). */
 val JobState.isFinished: Boolean
@@ -181,7 +208,19 @@ class TrainingEventsPoller(
         return map { event ->
             // 問題の識別子は通知の中の行き先に入れるので, 形が合わなければ捨てる
             val problem = event.problem?.takeIf { isIdentifier(it) }
-            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState, connection)
+            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState, connection, finalLossOf(event))
+        }
+    }
+
+    /**
+     * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は添え物なので, 完了以外のジョブと, 曲線を読めないとき
+     * (失敗, 形が合わない) は null にして, 通知は今までどおり出す.
+     */
+    private suspend fun finalLossOf(event: TrainingEvent): FinalLoss? {
+        if (event.jobState != JobState.Completed) return null
+        return when (val result = client.fetchCurve(event.job)) {
+            is ApiResult.Ok -> result.value.finalLoss()
+            is ApiResult.Failed -> null
         }
     }
 

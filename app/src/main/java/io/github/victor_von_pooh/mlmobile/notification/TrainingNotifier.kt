@@ -13,8 +13,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.ui.training.formatEpoch
+import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
 
 /** 通知の題. 終わった 3 つの状態に自然な文を当てる. それ以外の状態は知らせないので null. */
 @StringRes
@@ -25,6 +28,11 @@ fun finishedTitle(state: JobState): Int? =
         JobState.Failed -> R.string.notification_training_failed
         JobState.Running, JobState.Finishing, JobState.Unknown -> null
     }
+
+/** 損失の行の文. 検証の損失か学習の損失かで分ける. 引数は値の文字, エポックの文字の順. */
+@StringRes
+fun lossLineRes(loss: FinalLoss): Int =
+    if (loss.validation) R.string.notification_training_loss_valid else R.string.notification_training_loss_train
 
 /**
  * 学習の終わりを端末の通知に出す.
@@ -51,8 +59,14 @@ class TrainingNotifier(private val context: Context) {
         for (item in items) {
             val title = finishedTitle(item.state) ?: continue
             val builder = builder(context.getString(title), openIntent(item))
-            // 問題の名前が無いときは本文ごと省く (「問題: -」と出しても意味が無いため)
-            item.problemName?.let { builder.setContentText(context.getString(R.string.notification_training_problem, it)) }
+            // 問題の名前が無いときはその行を省く (「問題: -」と出しても意味が無いため)
+            val lines = listOfNotNull(
+                item.problemName?.let { context.getString(R.string.notification_training_problem, it) },
+                item.loss?.let { context.getString(lossLineRes(it), formatValue(it.value), formatEpoch(it.epoch)) },
+            )
+            if (lines.isNotEmpty()) builder.setContentText(lines.first())
+            // 2 行あるときは, 広げたときに両方読めるようにする
+            if (lines.size > 1) builder.setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
             manager.notify(item.job, NOTIFICATION_ID, builder.build())
         }
         if (overflow > 0) {

@@ -170,6 +170,80 @@ class TrainingEventsPollerTest {
         assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
     }
 
+    private fun curveJson(vararg series: String) = """{"x": "epoch", "monitor": null, "series": [${series.joinToString(",")}]}"""
+
+    private fun seriesJson(name: String, vararg points: Pair<Int, Double>) =
+        """{"name": "$name", "points": [${points.joinToString(",") { "[${it.first}, ${it.second}]" }}]}"""
+
+    private suspend fun completedFixture(curve: String?, vararg extra: Pair<String, String>): Fixture {
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed")), "/problems" to problemsJson, *extra)
+        curve?.let { f.bodies["/jobs/j1/curve"] = it }
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        return f
+    }
+
+    @Test
+    fun addsLastValidationLossToCompletedJob() = runTest {
+        val f = completedFixture(
+            curveJson(
+                seriesJson("train/loss", 1 to 0.9, 10 to 0.2),
+                seriesJson("valid/loss", 1 to 0.8, 10 to 0.123),
+            ),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(validation = true, value = 0.123, epoch = 10.0), f.shown.single().single().loss)
+        assertEquals(1, f.requested("/jobs/j1/curve").size)
+    }
+
+    @Test
+    fun usesTrainingLossWhenNoValidationLoss() = runTest {
+        val f = completedFixture(curveJson(seriesJson("train/loss", 1 to 0.9, 5 to 0.25)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(validation = false, value = 0.25, epoch = 5.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun addsNoLossWhenCurveHasNeitherSeries() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss"), seriesJson("other", 1 to 1.0)))
+
+        f.poller.poll()
+
+        assertNull(f.shown.single().single().loss)
+    }
+
+    @Test
+    fun notifiesWithoutLossWhenCurveCannotBeRead() = runTest {
+        val f = completedFixture(null)
+        f.statuses["/jobs/j1/curve"] = HttpStatusCode.InternalServerError
+
+        assertEquals(PollResult.Checked(1), f.poller.poll())
+
+        assertEquals(listOf(FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed, key)), f.shown.single())
+        // 通知は出し, since も進む
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotReadCurveForStoppedFailedOrOverflowJobs() = runTest {
+        val items = (1..12).map { item("c$it", "p1", "completed") } + item("s1", "p1", "stopped") + item("f1", "p1", "failed")
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *items.toTypedArray()), "/problems" to problemsJson)
+        f.bodies["/jobs/c12/curve"] = curveJson(seriesJson("valid/loss", 1 to 0.5))
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        f.poller.poll()
+
+        // 知らせる 10 件のうち完了の分だけ読む. 「ほか N 件」に回る古い分と, 中断と失敗は読まない
+        val read = f.engine.requestHistory.map { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) }.filter { it.endsWith("/curve") }
+        assertEquals(8, read.size)
+        assertEquals(false, "/jobs/s1/curve" in read || "/jobs/f1/curve" in read || "/jobs/c1/curve" in read)
+        assertEquals(4, f.overflows.single())
+        assertEquals(FinalLoss(true, 0.5, 1.0), f.shown.single().first { it.job == "c12" }.loss)
+    }
+
     @Test
     fun doesNotNotifyTheSameJobTwice() = runTest {
         val f = fixture(

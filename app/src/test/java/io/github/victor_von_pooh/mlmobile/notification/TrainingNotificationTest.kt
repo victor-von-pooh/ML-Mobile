@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.notification
 
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.isFinished
 import kotlinx.coroutines.test.runTest
@@ -17,6 +18,12 @@ class TrainingNotificationTest {
         assertEquals(R.string.notification_training_completed, finishedTitle(JobState.Completed))
         assertEquals(R.string.notification_training_stopped, finishedTitle(JobState.Stopped))
         assertEquals(R.string.notification_training_failed, finishedTitle(JobState.Failed))
+    }
+
+    @Test
+    fun lossLineDependsOnSeries() {
+        assertEquals(R.string.notification_training_loss_valid, lossLineRes(FinalLoss(true, 0.1, 3.0)))
+        assertEquals(R.string.notification_training_loss_train, lossLineRes(FinalLoss(false, 0.1, 3.0)))
     }
 
     @Test
