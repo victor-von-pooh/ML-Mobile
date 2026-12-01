@@ -1,72 +1,75 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import androidx.compose.foundation.Canvas
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
-import kotlin.math.abs
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /**
  * 損失の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを足さない理由は docs/DESIGN.md).
@@ -137,8 +140,9 @@ fun CurveChart(
     val nextLabel = stringResource(R.string.curve_read_next)
     val firstNotice = stringResource(R.string.curve_first_epoch)
     val lastNotice = stringResource(R.string.curve_last_epoch)
-    val hostView = LocalView.current
     val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
+    var edge by remember { mutableStateOf<EdgeEvent?>(null) }
+    var edgeNotice by remember { mutableStateOf("") }
     // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を通す
     fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
     fun moveSelection(step: Int) {
@@ -147,9 +151,27 @@ fun CurveChart(
         update {
             val now = it.selectedIn(window)
             if (isAtEdge(shown, window, now, step)) {
-                hostView.announceForAccessibility(if (step < 0) firstNotice else lastNotice)
+                edge = EdgeEvent(now, if (step < 0) firstNotice else lastNotice)
             }
             it.copy(selected = adjacentEpoch(shown, window, now, step))
+        }
+    }
+    // 端の知らせは, 曲線とは別の見えない liveRegion のノードに入れる.
+    // 同じ文が続けて入ると, 変化として読まれないことがある.
+    // そのため出来事が来るたびに, いったん空にして EDGE_NOTICE_GAP_MS だけ待ってから入れる.
+    // 待つのは, Compose が意味の変化を約 100ms ごとにまとめて比べ, 短い間の「文, 空, 文」を変化なしと見なすため.
+    // 選んだエポックが替わったとき (端から離れたとき) は空にする.
+    // 端から動けるようになったとき (isAtEdge が false になったとき) も空にするため, isAtEdge を key に含める.
+    val atEdge = isAtEdge(shown, window, selected, -1) || isAtEdge(shown, window, selected, 1)
+    LaunchedEffect(edge, selected, atEdge) {
+        edgeNotice = ""
+        val event = edge
+        if (event != null && event.epoch == selected && atEdge) {
+            delay(EDGE_NOTICE_GAP_MS)
+            edgeNotice = event.text
+        } else {
+            // 離れた後に同じエポックへ戻っても, 古い出来事を読み直さない
+            edge = null
         }
     }
 
@@ -196,6 +218,13 @@ fun CurveChart(
                             },
                         )
                     },
+            )
+            Spacer(
+                Modifier.size(1.dp).testTag(EDGE_NOTICE_TAG).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    // 空のときは contentDescription を付けない (何も読まないフォーカス位置にならないように)
+                    if (edgeNotice.isNotEmpty()) contentDescription = edgeNotice
+                },
             )
             selected?.let { epoch ->
                 ValueReadout(
@@ -251,6 +280,18 @@ fun CurveChart(
         }
     }
 }
+
+/**
+ * 端でそれ以上動けなかった出来事. データクラスにせず参照で比べるので, 同じ端に続けて着いても別の出来事になり,
+ * `LaunchedEffect` が毎回やり直される. データクラスにすると, 値が同じ出来事が変化なしと見なされて知らせが出なくなる.
+ */
+private class EdgeEvent(val epoch: Double?, val text: String)
+
+/** 端の知らせを入れる見えない liveRegion のノードの testTag. */
+internal const val EDGE_NOTICE_TAG = "curve_edge_notice"
+
+/** 端の知らせを空にしてから入れ直すまでの待ち (ミリ秒). Compose が意味の変化をまとめて比べる間隔 (約 100ms) より長くする. */
+internal const val EDGE_NOTICE_GAP_MS = 150L
 
 /** 見え方を自分で覚える版. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
 @Composable
