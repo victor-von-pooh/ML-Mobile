@@ -181,15 +181,22 @@ class RunningJobsViewModel(
     /** 前の読み込みでジョブの一覧を読めなかった問題の数. 全て読めたら 0. */
     val failed: StateFlow<Int> = _failed.asStateFlow()
 
+    private val _truncated = MutableStateFlow(false)
+
+    /** 前の読み込みで, 新しい経路が 50 件で切ったか. */
+    val truncated: StateFlow<Boolean> = _truncated.asStateFlow()
+
     private val loader = Loader(viewModelScope, openSnapshot, clock) {
         when (val result = loadRunning()) {
             is ApiResult.Ok -> {
                 _failed.value = result.value.failed
+                _truncated.value = result.value.truncated
                 ApiResult.Ok(result.value.items)
             }
             is ApiResult.Failed -> {
                 // 前の読み込みの件数を残さない (読めなかった今の様子とずれるため)
                 _failed.value = 0
+                _truncated.value = false
                 result
             }
         }

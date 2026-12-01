@@ -87,6 +87,7 @@ import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
  * @param problemName 選んだ問題の名前
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param historyFilter 履歴の絞り込みの値と替える呼び出しの組 (持ち主は `MainViewModel`). null なら画面の中で持つ (回転では残す)
  */
 @Composable
 fun PhotoScreen(
@@ -95,7 +96,11 @@ fun PhotoScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     problemId: String? = null,
+    historyFilter: PhotoHistoryFilterState? = null,
 ) {
+    // 絞り込みを外から渡されないときは, この画面の中で持つ
+    var ownFilter by rememberSaveable(stateSaver = PhotoHistoryFilterSaver) { mutableStateOf(PhotoHistoryFilter()) }
+    val filterState = historyFilter ?: PhotoHistoryFilterState(ownFilter) { ownFilter = it }
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val bundles by viewModel.bundles.collectAsStateWithLifecycle()
     val selectedBundle by viewModel.selectedBundle.collectAsStateWithLifecycle()
@@ -179,6 +184,7 @@ fun PhotoScreen(
         },
         onDeleteHistory = viewModel::deleteHistory,
         onClearHistory = viewModel::clearHistory,
+        historyFilter = filterState,
         cameraGate = {
             if (askingCamera) {
                 CameraPermissionGate(onCancel = { askingCamera = false }) {
@@ -221,6 +227,7 @@ fun PhotoScreen(
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
  * @param onDeleteHistory 履歴を 1 件消すとき (識別子)
  * @param onClearHistory 今の問題の履歴を全て消すとき
+ * @param historyFilter 履歴の絞り込みの値と替える呼び出しの組
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  */
 @Composable
@@ -244,6 +251,7 @@ fun PhotoContent(
     onDeleteHistory: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
     problemId: String? = null,
+    historyFilter: PhotoHistoryFilterState = PhotoHistoryFilterState(),
 ) {
     LoadableColumn(
         title = stringResource(R.string.photo_title),
@@ -265,6 +273,8 @@ fun PhotoContent(
                 loadThumbnail = loadThumbnail,
                 onDelete = onDeleteHistory,
                 onClear = onClearHistory,
+                filter = historyFilter.filter,
+                onFilterChange = historyFilter.onChange,
             )
         },
     ) { list ->

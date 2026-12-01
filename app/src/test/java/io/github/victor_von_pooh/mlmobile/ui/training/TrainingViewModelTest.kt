@@ -237,6 +237,20 @@ class RunningJobsViewModelTest {
     }
 
     @Test
+    fun loadsTruncatedFlagAndResetsItWhenReloadFails() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<RunningJobs>>(ApiResult.Ok(RunningJobs(listOf(item), truncated = true)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val viewModel = RunningJobsViewModel({ answers.removeFirst() }, clock = { 0L })
+
+        viewModel.refresh()
+        assertEquals(true, viewModel.truncated.value)
+        viewModel.refresh()
+
+        assertEquals(false, viewModel.truncated.value)
+    }
+
+    @Test
     fun resetsFailedCountWhenReloadFails() = runTest {
         val answers = ArrayDeque(
             listOf<ApiResult<RunningJobs>>(ApiResult.Ok(RunningJobs(listOf(item), failed = 2)), ApiResult.Failed(ApiProblem.Unreachable)),
