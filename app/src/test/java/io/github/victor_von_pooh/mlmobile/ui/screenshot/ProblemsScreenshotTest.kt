@@ -1,6 +1,8 @@
 package io.github.victor_von_pooh.mlmobile.ui.screenshot
 
 import android.app.Application
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,13 +58,16 @@ class ProblemsScreenshotTest {
         RuntimeEnvironment.setFontScale(fontScale)
         composeRule.setContent {
             MLMobileTheme(darkTheme = darkTheme) {
-                ProblemsContent(
-                    state = Loadable(value = listOf(churn, shapes)),
-                    selectedId = churn.id,
-                    onRefresh = {},
-                    onSelect = {},
-                    onOpenConnect = {},
-                )
+                // アプリでは Scaffold がテーマの背景色を描く. テストでは Surface が同じ役を担う (無いと暗い表示でも背景が白のままになる)
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProblemsContent(
+                        state = Loadable(value = listOf(churn, shapes)),
+                        selectedId = churn.id,
+                        onRefresh = {},
+                        onSelect = {},
+                        onOpenConnect = {},
+                    )
+                }
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = OPTIONS)
