@@ -818,4 +818,95 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("もう一度読む").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(1, retries) }
     }
+
+    @Test
+    fun retryIsDisabledWhileRefreshingFailedPartner() {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = listOf(running, completed)),
+                    problemName = "解約の引き止め",
+                    selectedJob = "j2",
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    compareJob = "j1",
+                    compareCurve = Loadable(value = curve, problem = ApiProblem.Unreachable, loading = true),
+                    onCompare = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("もう一度読む").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("比べる学習の曲線を読んでいます").assertIsDisplayed()
+        composeRule.onAllNodesWithText("比べる学習の曲線を読み直せませんでした. 前に読めた曲線を出しています").assertCountEquals(0)
+    }
+
+    @Test
+    fun loadingListDoesNotDropPartner() {
+        val calls = mutableListOf<String?>()
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(loading = true),
+                    problemName = "解約の引き止め",
+                    selectedJob = "j2",
+                    curve = Loadable(),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    compareJob = "j1",
+                    onCompare = { calls += it },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue(calls.isEmpty()) }
+    }
+
+    @Test
+    fun partnerIsGoneAfterClosingAndReopeningCurve() {
+        showCompareScreen(ApiResult.Ok(curve))
+        startComparing()
+        composeRule.waitUntilCount(hasText("j1 の train/loss"))
+
+        // 曲線を閉じる (selectedJob が null になる). 開き直すと比べる相手は残っていない
+        composeRule.onNodeWithText("3 / 20").performClick()
+        composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
+        composeRule.onNodeWithText("3 / 20").performClick()
+
+        composeRule.waitUntilCount(hasText("ほかの学習と比べる"))
+        composeRule.onAllNodesWithText("比べるのをやめる").assertCountEquals(0)
+    }
+
+    @Test
+    fun startingCompareClearsHiddenSeries() {
+        showCompareScreen(ApiResult.Ok(curve))
+        startComparing()
+        composeRule.waitUntilCount(hasText("j1 の valid/loss"))
+        composeRule.onNodeWithText("j1 の valid/loss").performScrollTo().performClick()
+        composeRule.onNodeWithText("j1 の valid/loss").assertIsNotSelected()
+
+        // やめてからもう一度同じ相手と比べ始めると, 隠した系列が全て出る
+        composeRule.onNodeWithText("比べるのをやめる").performScrollTo().performClick()
+        composeRule.onNodeWithText("ほかの学習と比べる").performScrollTo().performClick()
+        composeRule.onNodeWithText("j1 (完了)").performClick()
+
+        composeRule.waitUntilCount(hasText("j1 の valid/loss"))
+        composeRule.onNodeWithText("j1 の valid/loss").performScrollTo().assertIsSelected()
+    }
+
+    @Test
+    fun hiddenSeriesWhileComparingSurviveRestoration() {
+        val tester = StateRestorationTester(composeRule)
+        showCompareScreen(ApiResult.Ok(curve), tester)
+        startComparing()
+        composeRule.waitUntilCount(hasText("j1 の valid/loss"))
+        composeRule.onNodeWithText("j1 の valid/loss").performScrollTo().performClick()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.waitUntilCount(hasText("j1 の valid/loss"))
+        composeRule.onNodeWithText("j1 の valid/loss").performScrollTo().assertIsNotSelected()
+    }
 }

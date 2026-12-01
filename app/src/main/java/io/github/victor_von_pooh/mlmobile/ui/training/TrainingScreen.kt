@@ -559,17 +559,19 @@ private fun CurveSection(
                 // 読めた後の読み直しに失敗したときは, 前に読めた曲線が残っていることも伝える
                 val failed = compareState.problem != null
                 Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    if (failed) {
+                    if (compareState.loading && (failed || other == null)) {
+                        // 読み直している間は, 失敗の文を残さず「読んでいます」を出す
+                        Text(stringResource(R.string.curve_compare_loading))
+                    } else if (failed) {
                         Text(
                             stringResource(if (other == null) R.string.curve_compare_failed else R.string.curve_compare_refresh_failed),
                             color = MaterialTheme.colorScheme.error,
                         )
-                    } else if (compareState.loading && other == null) {
-                        Text(stringResource(R.string.curve_compare_loading))
                     }
                 }
                 if (failed) {
-                    OutlinedButton(onClick = onRefreshCompare, modifier = Modifier.heightIn(min = 48.dp)) {
+                    // 読み直している間は押せない (重ねて読まないため)
+                    OutlinedButton(onClick = onRefreshCompare, enabled = !compareState.loading, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.curve_compare_retry))
                     }
                 }
