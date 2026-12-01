@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -49,11 +49,15 @@ class LargeFontCheckTest {
     }
 
     @Test
-    fun findsSmallClickable() {
-        // Compose は指の操作を受ける部品の押せる範囲を 48dp に広げるので, 広がらない物 (意味だけで押せる印を持つ物) で調べる
+    fun findsClickableCutByParent() {
+        // Compose は押せる範囲を 48dp に広げるが, 親に切られた分は広がらない. 高さ 30dp の親に切られた押せる物で調べる
         assertFound(
             "押せる大きさが 48dp 未満",
-            problemsOf { Box(Modifier.size(100.dp, 30.dp).semantics { onClick { true } }) },
+            problemsOf {
+                Box(Modifier.size(100.dp, 30.dp).clipToBounds()) {
+                    Box(Modifier.size(100.dp, 60.dp).clickable {})
+                }
+            },
         )
     }
 

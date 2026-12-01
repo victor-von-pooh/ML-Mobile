@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.Curve
@@ -185,6 +186,28 @@ class LargeFontTest {
 
         composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
         composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun trainingCurvesComparedAndFailedToReload() {
+        showLarge {
+            TrainingContent(
+                state = Loadable(value = listOf(running, completed)),
+                problemName = "解約の引き止め",
+                selectedJob = "j2",
+                curve = Loadable(value = curve),
+                stop = StopState(),
+                onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                onDismissStopProblem = {}, onOpenConnect = {},
+                compareJob = "j1",
+                compareCurve = Loadable(value = curve, problem = ApiProblem.Unreachable),
+                onCompare = {},
+            )
+        }
+
+        composeRule.onNodeWithText("比べるのをやめる").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度読む").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
