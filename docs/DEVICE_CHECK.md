@@ -398,7 +398,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 「知らせる終わり方を選びます. …」の補足の下に, 「完了した学習を知らせる」「中断した学習を知らせる」「失敗した学習を知らせる」の 3 つのスイッチが全てオンで並び, 全体のスイッチより右に寄っている
 15. すること: 「完了した学習を知らせる」をオフにする
     - [ ] こうなれば良い: そのスイッチだけがオフになる. 3 つの下の補足は出ない
-16. すること: 完了用の短い学習を終わらせ, 中断用の学習を ML-Studio で止める
+16. すること: 数エポックで終わる短い学習を 1 本終わらせ, 中断用の学習を ML-Studio で止める
     - [ ] こうなれば良い: 2 つとも終わった状態になる
 17. すること: 確認の間隔の 2 倍待つ
     - [ ] こうなれば良い: 「学習を中断しました」の通知だけが出て, 「学習が終わりました」は出ない
@@ -441,12 +441,15 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 ### 自動のテストで確認する
 
-次の確認は, エミュレータの自動のテストで行います. 端末では見ません. 通知の許可の窓, ロック画面での見え方, WorkManager が動く間隔は, この章の手順で見ます.
+次の確認は、エミュレータの自動のテストで行います. 実機では見ません.
+通知の権限ダイアログ、ロック画面での見え方、WorkManager の実行間隔は、この章の手順で見ます.
 
-- 完了, 中断, 失敗の 3 つの通知が出ること, 題と問題の名前が付くこと, 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind` と `samePollTwiceDoesNotStackNotifications`
-- 通知を押すと, その問題とジョブを開く要求がアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
-- 通知のジョブの曲線が開くこと, 別の問題を選んでいても通知の問題に選び替わること: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob` と `opensCurveEvenWhenAnotherProblemIsSelected`
-- 曲線を開いたまま画面を回しても, 曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
+- 完了、中断、失敗の 3 つの通知が出て、タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
+- 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
+- 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
+- 通知のジョブの曲線が開くこと: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob`
+- 別の問題を選んでいても、通知の問題に切り替わること: `NotificationOpensJobTest` の `opensCurveEvenWhenAnotherProblemIsSelected`
+- 曲線を開いたまま画面を回しても、曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
 
 ## 7. ホーム画面のウィジェット
 

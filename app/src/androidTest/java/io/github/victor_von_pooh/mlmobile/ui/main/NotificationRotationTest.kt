@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 通知を押して曲線を開いたまま画面を回しても, 曲線が開いたままで別のジョブへ移らないことを確かめる. */
+/** 通知をタップして曲線を開いたまま画面を回しても、曲線が開いたままで別のジョブに移らないことを確認する. */
 @RunWith(AndroidJUnit4::class)
 class NotificationRotationTest {
     @get:Rule
@@ -86,12 +86,12 @@ class NotificationRotationTest {
         composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
         composeRule.waitUntilCount(hasText("損失の曲線"))
 
-        // 画面の回転と同じに Activity を作り直す
+        // 画面の回転と同じように Activity を作り直す
         composeRule.activityRule.scenario.recreate()
         composeRule.activityRule.scenario.onActivity(::show)
 
         composeRule.waitUntilCount(hasText("損失の曲線"))
-        // 開いたままで, 別のジョブの曲線は読んでいない
+        // 開いたままで、別のジョブの曲線は読み込んでいない
         assertEquals(setOf("job-b"), curveLoadedFor.toSet())
         assertEquals(null, requests.request.value)
     }

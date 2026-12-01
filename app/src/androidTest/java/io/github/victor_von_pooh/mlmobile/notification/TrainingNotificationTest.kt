@@ -9,6 +9,8 @@ import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.Connection
@@ -28,15 +30,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 学習の終わりの通知が, 端末の通知として出ることを確かめる.
+ * 学習終了の通知が端末に表示されることを確認する.
  *
- * ML-Studio は [MockEngine] の偽物に替え, [trainingEventsPollerOf] (WorkManager の仕事と同じつなぎ方) を直に動かす.
- * 出た通知は NotificationManager の `activeNotifications` から読む. 知らせを出さない時間帯の判断に使う時刻は `now` として渡せる.
- * 通知の許可の窓とロック画面の見え方, WorkManager が動く間隔は端末で確認する (docs/DEVICE_CHECK.md).
+ * ML-Studio は [MockEngine] のモックに替える.
+ * [trainingEventsPollerOf] はワーカーと同じ作り方の Poller で, これをそのまま動かす.
+ * 表示された通知は NotificationManager の `activeNotifications` から読む.
+ * 通知を出さない時間帯の判定に使う時刻は, `now` として渡せる.
+ * 通知の権限ダイアログ, ロック画面での見え方, WorkManager の実行間隔は実機で確認する (docs/DEVICE_CHECK.md).
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingNotificationTest {
-    /** 通知の許可の窓を出さずに許可する (エミュレータの API 33 以降は既定で未許可のため). */
+    /** 権限ダイアログを出さずに通知の権限を与える (API 33 以降のエミュレータは既定で未許可のため). */
     @get:Rule
     val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -44,7 +48,7 @@ class TrainingNotificationTest {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val connection = Connection("http://studio.example.ts.net:8760", "test-token")
 
-    /** ML-Studio が答える終わった学習. [events] の job の順に並べる. */
+    /** モックの ML-Studio がレスポンスで返す、終了した学習. */
     private var events = listOf<Event>()
     private lateinit var container: AppContainer
 
@@ -67,7 +71,7 @@ class TrainingNotificationTest {
         runBlocking {
             container.connectionStore.clear()
             container.connectionStore.save(connection)
-            // 最初の回は基準の時刻を覚えるだけなので, 覚えた状態から始める
+            // 最初の確認は基準時刻を保存するだけなので、保存済みの状態から始める
             container.connectionStore.saveEventsSince(connection, SINCE)
             resetSettings()
         }
@@ -96,7 +100,16 @@ class TrainingNotificationTest {
         trainingEventsPollerOf(context, container) { now }.poll()
     }
 
-    private fun shown(): List<StatusBarNotification> = manager.activeNotifications.toList()
+    /** 通知が [count] 件になるまで最大 5 秒待ち、そのときの通知を返す (遅いエミュレータで読み出しが先になるのを避けるため). */
+    private fun awaitShown(count: Int): List<StatusBarNotification> {
+        val deadline = System.currentTimeMillis() + 5_000
+        var notes = manager.activeNotifications.toList()
+        while (notes.size != count && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+            notes = manager.activeNotifications.toList()
+        }
+        return notes
+    }
 
     private fun StatusBarNotification.title(): String = notification.extras.getString(Notification.EXTRA_TITLE).orEmpty()
 
@@ -108,7 +121,7 @@ class TrainingNotificationTest {
 
         assertEquals(PollResult.Checked(3), poll())
 
-        val byJob = shown().associateBy { it.tag }
+        val byJob = awaitShown(3).associateBy { it.tag }
         assertEquals(3, byJob.size)
         assertEquals("学習が終わりました", byJob.getValue("job-a").title())
         assertEquals("問題: 解約の引き止め", byJob.getValue("job-a").text())
@@ -121,34 +134,49 @@ class TrainingNotificationTest {
     fun samePollTwiceDoesNotStackNotifications() {
         events = listOf(Event("job-a", "completed"))
         poll()
-        // 同じ終わりをもう一度知らされても, 同じ印の通知が置き換わるだけ
+        awaitShown(1)
+        // 同じ終了イベントを再度受け取っても、同じタグの通知が上書きされるだけ
         runBlocking { container.connectionStore.saveEventsSince(connection, SINCE) }
         poll()
 
-        assertEquals(1, shown().size)
+        assertEquals(1, awaitShown(1).size)
     }
 
     @Test
     fun pressingTheNotificationOpensTrainingOfThatProblemAndJob() {
-        // 接続が無いと, 開く要求は接続の画面の後ろに預けたまま残る (消されるのは別の ML-Studio に替えるときだけ)
+        // 接続が無いと、開くリクエストは接続画面の裏に残る (消えるのは別の ML-Studio に切り替えるときだけ)
         events = listOf(Event("job-a", "completed", problem = "p2"))
         poll()
         val app = context.applicationContext as MLMobileApplication
         runBlocking { app.container.connectionStore.clear() }
         app.container.trainingOpenRequests.clear()
 
-        val pending: PendingIntent = shown().single().notification.contentIntent
-        pending.send()
+        val pending: PendingIntent = awaitShown(1).single().notification.contentIntent
+        try {
+            pending.send()
 
-        val deadline = System.currentTimeMillis() + 10_000
-        while (app.container.trainingOpenRequests.request.value == null && System.currentTimeMillis() < deadline) {
-            Thread.sleep(100)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (app.container.trainingOpenRequests.request.value == null && System.currentTimeMillis() < deadline) {
+                Thread.sleep(100)
+            }
+            val request = app.container.trainingOpenRequests.request.value
+            assertEquals("p2", request?.problemId)
+            assertEquals("図形の仕分け", request?.problemName)
+            assertEquals("job-a", request?.jobId)
+        } finally {
+            app.container.trainingOpenRequests.clear()
+            finishOpenedActivities()
         }
-        val request = app.container.trainingOpenRequests.request.value
-        assertEquals("p2", request?.problemId)
-        assertEquals("図形の仕分け", request?.problemName)
-        assertEquals("job-a", request?.jobId)
-        app.container.trainingOpenRequests.clear()
+    }
+
+    /** 通知のタップで開いた MainActivity が次のテストに残らないよう、開いている Activity を閉じる. */
+    private fun finishOpenedActivities() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            for (stage in Stage.values()) {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach { it.finish() }
+            }
+        }
     }
 
     private fun Event.toJson(): String =
