@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -48,13 +49,17 @@ data class StopState(
  * @param stopJob ジョブ (識別子) に止める頼みを送る処理
  * @param openSnapshot 最後に読めたジョブの一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
  *   曲線は控えない (点が多く, 一覧の控えと同じ大きさに収まらないため)
+ * @param clock 読み込んだ時刻を決める時計 (ミリ秒). 経過の差を数えるので, 時刻の設定に影響されない `SystemClock.elapsedRealtime()` を使う.
+ *   単体テストでは決めた値を返す物を渡す
  */
 class TrainingViewModel(
     loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
     private val stopJob: suspend (String) -> ApiResult<TrainingJob>,
     openSnapshot: (suspend () -> SnapshotSlot<List<TrainingJob>>?)? = null,
+    clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) : ViewModel() {
-    private val loader = Loader(viewModelScope, openSnapshot, loadJobs)
+    // 読み込んだ時刻を ViewModel の側で覚える (札の側で覚えると, 画面の回転や他のタブから戻ったときに経過時間が巻き戻るため)
+    private val loader = Loader(viewModelScope, openSnapshot, clock, loadJobs)
 
     /** ジョブの一覧を読む様子. 読めた物は新しい順のジョブの並び. */
     val state: StateFlow<Loadable<List<TrainingJob>>> = loader.state

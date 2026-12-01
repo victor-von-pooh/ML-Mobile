@@ -43,13 +43,14 @@ fun formatTime(
 /**
  * 2 つの時刻の文字 [startIso] から [endIso] までの秒. どちらかが無いか読めなければ null.
  *
- * 時差の無い時刻は [zone] の時刻とみなす (2 つとも同じ書き方なら, 差は時刻帯によらない).
- * 終わりが始めより前なら 0 秒にする (時計のずれで負の時間を出さないため).
+ * 時差の無い時刻は [zone] の時刻とみなす (2 つとも同じ書き方なら, 差はタイムゾーンによらない).
+ * 終わりが始めより前なら null (時計のずれで負の時間や 0 秒を出さないため).
  */
 fun secondsBetween(startIso: String?, endIso: String?, zone: ZoneId = ZoneId.systemDefault()): Double? {
     val start = parseInstant(startIso, zone) ?: return null
     val end = parseInstant(endIso, zone) ?: return null
-    return (end.toEpochMilli() - start.toEpochMilli()).coerceAtLeast(0L) / 1000.0
+    val millis = end.toEpochMilli() - start.toEpochMilli()
+    return if (millis < 0L) null else millis / 1000.0
 }
 
 private fun parseInstant(iso: String?, zone: ZoneId): java.time.Instant? {

@@ -140,8 +140,11 @@ class TrainingLabelsTest {
         // 時差の無い時刻どうしでも差は出る
         val local = withoutElapsed.copy(startedAt = "2026-11-30T21:00:00", finishedAt = "2026-11-30T21:01:30")
         assertEquals(90.0, takenSec(local, utc)!!, 0.0)
-        // 終わりが始めより前なら 0 秒
-        assertEquals(0.0, takenSec(withoutElapsed.copy(finishedAt = "2026-11-30T20:00:00+09:00"), utc)!!, 0.0)
+        // 終わりが始めより前なら出さない
+        assertNull(takenSec(withoutElapsed.copy(finishedAt = "2026-11-30T20:00:00+09:00"), utc))
+        // 経過の秒が 0 以下なら無いのと同じ (時刻の差を使う)
+        assertEquals(1800.0, takenSec(withElapsed.copy(elapsedSec = 0.0), utc)!!, 0.0)
+        assertNull(takenSec(withElapsed.copy(elapsedSec = 0.0, finishedAt = null), utc))
         // 値が無い, 読めないときは null
         assertNull(takenSec(withoutElapsed.copy(finishedAt = null), utc))
         assertNull(takenSec(withoutElapsed.copy(startedAt = "きのう"), utc))
@@ -162,8 +165,9 @@ class TrainingLabelsTest {
     fun computesEpochProgressBar() {
         assertEquals(0.6f, epochFraction(EpochProgress(12.0, 20.0))!!, 0.0001f)
         assertEquals(1f, epochFraction(EpochProgress(20.0, 20.0))!!, 0.0f)
+        // 読み上げは割合だけ (数は数の行が読む)
         assertEquals(
-            Message(R.string.training_epoch_progress_description, listOf(20, 12)),
+            Message(R.string.training_epoch_progress_description, listOf(60)),
             epochProgressMessage(EpochProgress(12.0, 20.0)),
         )
         // 全体が分からない, 今が分からないときは棒を出さない
@@ -171,5 +175,21 @@ class TrainingLabelsTest {
             assertNull(epochFraction(it))
             assertNull(epochProgressMessage(it))
         }
+    }
+
+    @Test
+    fun findsNextMinuteBoundaryAcrossRunningJobs() {
+        val a = TrainingJob("a", "running", elapsedSec = 100.0)
+        val b = TrainingJob("b", "running", elapsedSec = 10.0)
+        val done = TrainingJob("c", "completed", elapsedSec = 59.0)
+        // a は 100 秒 = 1 分 40 秒. 次に 2 分 (119.5 秒) になる 19.5 秒後. b は 10 秒. 49.5 秒後. 近い方
+        assertEquals(19_500L, millisUntilNextMinute(listOf(a, b, done), 0L, 0L))
+        // 5 秒たてば, 14.5 秒後
+        assertEquals(14_500L, millisUntilNextMinute(listOf(a, b), 0L, 5_000L))
+        // 終わったジョブだけ, 経過の秒が無いジョブだけなら動かさない
+        assertNull(millisUntilNextMinute(listOf(done), 0L, 0L))
+        assertNull(millisUntilNextMinute(listOf(TrainingJob("d", "running")), 0L, 0L))
+        // 境目の直前でも, 最低 1 秒は待つ
+        assertEquals(1_000L, millisUntilNextMinute(listOf(a), 0L, 19_000L))
     }
 }

@@ -29,7 +29,7 @@ class ProblemsViewModel(
     openSnapshot: (suspend () -> SnapshotSlot<List<Problem>>?)? = null,
     load: suspend () -> ApiResult<List<Problem>>,
 ) : ViewModel() {
-    private val loader = Loader(viewModelScope, openSnapshot, load)
+    private val loader = Loader(viewModelScope, openSnapshot, load = load)
 
     /** 読む様子. 読めた物は問題の並び. */
     val state: StateFlow<Loadable<List<Problem>>> = loader.state

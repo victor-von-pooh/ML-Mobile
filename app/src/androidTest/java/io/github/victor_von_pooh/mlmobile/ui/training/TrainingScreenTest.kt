@@ -165,9 +165,9 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        // 動いているジョブの経過時間は分の単位, 終わったジョブの掛かった時間は秒まで
+        // 経過時間も掛かった時間も分の単位
         composeRule.onNodeWithText("2 分").assertIsDisplayed()
-        composeRule.onNodeWithText("10 分 0 秒").assertIsDisplayed()
+        composeRule.onNodeWithText("10 分").assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
         // 値の無い欄 (実行中の残り時間, 完了の開始) は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
@@ -180,12 +180,33 @@ class TrainingScreenTest {
         // 終わったジョブは終わった時刻と掛かった時間を出し, 動いているジョブは経過時間を出す
         composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
         // 項目の名前は値と 1 つにつなげて読むので, 読み上げの文で確かめる
-        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分 0 秒")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
-        composeRule.onAllNodes(hasContentDescription("終了 11/30 21:35")).assertCountEquals(1)
-        // 進みの棒は札ごとに 1 つで, 読み上げは「全体のエポック中 今のエポック」
-        composeRule.onAllNodes(hasStateDescription("20 エポック中 3")).assertCountEquals(1)
-        composeRule.onAllNodes(hasStateDescription("10 エポック中 10")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("終了時刻 11/30 21:35")).assertCountEquals(1)
+        // 進みの棒は札ごとに 1 つで, 読み上げは割合だけ
+        composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
+        composeRule.onAllNodes(hasStateDescription("100%")).assertCountEquals(1)
+    }
+
+    @Test
+    fun advancesRunningElapsedFromLoadedTime() {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    // 読み込んだのは 1 秒目, 今は 121 秒目. 読み込んだ時点の経過 125 秒に 2 分が足される
+                    state = Loadable(value = listOf(running), loadedAtMs = 1_000L),
+                    nowMs = 121_000L,
+                    problemName = "解約の引き止め",
+                    selectedJob = null,
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(hasContentDescription("経過時間 4 分")).assertCountEquals(1)
     }
 
     @Test
@@ -202,8 +223,8 @@ class TrainingScreenTest {
 
         composeRule.onNodeWithText("失敗").assertIsDisplayed()
         // 開始, 終了, 掛かった時間は「-」, 読み上げでは「なし」
-        composeRule.onNodeWithContentDescription("開始 なし").assertExists()
-        composeRule.onNodeWithContentDescription("終了 なし").assertExists()
+        composeRule.onNodeWithContentDescription("開始時刻 なし").assertExists()
+        composeRule.onNodeWithContentDescription("終了時刻 なし").assertExists()
         composeRule.onNodeWithContentDescription("掛かった時間 なし").assertExists()
     }
 
@@ -527,6 +548,8 @@ class TrainingScreenTest {
                         snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
                     ),
                     problemName = "解約の引き止め",
+                    // 控えの間は今の時刻が進んでも, 経過時間は読めた時点の値のまま
+                    nowMs = 9_999_000L,
                     // 控えを出す前に選んでいたジョブがあっても, 曲線は出さない
                     selectedJob = "j2",
                     curve = Loadable(value = curve),
@@ -541,6 +564,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
+        composeRule.onNodeWithText("2 分").assertIsDisplayed()
         // 実行中のジョブでも, 控えの中では止める操作と曲線を出さない
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)

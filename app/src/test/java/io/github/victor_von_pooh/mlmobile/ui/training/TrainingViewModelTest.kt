@@ -51,6 +51,23 @@ class TrainingViewModelTest {
     }
 
     @Test
+    fun keepsLoadedTimeAcrossFailedRefresh() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<TrainingJob>>>(ApiResult.Ok(listOf(running)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        var now = 5_000L
+        val viewModel = TrainingViewModel({ answers.removeFirst() }, { ApiResult.Ok(running) }, clock = { now })
+
+        viewModel.refresh()
+        now = 125_000L
+        viewModel.refresh()
+
+        // 起点は ViewModel が覚えるので, 札を描き直しても (回転など) 戻らない. 失敗した読み直しでも変わらない
+        assertEquals(5_000L, viewModel.state.value.loadedAtMs)
+        assertEquals(listOf(running), viewModel.state.value.value)
+    }
+
+    @Test
     fun loadsOnRefreshAndKeepsListOnFailure() = runTest {
         val answers = ArrayDeque(
             listOf<ApiResult<List<TrainingJob>>>(ApiResult.Ok(listOf(running)), ApiResult.Failed(ApiProblem.Unreachable)),
@@ -60,9 +77,9 @@ class TrainingViewModelTest {
         // 作っただけでは読まない
         assertEquals(Loadable<List<TrainingJob>>(), viewModel.state.value)
         viewModel.refresh()
-        assertEquals(Loadable(value = listOf(running)), viewModel.state.value)
+        assertEquals(Loadable(value = listOf(running), loadedAtMs = 0L), viewModel.state.value)
         viewModel.refresh()
-        assertEquals(Loadable(value = listOf(running), problem = ApiProblem.Unreachable), viewModel.state.value)
+        assertEquals(Loadable(value = listOf(running), problem = ApiProblem.Unreachable, loadedAtMs = 0L), viewModel.state.value)
     }
 
     @Test

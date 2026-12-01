@@ -243,4 +243,36 @@ class LoaderTest {
         runCurrent()
         assertEquals(Loadable<List<String>>(problem = ApiProblem.Unreachable), second.state.value)
     }
+
+    @Test
+    fun recordsLoadedTimeFromClockAndKeepsItAfterFailure() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<String>>(ApiResult.Ok("一覧"), ApiResult.Failed(ApiProblem.Unreachable), ApiResult.Ok("新しい一覧")),
+        )
+        var now = 1_000L
+        val loader = Loader(backgroundScope, clock = { now }) { answers.removeFirst() }
+
+        loader.refresh()
+        runCurrent()
+        assertEquals(1_000L, loader.state.value.loadedAtMs)
+
+        // 読み直しに失敗しても, 前に読み込んだ時刻のまま (表示の経過時間を戻さないため)
+        now = 61_000L
+        loader.refresh()
+        runCurrent()
+        assertEquals("一覧", loader.state.value.value)
+        assertEquals(1_000L, loader.state.value.loadedAtMs)
+
+        loader.refresh()
+        runCurrent()
+        assertEquals(61_000L, loader.state.value.loadedAtMs)
+    }
+
+    @Test
+    fun leavesLoadedTimeEmptyWithoutClock() = runTest {
+        val loader = Loader(backgroundScope) { ApiResult.Ok("一覧") }
+        loader.refresh()
+        runCurrent()
+        assertEquals(Loadable(value = "一覧"), loader.state.value)
+    }
 }
