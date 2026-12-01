@@ -383,7 +383,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertEquals(0, manager.activeNotifications.size)
 
-        // 戻ると 3 件がそろって出る (ML-Studio の今の時刻は進んでいる). 前に通知した job-before は、もう一度出ない
+        // 戻ると 3 件がそろって出る (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度出ない
         reachable = true
         studioNow = "2026-12-01T11:00:00+09:00"
         assertEquals(PollResult.Checked(3), poll())

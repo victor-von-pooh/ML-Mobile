@@ -495,7 +495,7 @@ class TrainingEventsPollerTest {
             HttpStatusCode.NotFound to ApiProblem.NotFound,
         )
         for ((status, problem) in cases) {
-            // 本番と同じに /training/running も返す (返さないと警告の確認が途中で止まる)
+            // 本番と同じように /training/running も返す (返さないと警告の確認が途中で止まる)
             val f = fixture("/events" to "{}", "/training/running" to runningJson())
             f.statuses["/events"] = status
             f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
@@ -523,7 +523,7 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
 
-        // 戻ると、切れている間に終わった 2 件が出る. その次の確認では、同じジョブが出ない
+        // 戻ると、切れている間に終わった 2 件が出る. その次の確認では、同じ通知は出ない
         f.onRequest = {}
         assertEquals(PollResult.Checked(2), f.poller.poll())
         assertEquals(listOf("j1", "j2"), f.shown.flatten().map { it.job })
