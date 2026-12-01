@@ -52,12 +52,19 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
         val label = node.describe()
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
-        if (result.hasVisualOverflow && result.layoutInput.maxLines == Int.MAX_VALUE) failures += "文が切れている: $label (診断 size=${result.size} para=${result.multiParagraph.width}x${result.multiParagraph.height} node=${node.size} w=${result.didOverflowWidth} h=${result.didOverflowHeight} lines=${result.lineCount} maxLines=${result.layoutInput.maxLines} overflow=${result.layoutInput.overflow} constraints=${result.layoutInput.constraints})"
+        // 高さが足りず文が切れているか, 1 行が (折り返せない長い語で) 文の幅を超えているか.
+        // hasVisualOverflow は使わない (文の幅が配置の幅より小さいだけで真になるため)
+        val tooWide = (0 until result.lineCount).any { result.getLineRight(it) > result.multiParagraph.width + 1f }
+        if ((result.didOverflowHeight || tooWide) && result.layoutInput.maxLines == Int.MAX_VALUE) failures += "文が切れている: $label"
         // 画面の外へ流す余白 (スクロールで隠れた分) は縦だけなので, 横の位置は切られていない値を使う
         val left = node.positionInRoot.x
         val right = left + node.size.width
         if (left < -1f || right > screenWidth + 1f) failures += "横にはみ出している: $label"
-        laidOut += node to Rect(left, node.positionInRoot.y, right, node.positionInRoot.y + node.size.height)
+        // 流れる列の外へ隠れている文 (一部だけ見えている文も) は, 重なりを調べない
+        val visible = node.boundsInRoot
+        if (visible.width >= node.size.width - 1f && visible.height >= node.size.height - 1f) {
+            laidOut += node to Rect(left, node.positionInRoot.y, right, node.positionInRoot.y + node.size.height)
+        }
     }
     for (i in laidOut.indices) for (j in i + 1 until laidOut.size) {
         val a = laidOut[i].second
