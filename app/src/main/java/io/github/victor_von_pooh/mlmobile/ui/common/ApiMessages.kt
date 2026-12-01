@@ -12,6 +12,10 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
  */
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
 
+/** 文にする. 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). ウィジェットとタイルが使う. */
+fun Message.resolve(context: android.content.Context): String =
+    context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())
+
 /**
  * ML-Studio への問い合わせが失敗した理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.
  *

@@ -11,7 +11,7 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
-import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -134,4 +134,3 @@ fun trainingTileIntent(context: Context): Intent =
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
 
-private fun Message.resolve(context: Context): String = context.getString(id, *args.toTypedArray())

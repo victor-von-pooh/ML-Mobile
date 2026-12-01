@@ -45,7 +45,7 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
-import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 
 /**
  * 学習の進みを出すホーム画面のウィジェット (Jetpack Glance) を描く.
@@ -129,12 +129,14 @@ fun openTrainingIntent(context: Context, state: WidgetState?, connection: Int? =
     if (problem != null) {
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, problem.first)
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, problem.second)
-        connection?.let { intent.putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
+        // 問題を選んでいないときの実行中の学習は, 通知と同じく曲線まで開く
+        (state as? WidgetState.Job)?.jobId?.let { intent.putExtra(TrainingNotifier.EXTRA_JOB, it) }
+        // つなぐ先の印は, 問題を選んでいるときは覚えた問題の物, 選んでいないときは実行中の 1 件を読んだときの物を使う
+        val mark = (state as? WidgetState.Job)?.takeIf { it.jobId != null }?.connection ?: connection
+        mark?.let { intent.putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
     }
     return intent
 }
-
-private fun Message.resolve(context: Context): String = context.getString(id, *args.toTypedArray())
 
 @Composable
 private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?, connection: Int?) {
