@@ -195,8 +195,8 @@ internal fun nearestEpoch(series: List<CurveSeries>, epoch: Double, window: Pair
     )
 
 /** エポック [epoch] での, 系列ごとの値 (名前と値の組). その系列にそのエポックの点が無ければ値は null. */
-internal fun valuesAt(series: List<CurveSeries>, epoch: Double): List<Pair<String, Double?>> =
-    series.map { line -> line.name to line.pairs.firstOrNull { it.epoch == epoch }?.value }
+internal fun valuesAt(series: List<CurveSeries>, epoch: Double, labels: Map<String, String> = emptyMap()): List<Pair<String, Double?>> =
+    series.map { line -> (labels[line.name] ?: line.name) to line.pairs.firstOrNull { it.epoch == epoch }?.value }
 
 /**
  * 名前の並び [names] の全てを隠しているとき (読み直しで系列が入れ替わった後など) は, 何も隠していない見え方にする.
@@ -257,8 +257,8 @@ data class CurveCompare(val label: String, val otherLabel: String, val other: Cu
 /** 線の見た目の番号. [color] は色の番号, [dash] は線の形の番号 (0 は実線, 1 は破線, 2 は点線). */
 data class LineStyle(val color: Int, val dash: Int)
 
-/** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. */
-internal data class CurveLine(val series: CurveSeries, val color: Int, val dash: Int, val other: Boolean)
+/** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. [label] は画面に出す名前 (系列を区別する [series] の名前とは別). */
+internal data class CurveLine(val series: CurveSeries, val color: Int, val dash: Int, val other: Boolean, val label: String = series.name)
 
 /**
  * 選んだジョブの曲線 [curve] と, 比べる相手 [compare] の系列を 1 つの並びにする. 点の無い系列は除く.
@@ -267,19 +267,24 @@ internal data class CurveLine(val series: CurveSeries, val color: Int, val dash:
  * - 比べるときは, 同じ名前の系列に同じ色を付け, ジョブごとに線の形を変える (選んだジョブは実線, 相手は破線).
  *   系列の名前は [named] で「ジョブの名前 + 系列の名前」にする. 凡例と値の表示で, どのジョブの線か分かるようにするため
  */
-internal fun overlayLines(curve: Curve, compare: CurveCompare?, named: (job: String, name: String) -> String): List<CurveLine> {
+internal fun overlayLines(
+    curve: Curve,
+    compare: CurveCompare?,
+    named: (job: String, name: String) -> String,
+    label: (String) -> String = { it },
+): List<CurveLine> {
     val own = curve.series.filter { it.pairs.isNotEmpty() }
     if (compare == null) {
-        return own.mapIndexed { index, series -> CurveLine(series, index, index, other = false) }
+        return own.mapIndexed { index, series -> CurveLine(series, index, index, other = false, label = label(series.name)) }
     }
     val names = own.map { it.name }
-    val mine = own.mapIndexed { index, series -> CurveLine(series.copy(name = named(compare.label, series.name)), index, 0, other = false) }
+    val mine = own.mapIndexed { index, series -> CurveLine(series.copy(name = named(compare.label, series.name)), index, 0, other = false, label = named(compare.label, label(series.name))) }
     var extra = 0
     val theirs = compare.other.series.filter { it.pairs.isNotEmpty() }.map { series ->
         val known = names.indexOf(series.name)
         // 選んだジョブに無い系列には, 続きの色を付ける
         val color = if (known >= 0) known else names.size + extra++
-        CurveLine(series.copy(name = named(compare.otherLabel, series.name)), color, 1, other = true)
+        CurveLine(series.copy(name = named(compare.otherLabel, series.name)), color, 1, other = true, label = named(compare.otherLabel, label(series.name)))
     }
     return mine + theirs
 }
