@@ -134,11 +134,13 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         remaining.removeAll(row)
         ordered += row.sortedBy { bounds.getValue(it).left }
     }
-    // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す
+    // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す.
+    // グループの部品は, 順番の指定があっても最初の子の部品の直前に置くので, 指定は無視する.
+    // (グループが自分の位置の指定を持つのは, 設定の「確認の間隔」や問題の一覧のカードなど, 子の部品と一緒に読み上げられる場合)
     for ((first, second) in next) {
-        check(first !in containers && second !in containers) { "グループの部品に順番の指定がある: ${named[first].first} と ${named[second].first}" }
+        if (first in containers || second in containers) continue
         val position = ordered.indexOf(first)
-        check(position >= 0) { "順番の指定の相手が並びに無い: ${named[first].first}" }
+        check(position >= 0 && ordered.indexOf(second) >= 0) { "順番の指定の相手が並びに無い: ${named[first].first} と ${named[second].first}" }
         ordered.remove(second)
         ordered.add(ordered.indexOf(first) + 1, second)
     }
