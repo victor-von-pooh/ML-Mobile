@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  # Android lint, 単体テスト, debug の版の組み立て (画面のテストは組み立てまで. 動かすのは下の android-ui)
+  # Android lint, 単体テスト, スクリーンショットの比較, debug の版の組み立て (画面のテストは組み立てまで. 動かすのは下の android-ui)
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -26,7 +26,17 @@ jobs:
       # Gradle の cache (2 回目から依存の取得を省く)
       - uses: gradle/actions/setup-gradle@v6
       # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
-      - run: ./gradlew lint testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      # verifyRoborazziDebug は単体テストを全て動かし, スクリーンショットは保存した画像と比べる (差があれば落ちる)
+      - run: ./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest
+      # 落ちたときに, 保存した画像と今の画像と差分の画像 (_compare.png) を見られるよう残す
+      - name: スクリーンショットの差分を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshot-diff
+          path: app/build/outputs/roborazzi
+          retention-days: 14
+          if-no-files-found: ignore
 
   # 画面のテスト (Compose の UI テスト) を, エミュレータを起動して実際に動かす.
   # カメラと Tailscale など端末でしか見られない物は, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
