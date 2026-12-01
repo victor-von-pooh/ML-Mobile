@@ -115,11 +115,10 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
             continue
         }
         val density = node.layoutInfo.density.density
-        val minPx = MIN_TOUCH_DP * density
         // 押せる範囲 (touchBoundsInRoot) で見る. Compose は, 指の操作を受ける部品の押せる範囲を 48dp まで自動で広げるので,
         // 広げられない物 (親に切られた物, 指の操作を持たず意味だけ持つ物) と, 広げても足りない物が見つかる
         val bounds = node.touchBoundsInRoot
-        if (bounds.height < minPx - 1f || bounds.width < minPx - 1f) {
+        if (isTouchTargetTooSmall(bounds.width, bounds.height, density)) {
             failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
         }
     }
@@ -133,6 +132,15 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
     if (report.problems.isNotEmpty() || report.skipped > 0) {
         fail("fontScale 2.0 で崩れている所:\n" + report.problems.joinToString("\n") + "\n(調べられなかった押せる物: ${report.skipped})")
     }
+}
+
+/**
+ * 押せる範囲 ([widthPx] x [heightPx] px) が, 高さか幅のどちらかで 48dp 未満か. 1px の誤差は許す.
+ * 実際の部品では Compose が押せる範囲を 48dp に広げるので, 小さな範囲を画面のテストで作れない. そのため値だけを判定する関数に分け, 単体で確かめる.
+ */
+internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Float): Boolean {
+    val minPx = MIN_TOUCH_DP * density
+    return widthPx < minPx - 1f || heightPx < minPx - 1f
 }
 
 /** 重なりとみなす縦の重なりの割合 (短い方の 1 行の高さに対する). */

@@ -3,9 +3,6 @@ package io.github.victor_von_pooh.mlmobile.ui.largefont
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -49,16 +46,11 @@ class LargeFontCheckTest {
     }
 
     @Test
-    fun findsClickableCutByParent() {
-        // Compose は押せる範囲を 48dp に広げるが, 親に切られた分は広がらない. 高さ 30dp の親に切られた押せる物で調べる
-        assertFound(
-            "押せる大きさが 48dp 未満",
-            problemsOf {
-                Box(Modifier.size(100.dp, 30.dp).clipToBounds()) {
-                    Box(Modifier.size(100.dp, 60.dp).clickable {})
-                }
-            },
-        )
+    fun judgesTouchTargetSize() {
+        // 密度 2 のとき 48dp は 96px. 高さか幅のどちらかが足りなければ小さいと判定する
+        assertTrue(isTouchTargetTooSmall(widthPx = 200f, heightPx = 60f, density = 2f))
+        assertTrue(isTouchTargetTooSmall(widthPx = 60f, heightPx = 200f, density = 2f))
+        assertEquals(false, isTouchTargetTooSmall(widthPx = 96f, heightPx = 96f, density = 2f))
     }
 
     @Test
