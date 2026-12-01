@@ -48,6 +48,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
@@ -120,6 +121,9 @@ fun TrainingScreen(
  * 学習を止める操作は, 「学習を止める」を押すと確認の窓を出し, 窓の「止める」を押したときだけ [onStop] を呼ぶ
  * (押し間違いを戻せるようにするため).
  *
+ * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 「学習を止める」を出さず (今の様子が分からないまま
+ * 止める頼みを送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
+ *
  * @param state ジョブの一覧を読む様子
  * @param problemName 選んだ問題の名前
  * @param selectedJob 曲線を見せているジョブの識別子. 無ければ null
@@ -160,6 +164,7 @@ fun TrainingContent(
             onRefresh = onRefresh,
             onOpenConnect = onOpenConnect,
             modifier = columnModifier,
+            snapshotNote = stringResource(R.string.training_snapshot_note),
             header = {
                 Text(
                     text = stringResource(R.string.main_selected_problem, problemName),
@@ -178,14 +183,17 @@ fun TrainingContent(
                     onOpenConnect = onOpenConnect,
                 )
             }
+            val showingSnapshot = LocalShowingSnapshot.current
             if (jobs.isEmpty()) {
                 Text(stringResource(R.string.training_empty))
             } else {
-                Text(
-                    text = stringResource(R.string.training_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!showingSnapshot) {
+                    Text(
+                        text = stringResource(R.string.training_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
                     JobCard(
@@ -197,7 +205,7 @@ fun TrainingContent(
                         onStop = { confirmJob = job.job },
                     )
                 }
-                if (!sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
+                if (!showingSnapshot && !sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
@@ -283,16 +291,18 @@ private fun JobCard(
     onClick: () -> Unit,
     onStop: () -> Unit,
 ) {
+    // 控えを出している間は, 札を押せず, 止める操作も出さない
+    val showingSnapshot = LocalShowingSnapshot.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         // 選んだ札は枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も出す)
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (selected && !showingSnapshot) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectable(selected = selected, role = Role.Button, onClick = onClick)
+                    .selectable(selected = selected, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -304,7 +314,7 @@ private fun JobCard(
                         // 札の他の欄 (エポックなど) は変わるたびに読み上げない
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    if (selected) {
+                    if (selected && !showingSnapshot) {
                         Text(
                             text = stringResource(R.string.training_selected),
                             style = MaterialTheme.typography.labelLarge,
@@ -321,7 +331,7 @@ private fun JobCard(
                     if (started != null) Message(R.string.training_time, listOf(started)) else Message(R.string.value_none),
                 )
             }
-            if (job.canStop) {
+            if (job.canStop && !showingSnapshot) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
