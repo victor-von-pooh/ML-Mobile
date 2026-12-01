@@ -60,6 +60,7 @@ internal fun trainingEventsPollerOf(
         kinds = { container.settingsStore.notificationKinds.first() },
         quiet = { container.settingsStore.quietHours.first().isQuietAt(now()) },
         showWarnings = notifier::showWarnings,
+        showResults = notifier::showResults,
         show = notifier::show,
     )
 }

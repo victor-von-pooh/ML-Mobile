@@ -47,7 +47,7 @@ Mac のアプリは「ML-Studio」と呼ぶ. 他の呼び名は使わない.
 ## 進める流れ
 
 1. 方針を変える場合や新しい機能を加える場合は, 先に docs/DESIGN.md を直す
-2. `./gradlew lint testDebugUnitTest assembleDebug` を通す. 画面を変えたら手元の Pixel 8 (かエミュレータ) で `./gradlew connectedDebugAndroidTest` を通し, 実際に入れて画面を確かめる
+2. `./gradlew lint verifyRoborazziDebug assembleDebug` を通す. 画面を変えたら手元の Pixel 8 (かエミュレータ) で `./gradlew connectedDebugAndroidTest` を通し, 実際に入れて画面を確かめる
 3. **セルフレビュー**: 複数のエージェントを並行して動かし, 少なくとも次の観点で確認する
     - コード: バグ, コルーチンと状態の扱い (画面の回転やアプリの切り替えで消えないか), ML-Studio の API の約束との食い違い, 安全 (鍵の扱い, 平文の通信)
     - 画面: 文の決まり, アクセシビリティ (読み上げ, 文字の大きさ), 暗い表示

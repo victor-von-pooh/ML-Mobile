@@ -136,6 +136,32 @@ class MainViewModelTest {
     }
 
     @Test
+    fun openResultSelectsProblemAndKeepsRequestUntilConsumed() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+
+        viewModel.openResult(SelectedProblem("p2", "図形の仕分け"), "r9")
+
+        assertEquals(SelectedProblem("p2", "図形の仕分け"), viewModel.selected.value)
+        assertEquals("r9", viewModel.requestedResult.value)
+        // 別の結果の要求を消さない
+        viewModel.consumeRequestedResult("other")
+        assertEquals("r9", viewModel.requestedResult.value)
+        viewModel.consumeRequestedResult("r9")
+        assertNull(viewModel.requestedResult.value)
+    }
+
+    @Test
+    fun dropsRequestedResultWhenAnotherProblemIsSelected() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.openResult(SelectedProblem("p1", "解約の引き止め"), "r1")
+
+        viewModel.select(SelectedProblem("p2", "図形の仕分け"))
+
+        assertNull(viewModel.requestedResult.value)
+    }
+
+    @Test
     fun dropsPhotoHistoryFilterOnlyWhenProblemChanges() {
         val viewModel = MainViewModel(SavedStateHandle())
         viewModel.select(SelectedProblem("p1", "解約の引き止め"))
