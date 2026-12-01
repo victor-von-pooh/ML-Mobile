@@ -335,6 +335,12 @@
     <string name="widget_no_training">この問題の学習はまだありません</string>
     <string name="widget_reconnect">ML-Studio につなぎ直してください. アプリで QR コードを読んでください</string>
     <string name="widget_unreadable">学習の様子を読めませんでした. 更新を押してやり直してください</string>
+    <string name="widget_not_connected_compact">ML-Studio につないでいません</string>
+    <string name="widget_no_problem_compact">問題を選んでください</string>
+    <string name="widget_no_training_compact">この問題の学習はまだありません</string>
+    <string name="widget_reconnect_compact">ML-Studio につなぎ直してください</string>
+    <string name="widget_unreadable_compact">学習の様子を読めませんでした</string>
+    <string name="widget_compact_stale">%1$s (古い)</string>
     <string name="widget_running_current">実行中 %1$d</string>
     <string name="widget_running_of">実行中 %1$d / %2$d</string>
     <string name="widget_running_spoken">実行中 %2$d エポック中 %1$d</string>
