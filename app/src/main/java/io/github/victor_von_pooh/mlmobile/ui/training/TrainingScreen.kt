@@ -58,6 +58,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -82,6 +83,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * @param curveViewModelFactory ジョブ (識別子) の曲線の ViewModel の作り方. 画面のテストでは決まった曲線を返す物を渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの一覧と曲線を左右に並べるか (広い画面)
+ * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を出し,
+ *   一覧と一緒に読み直す. 無ければ欄を出さない
+ * @param onOpenRunning 「実行中の学習」の 1 件を押したとき
  */
 @Composable
 fun TrainingScreen(
@@ -91,6 +95,8 @@ fun TrainingScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     sideBySide: Boolean = false,
+    runningJobs: RunningJobsViewModel? = null,
+    onOpenRunning: (RunningJob) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
@@ -109,6 +115,7 @@ fun TrainingScreen(
     val refreshAll: () -> Unit = {
         viewModel.refresh()
         curveViewModel?.refresh()
+        runningJobs?.refresh()
     }
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshAll() }
@@ -131,6 +138,9 @@ fun TrainingScreen(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
         sideBySide = sideBySide,
+        runningSection = runningJobs?.let { running ->
+            { RunningJobsSection(viewModel = running, onOpen = onOpenRunning, onOpenConnect = onOpenConnect) }
+        },
     )
 }
 
@@ -157,6 +167,7 @@ fun TrainingScreen(
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの札を左の欄に, 選んだジョブの曲線を右の欄に並べるか. 並べないときは曲線を札の下に出す
+ * @param runningSection 見出しの下 (選んだ問題の名前の上) に出す「実行中の学習」の欄. 無ければ出さない
  */
 @Composable
 fun TrainingContent(
@@ -174,6 +185,7 @@ fun TrainingContent(
     modifier: Modifier = Modifier,
     sideBySide: Boolean = false,
     nowMs: Long = 0L,
+    runningSection: (@Composable () -> Unit)? = null,
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,6 +203,7 @@ fun TrainingContent(
             modifier = columnModifier,
             snapshotNote = stringResource(R.string.training_snapshot_note),
             header = {
+                runningSection?.invoke()
                 Text(
                     text = stringResource(R.string.main_selected_problem, problemName),
                     style = MaterialTheme.typography.bodyLarge,
@@ -484,7 +497,7 @@ private fun CurveSection(
  * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 控えを出している間 ([loadedAtMs] が無い) は動かさない.
  */
 @Composable
-private fun rememberElapsedClock(jobs: List<TrainingJob>?, loadedAtMs: Long?): State<Long> {
+internal fun rememberElapsedClock(jobs: List<TrainingJob>?, loadedAtMs: Long?): State<Long> {
     val now = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val latestJobs by rememberUpdatedState(jobs.orEmpty())
     val lifecycle = LocalLifecycleOwner.current.lifecycle

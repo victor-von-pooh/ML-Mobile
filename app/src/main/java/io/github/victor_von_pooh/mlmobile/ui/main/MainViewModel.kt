@@ -86,6 +86,25 @@ class MainViewModel(
         _resultsFilter.value = filter
     }
 
+    private val _requestedJob = MutableStateFlow<String?>(null)
+
+    /**
+     * 学習のタブで曲線を開く頼みのジョブの識別子. 頼みが無ければ null.
+     * 学習のタブの「実行中の学習」で 1 件を押したとき [openJob] が置き, 学習のタブが受けたら [consumeRequestedJob] で空にする.
+     */
+    val requestedJob: StateFlow<String?> = _requestedJob.asStateFlow()
+
+    /** 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開くよう頼む. */
+    fun openJob(problem: SelectedProblem, job: String) {
+        select(problem)
+        _requestedJob.value = job
+    }
+
+    /** ジョブ [job] の頼みを受けたことを知らせて空にする. 別のジョブの頼みに替わっていたら残す. */
+    fun consumeRequestedJob(job: String) {
+        _requestedJob.update { if (it == job) null else it }
+    }
+
     /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶と結果の絞り込みも空にする. */
     fun select(problem: SelectedProblem) {
         if (_selected.value?.id != problem.id) {

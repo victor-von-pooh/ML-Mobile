@@ -116,6 +116,12 @@
     <string name="common_dismiss">やめる</string>
     <string name="training_stop_conflict">学習を止められませんでした. Mac の ML-Studio の画面で止めてください</string>
     <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を読み直してください</string>
+    <!-- 全ての問題の実行中の学習の欄 (学習のタブの上). 状態, エポック, 経過時間の語はジョブの札と同じ -->
+    <string name="running_title">実行中の学習</string>
+    <string name="running_empty">実行中の学習はありません</string>
+    <string name="running_hint">押すと, その問題を選んで損失の曲線を出します</string>
+    <string name="running_failed">%1$d 件の問題の学習を読めませんでした. 読めた問題の分だけを出しています</string>
+    <string name="running_snapshot_note">つながるまで曲線は開けません</string>
     <string name="curve_title">損失の曲線</string>
     <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>
     <string name="curve_description">損失の曲線のグラフ. 横はエポック, 縦は損失</string>

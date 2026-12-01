@@ -1,0 +1,217 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
+import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import androidx.compose.ui.tooling.preview.Preview
+
+/**
+ * 全ての問題の実行中の学習の欄. 状態を読む ViewModel と, 動いているジョブの経過時間を進める時計を持つ.
+ * 学習のタブの上に置く. 描くのは [RunningJobsContent] に任せる.
+ *
+ * 読み直しは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブの引く操作と画面が見えたときに合わせるため).
+ *
+ * @param viewModel 実行中の学習を読む ViewModel
+ * @param onOpen 1 件を押したとき
+ * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ */
+@Composable
+fun RunningJobsSection(
+    viewModel: RunningJobsViewModel,
+    onOpen: (RunningJob) -> Unit,
+    onOpenConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val nowMs by rememberElapsedClock(state.value?.map { it.job }, state.loadedAtMs)
+    RunningJobsContent(
+        state = state,
+        failed = failed,
+        nowMs = nowMs,
+        onOpen = onOpen,
+        onRetry = viewModel::refresh,
+        onOpenConnect = onOpenConnect,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 実行中の学習の欄の中身. 見出し, 読めなかったときの札, 1 件ずつの札の順に並べる.
+ *
+ * 実行中の学習が無ければ「実行中の学習はありません」を出す. 最後に読めた一覧を出している間は ([Loadable.snapshot]),
+ * 帯を添え, 札を押せなくする (曲線は保存しないため).
+ *
+ * @param state 実行中の学習を読む様子
+ * @param failed ジョブの一覧を読めなかった問題の数
+ * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を [Loadable.loadedAtMs] から数える
+ * @param onOpen 札を押したとき
+ * @param onRetry 読み直すとき
+ */
+@Composable
+fun RunningJobsContent(
+    state: Loadable<List<RunningJob>>,
+    failed: Int,
+    nowMs: Long,
+    onOpen: (RunningJob) -> Unit,
+    onRetry: () -> Unit,
+    onOpenConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = stringResource(R.string.running_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        state.problem?.let { ProblemPanel(problem = it, onRetry = onRetry, onOpenConnect = onOpenConnect) }
+        val value = state.value
+        val snapshot = state.snapshot
+        when {
+            value != null -> {
+                if (failed > 0) {
+                    Text(
+                        text = stringResource(R.string.running_failed, failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                RunningJobCards(value, state.loadedAtMs, nowMs, onOpen)
+            }
+            snapshot != null -> {
+                SnapshotBanner(snapshot.savedAt, note = stringResource(R.string.running_snapshot_note))
+                CompositionLocalProvider(LocalShowingSnapshot provides true) {
+                    RunningJobCards(snapshot.value, null, nowMs, onOpen)
+                }
+            }
+            else -> {
+                // 読み込み中を読み上げで知らせる. 常に在る入れ物に liveRegion を付ける
+                Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    if (state.loading) Text(stringResource(R.string.common_loading))
+                }
+            }
+        }
+    }
+}
+
+/** 実行中の学習の札の並び. 無ければ「実行中の学習はありません」. */
+@Composable
+private fun RunningJobCards(
+    items: List<RunningJob>,
+    loadedAtMs: Long?,
+    nowMs: Long,
+    onOpen: (RunningJob) -> Unit,
+) {
+    if (items.isEmpty()) {
+        Text(stringResource(R.string.running_empty))
+        return
+    }
+    if (!LocalShowingSnapshot.current) {
+        Text(
+            text = stringResource(R.string.running_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    items.forEach { running ->
+        key(running.job.job) {
+            RunningJobCard(running, loadedAtMs, nowMs, onClick = { onOpen(running) })
+        }
+    }
+}
+
+/**
+ * 実行中の学習 1 件の札. 問題の名前, 状態, エポックと進みの棒, 経過時間を出す. 語と部品は学習のジョブの札と同じ.
+ * 上の部分 (問題の名前からエポックまで) を押せる物にする. 経過時間は毎分変わるので, 押せる欄の外に置く.
+ */
+@Composable
+private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, onClick: () -> Unit) {
+    val showingSnapshot = LocalShowingSnapshot.current
+    val job: TrainingJob = running.job
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(bottom = 8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = false, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row {
+                    Text(
+                        text = running.problemName,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(jobStateName(job.jobState)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                InfoRow(R.string.training_epoch, epochMessage(job.epoch))
+                val fraction = epochFraction(job.epoch)
+                val progressText = epochProgressMessage(job.epoch)
+                if (fraction != null && progressText != null) {
+                    val described = stringResource(progressText.id, *progressText.args.toTypedArray())
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().semantics { stateDescription = described },
+                    )
+                }
+            }
+            val elapsed = if (showingSnapshot || loadedAtMs == null) {
+                job.elapsedSec
+            } else {
+                liveElapsedSec(job.elapsedSec, loadedAtMs, nowMs)
+            }
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoRow(R.string.training_elapsed, elapsedMessage(elapsed))
+            }
+        }
+    }
+}
+
+/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+@Preview(showBackground = true)
+@Composable
+private fun RunningJobsContentPreview() {
+    val items = listOf(
+        RunningJob("p1", "解約の引き止め", TrainingJob("j1", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)),
+        RunningJob("p2", "図形の仕分け", TrainingJob("j2", "finishing", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)),
+    )
+    MLMobileTheme {
+        RunningJobsContent(Loadable(value = items), failed = 0, nowMs = 0L, onOpen = {}, onRetry = {}, onOpenConnect = {})
+    }
+}

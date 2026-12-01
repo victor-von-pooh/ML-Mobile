@@ -1,0 +1,148 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
+import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
+import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
+import io.github.victor_von_pooh.mlmobile.ui.main.WidthClass
+import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import java.util.concurrent.CopyOnWriteArrayList
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 学習のタブの上の「実行中の学習」の欄を確かめる. */
+@RunWith(AndroidJUnit4::class)
+class RunningJobsTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    private val jobA = TrainingJob("job-a", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
+    private val jobB = TrainingJob("job-b", "finishing", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)
+    private val curve = Curve(series = listOf(CurveSeries("train/loss", listOf(listOf(1.0, 0.9), listOf(2.0, 0.6)))))
+    private val curveLoadedFor = CopyOnWriteArrayList<String>()
+
+    private fun runningFactory(result: ApiResult<RunningJobs>): ViewModelProvider.Factory = viewModelFactory {
+        initializer { RunningJobsViewModel(loadRunning = { result }, clock = { 0L }) }
+    }
+
+    /** 問題ごとに, その問題の実行中のジョブの 1 件だけを返す学習のタブの ViewModel の作り方. */
+    private val trainingFactory: (String) -> ViewModelProvider.Factory = { problem ->
+        val job = if (problem == "p1") jobA else jobB
+        viewModelFactory {
+            initializer {
+                TrainingViewModel(clock = { 0L }, loadJobs = { ApiResult.Ok(listOf(job)) }, stopJob = { error("止めない") })
+            }
+        }
+    }
+
+    private val curveFactory: (String) -> ViewModelProvider.Factory = { job ->
+        viewModelFactory {
+            initializer {
+                CurveViewModel {
+                    curveLoadedFor += job
+                    ApiResult.Ok(curve)
+                }
+            }
+        }
+    }
+
+    private fun show(mainViewModel: MainViewModel, running: ApiResult<RunningJobs>) {
+        composeRule.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    widthClass = WidthClass.Compact,
+                    onOpenConnect = {},
+                    onOpenSettings = {},
+                    mainViewModel = mainViewModel,
+                    runningJobsViewModelFactory = runningFactory(running),
+                    trainingViewModelFactory = trainingFactory,
+                    curveViewModelFactory = curveFactory,
+                )
+            }
+        }
+        composeRule.onNodeWithText("学習").performClick()
+    }
+
+    @Test
+    fun opensCurveOfPressedJobAfterSelectingItsProblem() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        // 1 つ目の問題を選んでいても, 2 つ目の問題の実行中の学習を押せる
+        mainViewModel.select(SelectedProblem("p1", "解約の引き止め"))
+        val running = RunningJobs(
+            listOf(RunningJob("p1", "解約の引き止め", jobA), RunningJob("p2", "図形の仕分け", jobB)),
+        )
+        show(mainViewModel, ApiResult.Ok(running))
+
+        val card = hasText("図形の仕分け", substring = true) and hasClickAction()
+        composeRule.waitUntilCount(card)
+        composeRule.onNode(card).performClick()
+
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value == SelectedProblem("p2", "図形の仕分け") }
+        composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
+        composeRule.waitUntilCount(hasText("損失の曲線"))
+        assertEquals(null, mainViewModel.requestedJob.value)
+    }
+
+    @Test
+    fun showsRunningJobsWithoutSelectedProblemAndOpensCurve() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, ApiResult.Ok(RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)))))
+
+        val card = hasText("解約の引き止め", substring = true) and hasClickAction()
+        composeRule.waitUntilCount(card)
+        composeRule.onNode(card).performClick()
+
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value == SelectedProblem("p1", "解約の引き止め") }
+        composeRule.waitUntil(5_000) { "job-a" in curveLoadedFor }
+    }
+
+    @Test
+    fun showsShortNoticeWhenNothingIsRunning() {
+        show(MainViewModel(SavedStateHandle()), ApiResult.Ok(RunningJobs(emptyList())))
+
+        composeRule.waitUntilCount(hasText("実行中の学習はありません"))
+        composeRule.onNodeWithText("実行中の学習はありません").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsFailedCountAndOtherProblems() {
+        val running = RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)), failed = 1)
+        show(MainViewModel(SavedStateHandle()), ApiResult.Ok(running))
+
+        composeRule.waitUntilCount(hasText("1 件の問題の学習を読めませんでした", substring = true))
+        composeRule.onNodeWithText("解約の引き止め", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsProblemPanelWhenCannotRead() {
+        show(MainViewModel(SavedStateHandle()), ApiResult.Failed(ApiProblem.Unreachable))
+
+        composeRule.waitUntilCount(hasText("もう一度読む"))
+    }
+}

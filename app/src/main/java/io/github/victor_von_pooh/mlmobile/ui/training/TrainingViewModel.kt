@@ -10,10 +10,13 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
 import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.fetchCurve
+import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.data.stopJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -80,6 +83,11 @@ class TrainingViewModel(
     /** ジョブ [job] を選んで曲線を見せる. 選んでいるジョブをもう一度押したら選びを外す. */
     fun toggleSelect(job: String) {
         _selectedJob.update { if (it == job) null else job }
+    }
+
+    /** ジョブ [job] を選んで曲線を見せる. [toggleSelect] と違い, 選んでいても外さない (他のタブから開くとき). */
+    fun select(job: String) {
+        _selectedJob.value = job
     }
 
     /**
@@ -149,6 +157,57 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
         fun factory(container: AppContainer, job: String): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { CurveViewModel { container.studioClient.fetchCurve(job) } }
+            }
+    }
+}
+
+/**
+ * 全ての問題の実行中の学習の ViewModel. 学習のタブの上の「実行中の学習」の欄が使う. 学習のタブに 1 つだけ作る.
+ *
+ * 作ったときには読まない ([TrainingViewModel] と同じ理由). 最後に読めた一覧の控えと読み込んだ時刻の扱いも
+ * [TrainingViewModel] と同じ.
+ *
+ * @param loadRunning 実行中の学習を 1 回集める処理. 単体テストでは決めた答えを返す処理を渡す
+ * @param clock 読み込んだ時刻を決める時計 ([TrainingViewModel] と同じ)
+ * @param openSnapshot 最後に読めた一覧の控えの出し入れ口を作る処理. 既定は控えを使わない
+ */
+class RunningJobsViewModel(
+    loadRunning: suspend () -> ApiResult<RunningJobs>,
+    clock: () -> Long,
+    openSnapshot: (suspend () -> SnapshotSlot<List<RunningJob>>?)? = null,
+) : ViewModel() {
+    private val _failed = MutableStateFlow(0)
+
+    /** 前の読み込みでジョブの一覧を読めなかった問題の数. 全て読めたら 0. */
+    val failed: StateFlow<Int> = _failed.asStateFlow()
+
+    private val loader = Loader(viewModelScope, openSnapshot, clock) {
+        when (val result = loadRunning()) {
+            is ApiResult.Ok -> {
+                _failed.value = result.value.failed
+                ApiResult.Ok(result.value.items)
+            }
+            is ApiResult.Failed -> result
+        }
+    }
+
+    /** 実行中の学習を読む様子. 読めた物は開始時刻の新しい順. */
+    val state: StateFlow<Loadable<List<RunningJob>>> = loader.state
+
+    /** 読み直す. */
+    fun refresh() = loader.refresh()
+
+    companion object {
+        /** この ViewModel の作り方. */
+        fun factory(container: AppContainer): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    RunningJobsViewModel(
+                        loadRunning = { container.studioClient.fetchRunningJobs() },
+                        clock = SystemClock::elapsedRealtime,
+                        openSnapshot = container.snapshotAccess(SnapshotStore.RUNNING_JOBS, RunningJob.serializer()),
+                    )
+                }
             }
     }
 }
