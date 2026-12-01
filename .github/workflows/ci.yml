@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 手で動かす (studio-e2e だけを見直したいとき)
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -90,6 +92,86 @@ jobs:
         with:
           name: android-test-reports
           path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results/connected
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す.
+  # android-ui は偽の API で動くので, ML-Studio との約束 (接続コードの交換, 4 つのタブの API) が合っているかはここで見る.
+  # CI には Tailscale が無いので, ML-Studio をテスト用に 127.0.0.1 で待ち受けさせ (ML_STUDIO_E2E_LOOPBACK. 本番の起動では通らない),
+  # テストだけが名前 (studio-e2e.ts.net) を 10.0.2.2 (エミュレータから見た Mac の 127.0.0.1) に引く. docs/DESIGN.md の 6 の節を参照
+  studio-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      EMULATOR_API: "35"
+      EMULATOR_PROFILE: pixel_6
+      # つなぐ ML-Studio の ref (テスト用の待ち受けは main に入っている)
+      STUDIO_REF: main
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: victor-von-pooh/ML-Studio
+          ref: ${{ env.STUDIO_REF }}
+          path: studio
+          # 5 つの段階のアプリを submodule で持つ
+          submodules: recursive
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: astral-sh/setup-uv@v6.8.0
+        with:
+          version: "0.13.10"
+      # ML-Studio の依存を先に入れる (エミュレータを起動してから接続コードの 5 分を使い切らないため)
+      - run: uv sync --locked --python 3.13
+        working-directory: studio/backend
+      - name: KVM を有効にする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # android-ui と同じ AVD (同じ cache の鍵)
+      - name: AVD の cache
+        id: avd-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.android/avd/*
+          key: avd-${{ hashFiles('.github/workflows/ci.yml') }}
+      - name: AVD を作って snapshot を保存する
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD を温めた"
+      - name: 本物の ML-Studio で 4 つのタブを通す
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          STUDIO_DIR: ${{ github.workspace }}/studio
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./scripts/studio-e2e.sh
+      # 落ちたときに原因を見られるよう, ML-Studio のログとテストの報告を残す
+      - name: ログと報告を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-e2e-reports
+          path: |
+            build/studio-e2e
             app/build/reports/androidTests
             app/build/outputs/androidTest-results/connected
           retention-days: 14
