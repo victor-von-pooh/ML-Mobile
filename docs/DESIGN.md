@@ -21,7 +21,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 | `AppContainer.kt` | アプリ全体で 1 つずつ使う物 (通信の層と保存) の箱 `AppContainer` と, それを持つ `MLMobileApplication` (始まりに通知のチャネルを作り, 学習の終わりの確認を登録する) |
 | `navigation/` | 画面の行き先の一覧 (`Routes.kt`) と, 外の行き先と画面を結ぶ `MLMobileNavHost` |
 | `data/` | ML-Studio の API を呼ぶ層 (`StudioApi`), 覚えたつなぐ先で呼ぶ層 (`StudioClient`), 設定の保存 (`AppSettings.kt` の `SettingsStore`. 学習の終わりの知らせの有無と確認の間隔), 問い合わせの結果と失敗の理由 (`ApiResult`, `ApiProblem`), QR コードの中身の解き方 (`ConnectLink`), つなぐ先の保存 (`ConnectionStore`), つながらない理由 (`ConnectProblem`), 経路ごとの答えの型と読み方 (例: 問題の一覧と進みの `Problems.kt`, 学習の進み具合の `Training.kt`, 結果の要約の `Results.kt`, 写真の推論の `Photo.kt`, 写真を縮める計算の `PhotoPlan.kt`, 写真の推論の履歴の保存の `PhotoHistory.kt`, 学習の終わりの確認の `TrainingEvents.kt`) |
-| `notification/` | 学習の終わりの通知. 通知を出す `TrainingNotifier`, 設定の間隔ごとの確認の仕事 `TrainingEventsWorker` と登録の入口 `TrainingEventsScheduler`, 通知を押して開く頼みの置き場 `TrainingOpenRequests` |
+| `notification/` | 学習の終わりの通知. 通知を出す `TrainingNotifier` (押したときの Intent は `openIntentOf` が作り, `data` にジョブごとの Uri を入れて通知同士の預かり証を分ける), 設定の間隔ごとの確認の仕事 `TrainingEventsWorker` と登録の入口 `TrainingEventsScheduler`, 通知を押して開く頼みの置き場 `TrainingOpenRequests` |
 | `widget/` | ホーム画面のウィジェット. 描く `TrainingWidget` (Jetpack Glance), 描く値の決め方 `WidgetState`, 覚える `WidgetStore`, 読み直す `TrainingWidgetUpdater` と定期の仕事 `TrainingWidgetWorker` |
 | `tile/` | クイック設定のタイル. Android が呼ぶ `TrainingTileService` と, 副題と読み上げの文の決め方 `TileText` (様子はウィジェットの `WidgetStore` から読む) |
 | `ui/<画面>/` | 画面ごとの Compose の部品と ViewModel (例: `ui/connect/`, つながった後の画面とタブの間で共有する様子の `ui/main/`, 問題の一覧と進みの `ui/problems/`, 学習の進み具合の `ui/training/`, 結果の要約の `ui/results/`, 写真で推論の `ui/photo/`, 通知の許可の `ui/notification/`, 設定の `ui/settings/`) |
@@ -421,7 +421,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
 - 401 が続いていることは通知では知らせない (通知を鳴らしても, 利用者が QR コードを読み直す以外にできることが無いため). 利用者は, アプリを開いたときに他のタブが出す 401 の文で気付く
 - 通知が許されていないとき (許可を断った, 端末の設定で切った) は通知を出さずに `since` を進める (許可した後に, 古い知らせをまとめて出さないため)
 - 通知の許可 (Android 13 以降の `POST_NOTIFICATIONS`) は学習のタブの上の部品 (`NotificationPermissionGate`) で求める. 許されていなければ, 理由 (「学習が終わったときに通知で知らせします. 通知を許可してください」) と「通知を許可する」を出し, 押されたときだけ Android の許可の窓を出す (開いただけで窓を出すと, 利用者が理由を知らないまま断りやすいため). 断られたら「通知が許可されていないので, 学習が終わっても知らせできません. 端末の設定で通知を許可してください」と「通知の設定を開く」を出す (2 度断ると Android は窓をもう出さないため). 「学習の終わり」のチャネルだけが端末の設定で切られているとき (重要度が「なし」) も案内を出し, そのチャネルの設定を開く. 許可が無い間と切られている間に終わった学習は後から出ないので, 案内の文にそう書く. 2 度断られた後にアプリを開き直すと許可の窓が出ないまま「通知を許可する」がまた出るので, 案内の文に「許可の窓が出ないときは端末の設定で許可してください」を添える (押しても窓が出なければ, すぐ設定への案内に変わる). Android 12 以前は許可の窓が無いので, 利用者が設定で切っているときだけこの案内を出す. 設定から戻ったときに許可を見直し, 許されたら部品は消える. 許されていれば何も出さない
-- 通知を押すとアプリを開き (`MainActivity` は `singleTop`), 通知に載せた問題の識別子と名前を頼み (`TrainingOpenRequests`) に預ける. つながった後の画面ができたら (ML-Studio との接続の画面を経由しても残る), その問題を選んで学習のタブへ移し, 頼みを空にする. 名前が無ければ (名前の無い問題か, 通知を出すときに引けなかったとき) 問題の一覧を読んで名前を引き, 引けなければ「-」を出す (識別子は人が読む名前でないため). 通知の Intent は他のアプリも作れるので, 識別子は ML-Studio の識別子の形かを調べ (合わなければ預けない), 名前は 80 字で切る. 画面の回転で作り直されたときは Intent を読み直さない
+- 通知を押すとアプリを開き (`MainActivity` は `singleTop`), 通知に載せた問題の識別子, 名前, 終わったジョブの識別子を開く要求 (`TrainingOpenRequests`) に預ける. つながった後の画面ができたら (ML-Studio との接続の画面を経由しても残る), その問題を選んで学習のタブへ移し, 要求を空にする. ジョブの識別子があれば, 学習のタブでそのジョブの損失の曲線も開く (「実行中の学習」の 1 件を押したときと同じ `MainViewModel.openJob` を使う). ジョブが一覧に無いとき (消えた, 読めない) は曲線を開かず, 学習のタブだけを開く. ジョブの識別子が無い通知を押したときも, 問題を選んで学習のタブを開くだけにする. 名前が無ければ (名前の無い問題か, 通知を出すときに引けなかったとき) 問題の一覧を読んで名前を引き, 引けなければ「-」を出す (識別子は人が読む名前でないため). 通知の Intent は他のアプリも作れるので, 問題の識別子は ML-Studio の識別子の形かを調べ (合わなければ要求を預けない), 名前は 80 字で切る. ジョブの識別子も同じ形かを調べる. 合わなければジョブの識別子だけを外し, 問題を選んで学習のタブを開く. 画面の回転で作り直されたときは Intent を読み直さない
 
 ### 学習の進みのウィジェット
 

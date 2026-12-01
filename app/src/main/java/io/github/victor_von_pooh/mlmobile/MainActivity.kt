@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         val request = trainingOpenRequestOf(
             problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
             problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
+            jobId = intent?.getStringExtra(TrainingNotifier.EXTRA_JOB),
         ) ?: return
         (application as MLMobileApplication).container.trainingOpenRequests.post(request)
     }

@@ -43,6 +43,30 @@ class TrainingNotificationTest {
     }
 
     @Test
+    fun requestKeepsValidJobId() {
+        assertEquals(
+            TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", "20261201-0001"),
+            trainingOpenRequestOf("a1b2c3d4e5f6", "解約の引き止め", "20261201-0001"),
+        )
+    }
+
+    @Test
+    fun requestWithoutJobIdOpensOnlyTab() {
+        // 前の版の通知はジョブの識別子を持たない. 問題だけの要求になる
+        assertEquals(TrainingOpenRequest("a1", "名前", null), trainingOpenRequestOf("a1", "名前"))
+        assertNull(trainingOpenRequestOf("a1", "名前", null)!!.jobId)
+    }
+
+    @Test
+    fun requestDropsBadJobIdButKeepsProblem() {
+        for (job in listOf("", "../etc", "a/b", "a b", "a?b", "%2e", "あ", "x".repeat(129))) {
+            assertEquals("job=$job", TrainingOpenRequest("a1", "名前", null), trainingOpenRequestOf("a1", "名前", job))
+        }
+        // 問題の識別子が合わなければ, ジョブが合っていても要求を作らない
+        assertNull(trainingOpenRequestOf("../x", "名前", "job-a"))
+    }
+
+    @Test
     fun requestRejectsBadIds() {
         for (id in listOf(null, "", "../etc", "a/b", "a b", "a?b", "あ", "x".repeat(129))) {
             assertNull("id=$id", trainingOpenRequestOf(id, "名前"))
