@@ -154,6 +154,35 @@ class PhotoScreenTest {
     }
 
     @Test
+    fun sharesPredictionAsPlainTextWithoutPhoto() {
+        val shared = mutableListOf<String>()
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                io.github.victor_von_pooh.mlmobile.ui.share.LocalTextSharer provides
+                    io.github.victor_von_pooh.mlmobile.ui.share.TextSharer { shared += it },
+            ) {
+                MLMobileTheme {
+                    PhotoContent(
+                        bundles = Loadable(value = bundles),
+                        selectedBundle = null,
+                        send = PhotoSend.Done(prediction),
+                        problemName = "図形の仕分け",
+                        onRefresh = {}, onOpenConnect = {}, onSelectBundle = {},
+                        onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNode(hasContentDescription("図形の分類 の結果を共有する")).performScrollTo().performClick()
+
+        assertEquals(1, shared.size)
+        assertEquals(
+            "写真の推論の結果: 図形の分類\n推論した時刻: -\n確からしさの高い種類\n丸 87.3%\n四角 12.7%\n結論: 丸の可能性が高いです",
+            shared[0],
+        )
+    }
+
+    @Test
     fun hidesConclusionWhenEmpty() {
         show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
 

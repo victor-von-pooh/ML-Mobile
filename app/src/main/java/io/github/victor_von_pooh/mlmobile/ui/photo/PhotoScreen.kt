@@ -64,6 +64,10 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
+import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
+import io.github.victor_von_pooh.mlmobile.ui.share.words
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 
 /**
@@ -381,6 +385,19 @@ private fun PredictionCard(prediction: PhotoPrediction) {
             if (conclusion != null) {
                 ConclusionLines(conclusion)
             }
+            val context = LocalContext.current
+            ShareButton(
+                bundleName = prediction.bundle,
+                textProvider = {
+                    photoShareText(
+                        words = context.words(),
+                        bundleName = prediction.bundle,
+                        time = formatFullTime(prediction.createdAt),
+                        classes = prediction.classes,
+                        conclusion = prediction.conclusion,
+                    )
+                },
+            )
         }
     }
 }

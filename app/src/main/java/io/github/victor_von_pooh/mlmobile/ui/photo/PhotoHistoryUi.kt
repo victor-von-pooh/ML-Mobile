@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
+import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
+import io.github.victor_von_pooh.mlmobile.ui.share.words
 import java.time.Instant
 
 private const val PAGE_SIZE = 10
@@ -268,6 +272,19 @@ private fun HistoryDetailDialog(
                 if (conclusion != null) {
                     ConclusionLines(conclusion)
                 }
+                val context = LocalContext.current
+                ShareButton(
+                    bundleName = entry.bundleName,
+                    textProvider = {
+                        photoShareText(
+                            words = context.words(),
+                            bundleName = entry.bundleName,
+                            time = historyTimeText(entry).takeUnless { it == "-" },
+                            classes = entry.classes,
+                            conclusion = entry.conclusion,
+                        )
+                    },
+                )
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.photo_history_close)) } },

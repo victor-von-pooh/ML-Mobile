@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -175,6 +177,9 @@ private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onA
                 holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
                 else -> BriefLines(brief)
             }
+            // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
+            val context = LocalContext.current
+            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, acknowledged) })
         }
     }
 }

@@ -1,0 +1,99 @@
+package io.github.victor_von_pooh.mlmobile.ui.share
+
+import androidx.annotation.StringRes
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.ui.photo.percentText
+
+// 他のアプリへ共有する文を作る関数. Android に依存しない純粋な関数にして, JVM の単体テストで確かめられるようにする.
+// 文の部品は strings.xml から引く関数 [Words] で受ける.
+//
+// 共有の文に入れない物 (理由は docs/DESIGN.md の「結果の共有」):
+// - トークン, 接続先の URL, 結果や履歴の識別子 (他のアプリや相手に渡る文に, 接続や内部の手がかりを混ぜないため)
+// - 写真と縮小画像 (撮った写真は端末の外に出さない決まりのため)
+// - 判定が赤で隠している間の結論
+
+/** 文の番号 (strings.xml) と入れる値から文を作る関数. 実機では `Context.getString`, 単体テストでは決めた文を返す. */
+typealias Words = (id: Int, args: List<String>) -> String
+
+/** 値が無いときの表し方. 画面と同じ「-」. */
+private const val NONE = "-"
+
+/** 共有の文で, 写真の結果が載せる種類の数. 長くなりすぎないよう上位だけにする. */
+const val SHARE_TOP_CLASSES = 3
+
+/** [Words] で文 [id] を作る. */
+private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke(id, args.toList())
+
+/**
+ * 結果の共有の文. 一式の名前, 種類, 時刻, 元の実験の判定, 要約の順に 1 行ずつ並べる.
+ *
+ * 判定が赤で結論を隠している間 ([holdBrief] が真) は, 要約を入れず, 代わりに「結論は判定が赤のため省いています」を添える.
+ * 省いたことを書くのは, 受け取った人が要約が抜けた理由を取り違えないようにするため. 判定の行は隠さない.
+ *
+ * @param words 文の部品を引く関数
+ * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param kind 種類の名前 (「画像」など)
+ * @param time 時刻の文字. 無ければ null (「-」)
+ * @param experimentHeadline 元の実験の判定の見出し. 判定が無ければ null (行を出さない)
+ * @param decided 要約の「決めたこと」. 要約が無ければ null
+ * @param verdictText 要約の「確かさ」の文. 無ければ null
+ * @param next 要約の「次の手」. 無ければ null
+ * @param hasBrief 要約があるか. 無ければ要約の行を「-」にする
+ * @param holdBrief 判定が赤で結論を隠しているか
+ */
+fun resultShareText(
+    words: Words,
+    bundleName: String?,
+    kind: String,
+    time: String?,
+    experimentHeadline: String?,
+    hasBrief: Boolean,
+    decided: String?,
+    verdictText: String?,
+    next: String?,
+    holdBrief: Boolean,
+): String = buildList {
+    add(words.text(R.string.share_result_title, bundleName.orNone()))
+    add(words.text(R.string.share_kind, kind))
+    add(words.text(R.string.share_created, time.orNone()))
+    if (experimentHeadline != null) add(words.text(R.string.share_experiment, experimentHeadline))
+    when {
+        // 要約を持たない結果は, 隠す物が無いので注記も要らない
+        !hasBrief -> add(words.text(R.string.share_brief_none))
+        holdBrief -> add(words.text(R.string.share_held))
+        else -> {
+            add(words.text(R.string.share_decided, decided.orNone()))
+            add(words.text(R.string.share_verdict, verdictText.orNone()))
+            add(words.text(R.string.share_next, next.orNone()))
+        }
+    }
+}.joinToString("\n")
+
+/**
+ * 写真の推論の結果の共有の文. 一式の名前, 時刻, 確からしさの高い種類 (上位 [SHARE_TOP_CLASSES] まで, 百分率), 結論の順.
+ * 結論が無いか空なら結論の行を出さない. 写真と縮小画像は含めない.
+ *
+ * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param time 推論した時刻の文字. 無ければ null (「-」)
+ * @param classes 種類と確からしさ (大きい順)
+ * @param conclusion 結論. 無いか空白だけなら出さない
+ */
+fun photoShareText(
+    words: Words,
+    bundleName: String?,
+    time: String?,
+    classes: List<PhotoClass>,
+    conclusion: String?,
+): String = buildList {
+    add(words.text(R.string.share_photo_title, bundleName.orNone()))
+    add(words.text(R.string.share_photo_time, time.orNone()))
+    if (classes.isNotEmpty()) {
+        add(words.text(R.string.share_photo_classes))
+        classes.take(SHARE_TOP_CLASSES).forEach { add(words.text(R.string.share_photo_class, it.name, percentText(it.probability))) }
+    }
+    conclusion?.takeUnless { it.isBlank() }?.let { add(words.text(R.string.share_photo_conclusion, it)) }
+}.joinToString("\n")
+
+/** 空か空白だけなら「-」, でなければそのまま. */
+private fun String?.orNone(): String = this?.takeUnless { it.isBlank() } ?: NONE
