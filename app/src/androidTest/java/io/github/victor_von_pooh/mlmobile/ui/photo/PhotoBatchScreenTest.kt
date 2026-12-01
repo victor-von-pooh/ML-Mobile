@@ -86,7 +86,7 @@ class PhotoBatchScreenTest {
 
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().performClick()
         composeRule.onNodeWithText("1 枚目の結果").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("結論").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論")().assertIsDisplayed()
         composeRule.onNodeWithText("閉じる").performClick()
         composeRule.onNodeWithText("1 枚目の結果").assertDoesNotExist()
     }
