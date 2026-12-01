@@ -104,6 +104,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun intervalCanBeSetTo30MinutesAndBackTo15() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.setCheckInterval(CheckInterval.Minutes30)
+        viewModel.setCheckInterval(CheckInterval.Minutes15)
+
+        assertEquals(listOf("schedule(30, replace=true)", "schedule(15, replace=true)"), scheduler.calls)
+        assertEquals(CheckInterval.Minutes15, settings.checkInterval.first())
+    }
+
+    @Test
     fun changingIntervalWhileOffOnlySaves() = runTest {
         settings.setNotificationsEnabled(false)
         val viewModel = viewModel()
