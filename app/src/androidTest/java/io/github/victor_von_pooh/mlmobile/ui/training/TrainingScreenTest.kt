@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -349,8 +350,8 @@ class TrainingScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("拡大する").performClick()
-        composeRule.onNodeWithText("valid/loss").performClick()
+        composeRule.onNodeWithText("拡大する").performScrollTo().performClick()
+        composeRule.onNodeWithText("valid/loss").performScrollTo().performClick()
 
         // 縦向きから横向きへ替わり, 曲線を置く場所が変わっても見え方は残る
         composeRule.runOnIdle { side.value = true }
