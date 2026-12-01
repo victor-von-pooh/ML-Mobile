@@ -6,6 +6,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -155,5 +156,49 @@ class WidgetStateTest {
             Message(R.string.widget_updated, listOf("7:13")),
             widgetText(snapshot, ZoneId.of("Asia/Tokyo")).updated,
         )
+    }
+
+    @Test
+    fun sizeFollowsCells() {
+        // LocalSize が取る値は 2 つの目安だけ (Responsive)
+        assertEquals(WidgetSize.Small, widgetSizeOf(110.dp, 40.dp))
+        assertEquals(WidgetSize.Regular, widgetSizeOf(180.dp, 100.dp))
+    }
+
+    @Test
+    fun compactStatusIsOneShortLine() {
+        val running = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "running", 12, 20), 0L), utc)
+        assertEquals(Message(R.string.widget_running_of, listOf(12, 20)), running.compactStatus)
+        val done = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "completed", null, null), 0L), utc)
+        assertEquals(Message(R.string.notification_training_completed), done.compactStatus)
+        fun compact(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), utc).compactStatus
+        assertEquals(Message(R.string.widget_not_connected_compact), compact(WidgetState.NotConnected))
+        assertEquals(Message(R.string.widget_no_problem_compact), compact(WidgetState.NoProblem))
+        assertEquals(Message(R.string.widget_no_training_compact), compact(WidgetState.NoTraining("a", "n")))
+        assertEquals(Message(R.string.widget_reconnect_compact), compact(WidgetState.Unreadable("a", "n", true)))
+        assertEquals(Message(R.string.widget_unreadable_compact), compact(WidgetState.Unreadable("a", "n", false)))
+        assertEquals(Message(R.string.widget_never_updated), widgetText(null, utc).compactStatus)
+    }
+
+    @Test
+    fun spokenPartsKeepProblemNameInEverySize() {
+        val snapshot = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 12, 20), 0L)
+        val text = widgetText(snapshot, utc)
+        val problemLine = Message(R.string.widget_problem, listOf("解約の引き止め"))
+        val spokenStatus = Message(R.string.widget_running_spoken, listOf(12, 20))
+        val open = Message(R.string.widget_open_spoken)
+        assertEquals(
+            listOf(problemLine, spokenStatus, Message(R.string.widget_updated, listOf("0:00")), open),
+            spokenParts(text, WidgetSize.Regular),
+        )
+        assertEquals(listOf(problemLine, spokenStatus, open), spokenParts(text, WidgetSize.Small))
+    }
+
+    @Test
+    fun smallSpokenPartsKeepFailureNotice() {
+        val previous = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 5, 20), 1_000L)
+        val failed = WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
+        val text = widgetText(mergeSnapshot(previous, failed, 9_000L), utc)
+        assertEquals(true, Message(R.string.widget_notice_unreadable) in spokenParts(text, WidgetSize.Small))
     }
 }

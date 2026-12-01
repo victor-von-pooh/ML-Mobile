@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -16,7 +17,9 @@ import androidx.glance.GlanceTheme
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -24,6 +27,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -51,6 +55,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
  * 読み直しは [TrainingWidgetUpdater] が行う.
  */
 class TrainingWidget : GlanceAppWidget() {
+    // 置かれた大きさに合わせて, 小さい表示と通常の表示を描き分ける. 2 つの値は, 描き分ける大きさの目安 (Glance が置かれた大きさに合う方を選び, LocalSize に入れる)
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL_SIZE, REGULAR_SIZE))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as MLMobileApplication).container
         val remembered = container.widgetStore.snapshot()
@@ -68,6 +75,9 @@ class TrainingWidget : GlanceAppWidget() {
         }
     }
 }
+
+private val SMALL_SIZE = DpSize(110.dp, 40.dp)
+private val REGULAR_SIZE = DpSize(180.dp, 100.dp)
 
 /**
  * ホーム画面にウィジェットを置いたときに Android が呼ぶ窓口. AndroidManifest.xml の receiver が指す.
@@ -132,8 +142,32 @@ private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState
     val updated = text.updated.resolve(context)
     // 読み上げは各行を 1 つの文にまとめ, 押すと学習のタブが開くことも伝える (行ごとに読むと途切れるため).
     // 状態の行は「12 / 20」の「/」を読ませないよう, 読み上げ用の文を使う
-    val spoken = listOfNotNull(problem, text.statusSpoken.resolve(context), notice, updated, context.getString(R.string.widget_open_spoken))
-        .joinToString(". ")
+    val size = LocalSize.current.let { widgetSizeOf(it.width, it.height) }
+    val spoken = spokenParts(text, size).joinToString(". ") { it.resolve(context) }
+
+    if (size == WidgetSize.Small) {
+        // 小さい大きさ: 状態の 1 行だけ. 全体を押すと学習のタブが開く. 更新のボタンは置かない
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(GlanceTheme.colors.widgetBackground)
+                .cornerRadius(16.dp)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
+                .clickable(actionStartActivity(openIntent))
+                .semantics { contentDescription = spoken },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                // 読み直しに失敗して前の様子を出しているときは, 見た目でも分かるよう「(古い)」を添える
+                text = text.compactStatus.resolve(context).let {
+                    if (notice != null) context.getString(R.string.widget_compact_stale, it) else it
+                },
+                maxLines = 2,
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            )
+        }
+        return
+    }
 
     Column(
         modifier = GlanceModifier
