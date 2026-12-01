@@ -2,6 +2,9 @@ package io.github.victor_von_pooh.mlmobile.ui.photo
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -248,8 +251,10 @@ class PhotoHistoryTest {
         composeRule.waitUntilCount(hasText("あ 87.3%"), count = 2)
     }
 
-    /** 絞り込みのチップ. 履歴の行の文字と区別するため, 押せる物に絞る. */
-    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+    /** 絞り込みのチップ. 履歴の行や一式の選び (ラジオボタン) の同じ文字と区別するため, チェックボックスの役割に絞る. */
+    private fun chip(text: String) = composeRule.onNode(
+        hasText(text) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox),
+    )
 
     private fun rowCount(text: String) = composeRule.onAllNodesWithTextCount(text)
 
