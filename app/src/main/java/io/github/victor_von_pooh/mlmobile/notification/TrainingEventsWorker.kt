@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.TrainingEventsPoller
@@ -27,14 +28,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
     override suspend fun doWork(): Result {
         // WorkManager は Application の中で仕事を作る. アプリの箱 (通信の層と保存) は Application が持つ
         val container = (applicationContext as MLMobileApplication).container
-        val poller = TrainingEventsPoller(
-            client = container.studioClient,
-            store = container.connectionStore,
-            kinds = { container.settingsStore.notificationKinds.first() },
-            // 端末の今の時刻と時間帯で判断する
-            quiet = { container.settingsStore.quietHours.first().isQuietAt(LocalTime.now()) },
-            show = TrainingNotifier(applicationContext)::show,
-        )
+        val poller = trainingEventsPollerOf(applicationContext, container)
         try {
             poller.poll()
         } catch (e: CancellationException) {
@@ -47,6 +41,24 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
         return Result.success()
     }
 }
+
+/**
+ * 道具 (通信の層, 保存, 通知) をつないだ [TrainingEventsPoller] を作る. 仕事とテストが同じつなぎ方を使う.
+ *
+ * @param now 今の時刻を返す処理. 知らせを出さない時間帯かどうかの判断に使う. 既定は端末の今の時刻で, テストが決めた時刻を渡す
+ */
+internal fun trainingEventsPollerOf(
+    context: Context,
+    container: AppContainer,
+    now: () -> LocalTime = { LocalTime.now() },
+): TrainingEventsPoller =
+    TrainingEventsPoller(
+        client = container.studioClient,
+        store = container.connectionStore,
+        kinds = { container.settingsStore.notificationKinds.first() },
+        quiet = { container.settingsStore.quietHours.first().isQuietAt(now()) },
+        show = TrainingNotifier(context)::show,
+    )
 
 /**
  * 学習の終わりの確認の仕事を, 登録するか取り消すかを決める入口.
