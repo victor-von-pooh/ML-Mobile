@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +43,35 @@ class LargeFontCheckTest {
     @Test
     fun findsTextCutSideways() {
         assertFound("文が切れている", problemsOf { Text("とても長い一続きの文です", softWrap = false, modifier = Modifier.width(40.dp)) })
+    }
+
+    @Test
+    fun findsRightToLeftTextCutSideways() {
+        // アラビア文字の文は右から左へ書くので, はみ出しは左側に出る
+        assertFound(
+            "文が切れている",
+            problemsOf {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text("هذه جملة عربية طويلة جدا لا تلتف", softWrap = false, modifier = Modifier.width(40.dp))
+                }
+            },
+        )
+    }
+
+    @Test
+    fun findsTextCutBySemanticsBoxInScrollableColumn() {
+        // スクロールする列の中で, 意味情報を持つ小さな Box が文を切っている. 列がスクロールしても Box の中の文は見えるようにならない
+        assertFound(
+            "親に切られている",
+            problemsOf {
+                Column(Modifier.height(300.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.height(20.dp).clipToBounds().semantics { }) {
+                        Text("小さな Box に切られる大きな文", modifier = Modifier.requiredHeight(80.dp))
+                    }
+                    repeat(3) { Text("列の文 $it") }
+                }
+            },
+        )
     }
 
     @Test
