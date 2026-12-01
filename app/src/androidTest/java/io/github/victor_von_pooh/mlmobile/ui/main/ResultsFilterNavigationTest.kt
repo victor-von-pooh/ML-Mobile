@@ -1,0 +1,295 @@
+package io.github.victor_von_pooh.mlmobile.ui.main
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 結果の一覧の絞り込みと流した位置が, 画面の移り変わりをまたいで残ることのテスト.
+ * 一覧の部品だけのテストは `ResultsScreenTest` にある. ここは `MainScreen` ごと出して,
+ * タブの行き来, 画面の回転 (Activity の作り直し), 詳細への移り, 戻る操作を通す.
+ * 広い幅の確認は, 画面の密度を 1 に下げて 2 列が収まるようにする (`MainScreenAdaptiveTest` と同じ).
+ */
+@RunWith(AndroidJUnit4::class)
+class ResultsFilterNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
+
+    private val fakeProblems = viewModelFactory {
+        initializer {
+            ProblemsViewModel { ApiResult.Ok(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))) }
+        }
+    }
+
+    private fun result(id: String, kind: String, level: String?, bundle: String) = InferenceResult(
+        id = id, bundle = bundle, kind = kind,
+        brief = Brief(decided = "決めた $id"),
+        experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
+    )
+
+    /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差なし) の既製のモデル. */
+    private val threeResults = listOf(
+        result("g", "image", "good", "緑の画像"),
+        result("y", "ready", "unclear", "黄の既製"),
+        result("r", "image", "bad", "赤の画像"),
+    )
+
+    private fun resultsFactory(results: List<InferenceResult>): (String) -> ViewModelProvider.Factory = {
+        viewModelFactory { initializer { ResultsViewModel { ApiResult.Ok(results) } } }
+    }
+
+    private fun show(
+        widthClass: WidthClass = WidthClass.Compact,
+        results: List<InferenceResult> = threeResults,
+        mainViewModel: MainViewModel? = null,
+    ) {
+        composeRule.activityRule.scenario.onActivity { showIn(it, widthClass, results, mainViewModel) }
+    }
+
+    private fun showIn(
+        activity: ComponentActivity,
+        widthClass: WidthClass,
+        results: List<InferenceResult>,
+        mainViewModel: MainViewModel?,
+    ) {
+        activity.setContent {
+            val density = if (widthClass.isExpanded) Density(1f) else LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides density) {
+                MLMobileTheme {
+                    MainScreen(
+                        container = container,
+                        widthClass = widthClass,
+                        onOpenConnect = {},
+                        onOpenSettings = {},
+                        mainViewModel = mainViewModel
+                            ?: androidx.lifecycle.viewmodel.compose.viewModel(factory = MainViewModel.factory),
+                        problemsViewModelFactory = fakeProblems,
+                        resultsViewModelFactory = resultsFactory(results),
+                    )
+                }
+            }
+        }
+    }
+
+    private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
+
+    private fun openResultsTab() {
+        composeRule.waitUntilCount(problemCard)
+        composeRule.onNode(problemCard).clickCardHeader()
+        composeRule.onNodeWithText("結果").performClick()
+    }
+
+    /** 絞り込みのチップ. 札の中の同じ文字と区別するため, 押せる物に絞る. */
+    private fun chip(text: String) = hasText(text) and hasClickAction()
+
+    private fun clickChip(text: String) {
+        composeRule.waitUntilCount(chip(text))
+        composeRule.onNode(chip(text)).performClick()
+    }
+
+    private fun pressBack() {
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun keepsScrollPositionAfterReturningFromDetail() {
+        val many = (1..15).map { result("id$it", "image", "good", "結果%02d".format(it)) }
+        show(results = many)
+        openResultsTab()
+        val lastButton = hasContentDescription("詳細を見る: 結果15")
+        composeRule.waitUntilCount(lastButton)
+        // 一番下の札は, 流す前は画面の外にある
+        composeRule.onNode(lastButton).assertIsNotDisplayed()
+
+        composeRule.onNode(lastButton).performScrollTo().performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        pressBack()
+
+        // 一覧に戻り, 流していた位置のまま (先頭に戻らず, 一番下の札が見えている)
+        composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
+        composeRule.onNode(lastButton).assertIsDisplayed()
+        composeRule.onNodeWithText("結果01").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun filterStaysAfterSwitchingTabs() {
+        show()
+        openResultsTab()
+        clickChip("下回る")
+        composeRule.onNodeWithText("3 件のうち 1 件を出しています").assertIsDisplayed()
+
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.waitUntilCount(chip("下回る"))
+        composeRule.onNode(chip("下回る")).assertIsSelected()
+        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onNodeWithText("3 件のうち 1 件を出しています").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterStaysAfterRecreate() {
+        show()
+        openResultsTab()
+        clickChip("下回る")
+
+        // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
+        composeRule.activityRule.scenario.recreate()
+        show()
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.waitUntilCount(chip("下回る"))
+        composeRule.onNode(chip("下回る")).assertIsSelected()
+        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+    }
+
+    @Test
+    fun filterIsClearedWhenAnotherProblemIsSelected() {
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel = mainViewModel)
+        openResultsTab()
+        clickChip("下回る")
+
+        composeRule.onNodeWithText("問題").performClick()
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
+        composeRule.onNodeWithText("結果").performClick()
+
+        composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
+        composeRule.waitUntilCount(chip("下回る"))
+        composeRule.onNode(chip("下回る")).assertIsNotSelected()
+        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun expandedShowsPlaceholderWhenFilterHidesSelectedResult() {
+        show(widthClass = WidthClass.Expanded)
+        openResultsTab()
+        composeRule.clickDetail("赤の画像")
+        composeRule.onNodeWithText("共有する").assertIsDisplayed()
+
+        // 選んだ赤の結果が隠れる絞り込みにすると, 右の欄は案内に戻る
+        clickChip("上回る")
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("共有する").assertDoesNotExist()
+        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun backAfterDetailWasHiddenByFilterLeavesResultsTab() {
+        show(widthClass = WidthClass.Expanded)
+        openResultsTab()
+        composeRule.clickDetail("赤の画像")
+        clickChip("上回る")
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+
+        // 見た目が変わらないだけの戻りにならず, 1 回の戻る操作で結果のタブから出る
+        pressBack()
+
+        composeRule.onNodeWithText("問題").assertIsSelected()
+        composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
+    }
+
+    /** 読み込みに必ず失敗し, 控えだけを返す学習のタブの ViewModel の作り方. */
+    private val snapshotTraining: (String) -> ViewModelProvider.Factory = {
+        val slot = object : SnapshotSlot<List<TrainingJob>> {
+            override suspend fun save(value: List<TrainingJob>) = Unit
+            override suspend fun restore() = Snapshot(
+                listOf(TrainingJob("job-a", "completed", epoch = EpochProgress(20.0, 20.0))),
+                "2026-11-30T21:05:00",
+            )
+        }
+        viewModelFactory {
+            initializer {
+                TrainingViewModel(
+                    loadJobs = { ApiResult.Failed(ApiProblem.TimedOut) },
+                    stopJob = { error("止めない") },
+                    clock = { 0L },
+                    openSnapshot = { slot },
+                )
+            }
+        }
+    }
+
+    private fun showSnapshotTraining(activity: ComponentActivity) {
+        activity.setContent {
+            MLMobileTheme {
+                MainScreen(
+                    container = container,
+                    widthClass = WidthClass.Compact,
+                    onOpenConnect = {},
+                    onOpenSettings = {},
+                    problemsViewModelFactory = fakeProblems,
+                    trainingViewModelFactory = snapshotTraining,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun trainingSnapshotAndBannerStayAfterRecreate() {
+        val banner = "11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります"
+        composeRule.activityRule.scenario.onActivity(::showSnapshotTraining)
+        composeRule.waitUntilCount(problemCard)
+        composeRule.onNode(problemCard).clickCardHeader()
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.waitUntilCount(hasText(banner))
+        composeRule.onNodeWithText("20 / 20").assertIsDisplayed()
+
+        // 画面の回転と同じに Activity を作り直しても, 一覧と帯は残る
+        composeRule.activityRule.scenario.recreate()
+        composeRule.activityRule.scenario.onActivity(::showSnapshotTraining)
+        composeRule.onNodeWithText("学習").performClick()
+
+        composeRule.waitUntilCount(hasText(banner))
+        composeRule.onNodeWithText(banner).assertIsDisplayed()
+        composeRule.onNodeWithText("20 / 20").assertIsDisplayed()
+        composeRule.onNodeWithText("つながるまで「学習を止める」は使えません").assertIsDisplayed()
+    }
+}
