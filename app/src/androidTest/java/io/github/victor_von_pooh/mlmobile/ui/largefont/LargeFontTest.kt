@@ -58,6 +58,11 @@ import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.getOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -407,6 +412,55 @@ class LargeFontTest {
         composeRule.onNodeWithText("問題").assertIsDisplayed()
         composeRule.onNodeWithText("写真").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
+    }
+
+    /** 上の帯の 3 つの部品を読み上げる順 (traversalIndex の小さい順) の名前. 3 つが同じ group の直下にあることも確かめる. */
+    private fun topBarReadingOrder(): List<String> {
+        val nodes = composeRule.onAllNodes(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        assertEquals(3, nodes.size)
+        val parents = nodes.map { it.parent!!.id }.distinct()
+        assertEquals("3 つが同じ親の直下にあること", 1, parents.size)
+        assertTrue(
+            "親が traversal group であること",
+            nodes.first().parent!!.config.contains(androidx.compose.ui.semantics.SemanticsProperties.IsTraversalGroup),
+        )
+        return nodes.sortedBy { it.config[androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex] }.map { node ->
+            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text
+                ?: node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull()
+                ?: node.children.firstNotNullOfOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text }
+                ?: "?"
+        }
+    }
+
+    @Test
+    fun topBarReadsNameConnectSettingsWhenStacked() {
+        showLarge { io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {}) }
+
+        // 文字が大きいので, ボタンは下の行に回る
+        val connect = composeRule.onNodeWithText("ML-Studio との接続を開く").fetchSemanticsNode().positionInRoot.y
+        val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
+        assertTrue("ボタンが名前の下の行にある", connect > name)
+        assertEquals(listOf("ML-Mobile", "ML-Studio との接続を開く", "設定を開く"), topBarReadingOrder())
+    }
+
+    @Test
+    fun topBarReadsNameConnectSettingsWhenSideBySide() {
+        // 文字が普通の大きさの広い幅 (800dp) では並ぶ
+        composeRule.setContent {
+            MLMobileTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(800.dp)) {
+                    io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {})
+                }
+            }
+        }
+
+        val connect = composeRule.onNodeWithText("ML-Studio との接続を開く").fetchSemanticsNode().positionInRoot.y
+        val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
+        assertTrue("ボタンが名前と同じ行にある", kotlin.math.abs(connect - name) < 60f)
+        assertEquals(listOf("ML-Mobile", "ML-Studio との接続を開く", "設定を開く"), topBarReadingOrder())
     }
 
     @Test

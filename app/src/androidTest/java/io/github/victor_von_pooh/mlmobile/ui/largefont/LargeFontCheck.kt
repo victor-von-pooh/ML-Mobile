@@ -68,7 +68,10 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
         val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
-        val tooWide = (0 until result.lineCount).any { result.getLineRight(it) > node.size.width + 1f }
+        // 右から左へ書く文は, はみ出しが左側に出るので, 左の端も見る
+        val tooWide = (0 until result.lineCount).any {
+            result.getLineRight(it) > node.size.width + 1f || result.getLineLeft(it) < -1f
+        }
         if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label"
 
         // 横の位置は, スクロールで切られていない値 (positionInRoot と size) を使う
@@ -79,7 +82,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
 
         val visible = node.boundsInRoot
         val fullyVisible = visible.width >= node.size.width - 1f && visible.height >= node.size.height - 1f
-        if (!fullyVisible && !node.hasScrollableAncestor()) failures += "親に切られている: $label"
+        if (!fullyVisible && !node.isClippedByScrollable()) failures += "親に切られている: $label"
         // スクロールして隠れている文 (一部だけ見えている文も) は, 重なりを調べない
         if (fullyVisible && result.lineCount > 0) {
             val lineHeight = result.getLineBottom(0) - result.getLineTop(0)
@@ -146,13 +149,24 @@ internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Flo
 /** 重なりとみなす縦の重なりの割合 (短い方の 1 行の高さに対する). */
 private const val OVERLAP_RATIO = 0.1f
 
-/** 上にたどって, スクロールする祖先があるか. */
-private fun SemanticsNode.hasScrollableAncestor(): Boolean {
+/**
+ * この文を切っている直近の祖先 (文の範囲を覆えていない最初の祖先) が, スクロールする部品か.
+ * 離れた所にスクロールする祖先があっても, 間にある別の部品が文を切っているときは許さない.
+ */
+private fun SemanticsNode.isClippedByScrollable(): Boolean {
+    val mine = Rect(positionInRoot.x, positionInRoot.y, positionInRoot.x + size.width, positionInRoot.y + size.height)
     var current = parent
     while (current != null) {
-        if (current.config.contains(SemanticsActions.ScrollBy) || current.config.contains(SemanticsProperties.VerticalScrollAxisRange) ||
-            current.config.contains(SemanticsProperties.HorizontalScrollAxisRange)
-        ) return true
+        val rect = Rect(
+            current.positionInRoot.x, current.positionInRoot.y,
+            current.positionInRoot.x + current.size.width, current.positionInRoot.y + current.size.height,
+        )
+        val covers = rect.left <= mine.left + 1f && rect.top <= mine.top + 1f && rect.right >= mine.right - 1f && rect.bottom >= mine.bottom - 1f
+        if (!covers) {
+            return current.config.contains(SemanticsActions.ScrollBy) ||
+                current.config.contains(SemanticsProperties.VerticalScrollAxisRange) ||
+                current.config.contains(SemanticsProperties.HorizontalScrollAxisRange)
+        }
         current = current.parent
     }
     return false

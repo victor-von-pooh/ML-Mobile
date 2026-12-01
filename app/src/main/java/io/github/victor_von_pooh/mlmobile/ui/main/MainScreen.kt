@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -532,10 +533,11 @@ private const val NAV_FADE_MILLIS = 700
  * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定の印 (48dp) を足して決める
  * (文字の倍率だけで決めると, 幅の広い端末で無駄に回し, 狭い端末で回し損ねるため).
  * 下の行はシステムの帯と切り欠きの横の余白を避ける (横向きで切り欠きに隠れないため).
- * 読み上げの順は, 回しても「名前, 接続を開く, 設定」のまま (`traversalIndex`).
+ * 読み上げの順は, 回しても「名前, 接続を開く, 設定」のまま (全体を 1 つの `isTraversalGroup` にし, 名前, ボタン, 設定の印に通しの `traversalIndex` を付ける.
+ * 回したボタンも同じ group の直下に置くので, 下の行にあっても順が変わらない).
  */
 @Composable
-private fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
+internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
     val appName = stringResource(R.string.app_name)
     val connectLabel = stringResource(R.string.main_open_connect)
     val measurer = rememberTextMeasurer()
@@ -547,8 +549,14 @@ private fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettin
         measurer.measure(appName, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
     } + 16.dp + 24.dp + 48.dp + 4.dp
     val horizontal = if (useRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
+    // 上の帯の中身は, 切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
+    val layoutDirection = LocalLayoutDirection.current
+    val sideInset = with(density) {
+        val sides = TopAppBarDefaults.windowInsets.only(horizontal)
+        (sides.getLeft(this, layoutDirection) + sides.getRight(this, layoutDirection)).toDp()
+    }
     BoxWithConstraints {
-        val stacked = maxWidth < needed
+        val stacked = maxWidth - sideInset < needed
         val openConnect = @Composable {
             TextButton(onClick = onOpenConnect, modifier = Modifier.semantics { traversalIndex = 1f }) {
                 Text(connectLabel)

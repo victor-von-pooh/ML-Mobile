@@ -1,6 +1,12 @@
 package io.github.victor_von_pooh.mlmobile.ui.largefont
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
@@ -56,6 +62,42 @@ class LargeFontCheckTest {
     @Test
     fun findsTextWiderThanScreen() {
         assertFound("横にはみ出している", problemsOf { Text("広い文", modifier = Modifier.requiredWidth(3000.dp)) })
+    }
+
+    @Test
+    fun findsTextCutByParent() {
+        assertFound(
+            "親に切られている",
+            problemsOf {
+                Box(Modifier.height(20.dp).clipToBounds()) { Text("親に切られる大きな文", modifier = Modifier.requiredHeight(80.dp)) }
+            },
+        )
+    }
+
+    @Test
+    fun passesTextInsideScrollableParent() {
+        val problems = problemsOf {
+            Column(Modifier.height(60.dp).verticalScroll(rememberScrollState())) {
+                repeat(10) { Text("スクロールする列の文 $it") }
+            }
+        }
+        assertTrue("切られている印は出ない: $problems", problems.none { it.startsWith("親に切られている") })
+    }
+
+    @Test
+    fun passesWrappingText() {
+        // 折り返す文は, 入れ物が一番長い行の幅に縮んでも切れていない (didOverflowWidth の誤検出が出ないこと)
+        assertEquals(emptyList<String>(), problemsOf { Text("長い文を折り返して, 何行かで出します. ".repeat(3), modifier = Modifier.width(200.dp)) })
+    }
+
+    @Test
+    fun excludesEllipsizedText() {
+        assertEquals(
+            emptyList<String>(),
+            problemsOf {
+                Text("長い文を 1 行に省略して出します. ".repeat(5), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
+            },
+        )
     }
 
     @Test
