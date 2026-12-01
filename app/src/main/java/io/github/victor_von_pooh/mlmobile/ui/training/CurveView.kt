@@ -224,8 +224,8 @@ internal fun adjacentEpoch(series: List<CurveSeries>, window: Pair<Double, Doubl
 }
 
 /**
- * 前後のエポックを読む操作で, 端に着いて動けないか. [current] が範囲 [window] の端のエポックで, [step] の向きにもう点が無いとき true.
- * 動けないときは「最初のエポックです」のように知らせるために使う.
+ * 前後のエポックを読む操作で, 端に着いて動けないかを返す. [current] が範囲 [window] の端のエポックで,
+ * [step] の向きにもう点が無いとき true. 動けないときに「最初のエポックです」のように知らせるために使う.
  */
 internal fun isAtEdge(series: List<CurveSeries>, window: Pair<Double, Double>, current: Double?, step: Int): Boolean =
     current != null && adjacentEpoch(series, window, current, step) == current

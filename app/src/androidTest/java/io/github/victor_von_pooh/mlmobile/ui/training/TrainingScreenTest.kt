@@ -297,14 +297,14 @@ class TrainingScreenTest {
             },
         )
         val changes = mutableListOf<(CurveView) -> CurveView>()
-        // 親が見え方を更新しない (再合成の前に操作が続けて来た状態) まま 2 つの系列を押す
+        // 親が見え方を更新しない (画面を組み直す前に操作が続けて来た状態) まま 2 つの系列を押す
         composeRule.setContent {
             MLMobileTheme { CurveChart(three, view = CurveView(), onViewChange = { changes += it }) }
         }
         composeRule.onNodeWithText("a").performClick()
         composeRule.onNodeWithText("b").performClick()
 
-        // 後の操作が前の結果を上書きせず, 順に重ねると両方が隠れる
+        // 後の操作が前の結果を上書きせず, 順に適用すると両方が隠れる
         val result = changes.fold(CurveView()) { view, change -> change(view) }
         assertEquals(setOf("a", "b"), result.hidden)
     }

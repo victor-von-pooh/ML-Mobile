@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -141,10 +142,15 @@ fun CurveChart(
     // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を通す
     fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
     fun moveSelection(step: Int) {
-        if (isAtEdge(shown, window, selected, step)) {
-            hostView.announceForAccessibility(if (step < 0) firstNotice else lastNotice)
+        // 端かどうかは, 動かす時点の最新の見え方で決める (知らせが実際の動きとずれないように).
+        // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, 知らせもその中で 1 度だけ出る
+        update {
+            val now = it.selectedIn(window)
+            if (isAtEdge(shown, window, now, step)) {
+                hostView.announceForAccessibility(if (step < 0) firstNotice else lastNotice)
+            }
+            it.copy(selected = adjacentEpoch(shown, window, now, step))
         }
-        update { it.copy(selected = adjacentEpoch(shown, window, it.selectedIn(window), step)) }
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,9 +165,11 @@ fun CurveChart(
                 onPan = { delta -> update { it.panned(delta, full) } },
                 onReset = { update { it.reset() } },
                 onSelect = { epoch ->
-                    val nearest = nearestEpoch(shown, epoch, window)
-                    // 同じエポックをもう一度置くと閉じる
-                    update { it.copy(selected = if (nearest == it.selectedIn(window)) null else nearest) }
+                    // 同じエポックをもう一度置くと閉じる. 比べるのは最新の見え方の値
+                    update {
+                        val nearest = nearestEpoch(shown, epoch, window)
+                        it.copy(selected = if (nearest == it.selectedIn(window)) null else nearest)
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -172,7 +180,7 @@ fun CurveChart(
                         val limit = exclusionLimitPx
                         val height = minOf(coordinates.size.height.toFloat(), limit)
                         val top = (coordinates.size.height - height) / 2f
-                        androidx.compose.ui.geometry.Rect(0f, top, coordinates.size.width.toFloat(), top + height)
+                        Rect(0f, top, coordinates.size.width.toFloat(), top + height)
                     }
                     // semantics で絵に読み上げの説明と, TalkBack のための操作を付ける
                     .semantics {
@@ -641,7 +649,8 @@ private fun DrawScope.drawLabel(
 private val GESTURE_EXCLUSION_MAX_HEIGHT = 200.dp
 
 /**
- * 破線の位相. 線の始点が基準の位置から [offset] だけ離れているとき, 基準の位置で切れ目の並びが 0 から始まるようにする値.
+ * 破線の位相 (`PathEffect.dashPathEffect` に渡す, 線の始点での切れ目の並びの進み具合) を返す.
+ * 線の始点が基準の位置から [offset] だけ離れているとき, 基準の位置で切れ目の並びが 0 から始まる値になる.
  * [period] は切れ目の並びの 1 周の長さ.
  */
 internal fun dashPhase(offset: Float, period: Float): Float {
