@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,13 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,22 +27,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.victor_von_pooh.mlmobile.R
@@ -54,6 +67,8 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -98,10 +113,14 @@ fun TrainingScreen(
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshAll() }
 
+    // 動いているジョブの経過時間を進める時計. 画面で 1 つだけ持つ
+    val nowMs by rememberElapsedClock(state.value, state.loadedAtMs)
+
     TrainingContent(
         state = state,
         problemName = problemName,
         selectedJob = selectedJob,
+        nowMs = nowMs,
         curve = curveState,
         stop = stop,
         onRefresh = refreshAll,
@@ -129,6 +148,8 @@ fun TrainingScreen(
  * @param selectedJob 曲線を見せているジョブの識別子. 無ければ null
  * @param curve 選んだジョブの曲線を読む様子
  * @param stop 止める操作の様子
+ * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を, 読み込んだ時刻 ([Loadable.loadedAtMs]) から数える.
+ *   画面のテストでは決めた値を渡す
  * @param onRefresh 一覧を読み直すとき
  * @param onRefreshCurve 曲線を読み直すとき
  * @param onSelect ジョブの札を押したとき
@@ -152,6 +173,7 @@ fun TrainingContent(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     sideBySide: Boolean = false,
+    nowMs: Long = 0L,
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
@@ -199,14 +221,19 @@ fun TrainingContent(
                 }
                 // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
-                    JobCard(
-                        job = job,
-                        selected = job.job == selectedJob,
-                        stopping = stop.stopping == job.job,
-                        stopRequested = stop.requestedJob == job.job,
-                        onClick = { onSelect(job.job) },
-                        onStop = { confirmJob = job.job },
-                    )
+                    // key は, 新しいジョブが上に増えても札ごとの状態 (確認の窓など) を取り違えないため
+                    key(job.job) {
+                        JobCard(
+                            job = job,
+                            selected = job.job == selectedJob,
+                            stopping = stop.stopping == job.job,
+                            stopRequested = stop.requestedJob == job.job,
+                            loadedAtMs = state.loadedAtMs,
+                            nowMs = nowMs,
+                            onClick = { onSelect(job.job) },
+                            onStop = { confirmJob = job.job },
+                        )
+                    }
                 }
                 if (!showingSnapshot && !sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
@@ -280,14 +307,17 @@ fun TrainingContent(
 }
 
 /**
- * ジョブ 1 つの札. 状態, エポック, 経過時間, 残り時間, 開始の時刻を出す. 札の上の部分を押すと曲線を見せる.
+ * ジョブ 1 つの札. 状態, エポックと進みの棒, 開始時刻を出し, 動いているジョブには経過時間と残り時間を,
+ * 終わったジョブには終了時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
  * 実行中のジョブには「学習を止める」を出す.
  *
- * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分だけを押せる物 (`selectable`) にする.
+ * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
  * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.
  *
  * @param stopping このジョブに止める頼みを送っている途中か
  * @param stopRequested このジョブに止める頼みが通ったか
+ * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を出している間は null
+ * @param nowMs 今の時刻
  */
 @Composable
 private fun JobCard(
@@ -295,6 +325,8 @@ private fun JobCard(
     selected: Boolean,
     stopping: Boolean,
     stopRequested: Boolean,
+    loadedAtMs: Long?,
+    nowMs: Long,
     onClick: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -306,6 +338,9 @@ private fun JobCard(
         border = if (selected && !showingSnapshot) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
+            // 札は 1 つの押せる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
+            // (付けると, 中の文が変わるたびに札全体が読み上げ直されるため)
+            val stateName = stringResource(jobStateName(job.jobState))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,11 +350,9 @@ private fun JobCard(
             ) {
                 Row {
                     Text(
-                        text = stringResource(jobStateName(job.jobState)),
+                        text = stateName,
                         style = MaterialTheme.typography.titleMedium,
-                        // 状態が変わったこと (実行中から完了など) を読み上げで知らせる.
-                        // 札の他の欄 (エポックなど) は変わるたびに読み上げない
-                        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.weight(1f),
                     )
                     if (selected && !showingSnapshot) {
                         Text(
@@ -330,14 +363,57 @@ private fun JobCard(
                     }
                 }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
-                InfoRow(R.string.training_elapsed, durationMessage(job.elapsedSec))
-                InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
+                // 進みの棒. 全体のエポック数が分かるときだけ出す. 数は上の行が読むので, 棒は割合だけを読む
+                val fraction = epochFraction(job.epoch)
+                val progressText = epochProgressMessage(job.epoch)
+                if (fraction != null && progressText != null) {
+                    val described = stringResource(progressText.id, *progressText.args.toTypedArray())
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().semantics { stateDescription = described },
+                    )
+                }
                 val started = formatTime(job.startedAt)
                 InfoRow(
                     R.string.training_started,
                     if (started != null) Message(R.string.training_time, listOf(started)) else Message(R.string.value_none),
                 )
+                if (job.isFinished) {
+                    val finished = formatTime(job.finishedAt)
+                    InfoRow(
+                        R.string.training_finished,
+                        if (finished != null) Message(R.string.training_time, listOf(finished)) else Message(R.string.value_none),
+                    )
+                    InfoRow(R.string.training_taken, elapsedMessage(takenSec(job)))
+                }
             }
+            if (!job.isFinished) {
+                // 経過時間と残り時間は毎分変わるので, 押せる欄のまとめの外に置く (まとめに入れると, 変わるたびに札全体が読み直されるため).
+                // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても知らせない
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // 経過時間は, 読み込んだ時刻から今までを足して出す. 最後に読めた一覧を出している間は
+                    // (読み込んだ時刻が無いので) 読めた時点の値のままにする
+                    val elapsed = if (showingSnapshot || loadedAtMs == null) {
+                        job.elapsedSec
+                    } else {
+                        liveElapsedSec(job.elapsedSec, loadedAtMs, nowMs)
+                    }
+                    InfoRow(R.string.training_elapsed, elapsedMessage(elapsed))
+                    InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
+                }
+            }
+            // 状態の名前が変わったときだけ知らせる, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.
+            // 最初に描いたときの状態は知らせない (画面を開くたびに全ての札を読まないため)
+            val firstState = remember(job.job) { job.jobState }
+            Spacer(
+                Modifier.size(1.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = if (job.jobState != firstState) stateName else ""
+                },
+            )
             if (job.canStop && !showingSnapshot) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -398,6 +474,34 @@ private fun CurveSection(
             }
         }
     }
+}
+
+/**
+ * 動いているジョブの経過時間を進める時計. 今の時刻 (端末が起きてからのミリ秒) を流す.
+ *
+ * 画面が見えている間 (`STARTED`) だけ動かす (見えない間は電池を使わないため. 戻ってきたら, 動かし始めに今の時刻へ直す).
+ * 札ごとでなく画面で 1 つにし, 次の分の境目 ([millisUntilNextMinute]) に合わせて起きる.
+ * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 控えを出している間 ([loadedAtMs] が無い) は動かさない.
+ */
+@Composable
+private fun rememberElapsedClock(jobs: List<TrainingJob>?, loadedAtMs: Long?): State<Long> {
+    val now = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val latestJobs by rememberUpdatedState(jobs.orEmpty())
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, loadedAtMs) {
+        if (loadedAtMs == null) return@LaunchedEffect
+        // repeatOnLifecycle は STARTED になるたびに中を動かし直し, 下回ると止める
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val current = SystemClock.elapsedRealtime()
+                now.longValue = current
+                // 動いているジョブが無ければ, 次に読み込むまで待つ (読み込めば loadedAtMs が変わり, ここへ戻る)
+                val wait = millisUntilNextMinute(latestJobs, loadedAtMs, current) ?: awaitCancellation()
+                delay(wait)
+            }
+        }
+    }
+    return now
 }
 
 /** 曲線を見せるジョブを選んでいないときに, 曲線の様子として読む空の流れ. */

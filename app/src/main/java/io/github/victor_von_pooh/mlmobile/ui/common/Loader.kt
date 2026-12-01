@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
  * @property value 最後に読めた物. まだ 1 度も読めていなければ null
  * @property problem 最後の読み込みの失敗の理由. 最後に読めたら null
  * @property loading 読んでいる途中か
+ * @property loadedAtMs 最後に読めた物を読み込んだ時刻 ([Loader] の `clock` の値. 端末が起きてからのミリ秒). 時計を渡していなければ null.
+ *   「読み込んでから何分たったか」を数える起点にする. 読み直しに失敗しても前に読めた物と一緒に残る
  * @property snapshot 読めなかったときに出す, 前に読めた物の控え. 読めた物 [value] が無く, 理由が控えを出してよい物
  *   ([canShowSnapshot]) で, 控えがあるときだけ入る. 読めたら null に戻る
  */
@@ -30,6 +32,7 @@ data class Loadable<out T>(
     val problem: ApiProblem? = null,
     val loading: Boolean = false,
     val snapshot: Snapshot<T>? = null,
+    val loadedAtMs: Long? = null,
 )
 
 /**
@@ -49,11 +52,14 @@ data class Loadable<out T>(
  * @param openSnapshot 1 回の読み込みの前に呼び, 控えの出し入れ口を作る. 読めたら控え, ML-Studio に届かないなどで
  *   読めず, まだ 1 度も読めていなければ控えを [Loadable.snapshot] に入れる. 既定は控えを使わない.
  *   つなぐ先が無いときは null を返す. `load` を最後の引数にしてあるのは, `Loader(scope) { ... }` と後ろの波括弧で渡せるようにするため
+ * @param clock 読み込めた時刻を決める時計 (ミリ秒. 壁時計でなく, 端末が起きてからの時間を数える物を渡す.
+ *   時刻の設定が変わっても, 経過の差が狂わないため). 既定は時刻を覚えない
  * @param load 1 回の読み込み. ML-Studio への問い合わせの結果を返す
  */
 class Loader<T>(
     private val scope: CoroutineScope,
     private val openSnapshot: (suspend () -> SnapshotSlot<T>?)? = null,
+    private val clock: (() -> Long)? = null,
     private val load: suspend () -> ApiResult<T>,
 ) {
     private val _state = MutableStateFlow(Loadable<T>())
@@ -116,7 +122,7 @@ class Loader<T>(
         }
         when (result) {
             is ApiResult.Ok -> {
-                _state.value = Loadable(value = result.value)
+                _state.value = Loadable(value = result.value, loadedAtMs = clock?.invoke())
                 slot?.let { guarded { it.save(result.value) } }
             }
             // 失敗しても前に読めた物は残し, 理由だけを足す
