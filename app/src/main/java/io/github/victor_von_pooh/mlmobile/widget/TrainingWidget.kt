@@ -138,7 +138,6 @@ fun openTrainingIntent(context: Context, state: WidgetState?, connection: Int? =
     return intent
 }
 
-
 @Composable
 private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?, connection: Int?) {
     val openIntent = openTrainingIntent(context, state, connection)
