@@ -11,9 +11,9 @@ import io.github.victor_von_pooh.mlmobile.ui.share.words
  * ([acknowledged] が偽) は要約を入れない ([resultShareText]).
  *
  * 画面と同じ振り分け ([bundleKindMessage], [fullTimeMessage], [verdictName]) で文にする.
- * 結果の識別子は入れない (内部の識別子を共有の文に混ぜないため).
+ * 問題の名前は入れる (貼った先で何の問題の結果か分かるように). 結果の識別子は入れない (内部の識別子を共有の文に混ぜないため).
  */
-fun resultShareTextOf(context: Context, result: InferenceResult, acknowledged: Boolean): String {
+fun resultShareTextOf(context: Context, result: InferenceResult, problemName: String?, acknowledged: Boolean): String {
     fun Message.resolve(): String = context.getString(id, *args.toTypedArray())
     val brief = result.brief
     val verdict = result.experimentVerdict
@@ -27,6 +27,7 @@ fun resultShareTextOf(context: Context, result: InferenceResult, acknowledged: B
     return resultShareText(
         words = context.words(),
         bundleName = result.bundle,
+        problemName = problemName,
         kind = bundleKindMessage(result.bundleKind).resolve(),
         time = formatFull(result.createdAt, context),
         experimentHeadline = headline,

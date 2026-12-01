@@ -19,6 +19,16 @@ typealias Words = (id: Int, args: List<String>) -> String
 /** 値が無いときの表し方. 画面と同じ「-」. */
 private const val NONE = "-"
 
+/**
+ * 共有の文の長さの上限 (文字数). 長すぎる文は共有の窓へ渡すときに失敗することがある (Binder の受け渡しの上限のため)
+ * ので, 上限を超えたら切って「…」を付ける. 結果の文の項目は 1 つで数百字までなので, 通常は届かない.
+ */
+const val SHARE_MAX_CHARS = 4000
+
+/** 共有の文 [text] が [SHARE_MAX_CHARS] を超えるときは切って「…」を付ける. */
+fun limitShareText(text: String): String =
+    if (text.length <= SHARE_MAX_CHARS) text else text.take(SHARE_MAX_CHARS - 1) + "…"
+
 /** 共有の文で, 写真の結果が載せる種類の数. 長くなりすぎないよう上位だけにする. */
 const val SHARE_TOP_CLASSES = 3
 
@@ -28,11 +38,14 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
 /**
  * 結果の共有の文. 一式の名前, 種類, 時刻, 元の実験の判定, 要約の順に 1 行ずつ並べる.
  *
- * 判定が赤で結論を隠している間 ([holdBrief] が真) は, 要約を入れず, 代わりに「結論は判定が赤のため省いています」を添える.
- * 省いたことを書くのは, 受け取った人が要約が抜けた理由を取り違えないようにするため. 判定の行は隠さない.
+ * 判定が赤で結論を隠している間 ([holdBrief] が真) は, 要約を入れず, 代わりに省いた物と理由を名指しで添える
+ * (「要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています」).
+ * 受け取った人には画面の「赤」や「結論」の隠しは見えないので, 色の語は使わず, 文に載っていない要約を名指しにする.
+ * 判定の行は隠さない.
  *
  * @param words 文の部品を引く関数
  * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param problemName 問題の名前 (貼った先で何の問題の結果か分かるように入れる). 無ければ null (「-」)
  * @param kind 種類の名前 (「画像」など)
  * @param time 時刻の文字. 無ければ null (「-」)
  * @param experimentHeadline 元の実験の判定の見出し. 判定が無ければ null (行を出さない)
@@ -45,6 +58,7 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
 fun resultShareText(
     words: Words,
     bundleName: String?,
+    problemName: String?,
     kind: String,
     time: String?,
     experimentHeadline: String?,
@@ -55,12 +69,14 @@ fun resultShareText(
     holdBrief: Boolean,
 ): String = buildList {
     add(words.text(R.string.share_result_title, bundleName.orNone()))
+    add(words.text(R.string.share_problem, problemName.orNone()))
     add(words.text(R.string.share_kind, kind))
     add(words.text(R.string.share_created, time.orNone()))
-    if (experimentHeadline != null) add(words.text(R.string.share_experiment, experimentHeadline))
+    if (experimentHeadline != null) add(words.text(R.string.share_experiment, experimentHeadline.orNone()))
+    // 要約の 3 項目が全て無いときは, 要約が無いのと同じに扱う (隠す物も無いので注記も要らない)
+    val hasContent = hasBrief && listOf(decided, verdictText, next).any { !it.isNullOrBlank() }
     when {
-        // 要約を持たない結果は, 隠す物が無いので注記も要らない
-        !hasBrief -> add(words.text(R.string.share_brief_none))
+        !hasContent -> add(words.text(R.string.share_brief_none))
         holdBrief -> add(words.text(R.string.share_held))
         else -> {
             add(words.text(R.string.share_decided, decided.orNone()))
@@ -75,6 +91,7 @@ fun resultShareText(
  * 結論が無いか空なら結論の行を出さない. 写真と縮小画像は含めない.
  *
  * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param problemName 問題の名前. 無ければ null (「-」)
  * @param time 推論した時刻の文字. 無ければ null (「-」)
  * @param classes 種類と確からしさ (大きい順)
  * @param conclusion 結論. 無いか空白だけなら出さない
@@ -82,11 +99,13 @@ fun resultShareText(
 fun photoShareText(
     words: Words,
     bundleName: String?,
+    problemName: String?,
     time: String?,
     classes: List<PhotoClass>,
     conclusion: String?,
 ): String = buildList {
     add(words.text(R.string.share_photo_title, bundleName.orNone()))
+    add(words.text(R.string.share_problem, problemName.orNone()))
     add(words.text(R.string.share_photo_time, time.orNone()))
     if (classes.isNotEmpty()) {
         add(words.text(R.string.share_photo_classes))

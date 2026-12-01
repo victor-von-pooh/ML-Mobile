@@ -165,7 +165,7 @@ class PhotoScreenTest {
                     PhotoContent(
                         bundles = Loadable(value = bundles),
                         selectedBundle = null,
-                        send = PhotoSend.Done(prediction),
+                        send = PhotoSend.Done(prediction, finishedAtMillis = 1_764_549_000_000L),
                         problemName = "図形の仕分け",
                         onRefresh = {}, onOpenConnect = {}, onSelectBundle = {},
                         onTakePhoto = {}, onPickPhoto = {}, onResend = {},
@@ -176,8 +176,10 @@ class PhotoScreenTest {
         composeRule.onNode(hasContentDescription("図形の分類 の結果を共有する")).performScrollTo().performClick()
 
         assertEquals(1, shared.size)
+        // 時刻は ML-Studio の created_at でなく, 推論を終えた端末の時刻 (履歴と同じ書式)
+        val time = io.github.victor_von_pooh.mlmobile.ui.photo.millisTimeText(1_764_549_000_000L)
         assertEquals(
-            "写真の推論の結果: 図形の分類\n推論した時刻: -\n確からしさの高い種類\n丸 87.3%\n四角 12.7%\n結論: 丸の可能性が高いです",
+            "写真の推論の結果: 図形の分類\n問題: 図形の仕分け\n推論した時刻: $time\n確からしさの高い種類:\n丸 87.3%\n四角 12.7%\n結論: 丸の可能性が高いです",
             shared[0],
         )
     }

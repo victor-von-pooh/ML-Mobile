@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,14 +48,22 @@ fun shareIntent(text: String): Intent =
 
 /** [context] から Android の共有の窓 (選ぶ窓) を開く [TextSharer]. [title] は選ぶ窓の題. */
 private class ChooserSharer(private val context: Context, private val title: String) : TextSharer {
+    private fun notifyFailure() {
+        Toast.makeText(context, R.string.share_failed, Toast.LENGTH_LONG).show()
+    }
+
     override fun share(text: String) {
-        val chooser = Intent.createChooser(shareIntent(text), title)
+        val chooser = Intent.createChooser(shareIntent(limitShareText(text)), title)
         // Activity 以外の Context から開くときは新しい作業の枠が要る (Compose の画面では通常 Activity)
         if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // 共有を受けるアプリが 1 つも無い端末でも落とさない
+        // 共有を受けるアプリが 1 つも無い端末や, 受け渡しの上限を超えたとき (TransactionTooLargeException は
+        // RuntimeException に包まれて投げられる) でも落とさず, 短い知らせを出す
         try {
             context.startActivity(chooser)
         } catch (_: ActivityNotFoundException) {
+            notifyFailure()
+        } catch (_: RuntimeException) {
+            notifyFailure()
         }
     }
 }

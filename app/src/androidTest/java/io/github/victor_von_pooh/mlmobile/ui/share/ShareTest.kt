@@ -86,7 +86,7 @@ class ShareTest {
         assertEquals(1, shared.size)
         assertTrue(shared[0].contains("推論の結果: 赤の一式"))
         assertTrue(shared[0].contains("元の実験の判定: 比べる相手を明らかに下回りました"))
-        assertTrue(shared[0].contains("結論は判定が赤のため省いています"))
+        assertTrue(shared[0].contains("要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています"))
         assertFalse(shared[0].contains("決めた赤"))
         assertFalse(shared[0].contains("secret-id-1"))
 
@@ -100,10 +100,11 @@ class ShareTest {
 
     @Test
     fun resultTextUsesRealStrings() {
-        val text = resultShareTextOf(context, red, acknowledged = false)
+        val text = resultShareTextOf(context, red, "解約の引き止め", acknowledged = false)
         assertEquals(
-            "推論の結果: 赤の一式\n種類: 既製のモデル\n作った時刻: 2026/12/1 09:30\n" +
-                "元の実験の判定: 比べる相手を明らかに下回りました\n結論は判定が赤のため省いています",
+            "推論の結果: 赤の一式\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
+                "元の実験の判定: 比べる相手を明らかに下回りました\n" +
+                "要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています",
             text,
         )
     }
@@ -120,11 +121,11 @@ class ShareTest {
     @Test
     fun photoTextUsesRealStrings() {
         val text = photoShareText(
-            context.words(), "既製の分類", "2026/12/1 09:30",
+            context.words(), "既製の分類", "図形の仕分け", "12/1 09:30",
             listOf(PhotoClass("丸", 0.873)), "これは丸です",
         )
         assertEquals(
-            "写真の推論の結果: 既製の分類\n推論した時刻: 2026/12/1 09:30\n確からしさの高い種類\n丸 87.3%\n結論: これは丸です",
+            "写真の推論の結果: 既製の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n結論: これは丸です",
             text,
         )
     }

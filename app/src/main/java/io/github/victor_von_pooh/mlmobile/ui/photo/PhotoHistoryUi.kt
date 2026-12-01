@@ -53,8 +53,11 @@ private const val PAGE_SIZE = 10
 // 写真の推論の履歴の画面の部品. 保存と上限は data/PhotoHistory.kt, 呼ぶ流れは PhotoViewModel.
 
 /** 履歴 [entry] を残した時刻の文字 (端末の時刻帯の「12/1 09:30」). 読めなければ「-」. */
-fun historyTimeText(entry: PhotoHistoryEntry): String =
-    formatTime(Instant.ofEpochMilli(entry.savedAtMillis).toString()) ?: "-"
+fun historyTimeText(entry: PhotoHistoryEntry): String = millisTimeText(entry.savedAtMillis)
+
+/** 端末の時刻 [millis] (1970 年からのミリ秒) の文字 (端末の時刻帯の「12/1 09:30」). 履歴と共有の文で書式をそろえる. 読めなければ「-」. */
+fun millisTimeText(millis: Long): String =
+    formatTime(Instant.ofEpochMilli(millis).toString()) ?: "-"
 
 /** 履歴 [entry] で確からしさが最も高い種類を「丸 87.3%」の形にした文字. 種類が無ければ null. */
 fun historyTopClassText(entry: PhotoHistoryEntry): String? =
@@ -279,6 +282,7 @@ private fun HistoryDetailDialog(
                         photoShareText(
                             words = context.words(),
                             bundleName = entry.bundleName,
+                            problemName = entry.problemName,
                             time = historyTimeText(entry).takeUnless { it == "-" },
                             classes = entry.classes,
                             conclusion = entry.conclusion,

@@ -129,7 +129,7 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge)
+            result != null -> ResultDetailCard(result, problemName, acknowledged, onAcknowledge)
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -151,7 +151,7 @@ fun ResultDetailContent(
 
 /** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. */
 @Composable
-private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
+private fun ResultDetailCard(result: InferenceResult, problemName: String, acknowledged: Boolean, onAcknowledge: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -179,7 +179,7 @@ private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onA
             }
             // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
             val context = LocalContext.current
-            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, acknowledged) })
+            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, acknowledged) })
         }
     }
 }

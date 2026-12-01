@@ -12,16 +12,17 @@ class ShareTextTest {
     private val templates = mapOf(
         R.string.share_result_title to "推論の結果: %s",
         R.string.share_kind to "種類: %s",
-        R.string.share_created to "作った時刻: %s",
+        R.string.share_created to "推論した時刻: %s",
+        R.string.share_problem to "問題: %s",
         R.string.share_experiment to "元の実験の判定: %s",
         R.string.share_decided to "決めたこと: %s",
         R.string.share_verdict to "確かさ: %s",
         R.string.share_next to "次の手: %s",
         R.string.share_brief_none to "要約: -",
-        R.string.share_held to "結論は判定が赤のため省いています",
+        R.string.share_held to "要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています",
         R.string.share_photo_title to "写真の推論の結果: %s",
         R.string.share_photo_time to "推論した時刻: %s",
-        R.string.share_photo_classes to "確からしさの高い種類",
+        R.string.share_photo_classes to "確からしさの高い種類:",
         R.string.share_photo_class to "%s %s",
         R.string.share_photo_conclusion to "結論: %s",
     )
@@ -31,6 +32,7 @@ class ShareTextTest {
         resultShareText(
             words = words,
             bundleName = "解約の予測",
+            problemName = "解約の引き止め",
             kind = "画像",
             time = "2026/12/1 09:30",
             experimentHeadline = headline,
@@ -46,8 +48,9 @@ class ShareTextTest {
         assertEquals(
             listOf(
                 "推論の結果: 解約の予測",
+                "問題: 解約の引き止め",
                 "種類: 画像",
-                "作った時刻: 2026/12/1 09:30",
+                "推論した時刻: 2026/12/1 09:30",
                 "元の実験の判定: 比べる相手を上回りました",
                 "決めたこと: 解約しそうな顧客を見分けます",
                 "確かさ: 当てになります. 正解率は 91% です",
@@ -61,7 +64,8 @@ class ShareTextTest {
     fun hidesBriefAndNotesItWhileRedVerdictHoldsIt() {
         val text = result(hold = true, headline = "比べる相手を明らかに下回りました")
         assertTrue(text.contains("元の実験の判定: 比べる相手を明らかに下回りました"))
-        assertTrue(text.endsWith("結論は判定が赤のため省いています"))
+        assertTrue(text.endsWith("要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています"))
+        assertFalse(text.contains("赤"))
         assertFalse(text.contains("解約しそうな顧客"))
         assertFalse(text.contains("当てになります"))
         assertFalse(text.contains("新しい顧客"))
@@ -78,19 +82,37 @@ class ShareTextTest {
     @Test
     fun showsDashForMissingValues() {
         val text = resultShareText(
-            words = words, bundleName = null, kind = "不明", time = null, experimentHeadline = null,
+            words = words, bundleName = null, problemName = null, kind = "不明", time = null, experimentHeadline = null,
             hasBrief = false, decided = null, verdictText = null, next = null, holdBrief = false,
         )
-        assertEquals("推論の結果: -\n種類: 不明\n作った時刻: -\n要約: -", text)
+        assertEquals("推論の結果: -\n問題: -\n種類: 不明\n推論した時刻: -\n要約: -", text)
     }
 
     @Test
     fun dashesBlankBriefParts() {
         val text = resultShareText(
-            words = words, bundleName = "  ", kind = "画像", time = null, experimentHeadline = null,
-            hasBrief = true, decided = null, verdictText = "", next = null, holdBrief = false,
+            words = words, bundleName = "  ", problemName = null, kind = "画像", time = null, experimentHeadline = null,
+            hasBrief = true, decided = "決めた", verdictText = "", next = null, holdBrief = false,
         )
-        assertEquals("推論の結果: -\n種類: 画像\n作った時刻: -\n決めたこと: -\n確かさ: -\n次の手: -", text)
+        assertEquals("推論の結果: -\n問題: -\n種類: 画像\n推論した時刻: -\n決めたこと: 決めた\n確かさ: -\n次の手: -", text)
+    }
+
+    @Test
+    fun collapsesEmptyBriefAndBlankHeadline() {
+        val text = resultShareText(
+            words = words, bundleName = "x", problemName = "p", kind = "画像", time = "t", experimentHeadline = " ",
+            hasBrief = true, decided = null, verdictText = "", next = " ", holdBrief = true,
+        )
+        // 要約の 3 項目が全て無ければ, 隠す物も無いので注記なしで「要約: -」の 1 行
+        assertEquals("推論の結果: x\n問題: p\n種類: 画像\n推論した時刻: t\n元の実験の判定: -\n要約: -", text)
+    }
+
+    @Test
+    fun limitsLongText() {
+        val long = "あ".repeat(SHARE_MAX_CHARS + 10)
+        assertEquals(SHARE_MAX_CHARS, limitShareText(long).length)
+        assertTrue(limitShareText(long).endsWith("…"))
+        assertEquals("短い", limitShareText("短い"))
     }
 
     @Test
@@ -98,9 +120,9 @@ class ShareTextTest {
         val classes = listOf(
             PhotoClass("丸", 0.873), PhotoClass("四角", 0.1), PhotoClass("三角", 0.02), PhotoClass("星", 0.007),
         )
-        val text = photoShareText(words, "既製の分類", "2026/12/1 09:30", classes, "これは丸です")
+        val text = photoShareText(words, "既製の分類", "図形の仕分け", "12/1 09:30", classes, "これは丸です")
         assertEquals(
-            "写真の推論の結果: 既製の分類\n推論した時刻: 2026/12/1 09:30\n確からしさの高い種類\n丸 87.3%\n四角 10.0%\n三角 2.0%\n結論: これは丸です",
+            "写真の推論の結果: 既製の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n四角 10.0%\n三角 2.0%\n結論: これは丸です",
             text,
         )
     }
@@ -108,9 +130,9 @@ class ShareTextTest {
     @Test
     fun photoTextHandlesMissingValues() {
         assertEquals(
-            "写真の推論の結果: -\n推論した時刻: -",
-            photoShareText(words, null, null, emptyList(), "  "),
+            "写真の推論の結果: -\n問題: -\n推論した時刻: -",
+            photoShareText(words, null, null, null, emptyList(), "  "),
         )
-        assertFalse(photoShareText(words, "x", null, emptyList(), null).contains("結論"))
+        assertFalse(photoShareText(words, "x", "y", null, emptyList(), null).contains("結論"))
     }
 }

@@ -64,7 +64,6 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
-import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.words
@@ -269,7 +268,7 @@ fun PhotoContent(
             cameraGate()
             // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+                SendStatus(send = send, problemName = problemName, onOpenConnect = onOpenConnect, onResend = onResend)
             }
         }
     }
@@ -326,12 +325,12 @@ private fun BundleChoice(
 
 /** 送る流れの様子. 何もしていなければ何も出さない. */
 @Composable
-private fun SendStatus(send: PhotoSend, onOpenConnect: () -> Unit, onResend: () -> Unit) {
+private fun SendStatus(send: PhotoSend, problemName: String, onOpenConnect: () -> Unit, onResend: () -> Unit) {
     when (send) {
         PhotoSend.Idle -> Unit
         PhotoSend.Preparing -> Progress(R.string.photo_preparing)
         PhotoSend.Sending -> Progress(R.string.photo_sending)
-        is PhotoSend.Done -> PredictionCard(send.prediction)
+        is PhotoSend.Done -> PredictionCard(send.prediction, send.finishedAtMillis, problemName)
         is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
         is PhotoSend.Failed -> ProblemPanel(
             problem = send.problem,
@@ -361,7 +360,7 @@ private fun Progress(messageId: Int) {
  * 結論が空なら結論の行は出さない.
  */
 @Composable
-private fun PredictionCard(prediction: PhotoPrediction) {
+private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?, problemName: String) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -392,7 +391,9 @@ private fun PredictionCard(prediction: PhotoPrediction) {
                     photoShareText(
                         words = context.words(),
                         bundleName = prediction.bundle,
-                        time = formatFullTime(prediction.createdAt),
+                        problemName = problemName,
+                        // 履歴と同じく, 推論を終えた端末の時刻 (ML-Studio の時刻は使わない)
+                        time = finishedAtMillis?.let { millisTimeText(it) },
                         classes = prediction.classes,
                         conclusion = prediction.conclusion,
                     )
