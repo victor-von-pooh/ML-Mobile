@@ -191,6 +191,20 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun secondSwitchWhileBusyIsIgnored() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        val viewModel = viewModel()
+        var switched = 0
+
+        viewModel.switchTo(home.url) { switched++ }
+        viewModel.switchTo(home.url) { switched++ }
+
+        // 成功のあとは画面を移るので押せないままにし, 2 度目は受けない
+        assertEquals(1, switched)
+    }
+
+    @Test
     fun removingActiveWithOthersSwitches() = runTest {
         connections.save(home)
         connections.save(lab)

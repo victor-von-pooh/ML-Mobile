@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
  * @property checkInterval 学習の終わりを確認する間隔
  * @property studios 覚えた ML-Studio の一覧 (今使う 1 件が先頭). 覚えていなければ空
  * @property switchProblem 直前の切り替えができなかった理由. 無ければ null
+ * @property busy 切り替えか削除の途中か (二度押しで画面の移動が重ならないよう, 押せなくする)
  */
 data class SettingsState(
     val loaded: Boolean = false,
@@ -40,6 +41,7 @@ data class SettingsState(
     val checkInterval: CheckInterval = CheckInterval.Default,
     val studios: List<SavedStudio> = emptyList(),
     val switchProblem: SwitchProblem? = null,
+    val busy: Boolean = false,
 ) {
     /** 新しい ML-Studio を足せるか (覚えた件数が上限に届いていないか). */
     val canAdd: Boolean get() = studios.size < ConnectionStore.MAX_STUDIOS
@@ -71,14 +73,25 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val switchProblem = MutableStateFlow<SwitchProblem?>(null)
 
+    /** 切り替えか削除の途中か. 成功すると画面を移るので, 戻すのは失敗して画面に留まるときだけ. */
+    private val busy = MutableStateFlow(false)
+
     /** 画面に出す物. 保存した値が変わるたびに新しくなる. */
     val state: StateFlow<SettingsState> = combine(
         settings.notificationsEnabled,
         settings.checkInterval,
         connections.studios,
         switchProblem,
-    ) { enabled, interval, studios, problem ->
-        SettingsState(loaded = true, notificationsEnabled = enabled, checkInterval = interval, studios = studios, switchProblem = problem)
+        busy,
+    ) { enabled, interval, studios, problem, working ->
+        SettingsState(
+            loaded = true,
+            notificationsEnabled = enabled,
+            checkInterval = interval,
+            studios = studios,
+            switchProblem = problem,
+            busy = working,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsState())
 
     /**
@@ -125,13 +138,21 @@ class SettingsViewModel(
      * できなかったときは [SwitchProblem] を画面に出し, 移らない.
      */
     fun switchTo(url: String, onSwitched: () -> Unit) {
+        // 処理の途中の押し直しは受けない (画面の移動が 2 重にならないため)
+        if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
             when (connections.switchTo(url)) {
                 SwitchResult.Switched -> onSwitched()
-                SwitchResult.TemporarilyUnreadable -> switchProblem.value = SwitchProblem.Temporary
-                SwitchResult.Unreadable -> switchProblem.value = SwitchProblem.Unreadable
-                SwitchResult.NotFound -> Unit
+                SwitchResult.TemporarilyUnreadable -> {
+                    switchProblem.value = SwitchProblem.Temporary
+                    busy.value = false
+                }
+                SwitchResult.Unreadable -> {
+                    switchProblem.value = SwitchProblem.Unreadable
+                    busy.value = false
+                }
+                SwitchResult.NotFound -> busy.value = false
             }
         }
     }
@@ -141,12 +162,13 @@ class SettingsViewModel(
      * [onSwitched], 無ければ [onDisconnected] を呼ぶ (どちらもつなぎ直す画面へ移る). 今使っていない件なら画面に留まる.
      */
     fun remove(url: String, onSwitched: () -> Unit, onDisconnected: () -> Unit) {
+        if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
             when (connections.remove(url)) {
-                RemoveResult.Removed -> Unit
-                RemoveResult.SwitchedToOther -> onSwitched()
-                RemoveResult.NoneLeft -> onDisconnected()
+                RemoveResult.Removed -> busy.value = false
+                is RemoveResult.SwitchedToOther -> onSwitched()
+                is RemoveResult.NoneLeft -> onDisconnected()
             }
         }
     }

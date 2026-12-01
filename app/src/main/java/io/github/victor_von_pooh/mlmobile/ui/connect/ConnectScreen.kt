@@ -197,6 +197,15 @@ private fun ConnectBody(
             modifier = Modifier.semantics { heading() },
         )
 
+        // 消した ML-Studio の代わりに別の ML-Studio につないだ案内. 読み上げでも知らせる
+        state.forgetNotice?.let { notice ->
+            Text(
+                stringResource(R.string.connect_forget_notice, notice.removed, notice.next),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+
         // 様子の変わりを読み上げで知らせる. 後から出る部品でなく, 常に在る入れ物に liveRegion を付ける
         Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             when (val status = state.status) {

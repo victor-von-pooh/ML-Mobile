@@ -9,7 +9,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -137,12 +140,43 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun switchButtonCallsBackWithTheUrl() {
+    fun switchAsksFirstThenSwitches() {
         show(two)
 
         composeRule.onNodeWithText("切り替える").performClick()
+        // 確認の窓が先に出て, まだ切り替えていない
+        composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
+        composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
+        assertEquals(emptyList<String>(), switched)
+
+        composeRule.onNode(hasText("切り替える") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
 
         assertEquals(listOf(lab.url), switched)
+    }
+
+    @Test
+    fun cancelingTheSwitchDialogDoesNotSwitch() {
+        show(two)
+
+        composeRule.onNodeWithText("切り替える").performClick()
+        composeRule.onNodeWithText("やめる").performClick()
+
+        assertEquals(emptyList<String>(), switched)
+    }
+
+    @Test
+    fun buttonsAreDisabledWhileBusy() {
+        show(two.copy(busy = true))
+
+        composeRule.onNodeWithText("切り替える").assertIsNotEnabled()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").assertIsNotEnabled()
+    }
+
+    @Test
+    fun unnamedStudioShowsAnExplanationInsteadOfDash() {
+        show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))))
+
+        composeRule.onNodeWithText("名前を読めていません").assertIsDisplayed()
     }
 
     @Test
@@ -175,7 +209,7 @@ class SettingsScreenTest {
     fun addButtonOpensTheScanFlowWhileThereIsRoom() {
         show(connected)
 
-        composeRule.onNodeWithText("新しい ML-Studio を足す").performClick()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").performClick()
 
         assertEquals(1, addTapped)
     }
@@ -188,7 +222,7 @@ class SettingsScreenTest {
         )
         show(full)
 
-        composeRule.onNodeWithText("新しい ML-Studio を足す").assertDoesNotExist()
+        composeRule.onNodeWithText("新しい ML-Studio を追加").assertDoesNotExist()
         composeRule.onNodeWithText("覚えられるのは 5 件までです", substring = true).assertExists()
     }
 
@@ -196,7 +230,7 @@ class SettingsScreenTest {
     fun switchProblemIsShown() {
         show(two.copy(switchProblem = SwitchProblem.Temporary))
 
-        composeRule.onNodeWithText("覚えた接続を今は読めません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("保存した接続の情報を今は取り出せません", substring = true).assertIsDisplayed()
     }
 
     @Test

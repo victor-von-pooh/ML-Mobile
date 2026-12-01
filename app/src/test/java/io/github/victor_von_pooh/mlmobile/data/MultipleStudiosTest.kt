@@ -191,14 +191,41 @@ class MultipleStudiosTest {
         store.save(lab)
         forgot = 0
 
-        assertEquals(RemoveResult.SwitchedToOther, store.remove(lab.url))
+        assertEquals(RemoveResult.SwitchedToOther(SavedStudio(lab.url, null, true), SavedStudio(home.url, null, true)), store.remove(lab.url))
         assertEquals(home, store.connection.first())
         assertEquals(1, forgot)
 
-        assertEquals(RemoveResult.NoneLeft, store.remove(home.url))
+        assertEquals(RemoveResult.NoneLeft(SavedStudio(home.url, null, true)), store.remove(home.url))
         assertNull(store.connection.first())
         assertTrue(store.studios.first().isEmpty())
         assertEquals(2, forgot)
+    }
+
+    @Test
+    fun removingActiveSkipsUnreadableOthersAndDropsThem() = runTest {
+        store.save(home)
+        store.save(lab)
+        store.save(Connection("http://third.example.ts.net:8000", "third-token"))
+        // 鍵が無くなると, 順に読める件が無い. 全て捨てて今使う件は無くなる
+        cipher.keyLost = true
+
+        val result = store.remove("http://third.example.ts.net:8000")
+
+        assertTrue(result is RemoveResult.NoneLeft)
+        assertTrue(store.studios.first().isEmpty())
+    }
+
+    @Test
+    fun removingActiveKeepsTemporarilyUnreadableOthers() = runTest {
+        store.save(home)
+        store.save(lab)
+        cipher.decryptFailsTemporarily = true
+
+        val result = store.remove(lab.url)
+
+        // 一時の失敗は捨てずに今使う件にする (後で読めるかもしれない)
+        assertTrue(result is RemoveResult.SwitchedToOther)
+        assertEquals(listOf(home.url), urls(store.studios.first()))
     }
 
     @Test

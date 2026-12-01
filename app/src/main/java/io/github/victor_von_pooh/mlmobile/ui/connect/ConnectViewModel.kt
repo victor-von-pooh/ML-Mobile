@@ -55,6 +55,7 @@ sealed interface ConnectStatus {
  * @property url 今つなぐ先 (試している物か覚えた物). 無ければ null
  * @property hasSaved つなぐ先を覚えているか (「つなぐ先を消す」を出すか)
  * @property scanning カメラで QR コードを読んでいる途中か
+ * @property forgetNotice 「つなぐ先を消す」で別の ML-Studio に替わったときの案内. 無ければ null
  * @property restored 今の様子が, アプリを開いたときに覚えたつなぐ先で問い合わせた物か
  *   (QR コードを読んだ後や「もう一度つなぐ」の後は偽)
  */
@@ -64,7 +65,14 @@ data class ConnectUiState(
     val hasSaved: Boolean = false,
     val scanning: Boolean = false,
     val restored: Boolean = false,
+    val forgetNotice: ForgetNotice? = null,
 )
+
+/**
+ * 「つなぐ先を消す」で, 消した ML-Studio の代わりに別の ML-Studio につないだことの案内.
+ * 名前が分からないときは宛先を入れる.
+ */
+data class ForgetNotice(val removed: String, val next: String)
 
 /**
  * 殻との接続の画面から, つながった後の画面へそのまま進むか.
@@ -178,20 +186,36 @@ class ConnectViewModel(
     }
 
     /**
-     * 今のつなぐ先を消す. ほかに覚えた ML-Studio があれば, 先頭の 1 件に替えてつなぐ
-     * (覚えた物が使えないまま残らないようにするため. つなぐ先は画面に出る).
+     * 今のつなぐ先を消す. ほかに覚えた ML-Studio があれば, 読める先頭の 1 件に替えてつなぎ,
+     * 替えたことを [ConnectUiState.forgetNotice] に出す (覚えた物が使えないまま残らないようにするため).
+     * 替える間は「覚えた接続を読んでいます」を出し, 一瞬だけ何も無いように見せない.
      */
     fun forget() {
         checkJob?.cancel()
         tried = null
         triedLink = null
-        _state.update { it.copy(status = ConnectStatus.NoConnection, url = null) }
-        viewModelScope.launch {
+        _state.update { it.copy(status = ConnectStatus.Loading, url = null, forgetNotice = null) }
+        checkJob = viewModelScope.launch {
             val active = store.studios.first().firstOrNull { it.active }
-            if (active == null) {
+            val result = if (active == null) {
                 store.clear()
-            } else if (store.remove(active.url) == RemoveResult.SwitchedToOther) {
-                store.connection.first()?.let { connectSaved(it) }
+                RemoveResult.Removed
+            } else {
+                store.remove(active.url)
+            }
+            when (result) {
+                is RemoveResult.SwitchedToOther -> {
+                    val saved = store.connection.first()
+                    if (saved == null) {
+                        _state.update { it.copy(status = ConnectStatus.NoConnection) }
+                    } else {
+                        _state.update {
+                            it.copy(forgetNotice = ForgetNotice(result.removed.name ?: result.removed.url, result.next.name ?: result.next.url))
+                        }
+                        connectSaved(saved)
+                    }
+                }
+                else -> _state.update { it.copy(status = ConnectStatus.NoConnection) }
             }
         }
     }
@@ -219,7 +243,7 @@ class ConnectViewModel(
         tried = null
         triedLink = link
         checkJob?.cancel()
-        _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
+        _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false, forgetNotice = null) }
         checkJob = viewModelScope.launch {
             // 覚えられる件数に届いているときは, 使い捨ての接続コードを交換する前に断る
             if (!store.canSave(link.url)) {

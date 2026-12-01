@@ -216,11 +216,13 @@ class ConnectionStore(
     /**
      * 覚えた ML-Studio [url] を消す (トークンも端末から消える).
      *
-     * 今使う 1 件を消したときは, ほかの件があれば先頭の件を今使う 1 件にする (使えない状態で残さないため).
-     * 今使う 1 件が替わるので `since` を消し, [onForget] で写真の履歴も消す. 覚えていない宛先なら何もしない.
+     * 今使う 1 件を消したときは, ほかの件の先頭から順に, 復号できる件を今使う 1 件にする ([switchTo] と同じ確認).
+     * 読み直しても戻らない失敗の件は一覧から消して次へ進み, 一時の失敗の件は読めるかもしれないのでそのまま使う.
+     * 全て読めなければ今使う件は無くなる. 今使う件が替わるので `since` を消し, [onForget] で写真の履歴も消す.
+     * 覚えていない宛先なら何もしない.
      */
     suspend fun remove(url: String): RemoveResult {
-        var result = RemoveResult.Removed
+        var result: RemoveResult = RemoveResult.Removed
         var changed = false
         dataStore.edit { preferences ->
             val others = readOthers(preferences)
@@ -229,14 +231,18 @@ class ConnectionStore(
                 return@edit
             }
             changed = true
-            val next = others.firstOrNull()
+            val removed = SavedStudio(url, preferences[NAME], active = true)
             clearActive(preferences)
+            // 読み直しても戻らない件は捨て, 最初の読める件 (一時の失敗を含む) を探す
+            val usable = others.filter { decrypt(it.token) !is Decrypted.Permanent }
+            val next = usable.firstOrNull()
             if (next == null) {
-                result = RemoveResult.NoneLeft
+                writeOthers(preferences, emptyList())
+                result = RemoveResult.NoneLeft(removed)
             } else {
-                writeOthers(preferences, others - next)
+                writeOthers(preferences, usable - next)
                 activate(preferences, next)
-                result = RemoveResult.SwitchedToOther
+                result = RemoveResult.SwitchedToOther(removed, SavedStudio(next.url, next.name, active = true))
             }
         }
         if (changed) onForget()
@@ -318,8 +324,10 @@ class ConnectionStore(
         }
     }
 
-    /** ほかの件を書く. 空なら欄ごと消す. */
-    private fun writeOthers(preferences: MutablePreferences, others: List<StoredStudio>) {
+    /** ほかの件を書く. 空なら欄ごと消す. 暗号にした形でないトークンの件は書かない. */
+    private fun writeOthers(preferences: MutablePreferences, requested: List<StoredStudio>) {
+        // 暗号にした形でない文字は書かない (平文のトークンが入る道を, 呼ぶ側の誤りでも塞ぐため)
+        val others = requested.filter { SealedToken.decode(it.token) != null }
         if (others.isEmpty()) preferences.remove(OTHERS) else preferences[OTHERS] = json.encodeToString(others)
     }
 
@@ -478,13 +486,13 @@ enum class SwitchResult {
 }
 
 /** [ConnectionStore.remove] の結果. */
-enum class RemoveResult {
+sealed interface RemoveResult {
     /** 今使っていない件を消した (覚えていない宛先のときも). */
-    Removed,
+    data object Removed : RemoveResult
 
-    /** 今使う件を消し, ほかの件を今使う件にした. */
-    SwitchedToOther,
+    /** 今使う件 [removed] を消し, ほかの件 [next] を今使う件にした. */
+    data class SwitchedToOther(val removed: SavedStudio, val next: SavedStudio) : RemoveResult
 
-    /** 今使う件を消し, ほかに件が無い. */
-    NoneLeft,
+    /** 今使う件 [removed] を消し, 使える件がほかに無い. */
+    data class NoneLeft(val removed: SavedStudio) : RemoveResult
 }

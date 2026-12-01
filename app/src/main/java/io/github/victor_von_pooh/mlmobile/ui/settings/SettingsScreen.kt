@@ -140,6 +140,8 @@ fun SettingsContent(
 
     // 削除の確認の窓を出している ML-Studio の宛先 (出していなければ null). 画面の回転では出したままにする
     var confirmingRemove by rememberSaveable { mutableStateOf<String?>(null) }
+    // 切り替えの確認の窓を出している ML-Studio の宛先 (出していなければ null)
+    var confirmingSwitch by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -219,7 +221,12 @@ fun SettingsContent(
                 Text(stringResource(R.string.settings_no_connection), style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(
-                    stringResource(R.string.settings_studios_summary, ConnectionStore.MAX_STUDIOS),
+                    stringResource(R.string.settings_studios_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.settings_studios_summary_switch),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -228,7 +235,8 @@ fun SettingsContent(
                 if (index > 0) HorizontalDivider()
                 StudioItem(
                     studio = studio,
-                    onSwitch = { onSwitch(studio.url) },
+                    enabled = !state.busy,
+                    onSwitch = { confirmingSwitch = studio.url },
                     onRemove = { confirmingRemove = studio.url },
                 )
             }
@@ -246,7 +254,7 @@ fun SettingsContent(
                 )
             }
             if (state.canAdd) {
-                OutlinedButton(onClick = onAddStudio, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = onAddStudio, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.settings_add_studio))
                 }
             } else {
@@ -268,6 +276,28 @@ fun SettingsContent(
         }
     }
 
+    val switching = state.studios.firstOrNull { it.url == confirmingSwitch }
+    if (switching != null) {
+        AlertDialog(
+            onDismissRequest = { confirmingSwitch = null },
+            title = { Text(stringResource(R.string.settings_switch_title)) },
+            text = {
+                Text(stringResource(R.string.settings_switch_message, switching.name ?: stringResource(R.string.settings_studio_name_unknown)))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingSwitch = null
+                        onSwitch(switching.url)
+                    },
+                ) { Text(stringResource(R.string.settings_switch_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingSwitch = null }) { Text(stringResource(R.string.common_dismiss)) }
+            },
+        )
+    }
+
     val removing = state.studios.firstOrNull { it.url == confirmingRemove }
     if (removing != null) {
         // AlertDialog は確認の窓. 窓の外を押したり「戻る」を押したりしたら onDismissRequest が呼ばれる
@@ -278,7 +308,7 @@ fun SettingsContent(
                 Text(
                     stringResource(
                         if (removing.active) R.string.settings_remove_message_active else R.string.settings_remove_message,
-                        removing.name ?: stringResource(R.string.value_none),
+                        removing.name ?: stringResource(R.string.settings_studio_name_unknown),
                         removing.url,
                     ),
                 )
@@ -303,8 +333,10 @@ fun SettingsContent(
  * 名前と宛先は 1 つにつなげて読み上げる. 押す物の読み上げには ML-Studio の名前を含める (同じ文字のボタンが並ぶため).
  */
 @Composable
-private fun StudioItem(studio: SavedStudio, onSwitch: () -> Unit, onRemove: () -> Unit) {
-    val label = studio.name ?: studio.url
+private fun StudioItem(studio: SavedStudio, enabled: Boolean, onSwitch: () -> Unit, onRemove: () -> Unit) {
+    val unknown = stringResource(R.string.settings_studio_name_unknown)
+    // 名前が読めていないときは宛先を名前の代わりにしない (宛先を 2 度読み上げないため)
+    val label = studio.name ?: unknown
     val inUse = stringResource(R.string.settings_studio_in_use)
     val spoken = if (studio.active) {
         stringResource(R.string.settings_studio_spoken_active, label, studio.url)
@@ -313,7 +345,7 @@ private fun StudioItem(studio: SavedStudio, onSwitch: () -> Unit, onRemove: () -
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Column(modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
-            Text(studio.name ?: stringResource(R.string.value_none), style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
             Text(studio.url, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (studio.active) {
                 Text(inUse, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -324,34 +356,17 @@ private fun StudioItem(studio: SavedStudio, onSwitch: () -> Unit, onRemove: () -
                 val switchName = stringResource(R.string.settings_switch_named, label)
                 TextButton(
                     onClick = onSwitch,
+                    enabled = enabled,
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = switchName },
                 ) { Text(stringResource(R.string.settings_switch)) }
             }
             val removeName = stringResource(R.string.settings_remove_named, label)
             TextButton(
                 onClick = onRemove,
+                enabled = enabled,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeName },
             ) { Text(stringResource(R.string.settings_remove)) }
         }
-    }
-}
-
-/**
- * 項目の名前を上に, 値を下に出す. 長い値 (つなぐ先の URL) が折り返しても名前が潰れないよう, InfoRow の横並びにはしない.
- * 読み上げでは名前と値を 1 つにつなげて読む.
- */
-@Composable
-private fun LabeledValue(@StringRes label: Int, value: String?) {
-    val labelText = stringResource(label)
-    // 値が無いときの「-」は記号として読まれてしまうので「なし」と読ませる (InfoRow と同じ)
-    val spoken = if (value == null) {
-        stringResource(R.string.value_spoken_none, labelText)
-    } else {
-        stringResource(R.string.value_spoken, labelText, value)
-    }
-    Column(modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
-        Text(labelText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value ?: stringResource(R.string.value_none), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

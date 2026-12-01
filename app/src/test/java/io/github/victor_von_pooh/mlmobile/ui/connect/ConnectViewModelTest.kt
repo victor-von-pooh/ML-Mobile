@@ -309,6 +309,8 @@ class ConnectViewModelTest {
 
         assertEquals("http://lab.example.ts.net:8000", store.connection.first()?.url)
         assertEquals("ML-Studio", (viewModel.state.value.status as ConnectStatus.Connected).info.name)
+        // 替わったことを案内に出す (名前が無い先は宛先)
+        assertEquals(ForgetNotice("ML-Studio", "http://lab.example.ts.net:8000"), viewModel.state.value.forgetNotice)
     }
 
     @Test
