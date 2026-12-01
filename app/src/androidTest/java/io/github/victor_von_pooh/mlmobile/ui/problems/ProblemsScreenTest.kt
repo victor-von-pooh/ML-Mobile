@@ -174,16 +174,16 @@ class ProblemsScreenTest {
         stageRow("データの分析").performClick()
         composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
 
-        // 横向きから縦向きへ戻るときのように, 画面を作り直す
+        // 横向きから縦向きへ戻るときのように, 画面を再生成する
         tester.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
         stageRow("データの分析").assertStateDescription("開いています")
-        // 押していない行は閉じたまま
+        // タップしていない行は閉じたまま
         stageRow("モデルの作成・選定").assertStateDescription("閉じています")
         assertEquals(1, composeRule.onAllNodesWithText("理由:", substring = true).fetchSemanticsNodes().size)
 
-        // 下に引いて読み直して新しい一覧に替わっても, 開いたまま
+        // プルダウンで再取得して新しい一覧になっても, 開いたまま
         composeRule.runOnIdle { state = Loadable(value = listOf(churn.copy(name = "解約の引き止め"))) }
 
         composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
@@ -199,6 +199,9 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("理由は ML-Studio から返っていません").assertIsDisplayed()
         stageRow("学習・評価").performClick()
         composeRule.onNodeWithText("この段階の進みを読めませんでした").assertIsDisplayed()
+        // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は, 理由が無いときの 1 つだけ
+        composeRule.onAllNodesWithText("ML-Studio", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("手順", substring = true).assertCountEquals(0)
     }
 
     @Test

@@ -206,17 +206,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 タッチ操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに依存しません.
 曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
-- 実行中の札に, 開始時刻と経過時間が出ること. 終了時刻と掛かった時間は出ないこと: `ElapsedTimeTest` の `runningCardShowsStartAndElapsedButNotEndOrTaken`
+- 実行中の札に, 進みの棒, 開始時刻, 経過時間が出ること. 終了時刻と掛かった時間は出ないこと: `ElapsedTimeTest` の `runningCardShowsStartAndElapsedButNotEndOrTaken`
 - 終わった札に, 開始時刻, 終了時刻, 掛かった時間が出ること. 経過時間と残り時間は出ず, 進みの棒が満ちていること: `ElapsedTimeTest` の `finishedCardShowsStartEndAndTakenButNotElapsed`
-- 画面を開いたまま, 経過時間が 1 分ごとに進むこと. 引いて読み直していないこと (時計を差し替えて進める): `ElapsedTimeTest` の `elapsedAdvancesEveryMinuteWithoutReloading`
+- 画面を開いたまま, 再取得しなくても経過時間が 1 分ごとに進むこと (テストでは時計を差し替えて時間を進める): `ElapsedTimeTest` の `elapsedAdvancesEveryMinuteWithoutReloading`
 - 最後に読めた一覧では, 経過時間が読めた時点の値のまま進まないこと: `ElapsedTimeTest` の `snapshotElapsedStaysAtSavedValue`
 - 回転しても, 他のタブへ移って戻っても, 経過時間が巻き戻らないこと: `ElapsedTimeTest` の `elapsedNeverGoesBackAfterRestorationOrLeavingTheTab`
 - ホーム画面へ戻っている間の時間が足されて, アプリへ戻った直後から今の値になること: `ElapsedTimeTest` の `elapsedIncludesTimeSpentInBackgroundAfterReturning`
+- 段階の名前の直後に状態の名前が出て, 行の状態と同じであること: `ProblemsScreenTest` の `showsStagesAndStates`
 - 段階の行を押すと理由の全文が開き, 問題は選ばれないこと. もう一度押すと閉じること: `ProblemsScreenTest` の `opensAndClosesStageDetail`
-- 理由が無い段階と読めない段階の行を押したときの文が出ること: `ProblemsScreenTest` の `explainsMissingReasonAndUnreadableStage`
+- 理由が無い段階と読めない段階の行をタップすると, それぞれの説明が出ること. ML-Studio の画面での手順は出ないこと: `ProblemsScreenTest` の `explainsMissingReasonAndUnreadableStage`
 - 「戻る段階」は, ML-Studio が返しているときだけ出ること: `ProblemsScreenTest` の `showsBackStageOnlyWhenResponseHasIt`
-- 回転しても, 読み直して一覧が替わっても, 開いた行が開いたままで, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
-- 最後に読めた一覧でも段階の行が開くこと. 読み直して新しい一覧に替わっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
+- 回転しても, 再取得で一覧が新しくなっても, 開いた行は開いたまま, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
+- 最後に読めた一覧でも段階の行が開くこと. 再取得で新しい一覧になっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
 - 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
 - 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
 - 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
@@ -245,7 +246,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 縦向きと横向きを切り替えても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`
 - 画面を作り直しても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomAndHiddenSeriesAcrossRestoration`
 - 曲線の枠が戻るジェスチャーの除外領域として OS に渡され, 高さが曲線の高さと 200dp の小さい方になること: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`
-- 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. OS が戻る操作と取り違えないことまでは確認していません
+- 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. ドラッグが OS の戻るジェスチャーとして処理されないことまでは確認していません
 - 比較中に「比べている学習: 〈名前〉」が出ること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
 - 比較中の値の表示に, 2 つのジョブの値が並ぶこと: `comparingShowsPartnerNameAndBothJobsValuesInReadout`

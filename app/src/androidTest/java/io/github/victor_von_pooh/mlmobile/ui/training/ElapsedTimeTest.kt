@@ -33,9 +33,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 学習のタブの札の時刻と経過時間のテスト. 時計を差し替え, 待たずに時間を進める.
+ * 学習タブのカードに出る時刻と経過時間のテスト. 時計を差し替え, 待たずに時間を進める.
  *
- * ML-Studio の答えも時計に合わせて進める (本物の ML-Studio は, 読むたびに新しい経過の秒を返すため).
+ * ML-Studio のレスポンスも時計に合わせて進める (本物の ML-Studio は, 取得するたびに新しい経過の秒を返すため).
  * 期待する文は固定の値で書く.
  */
 @RunWith(AndroidJUnit4::class)
@@ -46,7 +46,7 @@ class ElapsedTimeTest {
     /** 差し替えた時計 (ミリ秒). 最初に読み込む時刻は 1 秒目. */
     private var nowMs = START_MS
 
-    /** 読み込んだ回数. 時計だけで進んでいることを確かめるために数える. */
+    /** 読み込んだ回数. 時計だけで進んでいることを確認するために数える. */
     private var loads = 0
 
     /** 最初に読み込んだ時点で, 動き始めて 125 秒たっているジョブ. */
@@ -55,7 +55,7 @@ class ElapsedTimeTest {
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0,
     )
 
-    /** ML-Studio の答え. 動いているジョブの経過の秒は, 時計が進んだ分だけ増える. */
+    /** ML-Studio のレスポンス. 動いているジョブの経過の秒は, 時計が進んだ分だけ増える. */
     private fun serverRunning() =
         baseRunning.copy(elapsedSec = 125.0 + (nowMs - START_MS) / 1000.0)
 
@@ -110,7 +110,7 @@ class ElapsedTimeTest {
         settle()
     }
 
-    /** 経過時間の行は, 札の数だけある. 1 枚の札に出ている経過時間の文だけを確かめる. */
+    /** 経過時間の行は, カードの数だけある. 1 枚のカードに出ている経過時間の文だけを確認する. */
     private fun assertElapsed(text: String) {
         composeRule.onAllNodes(hasContentDescription("経過時間 $text")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間", substring = true)).assertCountEquals(1)
@@ -122,6 +122,8 @@ class ElapsedTimeTest {
 
         composeRule.onAllNodes(hasContentDescription("開始時刻 11/30 21:05")).assertCountEquals(1)
         assertElapsed("2 分")
+        // エポックの下に進みの棒が出る (3 / 20 で 15%)
+        composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("掛かった時間", substring = true)).assertCountEquals(0)
@@ -156,7 +158,7 @@ class ElapsedTimeTest {
         assertElapsed("2 分")
         val loadsAtStart = loads
 
-        // 125 秒の次の分の境目は 179.5 秒目 (秒を四捨五入するため). その手前では変わらない
+        // 表示が 2 分から 3 分に変わるのは 179.5 秒 (秒を四捨五入するため). その手前では変わらない
         advance(54_000L)
         assertElapsed("2 分")
         advance(500L)
@@ -165,7 +167,7 @@ class ElapsedTimeTest {
         assertElapsed("4 分")
         advance(60_000L)
         assertElapsed("5 分")
-        // 引いて読み直していない
+        // プルダウンで再取得していない
         assertEquals(loadsAtStart, loads)
     }
 
@@ -189,11 +191,11 @@ class ElapsedTimeTest {
         }
         settle()
 
-        // つながっている間は進む
+        // 接続できている間は進む
         advance(54_500L)
         assertElapsed("3 分")
 
-        // ML-Studio に届かなくなり, 最後に読めた一覧が出る. 時計が進んでも, 読めた時点の値のまま
+        // ML-Studio に接続できなくなり, 最後に読めた一覧が出る. 時計が進んでも, 読めた時点の値のまま
         composeRule.runOnIdle { useSnapshot = true }
         settle()
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
@@ -246,19 +248,19 @@ class ElapsedTimeTest {
         advance(120_000L)
         assertElapsed("2 分")
 
-        // アプリへ戻った直後 (読み直す前) から, 動かなかった間の 2 分が足されている
+        // アプリへ戻った直後 (再取得する前) から, 動かなかった間の 2 分が足されている
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
         settle()
         assertEquals(loadsInBackground, loads)
         assertElapsed("4 分")
 
-        // 前に出て読み直しても, 値は巻き戻らない
+        // 前面に出て再取得しても, 値は巻き戻らない
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         settle()
         assertElapsed("4 分")
     }
 
-    /** 寿命を手で進められる持ち主. 画面が裏に回って前に戻る動きを起こすために使う. */
+    /** ライフサイクルの状態を手動で変えられる LifecycleOwner. バックグラウンドに回り, フォアグラウンドに戻る動きを起こすために使う. */
     private class TestLifecycleOwner : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this)
         override val lifecycle: Lifecycle get() = registry

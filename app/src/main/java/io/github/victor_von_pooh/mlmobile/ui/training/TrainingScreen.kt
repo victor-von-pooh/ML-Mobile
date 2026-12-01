@@ -87,7 +87,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を出し,
  *   一覧と一緒に読み直す. 無ければ欄を出さない
  * @param onOpenRunning 「実行中の学習」の 1 件を押したとき
- * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] の時計と同じ種類を渡す. 画面のテストでは, 進め方を決めた物を渡す
+ * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] と同じ時計を渡す. 画面のテストでは, 時刻を自由に進められる時計を渡す
  */
 @Composable
 fun TrainingScreen(
@@ -646,7 +646,7 @@ internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
  * 札ごとでなく画面で 1 つにし, 次の分の境目 ([millisUntilNextMinute]) に合わせて起きる.
  * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 控えを出している間 ([loadedAtMs] が無い) は動かさない.
  *
- * @param clock 今の時刻を読む時計. アプリでは `SystemClock.elapsedRealtime()`. 画面のテストでは, 進め方を決めた物を渡す
+ * @param clock 今の時刻を返す時計. アプリでは `SystemClock.elapsedRealtime()`. 画面のテストでは, 時刻を自由に進められる時計を渡す
  */
 @Composable
 internal fun rememberElapsedClock(
