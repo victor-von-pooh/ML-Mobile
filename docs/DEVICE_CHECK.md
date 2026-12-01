@@ -249,10 +249,10 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. ドラッグが OS の戻るジェスチャーとして処理されないことまでは確認していません
 - 比較中に「比べている学習: 〈名前〉」が出ること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
-- 比較中の曲線が, 2 つのジョブの系列ごとの最新の値と最初の値を読み上げ, どちらが実線でどちらが破線かも伝えること: `CurveReadAloudTest` の `descriptionReadsBothJobsLatestValuesAndWhichIsWhich`
-- 比較中に系列のボタンで隠すと, 読み上げからその系列が消えること. ボタンが「表示中」「非表示」と, 選んだ状態とチェックボックスの役割で読まれること: `CurveReadAloudTest` の `descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState`
-- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると 2 つのジョブの値が 1 まとまりで出ること. 点が無い所は「点なし」と読まれ, 最後で「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValuesOfBothJobsAndAnnounceTheEnd`
-- 値の表示が変化として読まれること (liveRegion) と, 「閉じる」で消えること: `CurveReadAloudTest` の `readoutIsReadAsOneBlockAndCanBeClosed`
+- 比較中の曲線の読み上げに, 2 つのジョブの系列ごとの最新の値と最初の値が入ること. どちらが実線でどちらが破線かも伝わること: `CurveReadAloudTest` の `descriptionReadsBothJobsLatestValuesAndWhichIsWhich`
+- 比較中に系列のボタンで隠すと, 読み上げからその系列が消えること. ボタンが, チェックボックスとして「表示中」「非表示」の状態付きで読まれること: `CurveReadAloudTest` の `descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState`
+- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると 2 つのジョブの値が 1 まとまりで出ること. 点が無いエポックは「点なし」と読まれ, 最後で「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValuesOfBothJobsAndAnnounceTheEnd`
+- 値の表示が, 更新されたときに自動で読み上げられること (liveRegion) と, 「閉じる」で消えること: `CurveReadAloudTest` の `readoutIsReadAsOneBlockAndCanBeClosed`
 - 比較中の値の表示に, 2 つのジョブの値が並ぶこと: `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 「比べるのをやめる」で 1 つ目のジョブだけに戻ること: `comparingShowsTwoJobsAndStopReturnsToOne`
 - 比較中に横向きの配置に切り替えても, 比較の表示が出ること: `comparingIsShownInSideBySideLayout`
@@ -547,14 +547,13 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
 TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, カスタムアクション, 役割と状態) を確認します.
-読み上げの文は, 本体の関数を使わず固定の文字列と比べます. TalkBack が実際に読む速さや聞こえ方は, この章の手順で確認します.
+読み上げの文は, アプリの関数を使わず固定の文字列と比べます. TalkBack が実際に読む速さや聞こえ方は, この章の手順で確認します.
 
 - 曲線の説明が「損失の曲線のグラフ. 横はエポック, 縦は損失」で始まり, 系列ごとの最新の値と最初の値が続くこと. 学習全体のエポック数が分かれば「エポック 12 / 20」の形になること: `CurveReadAloudTest` の `descriptionReadsLatestAndFirstValueOfEachSeries`
 - 学習全体のエポック数が分からないときは「エポック 12」だけになること: `CurveReadAloudTest` の `descriptionOmitsTotalEpochsWhenUnknown`
-- 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 つは操作できず「表示中. 最後の 1 つは隠せません」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
-- 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で範囲の文が変わり, 変化として読まれること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
+- 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中. 最後の 1 つは隠せません」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
+- 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
 - 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 まとまりで出ること. 両端で「最初のエポックです」「最後のエポックです」と知らされること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
-
 
 ## 9. 家の外から Tailscale を挟んで使う
 

@@ -22,7 +22,6 @@ import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +30,7 @@ import org.junit.runner.RunWith
  * 曲線の読み上げのテスト. 比べていないときと, 比べているときを確認する. TalkBack は動かさず, TalkBack が読むセマンティクスを確認する.
  * 確認するのは contentDescription, stateDescription, カスタムアクションの一覧, 役割と状態.
  *
- * 読み上げの文は, 本体の関数を使わず固定の文字列で書く. 本体が壊れたときに, 期待値も一緒に壊れて通ってしまわないようにするため.
+ * 読み上げの文は, アプリの関数を使わず固定の文字列で書く. アプリ側が壊れたときに, 期待値も一緒に壊れて通ってしまわないようにするため.
  */
 @RunWith(AndroidJUnit4::class)
 class CurveReadAloudTest {
@@ -100,7 +99,7 @@ class CurveReadAloudTest {
         return result
     }
 
-    /** 値の表示 (TalkBack が 1 まとまりで読む部分) の文の並び. 出ていなければ null. */
+    /** 値の表示 (TalkBack が 1 まとまりで読む部分) の文のリスト. 表示されていなければ null. */
     private fun readoutTexts(): List<String>? =
         composeRule.onAllNodes(
             SemanticsMatcher("値の表示") { it.liveRegionOf() == LiveRegionMode.Polite && it.texts().any { t -> epochTitle.matches(t) } },
@@ -127,13 +126,13 @@ class CurveReadAloudTest {
     @Test
     fun descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState() {
         showComparing()
-        // 凡例のボタンは, 4 つとも表示中と読まれる. 最後の 1 つの文は出ない
+        // 凡例のボタンは, 4 つとも「表示中」と読まれる. 「最後の 1 つは隠せません」は読まれない
         for (name in listOf("11/30 21:05 の 学習の損失", "11/30 21:05 の 検証の損失", "j1 の 学習の損失", "j1 の 検証の損失")) {
             composeRule.onNodeWithText(name).assertStateDescription("表示中")
             composeRule.onNodeWithText(name).assertSelected(true)
         }
 
-        // 比べる学習の学習の損失を隠すと, 読み上げからその系列が消え, ボタンは非表示と読まれる
+        // 比べる側の「学習の損失」を隠すと, 読み上げからその系列が消え, ボタンは「非表示」と読まれる
         composeRule.onNodeWithText("j1 の 学習の損失").performClick()
         composeRule.onNodeWithText("j1 の 学習の損失").assertStateDescription("非表示")
         composeRule.onNodeWithText("j1 の 学習の損失").assertSelected(false)
@@ -151,7 +150,7 @@ class CurveReadAloudTest {
         // 最初は値の表示が出ていない
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
 
-        // 次のエポックを読むと, 最初のエポックの値が 1 まとまりで出る. 2 つの学習の値が並ぶ
+        // 「次のエポックの値を読む」を実行すると, 最初のエポックの値が 1 まとまりで出る. 2 つのジョブの値が並ぶ
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         assertEquals(
             listOf(
@@ -167,7 +166,7 @@ class CurveReadAloudTest {
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         assertEquals("エポック 2", readoutTexts()?.first())
 
-        // 比べる学習はエポック 3 に点が無いので, 「点なし」と読まれる
+        // 比べる側はエポック 3 に点が無いので, 「点なし」と読まれる
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         assertEquals(
             listOf(
@@ -180,7 +179,7 @@ class CurveReadAloudTest {
             readoutTexts(),
         )
 
-        // 最後で更に次を読むと, 値はそのままで「最後のエポックです」と知らされる
+        // 最後で「次のエポックの値を読む」をもう一度実行すると, 値はそのままで「最後のエポックです」と知らされる
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         composeRule.waitUntil(5_000) {
             composeRule.onNodeWithTag(EDGE_NOTICE_TAG).fetchSemanticsNode()
@@ -188,7 +187,7 @@ class CurveReadAloudTest {
         }
         assertEquals("エポック 3", readoutTexts()?.first())
 
-        // 前のエポックを読むと, エポック 2 に戻る
+        // 「前のエポックの値を読む」を実行すると, エポック 2 に戻る
         assertEquals(true, runCustomAction("前のエポックの値を読む"))
         assertEquals("エポック 2", readoutTexts()?.first())
     }
@@ -198,16 +197,16 @@ class CurveReadAloudTest {
         showComparing()
         runCustomAction("次のエポックの値を読む")
 
-        // 値の表示は, 変わったときに TalkBack が読む (Polite). 閉じるボタンは別に押せる
+        // 値の表示は, 変わったときに TalkBack が読む (Polite). 閉じるボタンは単独でクリックできる
         val readout = composeRule.onAllNodes(
             SemanticsMatcher("値の表示") { it.liveRegionOf() == LiveRegionMode.Polite && it.texts().any { t -> t == "エポック 1" } },
         ).fetchSemanticsNodes().single()
-        assertNotNull(readout.config.getOrNull(SemanticsProperties.LiveRegion))
+        assertEquals(LiveRegionMode.Polite, readout.config.getOrNull(SemanticsProperties.LiveRegion))
         composeRule.onNodeWithText("閉じる").performClick()
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
     }
 
-    /** 選んだ状態と役割 (チェックボックス) を確認する. 押せることは, 状態と役割が TalkBack に渡ることで伝わる. */
+    /** 選んだ状態と役割 (チェックボックス) を確認する. クリックできることは, 状態と役割が TalkBack に渡ることで伝わる. */
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertSelected(expected: Boolean) {
         val config = fetchSemanticsNode().config
         assertEquals(expected, config.getOrNull(SemanticsProperties.Selected))
@@ -256,7 +255,7 @@ class CurveReadAloudTest {
                 "学習の損失: 最新 0.310 (エポック 12 / 20), 最初は 0.900 (エポック 1)",
             chartDescription(),
         )
-        // 最後の 1 つは, 押せない理由を状態として読ませる
+        // 最後の 1 系列は, 操作できない理由を状態として読ませる
         composeRule.onNodeWithText("学習の損失").assertStateDescription("表示中. 最後の 1 つは隠せません")
         composeRule.onNodeWithText("学習の損失").assertIsNotEnabled()
         composeRule.onNodeWithText("検証の損失").assertIsEnabled()
@@ -269,7 +268,7 @@ class CurveReadAloudTest {
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
 
         composeRule.onNodeWithText("拡大する").performClick()
-        // 範囲の文は変化が読まれる (Polite). 曲線の説明にも入る
+        // 表示範囲の文は, 変わったときに読み上げられる (Polite). 曲線の説明にも入る
         assertEquals(LiveRegionMode.Polite, rangeNode("エポック 6 から 16 を見ています").liveRegionOf())
         assertEquals(
             "$intro. エポック 6 から 16 を見ています. 学習の損失: 最新 0.048 (エポック 21), 最初は 1.00 (エポック 1)",
@@ -306,12 +305,12 @@ class CurveReadAloudTest {
         runCustomAction("次のエポックの値を読む")
         assertEquals(listOf("エポック 12", "学習の損失: 0.310", "検証の損失: 0.360"), readoutTexts())
 
-        // 最後でさらに次へ進むと, 値は変わらず「最後のエポックです」と知らされる
+        // 最後で「次のエポックの値を読む」をもう一度実行すると, 値は変わらず「最後のエポックです」と知らされる
         runCustomAction("次のエポックの値を読む")
         waitForEdgeNotice("最後のエポックです")
         assertEquals("エポック 12", readoutTexts()?.first())
 
-        // 前へ戻る. 最初まで戻り, さらに前へ進むと「最初のエポックです」
+        // 「前のエポックの値を読む」で最初まで戻り, さらにもう一度実行すると「最初のエポックです」
         runCustomAction("前のエポックの値を読む")
         assertEquals("エポック 6", readoutTexts()?.first())
         runCustomAction("前のエポックの値を読む")
