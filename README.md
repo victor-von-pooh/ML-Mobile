@@ -2,7 +2,7 @@
 
 [ML-Studio](https://github.com/victor-von-pooh/ML-Studio) をスマホから使う Android のアプリ. Mac で動く ML-Studio に家の中や外からつなぎ, 問題の進みや学習の進み具合, 結果の要約を見たり, 写真で推論を試したりする. 問題の設定やモデルの組み立てのような作る作業は Mac の ML-Studio で行う.
 
-アプリの画面に出る名前は「ML-Mobile」. アプリは ML-Studio とスマホ用の版付きの API でつなぎ, つなぐ道は Tailscale (VPN) を前提にする (ML-Studio をインターネットに直に出さないため). 外のサーバーを通す通知と Play ストアは使わない.
+アプリの画面に出る名前は「ML-Mobile」. アプリは ML-Studio とスマホ用の版付きの API でつなぎ, つなぐ方法は Tailscale (VPN) を前提にする (ML-Studio をインターネットに直に出さないため). 外のサーバーを通す通知と Play ストアは使わない.
 
 ## できること
 
@@ -10,58 +10,66 @@
     - 問題: ML-Studio の問題の一覧と, 5 つの段階 (問題の設定, データの分析, モデルの作成・選定, 学習・評価, 推論) の進みを見る. 押して選んだ問題が, 他のタブにも使われる
     - 学習: 選んだ問題の学習のジョブの状態, エポック, 経過時間と残り時間, 損失の曲線を見る. 動いている学習は確認の後に止められる
     - 結果: 推論の結果の要約 (決めたこと, 確かさ, 次の手) と, 元の実験の判定を見る. 札の「詳細を見る」で 1 件の詳細の画面が開く. 判定が赤の結果は, 要約を隠して理由を出す
-    - 写真: カメラで撮るかギャラリーで選んだ写真を ML-Studio に送り, 推論の結果 (確からしさの高い種類と結論) を見る. 結果と小さな写真は端末に履歴として残り, 見返せる
+    - 写真: カメラで撮るかギャラリーで選んだ写真を ML-Studio に送り, 推論の結果 (確からしさの高い種類と結論) を見る. 結果と小さな写真はスマホに履歴として残り, 見返せる
 - **学習の終わりの通知**: 学習が完了, 中断, 失敗したときに, 問題の名前を付けた通知で知らせる. 通知はスマホが ML-Studio へ直に問い合わせて出す
 - **ホーム画面のウィジェット**: 「学習の進み」のウィジェットで, 選んでいる問題の学習の状態とエポックをホーム画面で見る
 - **設定**: 上の帯の歯車から, 学習の終わりの通知の入り切り, 確認の間隔, 接続の解除, アプリの版を扱う
-- **暗い表示と TalkBack**: 端末の暗い表示に合わせ, 色だけに頼らず印の形と文でも示す. TalkBack (読み上げ) で, 見出し, 札, 損失の曲線の要約を読める
+- **暗い表示と TalkBack**: スマホの暗い表示に合わせ, 色だけに頼らず印の形と文でも示す. TalkBack (読み上げ) で, 見出し, 札, 損失の曲線の要約を読める
 
 ## 使い方
 
 ### 必要なもの
 
-- Android 10 以上の Android の端末 (試している端末は Google Pixel 8)
-- Mac と端末の両方に入れた [Tailscale](https://tailscale.com/) (同じアカウントでログインし, Tailscale の管理画面で MagicDNS を入れる)
-- Mac で動く ML-Studio. `--mobile` を付けた起動の仕方は, ML-Studio の [操作ガイドの「スマホとつなぐ」](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある
+- Android 10 以上のスマホ (試している機種は Google Pixel 8)
+- Mac とスマホの両方に入れた [Tailscale](https://tailscale.com/) (同じアカウントでログインし, Tailscale の管理画面で MagicDNS を入れる)
+- Mac で動く ML-Studio. `--mobile` を付けた起動の命令と, Tailscale の IP と MagicDNS の名前の調べ方は, ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある
 
 ### 入れ方
 
-入れ方は 2 つある. 普段使うには, 署名した APK を入れる道が手軽.
+入れ方は 2 つある. 普段使うには, 署名した APK を入れる方法が手軽.
 
 - Release の APK を入れる: 下の「Pixel に Release の APK を入れる」
-- 手元で組み立てて入れる: 下の「手元の Pixel への入れ方」. 組み立てには次の物が要る
-    - Android Studio (今の安定版). Android SDK の Platform 37 (Android 17) は組み立ての最初に自動で入る
-    - JDK 17 以上. Android Studio に入っている JDK (JetBrains Runtime) をそのまま使える
-    - Mac とつなぐ USB のケーブル
+- 手元で組み立てて入れる: 下の「手元の Pixel への入れ方」
+
+### 手元の Pixel への入れ方
+
+組み立てには次のものが要る.
+
+- Android Studio (今の安定版). Android SDK の Platform 37 (Android 17) は組み立ての最初に自動で入る
+- JDK 17 以上. Android Studio に入っている JDK (JetBrains Runtime) をそのまま使える
+- Mac とつなぐ USB のケーブル
 
 ターミナルから Gradle を動かすときは, 次のどちらかで SDK の場所と JDK を教える.
 
 - SDK の場所: 環境変数 `ANDROID_HOME` に SDK のフォルダを入れるか, リポジトリの根に `local.properties` を作って `sdk.dir=<SDK のフォルダ>` と書く (Android Studio で一度開くと自動で作られる. 人ごとに違うので git には入れない)
 - JDK: 環境変数 `JAVA_HOME` に JDK のフォルダを入れる. Android Studio の JDK は macOS では `Android Studio.app/Contents/jbr/Contents/Home` にある
 
-### 手元の Pixel への入れ方
+入れる手順は次の通り.
 
 1. Pixel の 設定 > デバイス情報 で「ビルド番号」を 7 回押し, 開発者向けオプションを出す
 2. 設定 > システム > 開発者向けオプション で「USB デバッグ」を入れる
 3. Pixel を USB で Mac につなぐ. Pixel に出る「USB デバッグを許可しますか」の窓で「このパソコンからの USB デバッグを常に許可する」に印を付けて「許可」を押す (この Mac を信頼する許可. 出ないときは USB のケーブルを抜き差しする)
-4. ターミナルで `adb devices` を動かし, Pixel の行が `device` で出るのを確かめる (`adb` は Android SDK の platform-tools にある. `unauthorized` と出るときは 3 の許可がまだ). Android Studio では上の帯の端末の欄に Pixel の名前が出る
+4. ターミナルで `adb devices` を動かし, Pixel の行が `device` で出るのを確かめる (`adb` は Android SDK の platform-tools にある. `unauthorized` と出るときは 3 の許可がまだ). Android Studio では上の帯のデバイスの欄に Pixel の名前が出る
 5. 次のどちらかで入れる
-    - Android Studio でこのリポジトリを開き, 上の帯の端末の欄で Pixel を選んで Run (緑の三角) を押す
+    - Android Studio でこのリポジトリを開き, 上の帯のデバイスの欄で Pixel を選んで Run (緑の三角) を押す
     - ターミナルで `./gradlew installDebug` を動かす
 
 消すときは, 他のアプリと同じにアイコンを長押しして消す.
 
+Release の APK を入れた後に `installDebug` で入れ直すと, 署名が違うので失敗する. 先に Pixel の ML-Mobile を消してから入れる (アプリのデータも消える).
+
 ### Pixel に Release の APK を入れる
 
-Release に APK が上がっていれば, 次の手順で入れる.
+GitHub の Releases のページに APK が上がっていれば, 次の手順で入れる. まだ上がっていないときは, 上の「手元の Pixel への入れ方」で組み立てて入れる.
 
-1. Pixel のブラウザーで GitHub の Releases を開き, APK と `.sha256` をダウンロードする (Mac で確かめるなら, 同じフォルダで `shasum -a 256 -c ML-Mobile-v1.2.3.apk.sha256`)
-2. ダウンロードした APK を開く. 初めてのときは「提供元不明のアプリ」の許可を求められるので, ダウンロードしたブラウザー (またはファイル) のアプリに許可を出す. 入れた後は許可を戻してよい
-3. 同じ鍵の署名なので, 前の版の上に上書きで入る. 手元の USB デバッグで入れた debug の版とは署名が違うため, 先に消してから入れる
+1. 手元の USB デバッグで入れた debug の版が Pixel に入っているときは, 先に消す (署名が違うので上書きできない. アプリのデータも消える)
+2. Pixel のブラウザーで Releases のページを開き, APK と `.sha256` をダウンロードする (Mac で確かめるなら, 同じフォルダで `shasum -a 256 -c ML-Mobile-v1.2.3.apk.sha256`)
+3. ダウンロードした APK を開く. 初めてのときは「提供元不明のアプリ」の許可を求められるので, ダウンロードしたブラウザー (またはファイル) のアプリに許可を出す. 入れた後は許可を戻してよい
+4. 次からの Release は同じ鍵の署名なので, 前の版の上に上書きで入る
 
 ### つなぐ
 
-入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し, 端末に出た QR コードをアプリの「QR コードを読む」で読むとつながる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
+入れた後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し (起動の命令と, Tailscale の IP と MagicDNS の名前の調べ方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある), Mac のターミナルに出た QR コードをアプリの「QR コードを読む」で読むとつながる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
 
 ## 文書
 
@@ -75,10 +83,10 @@ Release に APK が上がっていれば, 次の手順で入れる.
 ## 開発
 
 ```sh
-# 検査 (Android lint), 単体テスト, 組み立て (CI と同じ)
+# 検査 (Android lint), 単体テスト, 組み立て (CI の android ジョブの中心. CI は画面のテストの組み立ても行う)
 ./gradlew lint testDebugUnitTest assembleDebug
 
-# 画面のテスト (つないだ端末かエミュレータの上で動く. CI の android-ui も同じ物を回す)
+# 画面のテスト (つないだ実機かエミュレータの上で動く. CI の android-ui も同じ物を回す)
 ./gradlew connectedDebugAndroidTest
 ```
 
@@ -89,8 +97,8 @@ Release に APK が上がっていれば, 次の手順で入れる.
 CI (GitHub Actions) は次のジョブで動く.
 
 - android: Android lint, 単体テスト, debug の版の組み立て. 画面のテストは組み立てまで行う
-- android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を回す. カメラと Tailscale のように端末でしか見られない物は含まない
-- studio-e2e: 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す. 接続コードの交換と API の約束が ML-Studio と合っているかを見る. CI には Tailscale が無いので, この試験だけは ML-Studio をテスト用に手元の網で待ち受けさせる
+- android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を回す. カメラと Tailscale のように実機でしか見られないものは含まない
+- studio-e2e: 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す. 接続コードの交換と API の約束が ML-Studio と合っているかを見る. CI には Tailscale が無いので, この試験だけは ML-Studio をテスト用に手元のネットワーク (127.0.0.1) で待ち受けさせる
 
 ## 署名した版を配る (Release)
 
@@ -126,7 +134,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-- タグは `v` の後ろに `主.副.修` の 3 つの数 (副と修は 99 以下) を付ける. 形が違うと workflow は止まる
+- タグは `v` の後ろに `主.副.修` の 3 つの数 (副と修は 99 以下) を付ける. 形が合わないと workflow は動かない
 - 版の名前はタグから決まる (`v1.2.3` は `1.2.3`). 版の番号 (versionCode) は `主 × 10000 + 副 × 100 + 修` で, 新しいタグほど大きくなる
 - 同じタグでやり直すと Release が既にあって失敗する. GitHub で Release とタグを消し (`git push origin :refs/tags/v0.1.0` と手元の `git tag -d v0.1.0`), 打ち直す
 - タグは `v0.0.0` にできない (版の番号が 0 になるため)
