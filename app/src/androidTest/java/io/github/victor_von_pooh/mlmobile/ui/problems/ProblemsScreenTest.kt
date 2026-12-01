@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -162,6 +163,35 @@ class ProblemsScreenTest {
     }
 
     @Test
+    fun keepsStageDetailOpenAfterRestorationAndRefresh() {
+        var state by mutableStateOf(Loadable(value = listOf(churn)))
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent {
+            MLMobileTheme {
+                ProblemsContent(state = state, selectedId = null, onRefresh = {}, onSelect = {}, onOpenConnect = {})
+            }
+        }
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+
+        // 横向きから縦向きへ戻るときのように, 画面を再生成する
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+        stageRow("データの分析").assertStateDescription("開いています")
+        // タップしていない行は閉じたまま
+        stageRow("モデルの作成・選定").assertStateDescription("閉じています")
+        assertEquals(1, composeRule.onAllNodesWithText("理由:", substring = true).fetchSemanticsNodes().size)
+
+        // プルダウンで再取得して新しい一覧になっても, 開いたまま
+        composeRule.runOnIdle { state = Loadable(value = listOf(churn.copy(name = "解約の引き止め"))) }
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+        stageRow("データの分析").assertStateDescription("開いています")
+        stageRow("モデルの作成・選定").assertStateDescription("閉じています")
+    }
+
+    @Test
     fun explainsMissingReasonAndUnreadableStage() {
         show(Loadable(value = listOf(churn)))
 
@@ -169,6 +199,9 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("理由は ML-Studio から返っていません").assertIsDisplayed()
         stageRow("学習・評価").performClick()
         composeRule.onNodeWithText("この段階の進みを読めませんでした").assertIsDisplayed()
+        // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は, 理由が無いときの 1 つだけ
+        composeRule.onAllNodesWithText("ML-Studio", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("手順", substring = true).assertCountEquals(0)
     }
 
     @Test

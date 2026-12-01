@@ -181,46 +181,21 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 組の名前 (「元の実験の判定」など) を見出しとして読み, チップの名前と選んだ状態を読む. 押せる大きさは 48dp 以上
 18. すること: チップを押す
     - [ ] こうなれば良い: 件数の文を読み上げる. 全て外したときは何も読まなくてよい
-
-19. すること: 学習が動いている問題で学習のタブを開き, 実行中の札を見る
-    - [ ] こうなれば良い: エポックの下に進みの棒が出て, 開始時刻 (「11/30 21:05」の形) と, 経過時間 (例: 12 分) が出る. 終了時刻と掛かった時間は出ない
-20. すること: 画面を開いたまま 1 分以上待つ
-    - [ ] こうなれば良い: 引いて読み直さなくても, 経過時間が 1 分ごとに進む
-21. すること: 終わったジョブの札を見る
-    - [ ] こうなれば良い: 開始時刻, 終了時刻, 掛かった時間 (例: 10 分) が出て, 経過時間と残り時間は出ない. 進みの棒は満ちている
-22. すること: ML-Studio を止めて最後に読めた一覧を出し, 実行中の札の経過時間を 1 分以上見る
-    - [ ] こうなれば良い: 経過時間は読めた時点の値のまま進まない
-23. すること: 実行中の札の経過時間を見てから, 画面を横向きにして縦向きへ戻し, 他のタブへ移って学習のタブへ戻る
-    - [ ] こうなれば良い: 経過時間が前より小さくならない (巻き戻らない)
-24. すること: ホーム画面へ戻って 2 分以上たってから, アプリへ戻る
-    - [ ] こうなれば良い: 戻った直後から経過時間が今の値になり, 動かない間の分も足されている
-25. すること: Pixel 8 を横向きにして学習のタブを開く
+19. すること: Pixel 8 を横向きにして学習のタブを開く
     - [ ] こうなれば良い: 札が左の欄に収まり, 文字が切れず, 進みの棒が欄の幅に収まる
-26. すること: 暗い表示にして, 札を見る
+20. すること: 暗い表示にして, 札を見る
     - [ ] こうなれば良い: 進みの棒の色と文字が暗い背景で読める
-27. すること: TalkBack をオンにして, 札を 1 つずつ読ませる
+21. すること: TalkBack をオンにして, 札を 1 つずつ読ませる
     - [ ] こうなれば良い: 状態の名前を含む押せる欄を 1 まとまりで読み, 経過時間と残り時間は別に 1 行ずつ読む. 値が無い欄は「なし」と読む. 札の押せる範囲は 48dp 以上
-28. すること: TalkBack をオンにしたまま, 進みの棒に移る
+22. すること: TalkBack をオンにしたまま, 進みの棒に移る
     - [ ] こうなれば良い: 「60%」のように割合だけを読む. エポックの数は数の行が読む
-29. すること: TalkBack をオンにしたまま, 実行中の札で 1 分以上待つ
+23. すること: TalkBack をオンにしたまま, 実行中の札で 1 分以上待つ
     - [ ] こうなれば良い: 経過時間が変わっても, 札全体の読み上げが割り込まない. 状態が「実行中」から「完了」などに変わったときだけ, 状態の名前を読む
-30. すること: 問題のタブで, 理由が長い段階の行 (「データの分析」の「古い」など) の, 1 行に切れた理由を見て, その行を押す
-    - [ ] こうなれば良い: 行の下に「理由: 〈全文〉」が開く. 問題は選ばれない (問題を選ぶのは名前の行か札の上の余白). 状態の名前は行の状態と同じ
-31. すること: 開いた行をもう一度押す
-    - [ ] こうなれば良い: 詳細が閉じて, 理由が 1 行に戻る
-32. すること: 理由が無い段階と, 読めない段階 (状態が「-」) の行を押す
-    - [ ] こうなれば良い: 「理由は ML-Studio から返っていません」「この段階の進みを読めませんでした」が出る. ML-Studio の画面での手順は出ない
-33. すること: 「前提が不足」か「古い」の段階の行を押す
-    - [ ] こうなれば良い: ML-Studio が戻る段階を返しているときだけ「戻る段階: 〈段階の名前〉」が出る
-34. すること: 詳細を開いたまま Pixel 8 を横向きにして縦向きへ戻し, 下に引いて読み直す
-    - [ ] こうなれば良い: その行が開いたままになる
-35. すること: ML-Studio を止めて最後に読めた一覧を出し, 段階の行を押す
-    - [ ] こうなれば良い: 最後に読めた一覧でも詳細が開く (読めた時点の値)
-36. すること: 暗い表示で段階の行を開く
+24. すること: 暗い表示で段階の行を開く
     - [ ] こうなれば良い: 詳細の文字が読める
-37. すること: TalkBack で段階の行に触れ, 二度押しする
+25. すること: TalkBack で段階の行に触れ, 二度押しする
     - [ ] こうなれば良い: 「データの分析, 古い, 〈理由の 1 行〉, ボタン, 閉じています」のように読まれ, 二度押しで詳細が開き「開いています」と読まれる. 行の高さは 48dp 以上
-38. すること: 比べているとき, 暗い表示で曲線を見る. TalkBack で曲線に触れて, 読み上げを聞く
+26. すること: 比べているとき, 暗い表示で曲線を見る. TalkBack で曲線に触れて, 読み上げを聞く
     - [ ] こうなれば良い: 暗い表示でも, 色が分からなくても実線と破線で見分けられる
     - [ ] こうなれば良い: 読み上げが長すぎず, 聞き取れる速さで読まれる
 
@@ -231,6 +206,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 タッチ操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに依存しません.
 曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
+- 実行中の札に, 進みの棒, 開始時刻, 経過時間が出ること. 終了時刻と掛かった時間は出ないこと: `ElapsedTimeTest` の `runningCardShowsStartAndElapsedButNotEndOrTaken`
+- 終わった札に, 開始時刻, 終了時刻, 掛かった時間が出ること. 経過時間と残り時間は出ず, 進みの棒が満ちていること: `ElapsedTimeTest` の `finishedCardShowsStartEndAndTakenButNotElapsed`
+- 画面を開いたまま, 再取得しなくても経過時間が 1 分ごとに進むこと (テストでは時計を差し替えて時間を進める): `ElapsedTimeTest` の `elapsedAdvancesEveryMinuteWithoutReloading`
+- 最後に読めた一覧では, 経過時間が読めた時点の値のまま進まないこと: `ElapsedTimeTest` の `snapshotElapsedStaysAtSavedValue`
+- 回転しても, 他のタブへ移って戻っても, 経過時間が巻き戻らないこと: `ElapsedTimeTest` の `elapsedNeverGoesBackAfterRestorationOrLeavingTheTab`
+- ホーム画面へ戻っている間の時間が足されて, アプリへ戻った直後から今の値になること: `ElapsedTimeTest` の `elapsedIncludesTimeSpentInBackgroundAfterReturning`
+- 段階の名前の直後に状態の名前が出て, 行の状態と同じであること: `ProblemsScreenTest` の `showsStagesAndStates`
+- 段階の行を押すと理由の全文が開き, 問題は選ばれないこと. もう一度押すと閉じること: `ProblemsScreenTest` の `opensAndClosesStageDetail`
+- 理由が無い段階と読めない段階の行をタップすると, それぞれの説明が出ること. ML-Studio の画面での手順は出ないこと: `ProblemsScreenTest` の `explainsMissingReasonAndUnreadableStage`
+- 「戻る段階」は, ML-Studio が返しているときだけ出ること: `ProblemsScreenTest` の `showsBackStageOnlyWhenResponseHasIt`
+- 回転しても, 再取得で一覧が新しくなっても, 開いた行は開いたまま, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
+- 最後に読めた一覧でも段階の行が開くこと. 再取得で新しい一覧になっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
 - 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
 - 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
 - 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
@@ -259,7 +246,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 縦向きと横向きを切り替えても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`
 - 画面を作り直しても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomAndHiddenSeriesAcrossRestoration`
 - 曲線の枠が戻るジェスチャーの除外領域として OS に渡され, 高さが曲線の高さと 200dp の小さい方になること: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`
-- 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. OS が実際に戻るジェスチャーを実行しないことまでは確認していません
+- 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. ドラッグが OS の戻るジェスチャーとして処理されないことまでは確認していません
 - 比較中に「比べている学習: 〈名前〉」が出ること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
 - 比較中の曲線が, 2 つのジョブの系列ごとの最新の値と最初の値を読み上げ, どちらが実線でどちらが破線かも伝えること: `CurveReadAloudTest` の `descriptionReadsBothJobsLatestValuesAndWhichIsWhich`
@@ -272,7 +259,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 比較中に画面を作り直しても, 比較が残ること: `comparingSurvivesRestoration`
 - 別のジョブを開くと, 比べる相手が外れること: `openingAnotherJobDropsPartner`
 
-線や色の描画そのものは, 自動テストで確認していません. 次の 3 つは, 単体テストで割り当てまでを確認しています.
+線や色の描画そのものは, 自動テストで確認していません. 系列の選び方, 色, 実線と破線の分け方, 目盛りの範囲は, 単体テストで確認しています.
 
 - 隠した系列の線が消えること: `CurveViewTest` の `visibleSeriesKeepsOrderAndFallsBackToAll` が, 描く系列の選び方を確認しています
 - 同じ名前の系列が同じ色になり, 選んだジョブが実線, 比べるジョブが破線になること: `CurveCompareTest` の `compareSharesColorBySeriesAndSplitsDashByJob`
