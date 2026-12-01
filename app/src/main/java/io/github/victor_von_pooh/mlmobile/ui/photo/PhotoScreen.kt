@@ -64,6 +64,10 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
+import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
+import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
+import io.github.victor_von_pooh.mlmobile.ui.share.words
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 
 /**
@@ -81,6 +85,7 @@ import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
  *
  * @param viewModel この問題の写真で推論の ViewModel
  * @param problemName 選んだ問題の名前
+ * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
 @Composable
@@ -89,6 +94,7 @@ fun PhotoScreen(
     problemName: String,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    problemId: String? = null,
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val bundles by viewModel.bundles.collectAsStateWithLifecycle()
@@ -144,6 +150,7 @@ fun PhotoScreen(
         selectedBundle = selectedBundle,
         send = send,
         problemName = problemName,
+        problemId = problemId,
         onRefresh = viewModel::refresh,
         onOpenConnect = onOpenConnect,
         onSelectBundle = viewModel::selectBundle,
@@ -203,6 +210,7 @@ fun PhotoScreen(
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
  * @param onDeleteHistory 履歴を 1 件消すとき (識別子)
  * @param onClearHistory 今の問題の履歴を全て消すとき
+ * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  */
 @Composable
 fun PhotoContent(
@@ -223,6 +231,7 @@ fun PhotoContent(
     loadThumbnail: suspend (String) -> ImageBitmap? = { null },
     onDeleteHistory: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
+    problemId: String? = null,
 ) {
     LoadableColumn(
         title = stringResource(R.string.photo_title),
@@ -265,7 +274,7 @@ fun PhotoContent(
             cameraGate()
             // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                SendStatus(send = send, onOpenConnect = onOpenConnect, onResend = onResend)
+                SendStatus(send = send, problemName = problemName, problemId = problemId, onOpenConnect = onOpenConnect, onResend = onResend)
             }
         }
     }
@@ -322,12 +331,12 @@ private fun BundleChoice(
 
 /** 送る流れの様子. 何もしていなければ何も出さない. */
 @Composable
-private fun SendStatus(send: PhotoSend, onOpenConnect: () -> Unit, onResend: () -> Unit) {
+private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?, onOpenConnect: () -> Unit, onResend: () -> Unit) {
     when (send) {
         PhotoSend.Idle -> Unit
         PhotoSend.Preparing -> Progress(R.string.photo_preparing)
         PhotoSend.Sending -> Progress(R.string.photo_sending)
-        is PhotoSend.Done -> PredictionCard(send.prediction)
+        is PhotoSend.Done -> PredictionCard(send.prediction, send.finishedAtMillis, problemName, problemId)
         is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
         is PhotoSend.Failed -> ProblemPanel(
             problem = send.problem,
@@ -357,7 +366,7 @@ private fun Progress(messageId: Int) {
  * 結論が空なら結論の行は出さない.
  */
 @Composable
-private fun PredictionCard(prediction: PhotoPrediction) {
+private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?, problemName: String, problemId: String?) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -381,6 +390,21 @@ private fun PredictionCard(prediction: PhotoPrediction) {
             if (conclusion != null) {
                 ConclusionLines(conclusion)
             }
+            val context = LocalContext.current
+            ShareButton(
+                bundleName = prediction.bundle,
+                textProvider = {
+                    photoShareText(
+                        words = context.words(),
+                        bundleName = prediction.bundle,
+                        problemName = shareProblemName(problemName, problemId),
+                        // 履歴と同じく, 推論を終えた端末の時刻 (ML-Studio の時刻は使わない)
+                        time = finishedAtMillis?.let { millisTimeText(it) },
+                        classes = prediction.classes,
+                        conclusion = prediction.conclusion,
+                    )
+                },
+            )
         }
     }
 }

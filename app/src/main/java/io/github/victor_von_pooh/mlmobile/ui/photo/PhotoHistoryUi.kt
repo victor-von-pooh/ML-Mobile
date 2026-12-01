@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
+import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
+import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
+import io.github.victor_von_pooh.mlmobile.ui.share.words
 import java.time.Instant
 
 private const val PAGE_SIZE = 10
@@ -49,8 +54,11 @@ private const val PAGE_SIZE = 10
 // 写真の推論の履歴の画面の部品. 保存と上限は data/PhotoHistory.kt, 呼ぶ流れは PhotoViewModel.
 
 /** 履歴 [entry] を残した時刻の文字 (端末の時刻帯の「12/1 09:30」). 読めなければ「-」. */
-fun historyTimeText(entry: PhotoHistoryEntry): String =
-    formatTime(Instant.ofEpochMilli(entry.savedAtMillis).toString()) ?: "-"
+fun historyTimeText(entry: PhotoHistoryEntry): String = millisTimeText(entry.savedAtMillis)
+
+/** 端末の時刻 [millis] (1970 年からのミリ秒) の文字 (端末の時刻帯の「12/1 09:30」). 履歴と共有の文で書式をそろえる. 読めなければ「-」. */
+fun millisTimeText(millis: Long): String =
+    formatTime(Instant.ofEpochMilli(millis).toString()) ?: "-"
 
 /** 履歴 [entry] で確からしさが最も高い種類を「丸 87.3%」の形にした文字. 種類が無ければ null. */
 fun historyTopClassText(entry: PhotoHistoryEntry): String? =
@@ -268,6 +276,20 @@ private fun HistoryDetailDialog(
                 if (conclusion != null) {
                     ConclusionLines(conclusion)
                 }
+                val context = LocalContext.current
+                ShareButton(
+                    bundleName = entry.bundleName,
+                    textProvider = {
+                        photoShareText(
+                            words = context.words(),
+                            bundleName = entry.bundleName,
+                            problemName = shareProblemName(entry.problemName, entry.problemId),
+                            time = historyTimeText(entry).takeUnless { it == "-" },
+                            classes = entry.classes,
+                            conclusion = entry.conclusion,
+                        )
+                    },
+                )
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.photo_history_close)) } },

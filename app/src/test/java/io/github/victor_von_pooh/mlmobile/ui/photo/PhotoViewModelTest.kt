@@ -79,7 +79,7 @@ class PhotoViewModelTest {
 
         viewModel.submit { ready }
 
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
         assertEquals(listOf("b1"), sent.map { it.first })
         assertTrue(photo.contentEquals(sent.single().second))
     }
@@ -119,7 +119,7 @@ class PhotoViewModelTest {
         assertTrue(sent.isEmpty())
         // 別の写真を選べば進める
         viewModel.submit { ready }
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
     }
 
     @Test
@@ -152,7 +152,7 @@ class PhotoViewModelTest {
         assertEquals(1, sent.size)
 
         gate.complete(Unit)
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
         assertEquals(1, sent.size)
     }
 
@@ -169,7 +169,7 @@ class PhotoViewModelTest {
         assertFalse(secondPrepared)
 
         gate.complete(Unit)
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
         assertEquals(1, sent.size)
     }
 
@@ -187,7 +187,7 @@ class PhotoViewModelTest {
         // 同じ写真を同じ一式に送り直す (写真を選び直さない)
         viewModel.resend()
 
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
         assertEquals(listOf("b1", "b1"), sent.map { it.first })
         assertTrue(sent[0].second.contentEquals(sent[1].second))
         // 送り終えたら, 送り直す写真は捨てる
@@ -233,7 +233,7 @@ class PhotoViewModelTest {
         var calls = 0
         val viewModel = create { _, _ -> if (++calls == 2) gate.await(); ApiResult.Ok(prediction) }
         viewModel.submit { ready }
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
 
         viewModel.submit { ready }
 
@@ -281,6 +281,8 @@ class PhotoViewModelTest {
         assertEquals("b1", entry.bundleId)
         assertEquals("図形の分類", entry.bundleName)
         assertEquals(1_000L, entry.savedAtMillis)
+        // 共有の文に使う時刻は履歴に残す時刻と同じ値
+        assertEquals(1_000L, (viewModel.send.value as PhotoSend.Done).finishedAtMillis)
         assertEquals(prediction.classes, entry.classes)
         assertEquals("丸です", entry.conclusion)
         assertTrue(byteArrayOf(7, 7).contentEquals(store.thumbnail(entry.id)))
@@ -334,6 +336,6 @@ class PhotoViewModelTest {
 
         viewModel.submit { ready }
 
-        assertEquals(PhotoSend.Done(prediction), viewModel.send.value)
+        assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)
     }
 }

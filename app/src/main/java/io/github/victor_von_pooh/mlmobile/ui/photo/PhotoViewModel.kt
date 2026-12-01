@@ -44,8 +44,12 @@ sealed interface PhotoSend {
     /** 縮めた写真を送り, ML-Studio の推論を待っている. */
     data object Sending : PhotoSend
 
-    /** 推論の結果が返った. */
-    data class Done(val prediction: PhotoPrediction) : PhotoSend
+    /**
+     * 推論の結果が返った.
+     *
+     * @property finishedAtMillis 推論を終えた端末の時刻 (履歴に残す時刻と同じ値. 共有の文の時刻に使う). 無ければ null
+     */
+    data class Done(val prediction: PhotoPrediction, val finishedAtMillis: Long? = null) : PhotoSend
 
     /** 写真を送れる形にできなかった. 送っていない. */
     data class Rejected(val failure: PrepareFailure) : PhotoSend
@@ -142,7 +146,7 @@ class PhotoViewModel(
      * 推論に成功した結果と縮小画像を履歴に残す. 画面を離れて ViewModel が捨てられても書き終えるよう,
      * 途中で止められない形で動かす (縮小画像だけ残って索引に載らない中途半端を避けるため).
      */
-    private suspend fun record(bundle: String, jpeg: ByteArray, prediction: PhotoPrediction) {
+    private suspend fun record(bundle: String, jpeg: ByteArray, prediction: PhotoPrediction, savedAtMillis: Long) {
         val store = history ?: return
         withContext(NonCancellable) {
             runHistory {
@@ -163,7 +167,7 @@ class PhotoViewModel(
                         problemName = problemName,
                         bundleId = bundle,
                         bundleName = bundleName,
-                        savedAtMillis = now(),
+                        savedAtMillis = savedAtMillis,
                         classes = prediction.classes.take(HISTORY_CLASSES),
                         conclusion = prediction.conclusion?.takeUnless { c -> c.isBlank() },
                     ),
@@ -245,8 +249,10 @@ class PhotoViewModel(
         when (result) {
             is ApiResult.Ok -> {
                 pending = null
-                _send.value = PhotoSend.Done(result.value)
-                record(bundle, jpeg, result.value)
+                // 画面に出す時刻と履歴に残す時刻を同じ値にする
+                val finishedAt = now()
+                _send.value = PhotoSend.Done(result.value, finishedAt)
+                record(bundle, jpeg, result.value, finishedAt)
             }
             is ApiResult.Failed -> {
                 // 送り直せない理由なら, 持っていても使えないので捨てる
