@@ -49,7 +49,7 @@ data class LargeFontReport(val problems: List<String>, val skipped: Int)
  * (折り返す文の配置の幅は上限の幅で, 入れ物は一番長い行の幅になるため) ので, 切れていない文まで失敗にしてしまう.
  * 代わりに, 行の右端が入れ物の幅を超えているかで見る.
  *
- * 押せる物の判定は, 1 つずつ画面に出してから行い (スクロールする列の外にある物は, 押せる範囲が切られた値になるため),
+ * 押せる物の判定は, 1 つずつ画面に出してから行い (画面に出す前は, 押せる物が取り直せないことがあるため),
  * 取り直せなかった物は数えて [LargeFontReport.skipped] に入れる. 押せる範囲の下限は高さも幅も 48dp.
  */
 fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
@@ -116,9 +116,10 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         }
         val density = node.layoutInfo.density.density
         val minPx = MIN_TOUCH_DP * density
-        val bounds = node.touchBoundsInRoot
-        if (bounds.height < minPx - 1f || bounds.width < minPx - 1f) {
-            failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
+        // touchBoundsInRoot は使わない (Compose は押せる物の判定を 48dp まで自動で広げるので, 小さな物も 48dp に見えるため).
+        // 部品の配置の大きさ (切られていない値) で見る
+        if (node.size.height < minPx - 1f || node.size.width < minPx - 1f) {
+            failures += "押せる大きさが 48dp 未満 (${node.size.width / density}dp x ${node.size.height / density}dp): ${node.describe()}"
         }
     }
     if (skipped > 0) Log.w("LargeFont", "押せる物を取り直せず, 調べなかった数: $skipped")
