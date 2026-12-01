@@ -104,6 +104,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsSection
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -148,6 +149,7 @@ enum class MainTab(
  * @param shortcutRequests アイコンの長押しのショートカットの頼みの置き場. 頼みが来たら, 選んでいる問題はそのままでそのタブを開く
  * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に覚えた問題. 今のつなぐ先の物だけ).
  *   戻す問題が無ければ null
+ * @param currentConnection 今のつなぐ先の印 ([connectionKeyOf]). 通知の要求が別のつなぐ先の物かを見分ける. つないでいなければ null
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
@@ -174,6 +176,7 @@ fun MainScreen(
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     shortcutRequests: ShortcutRequests = container.shortcutRequests,
     rememberedProblem: suspend () -> SelectedProblem? = { rememberedProblemOf(container.widgetStore, container.connectionStore) },
+    currentConnection: suspend () -> Int? = { container.connectionStore.activeUrl()?.let(::connectionKeyOf) },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
@@ -195,6 +198,19 @@ fun MainScreen(
     val openRequest by openRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
+        // 別のつなぐ先の通知は開かない (空にするだけ). 前の ML-Studio の問題とジョブを新しい ML-Studio で選ばないため
+        // 今のつなぐ先を読めなければ (端末の保存の失敗) null にする. 印の付いた要求は開かず空にし, アプリは落とさない
+        val current = try {
+            currentConnection()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (!request.isFor(current)) {
+            openRequests.consume(request)
+            return@LaunchedEffect
+        }
         val name = request.problemName ?: findProblemName(request.problemId) ?: noName
         val problem = SelectedProblem(request.problemId, name)
         // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く

@@ -32,6 +32,23 @@ class ConnectionStoreTest {
     val folder = TemporaryFolder()
 
     @Test
+    fun activeUrlIsReadWithoutDecryptingAndForgetsNothing() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
+            folder.newFile("connection.preferences_pb")
+        }
+        var forgotten = 0
+        val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { forgotten++ })
+        assertNull(store.activeUrl())
+
+        store.save(Connection("http://mac.example.ts.net:8000", "secret-token"))
+
+        assertEquals("http://mac.example.ts.net:8000", store.activeUrl())
+        // 宛先だけを読むので, 読んでも何も消えず, 忘れる処理も呼ばれない
+        assertEquals(0, forgotten)
+        assertEquals("http://mac.example.ts.net:8000", store.connection.first()?.url)
+    }
+
+    @Test
     fun savesReadsAndClears() = runTest {
         // backgroundScope はテストの終わりに止まるコルーチンの範囲. DataStore の中の仕事をここで動かす
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {

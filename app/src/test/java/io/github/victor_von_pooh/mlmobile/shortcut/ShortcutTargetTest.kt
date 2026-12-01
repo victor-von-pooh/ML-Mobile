@@ -66,4 +66,12 @@ class ShortcutTargetTest {
         assertNull(restorableProblem(saved, null))
         assertNull(restorableProblem(null, "http://mac.example.ts.net:8765"))
     }
+
+    @Test
+    fun clearEmptiesHeldRequest() {
+        val requests = ShortcutRequests()
+        requests.post(ShortcutTarget.Training)
+        requests.clear()
+        assertNull(requests.request.value)
+    }
 }

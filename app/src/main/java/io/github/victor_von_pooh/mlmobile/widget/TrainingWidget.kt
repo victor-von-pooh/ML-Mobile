@@ -61,6 +61,7 @@ class TrainingWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as MLMobileApplication).container
         val remembered = container.widgetStore.snapshot()
+        val connection = container.widgetStore.problem()?.connection
 
         provideContent {
             // 初めて置かれたときは覚えた様子が無いので, 先に「まだ更新していません」を描き, 読み終えたら描き替える
@@ -70,7 +71,7 @@ class TrainingWidget : GlanceAppWidget() {
             }
             // GlanceTheme は端末の色 (Android 12 以降は壁紙の色) と暗い表示に合わせる
             GlanceTheme {
-                WidgetContent(context, widgetText(snapshot), snapshot?.state)
+                WidgetContent(context, widgetText(snapshot), snapshot?.state, connection)
             }
         }
     }
@@ -113,8 +114,9 @@ class RefreshAction : ActionCallback {
  * 通知を押したときと同じ道を使う. 問題の識別子と名前を extra に載せると, [MainActivity] が頼み
  * ([io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests]) に預け, 学習のタブでその問題を選ぶ.
  * 問題が決まらない様子 (つないでいない, 選んでいない) では extra を付けず, アプリを開くだけにする.
+ * [connection] (覚えた問題のつなぐ先の印) があれば `EXTRA_CONNECTION` に載せる. 切り替えた直後, 描き直す前に押されても, 前の問題を開かないため.
  */
-fun openTrainingIntent(context: Context, state: WidgetState?): Intent {
+fun openTrainingIntent(context: Context, state: WidgetState?, connection: Int? = null): Intent {
     val intent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
@@ -127,6 +129,7 @@ fun openTrainingIntent(context: Context, state: WidgetState?): Intent {
     if (problem != null) {
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, problem.first)
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, problem.second)
+        connection?.let { intent.putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
     }
     return intent
 }
@@ -134,8 +137,8 @@ fun openTrainingIntent(context: Context, state: WidgetState?): Intent {
 private fun Message.resolve(context: Context): String = context.getString(id, *args.toTypedArray())
 
 @Composable
-private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?) {
-    val openIntent = openTrainingIntent(context, state)
+private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?, connection: Int?) {
+    val openIntent = openTrainingIntent(context, state, connection)
     val problem = text.problem?.resolve(context)
     val status = text.status.resolve(context)
     val notice = text.notice?.resolve(context)
