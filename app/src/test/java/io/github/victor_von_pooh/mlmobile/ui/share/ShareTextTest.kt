@@ -135,4 +135,24 @@ class ShareTextTest {
         )
         assertFalse(photoShareText(words, "x", "y", null, emptyList(), null).contains("結論"))
     }
+
+    @Test
+    fun problemNameIsNullWhenMissingOrSameAsId() {
+        assertEquals("解約の引き止め", shareProblemName("解約の引き止め", "p-123"))
+        // 名前が無い問題は画面が識別子を名前の代わりに使うので, 共有の文には入れない
+        assertEquals(null, shareProblemName("p-123", "p-123"))
+        assertEquals(null, shareProblemName(" ", "p-123"))
+        assertEquals(null, shareProblemName(null, "p-123"))
+        assertEquals("名前", shareProblemName("名前", null))
+    }
+
+    @Test
+    fun limitDoesNotSplitSurrogatePair() {
+        // 切る位置 (SHARE_MAX_CHARS - 1) の直前が 2 文字の組の前半になる並べ方
+        val text = "a".repeat(SHARE_MAX_CHARS - 2) + "\uD83D\uDE00" + "b".repeat(10)
+        val cut = limitShareText(text)
+        assertTrue(cut.endsWith("…"))
+        assertFalse(Character.isHighSurrogate(cut[cut.length - 2]))
+        assertTrue(cut.length <= SHARE_MAX_CHARS)
+    }
 }

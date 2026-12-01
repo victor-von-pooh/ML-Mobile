@@ -26,11 +26,23 @@ private const val NONE = "-"
 const val SHARE_MAX_CHARS = 4000
 
 /** 共有の文 [text] が [SHARE_MAX_CHARS] を超えるときは切って「…」を付ける. */
-fun limitShareText(text: String): String =
-    if (text.length <= SHARE_MAX_CHARS) text else text.take(SHARE_MAX_CHARS - 1) + "…"
+fun limitShareText(text: String): String {
+    if (text.length <= SHARE_MAX_CHARS) return text
+    // 切る位置が絵文字などの 2 文字の組 (サロゲートペア) の途中にならないよう, 組の前半で終わるなら 1 文字戻す
+    var end = SHARE_MAX_CHARS - 1
+    if (Character.isHighSurrogate(text[end - 1])) end--
+    return text.take(end) + "…"
+}
 
 /** 共有の文で, 写真の結果が載せる種類の数. 長くなりすぎないよう上位だけにする. */
 const val SHARE_TOP_CLASSES = 3
+
+/**
+ * 共有の文に入れる問題の名前. 名前が無いか空白だけのとき, 名前が問題の識別子 [id] と同じとき (名前が無い問題は
+ * 画面が識別子を名前の代わりに使うため) は null (「-」にする). 内部の識別子を共有の文に混ぜないため.
+ */
+fun shareProblemName(name: String?, id: String?): String? =
+    name?.takeUnless { it.isBlank() || it == id }
 
 /** [Words] で文 [id] を作る. */
 private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke(id, args.toList())

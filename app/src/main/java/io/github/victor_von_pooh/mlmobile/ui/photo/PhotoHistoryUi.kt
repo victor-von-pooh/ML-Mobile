@@ -45,6 +45,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
+import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
 import io.github.victor_von_pooh.mlmobile.ui.share.words
 import java.time.Instant
 
@@ -282,7 +283,7 @@ private fun HistoryDetailDialog(
                         photoShareText(
                             words = context.words(),
                             bundleName = entry.bundleName,
-                            problemName = entry.problemName,
+                            problemName = shareProblemName(entry.problemName, entry.problemId),
                             time = historyTimeText(entry).takeUnless { it == "-" },
                             classes = entry.classes,
                             conclusion = entry.conclusion,

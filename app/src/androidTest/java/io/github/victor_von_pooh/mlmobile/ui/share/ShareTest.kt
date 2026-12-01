@@ -100,13 +100,20 @@ class ShareTest {
 
     @Test
     fun resultTextUsesRealStrings() {
-        val text = resultShareTextOf(context, red, "解約の引き止め", acknowledged = false)
+        val text = resultShareTextOf(context, red, "解約の引き止め", "p1", acknowledged = false)
         assertEquals(
             "推論の結果: 赤の一式\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
                 "元の実験の判定: 比べる相手を明らかに下回りました\n" +
                 "要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています",
             text,
         )
+    }
+
+    @Test
+    fun resultTextOmitsProblemIdUsedAsName() {
+        val text = resultShareTextOf(context, red, "p-secret", "p-secret", acknowledged = true)
+        assertTrue(text.contains("問題: -"))
+        assertFalse(text.contains("p-secret"))
     }
 
     @Test

@@ -52,6 +52,7 @@ import kotlinx.serialization.json.put
  * @param viewModel 結果のタブの ViewModel
  * @param resultId 出す結果の識別子
  * @param problemName 選んだ問題の名前
+ * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onBack 結果の一覧へ戻るとき
@@ -62,6 +63,7 @@ fun ResultDetailScreen(
     viewModel: ResultsViewModel,
     resultId: String,
     problemName: String,
+    problemId: String?,
     acknowledged: Set<String>,
     onAcknowledge: (String) -> Unit,
     onBack: () -> Unit,
@@ -75,6 +77,7 @@ fun ResultDetailScreen(
         state = state,
         resultId = resultId,
         problemName = problemName,
+        problemId = problemId,
         acknowledged = resultId in acknowledged,
         onAcknowledge = { onAcknowledge(resultId) },
         onBack = onBack,
@@ -110,6 +113,7 @@ fun ResultDetailContent(
     onAcknowledge: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    problemId: String? = null,
     onRefresh: () -> Unit = {},
     onOpenConnect: () -> Unit = {},
 ) {
@@ -129,7 +133,7 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, problemName, acknowledged, onAcknowledge)
+            result != null -> ResultDetailCard(result, problemName, problemId, acknowledged, onAcknowledge)
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -151,7 +155,7 @@ fun ResultDetailContent(
 
 /** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. */
 @Composable
-private fun ResultDetailCard(result: InferenceResult, problemName: String, acknowledged: Boolean, onAcknowledge: () -> Unit) {
+private fun ResultDetailCard(result: InferenceResult, problemName: String, problemId: String?, acknowledged: Boolean, onAcknowledge: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -179,7 +183,7 @@ private fun ResultDetailCard(result: InferenceResult, problemName: String, ackno
             }
             // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
             val context = LocalContext.current
-            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, acknowledged) })
+            ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })
         }
     }
 }
