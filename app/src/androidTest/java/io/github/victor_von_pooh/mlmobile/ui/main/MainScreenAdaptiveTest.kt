@@ -326,7 +326,9 @@ class MainScreenAdaptiveTest {
             }
         }
         // 見えている物を座標で押す (見えない, 他の物に覆われている配置の不具合を隠さないため)
+        // (密度を 1 にしているので, 窓の余白 (上と下の帯) も dp 扱いになり, テストの領域は実機より狭い. そのため一覧は流して見る)
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction())
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
