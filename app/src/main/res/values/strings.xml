@@ -118,6 +118,8 @@
     <string name="curve_series_last">表示中. 最後の 1 つは隠せません</string>
     <string name="curve_read_previous">前のエポックの値を読む</string>
     <string name="curve_read_next">次のエポックの値を読む</string>
+    <string name="curve_first_epoch">最初のエポックです</string>
+    <string name="curve_last_epoch">最後のエポックです</string>
     <string name="curve_readout_none">点なし</string>
     <string name="curve_readout_close">閉じる</string>
     <string name="curve_series_single">%1$s: エポック %2$s の値は %3$s</string>
