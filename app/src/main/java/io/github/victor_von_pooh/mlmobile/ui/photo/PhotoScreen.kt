@@ -77,8 +77,8 @@ import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
  * 描く部品を ViewModel と Android の窓口なしで画面のテストや下書きで動かせるよう, 描く側とは分けてある.
  *
  * 写真を得る道は 2 つ.
- * - ギャラリー: Android の Photo Picker (`PickVisualMedia`). アプリが写真の置き場全体を読む許可を持たず,
- *   利用者が選んだ 1 枚だけを一時に受け取る. 許可の窓は出ない
+ * - ギャラリー: Android の Photo Picker (`PickMultipleVisualMedia`). アプリが写真の置き場全体を読む許可を持たず,
+ *   利用者が選んだ写真 (最大 [PhotoViewModel.MAX_PHOTOS] 枚) だけを一時に受け取る. 許可の窓は出ない
  * - カメラ: 端末のカメラのアプリに撮ってもらう (`TakePicture`). カメラの許可を宣言しているアプリは,
  *   許可の無いままカメラのアプリを呼ぶと落ちるので, ML-Studio との接続の画面と同じ [CameraPermissionGate] で
  *   先に聞く
@@ -113,8 +113,17 @@ fun PhotoScreen(
     val resolver = context.applicationContext.contentResolver
 
     // ギャラリーで選んだ写真. 選ばずに閉じたら uri は null
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) viewModel.submit { PhotoReader.prepare(resolver, uri) }
+    // 複数枚を選べる Photo Picker. 1 枚だけ選んだときは今までの 1 枚の流れ, 2 枚以上は 1 枚ずつ順に送る流れにする.
+    // 上限を超えて返る端末 (古い Android の代わりの選び方) に備え, 受け取った枚数も上限で切る
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(PhotoViewModel.MAX_PHOTOS),
+    ) { uris ->
+        val picked = uris.take(PhotoViewModel.MAX_PHOTOS)
+        if (picked.size == 1) {
+            viewModel.submit { PhotoReader.prepare(resolver, picked[0]) }
+        } else if (picked.size > 1) {
+            viewModel.submitBatch(picked.map { uri -> suspend { PhotoReader.prepare(resolver, uri) } })
+        }
     }
 
     // カメラの許可を聞く流れを出しているか. 回転で消えないよう rememberSaveable (画面の回転をまたいで残る値) に置く
@@ -159,6 +168,7 @@ fun PhotoScreen(
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onResend = viewModel::resend,
+        onCancelBatch = viewModel::cancelBatch,
         modifier = modifier,
         history = history,
         loadThumbnail = { id ->
@@ -204,6 +214,7 @@ fun PhotoScreen(
  * @param onTakePhoto 「写真を撮る」を押したとき
  * @param onPickPhoto 「ギャラリーから選ぶ」を押したとき
  * @param onResend 「もう一度送る」を押したとき
+ * @param onCancelBatch まとめて送っている途中で「やめる」を押したとき
  * @param cameraGate カメラの許可を聞く流れを出す場所. ボタンの下に置く
  * @param history 今の問題の履歴 (新しい順)
  * @param historyLimit 問題ごとに残す履歴の件数の上限 (注意書きに出す)
@@ -225,6 +236,7 @@ fun PhotoContent(
     onPickPhoto: () -> Unit,
     onResend: () -> Unit,
     modifier: Modifier = Modifier,
+    onCancelBatch: () -> Unit = {},
     cameraGate: @Composable () -> Unit = {},
     history: List<PhotoHistoryEntry> = emptyList(),
     historyLimit: Int = PhotoHistoryStore.DEFAULT_LIMIT,
@@ -261,7 +273,7 @@ fun PhotoContent(
         } else {
             val chosen = effectiveBundle(list, selectedBundle)
             val busy = send.busy
-            Text(stringResource(R.string.photo_hint))
+            Text(stringResource(R.string.photo_hint, PhotoViewModel.MAX_PHOTOS))
             BundleChoice(list, chosen, enabled = !busy, onSelect = onSelectBundle)
             // 縮めている間と送っている間はボタンを押せなくし, 二重に送らない
             val canStart = chosen != null && !busy
@@ -275,6 +287,10 @@ fun PhotoContent(
             // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 SendStatus(send = send, problemName = problemName, problemId = problemId, onOpenConnect = onOpenConnect, onResend = onResend)
+            }
+            // まとめて送った一覧は読み上げの知らせの外に置く (1 枚ごとに一覧の全体を読み直させないため)
+            if (send is PhotoSend.Batch) {
+                BatchResults(send.batch, problemName, problemId, onCancel = onCancelBatch, onOpenConnect = onOpenConnect)
             }
         }
     }
@@ -336,6 +352,7 @@ private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?,
         PhotoSend.Idle -> Unit
         PhotoSend.Preparing -> Progress(R.string.photo_preparing)
         PhotoSend.Sending -> Progress(R.string.photo_sending)
+        is PhotoSend.Batch -> BatchSummary(send.batch)
         is PhotoSend.Done -> PredictionCard(send.prediction, send.finishedAtMillis, problemName, problemId)
         is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
         is PhotoSend.Failed -> ProblemPanel(

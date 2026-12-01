@@ -73,3 +73,28 @@ fun prepareFailureMessage(failure: PrepareFailure): Message =
         PrepareFailure.TooLarge -> Message(R.string.photo_failure_too_large)
         PrepareFailure.NoCamera -> Message(R.string.photo_failure_no_camera)
     }
+
+/** まとめて送るとき, 失敗した写真の後をどうするか. */
+enum class BatchFailureKind {
+    /** この写真だけの問題 (大きすぎる, 読めないなど). 次の写真は続けて送る. */
+    PerPhoto,
+
+    /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合). 続くようなら止める. */
+    Trouble,
+
+    /** 続けても同じ失敗を重ねる (失敗が続いて止められた 429, 接続の見直し, 一式が無い). すぐ止める. */
+    Stop,
+}
+
+/**
+ * まとめて送った 1 枚の失敗 [problem] の扱い. 429 を続けると失敗の回数の制限を深めるので,
+ * 429 とつなぐ先の見直しが要る理由, 一式が無い理由では送り続けずに止める.
+ */
+fun batchFailureKind(problem: ApiProblem): BatchFailureKind =
+    when (problem) {
+        ApiProblem.TooManyFailures, ApiProblem.NoConnection, is ApiProblem.BadConnection,
+        ApiProblem.Unauthorized, ApiProblem.NotFound -> BatchFailureKind.Stop
+        ApiProblem.Unreachable, ApiProblem.TimedOut, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> BatchFailureKind.Trouble
+        is ApiProblem.UnexpectedStatus ->
+            if (problem.status in setOf(400, 413, 415)) BatchFailureKind.PerPhoto else BatchFailureKind.Trouble
+    }

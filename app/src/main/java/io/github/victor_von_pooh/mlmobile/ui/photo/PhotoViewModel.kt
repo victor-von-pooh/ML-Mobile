@@ -19,6 +19,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,10 +58,58 @@ sealed interface PhotoSend {
 
     /** 送ったが失敗した. 送り直せる理由なら, 縮めた写真は ViewModel が持っている. */
     data class Failed(val problem: ApiProblem) : PhotoSend
+
+    /** ギャラリーで複数枚を選び, 1 枚ずつ順に送っている最中か, 送り終えた (止めた) 後の一覧. */
+    data class Batch(val batch: PhotoBatch) : PhotoSend
 }
 
 /** 縮めている最中か送っている最中か. この間は写真を選ぶ操作を受け付けない (二重に送らないため). */
-val PhotoSend.busy: Boolean get() = this is PhotoSend.Preparing || this is PhotoSend.Sending
+val PhotoSend.busy: Boolean
+    get() = this is PhotoSend.Preparing || this is PhotoSend.Sending || (this is PhotoSend.Batch && batch.running)
+
+/** まとめて送った写真 1 枚の結果. */
+sealed interface BatchOutcome {
+    /** 推論の結果が返った. [finishedAtMillis] は推論を終えた端末の時刻 (履歴と共有の文と同じ値). */
+    data class Done(val prediction: PhotoPrediction, val finishedAtMillis: Long?) : BatchOutcome
+
+    /** 写真を送れる形にできなかった. 送っていない. */
+    data class Rejected(val failure: PrepareFailure) : BatchOutcome
+
+    /** 送ったが, この写真は推論できなかった. 次の写真は続けて送った. */
+    data class Failed(val problem: ApiProblem) : BatchOutcome
+}
+
+/**
+ * まとめて送った写真 1 枚. [number] は選んだ順の番号 (1 から). [thumbnail] は一覧に出す縮小画像の JPEG
+ * (縮められなかったら null). 送った写真そのものは持たない (一度に全部を記憶に置かないため).
+ */
+class BatchItem(val number: Int, val outcome: BatchOutcome, val thumbnail: ByteArray?)
+
+/**
+ * 複数枚を 1 枚ずつ送る流れの様子.
+ *
+ * @property total 選んだ枚数
+ * @property items 結果が出た写真 (選んだ順. 失敗した写真も含む)
+ * @property running 送っている最中か
+ * @property cancelled 利用者がやめたか
+ * @property stoppedBy 続けられず止めたときの理由 (止めていなければ null). 止めた写真は [items] に入れない
+ */
+data class PhotoBatch(
+    val total: Int,
+    val items: List<BatchItem> = emptyList(),
+    val running: Boolean = true,
+    val cancelled: Boolean = false,
+    val stoppedBy: ApiProblem? = null,
+) {
+    /** 送っている最中の写真の番号 (1 から. 全て終えていれば [total]). */
+    val currentNumber: Int get() = minOf(items.size + 1, total)
+
+    /** 推論が成功した枚数. */
+    val doneCount: Int get() = items.count { it.outcome is BatchOutcome.Done }
+
+    /** 結果が出ないまま残った枚数 (やめたか止めたときに知らせる). */
+    val remaining: Int get() = total - items.size
+}
 
 /**
  * 写真で推論の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の写真を受け付ける一式の一覧と,
@@ -146,18 +196,11 @@ class PhotoViewModel(
      * 推論に成功した結果と縮小画像を履歴に残す. 画面を離れて ViewModel が捨てられても書き終えるよう,
      * 途中で止められない形で動かす (縮小画像だけ残って索引に載らない中途半端を避けるため).
      */
-    private suspend fun record(bundle: String, jpeg: ByteArray, prediction: PhotoPrediction, savedAtMillis: Long) {
+    private suspend fun record(bundle: String, thumbnailOf: suspend () -> ByteArray?, prediction: PhotoPrediction, savedAtMillis: Long) {
         val store = history ?: return
         withContext(NonCancellable) {
             runHistory {
-                val thumbnail = try {
-                    // 画像の復号と書き出しは重いので, メインスレッドから外す
-                    withContext(workDispatcher) { makeThumbnail(jpeg) }
-                } catch (_: Exception) {
-                    null
-                } catch (_: OutOfMemoryError) {
-                    null
-                }
+                val thumbnail = thumbnailOf()
                 val bundleName = prediction.bundle?.takeUnless { it.isBlank() }
                     ?: bundles.value.value?.firstOrNull { it.id == bundle }?.name
                 it.add(
@@ -176,6 +219,21 @@ class PhotoViewModel(
             }
         }
     }
+
+    /**
+     * [jpeg] の縮小画像を作る. 作れなければ null. 画像の復号と書き出しは重いので, メインスレッドから外す.
+     * 止められたことは飲み込まず投げ直す (コルーチンを正しく止めるため).
+     */
+    private suspend fun thumbnailOf(jpeg: ByteArray): ByteArray? =
+        try {
+            withContext(workDispatcher) { makeThumbnail(jpeg) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
 
     /** 一式の一覧を読み直す. */
     fun refresh() = loader.refresh()
@@ -215,6 +273,89 @@ class PhotoViewModel(
         return true
     }
 
+    /**
+     * 複数枚の写真を, 選んだ順に 1 枚ずつ送る. 同時には送らない (ML-Studio の同時に受ける数と,
+     * 失敗が続いたときの制限に当たらないため). 1 枚を縮めて送り, 結果を受けてから次を縮める
+     * (一度に全部を記憶に読み込まないため). 成功した写真は 1 枚ずつ履歴に残す.
+     *
+     * 1 枚の失敗では止めず, 次の写真を続ける. 続けても通らない理由 ([BatchFailureKind.Stop]) と,
+     * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたときは止める (残りを送っても同じ失敗を重ねるだけのため).
+     * 枚数は [MAX_PHOTOS] までに切る. 一式が無いなど受け付けない状況では偽を返し, [prepares] は動かない.
+     *
+     * @param prepares 写真ごとに縮める処理 (写真を開く Android の窓口は, 呼んだ画面が持つため)
+     */
+    fun submitBatch(prepares: List<suspend () -> PrepareResult>): Boolean {
+        val list = prepares.take(MAX_PHOTOS)
+        if (list.isEmpty()) return false
+        val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return false
+        if (!begin(PhotoSend.Batch(PhotoBatch(total = list.size)))) return false
+        pending = null
+        batchJob = viewModelScope.launch { runBatch(bundle, list) }
+        return true
+    }
+
+    /** まとめて送っている途中でやめる. 結果が出た写真はそのまま残る. 送っていなければ何もしない. */
+    fun cancelBatch() {
+        val current = _send.value
+        if (current !is PhotoSend.Batch || !current.batch.running) return
+        batchJob?.cancel()
+        batchJob = null
+        _send.value = PhotoSend.Batch(current.batch.copy(running = false, cancelled = true))
+    }
+
+    private var batchJob: Job? = null
+
+    private fun updateBatch(change: (PhotoBatch) -> PhotoBatch) {
+        _send.update { if (it is PhotoSend.Batch) PhotoSend.Batch(change(it.batch)) else it }
+    }
+
+    private fun addItem(item: BatchItem) = updateBatch { it.copy(items = it.items + item) }
+
+    private suspend fun runBatch(bundle: String, prepares: List<suspend () -> PrepareResult>) {
+        var trouble = 0
+        for ((index, prepare) in prepares.withIndex()) {
+            val number = index + 1
+            val prepared = try {
+                prepare()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                PrepareResult.Failed(PrepareFailure.Unreadable)
+            }
+            if (prepared is PrepareResult.Failed) {
+                addItem(BatchItem(number, BatchOutcome.Rejected(prepared.failure), null))
+                continue
+            }
+            val jpeg = (prepared as PrepareResult.Ready).jpeg
+            val result = try {
+                upload(bundle, jpeg)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ApiResult.Failed(ApiProblem.Unreachable)
+            }
+            when (result) {
+                is ApiResult.Ok -> {
+                    trouble = 0
+                    val finishedAt = now()
+                    val thumbnail = thumbnailOf(jpeg)
+                    addItem(BatchItem(number, BatchOutcome.Done(result.value, finishedAt), thumbnail))
+                    record(bundle, { thumbnail }, result.value, finishedAt)
+                }
+                is ApiResult.Failed -> {
+                    val kind = batchFailureKind(result.problem)
+                    if (kind == BatchFailureKind.Trouble) trouble++ else trouble = 0
+                    if (kind == BatchFailureKind.Stop || trouble >= TROUBLE_LIMIT) {
+                        updateBatch { it.copy(running = false, stoppedBy = result.problem) }
+                        return
+                    }
+                    addItem(BatchItem(number, BatchOutcome.Failed(result.problem), thumbnailOf(jpeg)))
+                }
+            }
+        }
+        updateBatch { it.copy(running = false) }
+    }
+
     /** 前に送って失敗した写真を, 同じ一式にもう一度送る. 送り直す写真が無いか, 送っている最中なら何もしない. */
     fun resend() {
         val target = pending ?: return
@@ -252,7 +393,7 @@ class PhotoViewModel(
                 // 画面に出す時刻と履歴に残す時刻を同じ値にする
                 val finishedAt = now()
                 _send.value = PhotoSend.Done(result.value, finishedAt)
-                record(bundle, jpeg, result.value, finishedAt)
+                record(bundle, { thumbnailOf(jpeg) }, result.value, finishedAt)
             }
             is ApiResult.Failed -> {
                 // 送り直せない理由なら, 持っていても使えないので捨てる
@@ -263,6 +404,12 @@ class PhotoViewModel(
     }
 
     companion object {
+        /** ギャラリーで一度に選べる枚数の上限. 1 枚ずつ送って待つので, 終わりまでの時間が長くなりすぎない枚数にする. */
+        const val MAX_PHOTOS = 10
+
+        /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合) がこの回数続いたら, まとめて送るのを止める. */
+        const val TROUBLE_LIMIT = 2
+
         /** 履歴に残す種類の数. ML-Studio が返す上位の数 (5) と同じ. */
         const val HISTORY_CLASSES = 5
 
