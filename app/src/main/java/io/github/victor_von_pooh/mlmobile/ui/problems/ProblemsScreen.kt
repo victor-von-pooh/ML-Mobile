@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -12,13 +14,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -100,6 +109,9 @@ fun ProblemsContent(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
     ) { problems ->
+        // 開いている段階の札. 「問題の識別子/段階の鍵」の並び. 画面の回転と, 読み直しで一覧が替わっても残す
+        // (rememberSaveable は回転でも値を戻す. 読めた一覧の値で開く札を覚えるので, 最後に読めた一覧でも開ける)
+        var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
         if (problems.isEmpty()) {
             Text(stringResource(R.string.problems_empty))
         } else {
@@ -115,6 +127,11 @@ fun ProblemsContent(
                     problem = problem,
                     selected = problem.id == selectedId,
                     onClick = { onSelect(problem) },
+                    isOpen = { stage -> "${problem.id}/${stage.key}" in opened },
+                    onToggle = { stage ->
+                        val key = "${problem.id}/${stage.key}"
+                        opened = if (key in opened) ArrayList(opened - key) else ArrayList(opened + key)
+                    },
                 )
             }
         }
@@ -124,11 +141,17 @@ fun ProblemsContent(
 /**
  * 問題 1 つの札. 名前と 5 つの段階の状態を出し, 押すとその問題を選ぶ.
  *
- * 押せる札 (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. 段階の名前の直後に値を置くので,
- * 読めない段階も「データの分析, -」のように欄の名前とつないで読む.
+ * 押せる札 (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. ただし中の段階の行は,
+ * 自分でも押せる (詳細を開く) ので, 札とは別の読み上げの単位になる.
  */
 @Composable
-private fun ProblemCard(problem: Problem, selected: Boolean, onClick: () -> Unit) {
+private fun ProblemCard(
+    problem: Problem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    isOpen: (Stage) -> Boolean,
+    onToggle: (Stage) -> Unit,
+) {
     Card(
         onClick = onClick,
         // semantics の selected は, 読み上げで「選択済み」と伝え, 画面のテストで選んだ札を見分ける印
@@ -159,34 +182,100 @@ private fun ProblemCard(problem: Problem, selected: Boolean, onClick: () -> Unit
             }
             // Stage.entries は enum の値を書いた順に並べた物
             Stage.entries.forEach { stage ->
-                StageRow(stage = stage, progress = problem.progressOf(stage))
+                StageRow(
+                    stage = stage,
+                    progress = problem.progressOf(stage),
+                    open = isOpen(stage),
+                    onToggle = { onToggle(stage) },
+                )
             }
         }
     }
 }
 
-/** 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に出す. */
+/**
+ * 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ出す.
+ * 押すと詳細 ([StageDetailView]) を行の下に開き, もう一度押すと閉じる.
+ *
+ * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
+ * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
+ * 段階の名前の直後に値を置くので, 読めない段階も「データの分析, -」のように欄の名前とつないで読む.
+ */
 @Composable
-private fun StageRow(stage: Stage, progress: StageProgress?) {
+private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onToggle: () -> Unit) {
+    val onClickLabel = stringResource(if (open) R.string.stage_detail_close else R.string.stage_detail_open)
+    val openState = stringResource(if (open) R.string.stage_detail_opened else R.string.stage_detail_closed)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = openState },
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row {
+                    Text(
+                        text = stringResource(stageName(stage)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(progressValue(progress)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                val summary = progress?.summary.orEmpty()
+                // 開いていない間は 1 行に切る. 全文は開いた詳細に出す
+                if (summary.isNotBlank() && !open) {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            // 開き閉じの印. 飾りなので読み上げからは外す (開き閉じは stateDescription が伝える)
             Text(
-                text = stringResource(stageName(stage)),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(progressValue(progress)),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                text = if (open) "▲" else "▼",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics {},
             )
         }
-        val summary = progress?.summary.orEmpty()
-        if (summary.isNotBlank()) {
+        if (open) {
+            StageDetailView(stageDetail(progress))
+        }
+    }
+}
+
+/** 段階の詳細. 状態の名前, 理由の全文, 戻る段階 (応答にあるときだけ) を出す. 文は応答の物をそのまま写す. */
+@Composable
+private fun StageDetailView(detail: StageDetail) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(
+            text = stringResource(detail.state),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        detail.back?.let { back ->
             Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.stage_detail_back, stringResource(stageName(back))),
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
     }

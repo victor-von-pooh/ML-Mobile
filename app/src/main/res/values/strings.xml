@@ -46,6 +46,15 @@
     <string name="problems_hint">問題を押して選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
     <string name="problems_empty">問題がありません. Mac の ML-Studio の問題の設定の段階で問題を作ってください</string>
     <string name="problems_selected">選択中</string>
+    <!-- 段階の札を開いたときの詳細 -->
+    <string name="stage_detail_reason">理由: %1$s</string>
+    <string name="stage_detail_no_reason">理由は ML-Studio から返っていません</string>
+    <string name="stage_detail_unreadable">この段階の進みを読めませんでした</string>
+    <string name="stage_detail_back">戻る段階: %1$s</string>
+    <string name="stage_detail_open">詳細を開く</string>
+    <string name="stage_detail_close">詳細を閉じる</string>
+    <string name="stage_detail_opened">開いています</string>
+    <string name="stage_detail_closed">閉じています</string>
     <string name="stage_problem">問題の設定</string>
     <string name="stage_data">データの分析</string>
     <string name="stage_model">モデルの作成・選定</string>
