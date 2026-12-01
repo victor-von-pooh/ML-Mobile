@@ -26,14 +26,16 @@ class TrainingWidgetUpdaterTest {
     private val other = Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
     private val trainingJson = """{"items": [{"job": "j1", "state": "running", "epoch": {"current": 3, "total": 10}}]}"""
 
-    private class Fixture(val trainingJson: String, val status: HttpStatusCode = HttpStatusCode.OK) {
+    private class Fixture(var trainingJson: String, var status: HttpStatusCode = HttpStatusCode.OK) {
         val cipher = FakeTokenCipher()
         val connectionStore = ConnectionStore(MemoryDataStore(), cipher)
         val widgetStore = WidgetStore(MemoryDataStore())
         val requested = mutableListOf<String>()
+        var onRequest: suspend () -> Unit = {}
         var redraws = 0
         val engine = MockEngine { request ->
             requested += request.url.encodedPath
+            onRequest()
             respond(trainingJson, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         fun updater(scope: kotlinx.coroutines.CoroutineScope, placed: Boolean = true) = TrainingWidgetUpdater(
@@ -144,9 +146,87 @@ class TrainingWidgetUpdaterTest {
 
         val snapshot = updater.load()
 
-        assertEquals(WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j-new", others = 1), snapshot?.state)
+        assertEquals(WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j-new", others = 1, connection = connectionKeyOf(connection.url)), snapshot?.state)
         assertEquals(snapshot, f.widgetStore.snapshot())
         assertEquals(listOf("/api/mobile/v1/training/running"), f.requested)
+    }
+
+    @Test
+    fun failedReadKeepsPreviousRunningJobWithNotice() = runTest {
+        val f = Fixture(runningJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        val first = updater.load()!!
+
+        f.status = HttpStatusCode.BadGateway
+        val second = updater.load()!!
+
+        assertEquals(first.state, second.state)
+        assertEquals(first.updatedAtMillis, second.updatedAtMillis)
+        assertEquals(WidgetFailure.Unreadable, second.failure)
+    }
+
+    @Test
+    fun unauthorizedReadKeepsPreviousRunningJobAndAsksReconnect() = runTest {
+        val f = Fixture(runningJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        updater.load()
+
+        f.status = HttpStatusCode.Unauthorized
+        assertEquals(WidgetFailure.Reconnect, updater.load()?.failure)
+    }
+
+    @Test
+    fun failedReadWithoutPreviousRunningJobStaysNoProblem() = runTest {
+        val f = Fixture(runningJson, HttpStatusCode.BadGateway)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+
+        val snapshot = updater.load()!!
+
+        assertEquals(WidgetState.NoProblem, snapshot.state)
+        assertNull(snapshot.failure)
+    }
+
+    @Test
+    fun missingRunningRouteDoesNotFallBackToPerProblemReads() = runTest {
+        // 古い ML-Studio (404) でも問題の数だけ読まない. 実行中が 0 件の扱いにする
+        val f = Fixture(runningJson, HttpStatusCode.NotFound)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+
+        val snapshot = updater.load()!!
+
+        assertEquals(WidgetState.NoProblem, snapshot.state)
+        assertEquals(listOf("/api/mobile/v1/training/running"), f.requested)
+    }
+
+    @Test
+    fun forgetsRunningJobOfPreviousConnection() = runTest {
+        val f = Fixture(runningJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        assertTrue(updater.load()?.state is WidgetState.Job)
+
+        // 問題を選ばないまま, つなぐ先を替える. 読めなくても前のつなぐ先の 1 件は残らない
+        f.connectionStore.save(other)
+        f.status = HttpStatusCode.BadGateway
+        val snapshot = updater.load()!!
+
+        assertEquals(WidgetState.NoProblem, snapshot.state)
+    }
+
+    @Test
+    fun doesNotSaveResultReadForPreviousConnection() = runTest {
+        val f = Fixture(runningJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        // 読んでいる間につなぐ先が替わった
+        f.onRequest = { f.connectionStore.save(other) }
+        updater.load()
+
+        assertNull(f.widgetStore.snapshot())
     }
 
     @Test

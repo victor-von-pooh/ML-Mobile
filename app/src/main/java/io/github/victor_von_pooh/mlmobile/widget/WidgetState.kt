@@ -30,7 +30,7 @@ sealed interface WidgetState {
     @Serializable
     data object NotConnected : WidgetState
 
-    /** つないでいるが, アプリで問題を選んでいない. 全ての問題にも実行中の学習が無い. */
+    /** つないでいるが, アプリで問題を選んでいない. どの問題にも実行中の学習が無い. */
     @Serializable
     data object NoProblem : WidgetState
 
@@ -46,7 +46,10 @@ sealed interface WidgetState {
      * @property epochTotal エポックの全体. 分からなければ null
      * @property jobId ジョブの識別子. 問題を選んでいないときの実行中の学習だけ持つ (押したときにその曲線まで開くため). 選んだ問題のジョブでは null
      * @property others 出したジョブのほかに実行中の学習が何件あるか. 問題を選んでいないときだけ 1 以上になる
+     * @property connection 読んだときのつなぐ先の印 ([connectionKeyOf]). 問題を選んでいないときの実行中の学習だけ持つ
+     *   (つなぐ先が替わったら捨て, 押したときも前の ML-Studio の問題を開かないため)
      */
+    // jobId != null は「問題を選んでいないときの実行中の 1 件」の印を兼ねる (選んだ問題のジョブは null)
     @Serializable
     data class Job(
         val problemId: String,
@@ -56,6 +59,7 @@ sealed interface WidgetState {
         val epochTotal: Int?,
         val jobId: String? = null,
         val others: Int = 0,
+        val connection: Int? = null,
     ) : WidgetState
 
     /** 学習の様子を読めなかった (前に読めた様子が無いとき). [needsReconnect] は 401 で, つなぎ直すと直る. */
@@ -108,15 +112,17 @@ fun connectionKeyOf(url: String): Int = url.hashCode()
  * @param problem アプリで選んでいる問題. 無ければ null
  * @param result 問題の学習のジョブの一覧 (新しい順) を読んだ結果. 読んでいなければ null
  * @param running 問題を選んでいないときに読む, 全ての問題の実行中の学習. 読んでいなければ null
+ * @param connection 今のつなぐ先の印 ([connectionKeyOf]). 問題を選んでいないときの実行中の 1 件に持たせる
  */
 fun widgetStateOf(
     connected: Boolean,
     problem: WidgetProblem?,
     result: ApiResult<List<TrainingJob>>?,
     running: ApiResult<RunningJobs>? = null,
+    connection: Int? = null,
 ): WidgetState {
     if (!connected) return WidgetState.NotConnected
-    if (problem == null) return runningWidgetState(running)
+    if (problem == null) return runningWidgetState(running, connection)
     return when (result) {
         null -> WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
         is ApiResult.Failed -> when (result.problem) {
@@ -143,10 +149,10 @@ fun widgetStateOf(
  * 問題を選んでいないときの様子を, 全ての問題の実行中の学習 [running] から決める.
  *
  * 開始時刻が最も新しい 1 件を出し, 残りの件数を [WidgetState.Job.others] に入れる.
- * 実行中の学習が無いか, 読めなかった (読んでいない) ときは [WidgetState.NoProblem] にする
- * (問題を選ぶ案内を出し続け, 読めない失敗は出さないため). つなぐ先が無い失敗だけは [WidgetState.NotConnected].
+ * 実行中の学習が無いか, 読んでいないときは [WidgetState.NoProblem] にする. つなぐ先が無い失敗は [WidgetState.NotConnected].
+ * 読めなかった失敗もここでは [WidgetState.NoProblem] にする. 前に読めた 1 件を残す判断は [mergeRunningSnapshot] が行う.
  */
-fun runningWidgetState(running: ApiResult<RunningJobs>?): WidgetState =
+fun runningWidgetState(running: ApiResult<RunningJobs>?, connection: Int? = null): WidgetState =
     when (running) {
         null -> WidgetState.NoProblem
         is ApiResult.Failed -> when (running.problem) {
@@ -160,7 +166,7 @@ fun runningWidgetState(running: ApiResult<RunningJobs>?): WidgetState =
                 WidgetState.NoProblem
             } else {
                 val (current, total) = epochOf(first.job.epoch)
-                WidgetState.Job(first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1)
+                WidgetState.Job(first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1, connection)
             }
         }
     }
@@ -181,6 +187,27 @@ fun mergeSnapshot(previous: WidgetSnapshot?, fresh: WidgetState, nowMillis: Long
         if (previousId == fresh.problemId) {
             return previous.copy(failure = if (fresh.needsReconnect) WidgetFailure.Reconnect else WidgetFailure.Unreadable)
         }
+    }
+    return WidgetSnapshot(fresh, nowMillis)
+}
+
+/**
+ * 問題を選んでいないときの様子を, 前の様子 [previous] と合わせて覚える形にする.
+ *
+ * 実行中の学習を読めなかった ([running] が失敗) とき, 前の様子が同じつなぐ先 [connection] の実行中の 1 件なら,
+ * それと時刻を残して失敗だけを載せる (選んだ問題の [mergeSnapshot] と同じ. 一時の失敗で見えていた様子を消さないため).
+ * 401 は [WidgetFailure.Reconnect]. つなぐ先が無い失敗 (未接続) と, 実行中の学習が 0 件の成功は, 新しい様子 [fresh] にする.
+ */
+fun mergeRunningSnapshot(
+    previous: WidgetSnapshot?,
+    fresh: WidgetState,
+    running: ApiResult<RunningJobs>?,
+    connection: Int?,
+    nowMillis: Long,
+): WidgetSnapshot {
+    val kept = previous?.state as? WidgetState.Job
+    if (running is ApiResult.Failed && fresh == WidgetState.NoProblem && kept?.jobId != null && kept.connection == connection) {
+        return previous.copy(failure = if (running.problem == ApiProblem.Unauthorized) WidgetFailure.Reconnect else WidgetFailure.Unreadable)
     }
     return WidgetSnapshot(fresh, nowMillis)
 }

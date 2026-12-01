@@ -45,7 +45,7 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
-import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 
 /**
  * 学習の進みを出すホーム画面のウィジェット (Jetpack Glance) を描く.
@@ -129,13 +129,12 @@ fun openTrainingIntent(context: Context, state: WidgetState?): Intent {
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, problem.second)
         // 問題を選んでいないときの実行中の学習は, 通知と同じく曲線まで開く
         (state as? WidgetState.Job)?.jobId?.let { intent.putExtra(TrainingNotifier.EXTRA_JOB, it) }
+        // 読んだときのつなぐ先の印も載せ, 別のつなぐ先の要求を開かせない
+        (state as? WidgetState.Job)?.connection?.let { intent.putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
     }
     return intent
 }
 
-/** 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). */
-private fun Message.resolve(context: Context): String =
-    context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())
 
 @Composable
 private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?) {

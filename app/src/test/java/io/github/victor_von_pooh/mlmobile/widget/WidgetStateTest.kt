@@ -37,9 +37,46 @@ class WidgetStateTest {
             ),
         )
         assertEquals(
-            WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j2", others = 2),
-            widgetStateOf(true, null, null, running),
+            WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j2", others = 2, connection = 5),
+            widgetStateOf(true, null, null, running, connection = 5),
         )
+    }
+
+    @Test
+    fun noProblemRunningJobCarriesConnectionMark() {
+        val running = ApiResult.Ok(RunningJobs(listOf(runningJob("p1", "A", "j1", null))))
+        assertEquals(42, (widgetStateOf(true, null, null, running, connection = 42) as WidgetState.Job).connection)
+    }
+
+    @Test
+    fun mergeRunningKeepsPreviousJobWhenReadFails() {
+        val previous = WidgetSnapshot(WidgetState.Job("p1", "A", "running", 3, 10, "j1", 0, connection = 7), 1_000L)
+        val failed = ApiResult.Failed(ApiProblem.Unreachable)
+        val merged = mergeRunningSnapshot(previous, WidgetState.NoProblem, failed, 7, 9_000L)
+        assertEquals(previous.copy(failure = WidgetFailure.Unreadable), merged)
+        val unauthorized = mergeRunningSnapshot(previous, WidgetState.NoProblem, ApiResult.Failed(ApiProblem.Unauthorized), 7, 9_000L)
+        assertEquals(WidgetFailure.Reconnect, unauthorized.failure)
+    }
+
+    @Test
+    fun mergeRunningDropsPreviousJobOfOtherConnectionOrSuccess() {
+        val previous = WidgetSnapshot(WidgetState.Job("p1", "A", "running", 3, 10, "j1", 0, connection = 7), 1_000L)
+        val failed = ApiResult.Failed(ApiProblem.Unreachable)
+        assertEquals(WidgetSnapshot(WidgetState.NoProblem, 9_000L), mergeRunningSnapshot(previous, WidgetState.NoProblem, failed, 8, 9_000L))
+        // 実行中が 0 件の成功は, 前の 1 件を残さない
+        val empty = ApiResult.Ok(RunningJobs(emptyList()))
+        assertEquals(WidgetSnapshot(WidgetState.NoProblem, 9_000L), mergeRunningSnapshot(previous, WidgetState.NoProblem, empty, 7, 9_000L))
+        // 選んだ問題のジョブ (jobId なし) は残さない
+        val selected = WidgetSnapshot(WidgetState.Job("p1", "A", "running", 3, 10), 1_000L)
+        assertEquals(WidgetSnapshot(WidgetState.NoProblem, 9_000L), mergeRunningSnapshot(selected, WidgetState.NoProblem, failed, null, 9_000L))
+    }
+
+    @Test
+    fun readsSnapshotSavedByPreviousVersion() {
+        // jobId, others, connection が無い保存でも読める
+        val saved = """{"state":{"type":"io.github.victor_von_pooh.mlmobile.widget.WidgetState.Job","problemId":"p1","problemName":"A","state":"running","epoch":3,"epochTotal":10},"updatedAtMillis":5}"""
+        val decoded = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(WidgetSnapshot.serializer(), saved)
+        assertEquals(WidgetState.Job("p1", "A", "running", 3, 10), decoded.state)
     }
 
     @Test
