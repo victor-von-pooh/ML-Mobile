@@ -400,6 +400,17 @@
     <string name="settings_interval_30_minutes">30 分</string>
     <string name="settings_interval_1_hour">1 時間</string>
     <string name="settings_interval_3_hours">3 時間</string>
+    <string name="settings_section_quiet">知らせを出さない時間帯</string>
+    <string name="settings_quiet_switch">知らせを出さない時間帯を使う</string>
+    <string name="settings_quiet_summary">決めた時間帯に終わった学習は, その間は知らせず, 時間帯が終わった後の最初の確認でまとめて知らせます. ウィジェットとタイルは, この間も更新します</string>
+    <string name="settings_quiet_start">始まりの時刻</string>
+    <string name="settings_quiet_end">終わりの時刻</string>
+    <string name="settings_quiet_time">%1$d:%2$02d</string>
+    <string name="settings_quiet_time_spoken">%1$s, %2$d 時 %3$d 分. 押して選び直します</string>
+    <string name="settings_quiet_range">%1$s から %2$s までは知らせません</string>
+    <string name="settings_quiet_empty">始まりと終わりが同じ時刻のときは, 時間帯を使いません</string>
+    <string name="settings_quiet_pick">%1$sを選ぶ</string>
+    <string name="settings_quiet_confirm">決める</string>
     <string name="settings_section_connection">接続先</string>
     <string name="settings_no_connection">つないでいる ML-Studio はありません</string>
     <string name="settings_studios_summary">学習の終わりの知らせは, 今使っている ML-Studio の分だけ届きます</string>

@@ -111,6 +111,9 @@ sealed interface PollResult {
     /** 最初の回. 基準の時刻を覚えただけで, 知らせは出していない. */
     data object Started : PollResult
 
+    /** 知らせを出さない時間帯の間. 問い合わせず, `since` も進めない (時間帯が終わった後の最初の確認でまとめて知らせる). */
+    data object Quiet : PollResult
+
     /** 確認できた. [shown] は, 知らせる種類に絞った後の, 通知した件数 (切った種類の終わりは数えない). */
     data class Checked(val shown: Int) : PollResult
 
@@ -133,6 +136,8 @@ sealed interface PollResult {
  * @param store つなぐ先と `since` の保存
  * @param kinds 知らせる終わりの種類を読む処理. 確認のたびに呼ぶ (設定を変えたらすぐ効くため).
  *   切った種類の終わりは知らせないが, `since` は今までどおり進める (入れ直したときに古い終わりをまとめて知らせないため)
+ * @param quiet 今が知らせを出さない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
+ *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で知らせる)
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
@@ -140,6 +145,7 @@ class TrainingEventsPoller(
     private val client: StudioClient,
     private val store: ConnectionStore,
     private val kinds: suspend () -> NotificationKinds = { NotificationKinds.All },
+    private val quiet: suspend () -> Boolean = { false },
     private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
@@ -152,6 +158,9 @@ class TrainingEventsPoller(
         // since が無いのは最初の回 (つないだ直後と, つなぐ先を替えた後). 基準を決めるだけで知らせない
         // (つなぐ前に終わった学習をまとめて知らせないため)
         val since = store.eventsSince() ?: return start(connection)
+
+        // 知らせを出さない時間帯の間は何もしない. since を残すので, 間に終わった学習は時間帯の後の確認で読める
+        if (quiet()) return PollResult.Quiet
 
         val response = when (val result = client.fetchEvents(since)) {
             is ApiResult.Ok -> result.value

@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
+import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
+import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -67,6 +69,9 @@ class SettingsScreenTest {
                         )
                     },
                     onIntervalSelect = { state = state.copy(checkInterval = it) },
+                    onQuietEnabledChange = { state = state.copy(quietHours = state.quietHours.copy(enabled = it)) },
+                    onQuietStartChange = { state = state.copy(quietHours = state.quietHours.copy(startMinute = it)) },
+                    onQuietEndChange = { state = state.copy(quietHours = state.quietHours.copy(endMinute = it)) },
                     onSwitch = { switched += it },
                     onRemove = { removed += it },
                     onAddStudio = { addTapped++ },
@@ -309,5 +314,65 @@ class SettingsScreenTest {
 
         composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    private val quietSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and
+        hasText("知らせを出さない時間帯を使う")
+
+    @Test
+    fun quietHoursAreOffByDefaultAndHideTimes() {
+        show()
+
+        composeRule.onNode(quietSwitch).performScrollTo().assertIsOff()
+        composeRule.onAllNodesWithText("始まりの時刻").assertCountEquals(0)
+    }
+
+    @Test
+    fun turningOnQuietHoursShowsTimesAndReadsThemAloud() {
+        show()
+        composeRule.onNode(quietSwitch).performScrollTo().performClick()
+
+        composeRule.onNode(quietSwitch).assertIsOn()
+        // 「23:00」でなく「23 時 0 分」と読まれ, 押せる物と分かる
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNodeWithText("23:00 から 7:00 までは知らせません").assertIsDisplayed()
+    }
+
+    @Test
+    fun pickingStartTimeOpensTimePickerAndSavesChoice() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 23 * 60, endMinute = 7 * 60)))
+
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().performClick()
+
+        // 窓は非同期で出るので, 出るまで待つ
+        val decide = hasText("決める") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(decide)
+        composeRule.onNode(hasText("始まりの時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onNode(decide).performClick()
+
+        // 何も変えずに決めると, 同じ時刻のまま. 窓は閉じる
+        composeRule.waitUntilCount(decide, count = 0)
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).assertIsDisplayed()
+    }
+
+    @Test
+    fun cancelingTimePickerKeepsTime() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 22 * 60, endMinute = 6 * 60)))
+
+        composeRule.onNode(hasContentDescription("終わりの時刻, 6 時 0 分. 押して選び直します")).performScrollTo().performClick()
+        val cancel = hasText("やめる") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(cancel)
+        composeRule.onNode(cancel).performClick()
+
+        composeRule.waitUntilCount(cancel, count = 0)
+        composeRule.onNodeWithText("22:00 から 6:00 までは知らせません").assertIsDisplayed()
+    }
+
+    @Test
+    fun sameStartAndEndShowsNoteInsteadOfRange() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 8 * 60, endMinute = 8 * 60)))
+
+        composeRule.onNodeWithText("始まりと終わりが同じ時刻のときは", substring = true).performScrollTo().assertIsDisplayed()
     }
 }
