@@ -17,7 +17,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,11 +26,13 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 
 /**
- * 結果の一覧の上に置く絞り込み. 判定のチップと, 一覧にある種類のチップを並べる.
+ * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
+ * 種類のチップは, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ出す.
  * 絞り込んでいる間は「N 件のうち M 件を出しています」を出し, 0 件のときは案内と「絞り込みを外す」を出す.
  *
- * 件数の文は常にある入れ物 (liveRegion) の中に出す. チップを押して件数が変わったことを読み上げで知らせるため
- * (後から現れる部品に liveRegion を付けても読まれないことがある).
+ * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として出す. チップを押して件数が変わったことを読み上げで知らせるため
+ * (後から現れる部品に liveRegion を付けても読まれないことがある). 「絞り込みを外す」のボタンは入れ物の外に置く.
+ * 組の名前は見出しとして読ませる.
  * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. 押せる大きさは 48dp 以上が保たれる.
  * 判定のチップには色の印に加えて文字を出す (色だけに頼らないため).
  *
@@ -47,7 +49,10 @@ internal fun ResultsFilterBar(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterGroupLabel(R.string.results_experiment)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FILTER_LEVELS.forEach { level ->
                 FilterChip(
                     selected = level in filter.levels,
@@ -65,24 +70,27 @@ internal fun ResultsFilterBar(
                 )
             }
         }
-        FilterGroupLabel(R.string.results_kind)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            filterKinds(results, filter).forEach { kind ->
-                FilterChip(
-                    selected = kind in filter.kinds,
-                    onClick = { onFilterChange(filter.toggleKind(kind)) },
-                    label = {
-                        val name = bundleKindMessage(kind)
-                        Text(stringResource(name.id, *name.args.toTypedArray()))
-                    },
-                )
+        val kinds = filterKinds(results, filter)
+        if (kinds.size >= 2 || filter.kinds.isNotEmpty()) {
+            FilterGroupLabel(R.string.results_kind)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                kinds.forEach { kind ->
+                    FilterChip(
+                        selected = kind in filter.kinds,
+                        onClick = { onFilterChange(filter.toggleKind(kind)) },
+                        label = {
+                            val name = bundleKindMessage(kind)
+                            Text(stringResource(name.id, *name.args.toTypedArray()))
+                        },
+                    )
+                }
             }
         }
-        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        ) {
+        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             if (filter.isActive) {
                 Text(
                     text = if (shownCount == 0) {
@@ -92,28 +100,28 @@ internal fun ResultsFilterBar(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                if (shownCount == 0) {
-                    OutlinedButton(onClick = { onFilterChange(ResultsFilter()) }) {
-                        Text(stringResource(R.string.results_filter_clear))
-                    }
-                }
+            }
+        }
+        if (filter.isActive && shownCount == 0) {
+            OutlinedButton(onClick = { onFilterChange(ResultsFilter()) }) {
+                Text(stringResource(R.string.results_filter_clear))
             }
         }
     }
 }
 
-/** チップの組の名前. 組の中のチップが名前を持つので, 読み上げでは読ませない. */
+/** チップの組の名前. 読み上げでは見出しとして読ませる (チップだけでは何の組か分からないため). */
 @Composable
 private fun FilterGroupLabel(@StringRes label: Int) {
     Text(
         text = stringResource(label),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.clearAndSetSemantics {},
+        modifier = Modifier.semantics { heading() },
     )
 }
 
-/** 判定のチップの文字. 画面の判定の見出しは長いので, チップには短い言葉を使う. */
+/** 判定のチップの文字. チップの言葉は結果の札の既定の見出し (「比べる相手を上回りました」など) に対応させる. */
 @StringRes
 fun filterLevelLabel(level: VerdictLevel): Int =
     when (level) {

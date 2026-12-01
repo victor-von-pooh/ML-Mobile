@@ -456,24 +456,34 @@ class ResultsScreenTest {
     )
 
     @Test
-    fun filterChipsShowTextAndOnlyPresentKinds() {
-        showFilterable(filterTargets.take(1))
+    fun filterChipsShowTextAndKindsOnlyWhenTwoOrMore() {
+        showFilterable(filterTargets)
 
-        chip("良い").assertIsDisplayed()
-        chip("注意").assertIsDisplayed()
-        chip("悪い").assertIsDisplayed()
-        chip("判定なし").assertIsDisplayed()
-        // 一覧にある種類だけがチップになる (札の種類は項目の名前とつなげて読むので, 文字ではチップだけに当たる)
+        chip("上回る").assertIsDisplayed()
+        chip("差なし").assertIsDisplayed()
+        chip("下回る").assertIsDisplayed()
+        chip("判定できない").assertIsDisplayed()
         chip("画像").assertIsDisplayed()
-        composeRule.onAllNodesWithText("既製のモデル").assertCountEquals(0)
+        chip("既製のモデル").assertIsDisplayed()
+        // 組の名前は見出しとして読ませる
+        composeRule.onNode(hasText("元の実験の判定") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertExists()
+    }
+
+    @Test
+    fun hidesKindChipsWhenOnlyOneKind() {
+        showFilterable(filterTargets.filter { it.kind == "image" })
+
+        chip("上回る").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("画像") and hasClickAction()).assertCountEquals(0)
     }
 
     @Test
     fun levelChipNarrowsListAndReportsSelectedState() {
         showFilterable(filterTargets)
 
-        chip("悪い").assertIsNotSelected().performClick()
-        chip("悪い").assertIsSelected()
+        chip("下回る").assertIsNotSelected().performClick()
+        chip("下回る").assertIsSelected()
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
@@ -491,7 +501,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("黄の既製").assertIsDisplayed()
         composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
         composeRule.onAllNodesWithText("赤の画像").assertCountEquals(0)
-        chip("判定なし").performClick()
+        chip("判定できない").performClick()
         composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
     }
@@ -500,11 +510,11 @@ class ResultsScreenTest {
     fun showsNoMatchMessageAndClearsFilter() {
         showFilterable(filterTargets.filter { it.id != "r" })
 
-        chip("悪い").performClick()
+        chip("下回る").performClick()
         composeRule.onNodeWithText("条件に合う結果はありません").assertIsDisplayed()
         composeRule.onNodeWithText("絞り込みを外す").assertHasClickAction().performClick()
         composeRule.onNodeWithText("緑の画像").assertIsDisplayed()
-        chip("悪い").assertIsNotSelected()
+        chip("下回る").assertIsNotSelected()
         composeRule.onAllNodesWithText("条件に合う結果はありません").assertCountEquals(0)
     }
 
@@ -512,7 +522,7 @@ class ResultsScreenTest {
     fun filterChipsHave48dpTouchTarget() {
         showFilterable(filterTargets)
 
-        chip("良い").assertTouchHeightIsEqualTo(48.dp)
+        chip("上回る").assertTouchHeightIsEqualTo(48.dp)
     }
 
     @Test
@@ -534,7 +544,7 @@ class ResultsScreenTest {
             }
         }
 
-        chip("悪い").performClick()
+        chip("下回る").performClick()
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
         // 赤で隠す決まりは控えでも同じ

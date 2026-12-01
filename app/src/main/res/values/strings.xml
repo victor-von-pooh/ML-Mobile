@@ -152,10 +152,10 @@
     <string name="results_id">結果の識別子</string>
     <string name="results_not_found">この結果は一覧に見つかりません. 一覧を読み直したときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
     <string name="results_not_found_side">この結果は一覧に見つかりません. 一覧を読み直したときに無くなったのかもしれません. 左の一覧から選び直してください.</string>
-    <string name="results_filter_level_good">良い</string>
-    <string name="results_filter_level_unclear">注意</string>
-    <string name="results_filter_level_bad">悪い</string>
-    <string name="results_filter_level_none">判定なし</string>
+    <string name="results_filter_level_good">上回る</string>
+    <string name="results_filter_level_unclear">差なし</string>
+    <string name="results_filter_level_bad">下回る</string>
+    <string name="results_filter_level_none">判定できない</string>
     <string name="results_filter_count">%2$d 件のうち %1$d 件を出しています</string>
     <string name="results_filter_no_match">条件に合う結果はありません</string>
     <string name="results_filter_clear">絞り込みを外す</string>

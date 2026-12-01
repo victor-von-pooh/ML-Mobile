@@ -352,6 +352,7 @@ fun MainScreen(
                                     filter = resultsFilter,
                                     onFilterChange = mainViewModel::setResultsFilter,
                                     onOpenDetail = openDetail,
+                                    onDetailHidden = {},
                                     onOpenConnect = onOpenConnect,
                                     listScroll = resultsListScroll,
                                     skipInitialRefresh = skipInitialRefresh,
@@ -411,6 +412,10 @@ fun MainScreen(
                                         onOpenDetail = {
                                             selectionSwitch.armed = true
                                             navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                                        },
+                                        onDetailHidden = {
+                                            selectionSwitch.armed = true
+                                            navController.popBackStack(ResultsRoute, inclusive = false)
                                         },
                                         onOpenConnect = onOpenConnect,
                                         listScroll = resultsListScroll,
@@ -565,6 +570,7 @@ private fun ResultsPanes(
     filter: ResultsFilter,
     onFilterChange: (ResultsFilter) -> Unit,
     onOpenDetail: (String) -> Unit,
+    onDetailHidden: () -> Unit,
     onOpenConnect: () -> Unit,
     listScroll: ScrollState,
     skipInitialRefresh: Boolean,
@@ -577,6 +583,8 @@ private fun ResultsPanes(
         val result = loaded?.firstOrNull { it.id == id }
         result != null && !filter.matches(result)
     }
+    // 履歴も一覧へ戻す (戻る操作を押しても見た目が変わらない状態を作らないため)
+    LaunchedEffect(detailId, shownDetailId) { if (detailId != null && shownDetailId == null) onDetailHidden() }
     Row(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
             ResultsScreen(
