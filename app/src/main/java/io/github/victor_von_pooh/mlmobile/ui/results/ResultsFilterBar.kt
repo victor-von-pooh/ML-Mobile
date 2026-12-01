@@ -1,0 +1,149 @@
+package io.github.victor_von_pooh.mlmobile.ui.results
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+
+/**
+ * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
+ * 種類のチップは, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ出す.
+ * 絞り込んでいる間は「N 件のうち M 件を出しています」を出し, 0 件のときは案内と「絞り込みを外す」を出す.
+ *
+ * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として出す. チップを押して件数が変わったことを読み上げで知らせるため
+ * (後から現れる部品に liveRegion を付けても読まれないことがある). 「絞り込みを外す」のボタンは入れ物の外に置く.
+ * 組の名前は見出しとして読ませる.
+ * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. 押せる大きさは 48dp 以上が保たれる.
+ * 判定のチップには色の印に加えて文字を出す (色だけに頼らないため).
+ *
+ * @param results 絞り込む前の一覧
+ * @param shownCount 絞り込みに当たる結果の数
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ResultsFilterBar(
+    results: List<InferenceResult>,
+    shownCount: Int,
+    filter: ResultsFilter,
+    onFilterChange: (ResultsFilter) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterGroupLabel(R.string.results_experiment)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FILTER_LEVELS.forEach { level ->
+                FilterChip(
+                    selected = level in filter.levels,
+                    onClick = { onFilterChange(filter.toggleLevel(level)) },
+                    label = { Text(stringResource(filterLevelLabel(level))) },
+                    leadingIcon = {
+                        // 印は文字の補い. 読み上げは文字で行うので読ませない
+                        Icon(
+                            painter = painterResource(filterLevelIcon(level)),
+                            contentDescription = null,
+                            tint = filterLevelColor(level),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+            }
+        }
+        val kinds = filterKinds(results, filter)
+        if (kinds.size >= 2 || filter.kinds.isNotEmpty()) {
+            FilterGroupLabel(R.string.results_kind)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                kinds.forEach { kind ->
+                    FilterChip(
+                        selected = kind in filter.kinds,
+                        onClick = { onFilterChange(filter.toggleKind(kind)) },
+                        label = {
+                            val name = bundleKindMessage(kind)
+                            Text(stringResource(name.id, *name.args.toTypedArray()))
+                        },
+                    )
+                }
+            }
+        }
+        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            if (filter.isActive) {
+                Text(
+                    text = if (shownCount == 0) {
+                        stringResource(R.string.results_filter_no_match)
+                    } else {
+                        stringResource(R.string.results_filter_count, shownCount, results.size)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (filter.isActive && shownCount == 0) {
+            OutlinedButton(onClick = { onFilterChange(ResultsFilter()) }) {
+                Text(stringResource(R.string.results_filter_clear))
+            }
+        }
+    }
+}
+
+/** チップの組の名前. 読み上げでは見出しとして読ませる (チップだけでは何の組か分からないため). */
+@Composable
+private fun FilterGroupLabel(@StringRes label: Int) {
+    Text(
+        text = stringResource(label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+/** 判定のチップの文字. チップの言葉は結果の札の既定の見出し (「比べる相手を上回りました」など) に対応させる. */
+@StringRes
+fun filterLevelLabel(level: VerdictLevel): Int =
+    when (level) {
+        VerdictLevel.Good -> R.string.results_filter_level_good
+        VerdictLevel.Unclear -> R.string.results_filter_level_unclear
+        VerdictLevel.Bad -> R.string.results_filter_level_bad
+        VerdictLevel.None -> R.string.results_filter_level_none
+    }
+
+private fun filterLevelIcon(level: VerdictLevel): Int =
+    when (level) {
+        VerdictLevel.Good -> R.drawable.ic_verdict_good
+        VerdictLevel.Unclear -> R.drawable.ic_verdict_unclear
+        VerdictLevel.Bad -> R.drawable.ic_verdict_bad
+        VerdictLevel.None -> R.drawable.ic_verdict_none
+    }
+
+@Composable
+private fun filterLevelColor(level: VerdictLevel) =
+    when (level) {
+        VerdictLevel.Good -> colorResource(R.color.verdict_good)
+        VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
+        VerdictLevel.Bad -> colorResource(R.color.verdict_bad)
+        VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
