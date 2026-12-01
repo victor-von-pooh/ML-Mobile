@@ -90,6 +90,7 @@ CI (GitHub Actions) は次のジョブで動く.
 
 - android: Android lint, 単体テスト, debug の版の組み立て. 画面のテストは組み立てまで行う
 - android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を回す. カメラと Tailscale のように端末でしか見られない物は含まない
+- studio-e2e: 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す. 接続コードの交換と API の約束が ML-Studio と合っているかを見る. CI には Tailscale が無いので, この試験だけは ML-Studio をテスト用に手元の網で待ち受けさせる
 
 ## 署名した版を配る (Release)
 
