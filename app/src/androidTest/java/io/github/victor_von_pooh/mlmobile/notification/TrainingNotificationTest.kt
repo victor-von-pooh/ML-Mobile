@@ -263,6 +263,60 @@ class TrainingNotificationTest {
         assertEquals("", note.bigText())
     }
 
+    private fun useQuietHours(startMinute: Int, endMinute: Int) = runBlocking {
+        container.settingsStore.setQuietStart(startMinute)
+        container.settingsStore.setQuietEnd(endMinute)
+        container.settingsStore.setQuietEnabled(true)
+    }
+
+    @Test
+    fun quietHoursShowNothingAndNotifyTogetherAfterTheyEnd() {
+        useQuietHours(23 * 60, 7 * 60)
+        events = listOf(Event("job-a", "completed"), Event("job-b", "failed", problem = "p2"))
+
+        // 23:00 から 7:00 の間は何回確認しても通知しない
+        assertEquals(PollResult.Quiet, poll(LocalTime.of(23, 30)))
+        assertEquals(PollResult.Quiet, poll(LocalTime.of(3, 0)))
+        assertEquals(PollResult.Quiet, poll(LocalTime.of(6, 59)))
+        assertEquals(0, manager.activeNotifications.size)
+
+        // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて出る
+        assertEquals(PollResult.Checked(2), poll(LocalTime.of(7, 0)))
+        val byJob = awaitShown(2).associateBy { it.tag }
+        assertEquals("学習が終わりました", byJob.getValue("job-a").title())
+        assertEquals("学習が失敗しました", byJob.getValue("job-b").title())
+    }
+
+    @Test
+    fun manyFinishedDuringQuietHoursAreSummarizedAsOthers() {
+        useQuietHours(23 * 60, 7 * 60)
+        events = (1..12).map { Event("job-$it", "stopped") }
+
+        assertEquals(PollResult.Quiet, poll(LocalTime.of(2, 0)))
+        assertEquals(0, manager.activeNotifications.size)
+
+        assertEquals(PollResult.Checked(12), poll(LocalTime.of(8, 0)))
+        // 10 件は 1 件ずつ, 残りの 2 件は「ほか 2 件」の 1 つにまとまる
+        val notes = awaitShown(11)
+        assertEquals(11, notes.size)
+        assertEquals(1, notes.count { it.title() == "ほか 2 件の学習が終わりました" })
+        assertEquals(10, notes.count { it.title() == "学習を中断しました" })
+    }
+
+    @Test
+    fun sameStartAndEndMeansQuietHoursAreNotUsed() {
+        useQuietHours(23 * 60, 23 * 60)
+        events = listOf(Event("job-a", "completed"))
+
+        // 始まりの 23:00 でも, 深夜の 3:00 でも通知が出る
+        assertEquals(PollResult.Checked(1), poll(LocalTime.of(23, 0)))
+        assertEquals(1, awaitShown(1).size)
+        manager.cancelAll()
+        events = listOf(Event("job-b", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
+        assertEquals(PollResult.Checked(1), poll(LocalTime.of(3, 0)))
+        assertEquals("job-b", awaitShown(1).single().tag)
+    }
+
     @Test
     fun pressingTheNotificationOpensTrainingOfThatProblemAndJob() {
         // 接続が無いと、開くリクエストは接続画面の裏に残る (消えるのは別の ML-Studio に切り替えるときだけ)
