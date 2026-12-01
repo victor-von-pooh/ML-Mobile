@@ -36,6 +36,28 @@ enum class JobState(val value: String?) {
 }
 
 /**
+ * 動いている学習の警告 (一覧の `warning`). 損失がおかしいときに ML-Studio が付ける.
+ *
+ * @property value 答えの JSON の中の値
+ */
+enum class TrainingWarning(val value: String) {
+    /** 警告なし. 判定しなかったときも. */
+    None("none"),
+
+    /** 最新のエポックで, 学習か検証の損失が NaN か無限大. */
+    LossNotFinite("loss_not_finite"),
+
+    /** 最良のエポックの後に検証を 10 回しても, 検証の損失が下がらない. */
+    LossStalled("loss_stalled"),
+    ;
+
+    companion object {
+        /** 答えの値 [value] に当たる警告. 無い値と知らない値 (v1 の中で足されることがある) は [None]. */
+        fun of(value: String?): TrainingWarning = entries.firstOrNull { it.value == value } ?: None
+    }
+}
+
+/**
  * ジョブのエポックの進み. 動いている間は進み, 終わった後は実験の値.
  *
  * 数は小数で受け取る (ML-Studio は数を小数で返すことがあるため). どちらも分からなければ null.
@@ -59,6 +81,7 @@ data class EpochProgress(
  * @property epoch エポックの進み. 無ければ null
  * @property elapsedSec 経過の秒. 無ければ null
  * @property remainingSec 残りの秒の目安. 出せなければ null
+ * @property warning 警告の値 (`none`, `loss_not_finite`, `loss_stalled`). 無ければ null (警告が無い古い ML-Studio. `none` と同じに扱う)
  */
 @Serializable
 data class TrainingJob(
@@ -69,9 +92,13 @@ data class TrainingJob(
     val epoch: EpochProgress? = null,
     @SerialName("elapsed_sec") val elapsedSec: Double? = null,
     @SerialName("remaining_sec") val remainingSec: Double? = null,
+    val warning: String? = null,
 ) {
     /** 状態を型にした物. */
     val jobState: JobState get() = JobState.of(state)
+
+    /** 警告を型にした物. 知らない値は [TrainingWarning.None]. */
+    val trainingWarning: TrainingWarning get() = TrainingWarning.of(warning)
 
     /**
      * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める頼みを通す).

@@ -146,7 +146,7 @@ class SettingsViewModel(
     }
 
     /**
-     * 知らせる終わりの種類を替える. 3 つとも切っても確認は続ける (全体の知らせを切るのとは別).
+     * 知らせる終わりの種類を替える. 4 つとも切っても確認は続ける (全体の知らせを切るのとは別).
      * 確認の仕事は止めないので, since は進み続け, 後で入れ直しても古い終わりはまとめて知らせない.
      * 確認のたびに設定を読むので, 仕事の入れ直しは要らない.
      */
@@ -157,6 +157,9 @@ class SettingsViewModel(
 
     /** 失敗の知らせを入れるか切るか. */
     fun setNotifyFailed(enabled: Boolean) = apply { settings.setNotifyFailed(enabled) }
+
+    /** 学習の警告の知らせを入れるか切るか. */
+    fun setNotifyWarning(enabled: Boolean) = apply { settings.setNotifyWarning(enabled) }
 
     /**
      * 知らせを出さない時間帯を使うか切るか. 確認のたびに設定を読むので, 仕事の入れ直しは要らない.

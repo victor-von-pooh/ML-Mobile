@@ -373,10 +373,11 @@ class SettingsViewModelTest {
         viewModel.setNotifyStopped(false)
         viewModel.setNotifyFailed(false)
 
-        assertEquals(NotificationKinds(completed = true, stopped = false, failed = false), settings.notificationKinds.first())
-        // 3 つとも切っても確認の仕事は止めない (since を進め続けるため)
+        assertEquals(NotificationKinds(completed = true, stopped = false, failed = false, warning = true), settings.notificationKinds.first())
+        // 4 つとも切っても確認の仕事は止めない (since を進め続けるため)
         viewModel.setNotifyCompleted(false)
-        assertEquals(NotificationKinds(false, false, false), settings.notificationKinds.first())
+        viewModel.setNotifyWarning(false)
+        assertEquals(NotificationKinds(false, false, false, false), settings.notificationKinds.first())
         assertTrue(scheduler.calls.isEmpty())
     }
 

@@ -70,6 +70,7 @@ class SettingsScreenTest {
                                 NotificationKind.Completed -> k.copy(completed = on)
                                 NotificationKind.Stopped -> k.copy(stopped = on)
                                 NotificationKind.Failed -> k.copy(failed = on)
+                                NotificationKind.Warning -> k.copy(warning = on)
                             },
                         )
                     },
@@ -286,7 +287,7 @@ class SettingsScreenTest {
     @Test
     fun kindSwitchesToggleIndependentlyAndReadState() {
         show()
-        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる", "学習の警告を知らせる")) {
             // 既定は全てオン. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
         }
@@ -296,13 +297,14 @@ class SettingsScreenTest {
         composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOff()
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOn()
         composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).assertIsOn()
+        composeRule.onNode(hasText("学習の警告を知らせる") and hasClickAction()).assertIsOn()
     }
 
     @Test
     fun kindSwitchesAreDisabledWhileNotificationsAreOff() {
         show(SettingsState(loaded = true, notificationsEnabled = false, kinds = NotificationKinds(completed = false)))
 
-        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
+        for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる", "学習の警告を知らせる")) {
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
         }
         // 全体を切っても, 覚えた値は変わらない
@@ -312,13 +314,13 @@ class SettingsScreenTest {
 
     @Test
     fun allKindsOffShowsBatteryNoteOnlyThen() {
-        show(SettingsState(loaded = true, kinds = NotificationKinds(false, false, false)))
-        composeRule.onNodeWithText("3 つとも切ると通知は出ませんが", substring = true).performScrollTo().assertIsDisplayed()
+        show(SettingsState(loaded = true, kinds = NotificationKinds(false, false, false, false)))
+        composeRule.onNodeWithText("4 つとも切ると通知は出ませんが", substring = true).performScrollTo().assertIsDisplayed()
 
-        composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).performClick()
+        composeRule.onNode(hasText("学習の警告を知らせる") and hasClickAction()).performClick()
 
-        composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
-        composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("4 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("知らせる種類を選びます", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     private val quietSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and
@@ -340,7 +342,7 @@ class SettingsScreenTest {
         composeRule.onNode(quietSwitch).assertIsOn()
         // 「23:00」でなく「23 時 0 分」と読まれ, 押せる物と分かる
         composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("23:00 から 7:00 までは知らせません").performScrollTo().assertIsDisplayed()
     }
 

@@ -17,7 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
- * 学習の終わりを確認する WorkManager の仕事. 設定した間隔 (既定は 15 分) ごとに 1 回動く.
+ * 学習の終わりと学習の警告を確認する WorkManager の仕事. 設定した間隔 (既定は 15 分) ごとに 1 回動く.
  *
  * WorkManager は, アプリが閉じていても Android が決めた頃合いに仕事を動かす道具. 外のサーバーを通す通知を使わずに,
  * 端末から ML-Studio を見に行くために使う. 動く時刻は Android の省電力で数分ずれることがある.
@@ -27,13 +27,15 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
     override suspend fun doWork(): Result {
         // WorkManager は Application の中で仕事を作る. アプリの箱 (通信の層と保存) は Application が持つ
         val container = (applicationContext as MLMobileApplication).container
+        val notifier = TrainingNotifier(applicationContext)
         val poller = TrainingEventsPoller(
             client = container.studioClient,
             store = container.connectionStore,
             kinds = { container.settingsStore.notificationKinds.first() },
             // 端末の今の時刻と時間帯で判断する
             quiet = { container.settingsStore.quietHours.first().isQuietAt(LocalTime.now()) },
-            show = TrainingNotifier(applicationContext)::show,
+            showWarnings = notifier::showWarnings,
+            show = notifier::show,
         )
         try {
             poller.poll()

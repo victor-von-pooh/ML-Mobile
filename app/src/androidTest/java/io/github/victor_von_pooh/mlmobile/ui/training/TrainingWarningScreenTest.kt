@@ -1,0 +1,102 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 学習の警告が, 実行中の学習の札と学習のジョブの札に, アイコンと文で出ること, 読み上げられることを確かめる. */
+@RunWith(AndroidJUnit4::class)
+class TrainingWarningScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun job(id: String, warning: String?) =
+        TrainingJob(job = id, state = "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, warning = warning)
+
+    private fun showRunning(vararg jobs: TrainingJob) {
+        composeRule.setContent {
+            MLMobileTheme {
+                RunningJobsContent(
+                    state = Loadable(value = jobs.map { RunningJob("p-${it.job}", "問題 ${it.job}", it) }),
+                    failed = 0,
+                    nowMs = 0L,
+                    onOpen = {},
+                    onRetry = {},
+                    onOpenConnect = {},
+                )
+            }
+        }
+    }
+
+    private fun showJobs(vararg jobs: TrainingJob) {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = jobs.toList()),
+                    problemName = "解約の引き止め",
+                    selectedJob = null,
+                    curve = Loadable(),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun runningCardShowsNotFiniteWarningAndSpeaksIt() {
+        showRunning(job("a", "loss_not_finite"))
+
+        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        // 読み上げは「警告: 」を付けた文
+        composeRule.onNode(hasContentDescription("警告: 損失が NaN になりました", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun runningCardShowsStalledWarning() {
+        showRunning(job("a", "loss_stalled"))
+
+        composeRule.onNodeWithText("損失が下がっていません").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("警告: 損失が下がっていません", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun runningCardsShowWarningOnlyOnTheJobThatHasIt() {
+        showRunning(job("a", "loss_stalled"), job("b", "none"), job("c", null), job("d", "from_the_future"))
+
+        assertEquals(1, composeRule.onAllNodesWithText("損失が下がっていません").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun jobCardShowsWarning() {
+        showJobs(job("a", "loss_not_finite"))
+
+        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("警告: 損失が NaN になりました", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun jobCardShowsNothingWithoutWarning() {
+        // warning を返さない古い ML-Studio
+        showJobs(job("a", null))
+
+        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("損失が下がっていません").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("警告", substring = true).fetchSemanticsNodes().size)
+    }
+}
