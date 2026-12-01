@@ -247,7 +247,7 @@ fun CurveChart(
                     if (edgeNotice.isNotEmpty()) contentDescription = edgeNotice
                 },
             )
-            // 文字が大きいときは曲線の上に重ねず, 下の列に出す (絵の高さに行が収まらず切れるため)
+            // 文字が大きいときは曲線に重ねず, 曲線の下に出す (曲線の高さに収まらず切れるため)
             if (!readoutBelow) {
                 selected?.let { epoch ->
                     ValueReadout(
@@ -505,7 +505,7 @@ internal fun plotHeightFor(fontScale: Float): Dp = chartHeightFor(fontScale) - P
 
 private val BASE_CHART_HEIGHT = 220.dp
 
-/** 値の表示を曲線に重ねてよい文字の倍率の上限. これより大きいときは曲線の下の列に出す. */
+/** 値の表示を曲線に重ねられる, 文字の倍率の上限. これより大きいときは曲線の下に出す. */
 internal const val READOUT_OVERLAY_MAX_FONT_SCALE = 1.3f
 
 /**

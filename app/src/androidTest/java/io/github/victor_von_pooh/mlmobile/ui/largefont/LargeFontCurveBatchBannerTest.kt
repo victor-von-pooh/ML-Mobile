@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -37,25 +38,28 @@ import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveCompare
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
+import io.github.victor_von_pooh.mlmobile.ui.training.READOUT_OVERLAY_MAX_FONT_SCALE
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 文字を最大 (fontScale 2.0) にしたときの, 損失の曲線の値の表示と拡大のボタン, 写真の一括の画面, 控えの帯のテスト.
+ * 文字を最大 (fontScale 2.0) にしたときの, 損失の曲線の値の表示と拡大のボタン, 写真をまとめて送る画面, 前に読めた一覧の帯のテスト.
+ * 値の表示の位置は, 倍率 1.0, 1.3, 1.31, 2.0 でも確かめる.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontCurveBatchBannerTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun showLarge(content: @Composable () -> Unit) {
-        composeRule.setContent { LargeFont { MLMobileTheme { content() } } }
+    private fun showLarge(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) {
+        composeRule.setContent { LargeFont(scale) { MLMobileTheme { content() } } }
     }
 
     /** 画面の部品を, 実際の画面と同じくスクロールする列の中に置いて描く. */
-    private fun showLargeInColumn(content: @Composable () -> Unit) = showLarge {
+    private fun showLargeInColumn(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) = showLarge(scale) {
         Column(Modifier.verticalScroll(rememberScrollState())) { content() }
     }
 
@@ -78,7 +82,8 @@ class LargeFontCurveBatchBannerTest {
         view: CurveView,
         compare: CurveCompare? = null,
         onViewChange: ((CurveView) -> CurveView) -> Unit = {},
-    ) = showLargeInColumn {
+        scale: Float = LARGE_FONT_SCALE,
+    ) = showLargeInColumn(scale) {
         CurveChart(curve = curve, view = view, onViewChange = onViewChange, totalEpochs = 10.0, compare = compare)
     }
 
@@ -95,6 +100,40 @@ class LargeFontCurveBatchBannerTest {
         composeRule.onNode(hasText("閉じる") and hasClickAction()).performClick()
         assertEquals(null, view.selected)
     }
+
+    /** 値の表示 (文字 "エポック 5" を含む部品) と曲線の絵の, 画面の上からの位置 (px). */
+    private class Placement(val readoutTop: Float, val chartTop: Float, val chartBottom: Float)
+
+    private fun readoutPlacement(scale: Float): Placement {
+        showCurve(fourSeries, CurveView(selected = 5.0), scale = scale)
+        composeRule.waitForIdle()
+        val readout = composeRule.onNodeWithText("エポック 5").fetchSemanticsNode()
+        val chart = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true)).fetchSemanticsNode()
+        return Placement(readout.boundsInRoot.top, chart.boundsInRoot.top, chart.boundsInRoot.bottom)
+    }
+
+    private fun assertOverlaysChart(scale: Float) {
+        val p = readoutPlacement(scale)
+        assertTrue("倍率 $scale: 値の表示の上端が曲線の上端より下に入っていない", p.readoutTop > p.chartTop)
+        assertTrue("倍率 $scale: 値の表示が曲線に重なっていない", p.readoutTop < p.chartBottom)
+    }
+
+    private fun assertBelowChart(scale: Float) {
+        val p = readoutPlacement(scale)
+        assertTrue("倍率 $scale: 値の表示の上端が曲線の下端より下にない", p.readoutTop >= p.chartBottom - 1f)
+    }
+
+    @Test
+    fun valueReadoutOverlaysChartAtScale1() = assertOverlaysChart(1.0f)
+
+    @Test
+    fun valueReadoutOverlaysChartAtOverlayLimit() = assertOverlaysChart(READOUT_OVERLAY_MAX_FONT_SCALE)
+
+    @Test
+    fun valueReadoutMovesBelowChartJustOverLimit() = assertBelowChart(READOUT_OVERLAY_MAX_FONT_SCALE + 0.01f)
+
+    @Test
+    fun valueReadoutIsBelowChartAtMaxScale() = assertBelowChart(LARGE_FONT_SCALE)
 
     @Test
     fun valueReadoutWhileComparing() {
@@ -121,7 +160,7 @@ class LargeFontCurveBatchBannerTest {
         composeRule.assertFitsLargeFont()
     }
 
-    // ---- 写真の一括 ----
+    // ---- 写真をまとめて送る画面 ----
 
     private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
 
@@ -206,7 +245,7 @@ class LargeFontCurveBatchBannerTest {
         composeRule.assertFitsLargeFont()
     }
 
-    // ---- 控えの帯 ----
+    // ---- 前に読めた一覧の帯 ----
 
     @Test
     fun snapshotBannerAlone() {
