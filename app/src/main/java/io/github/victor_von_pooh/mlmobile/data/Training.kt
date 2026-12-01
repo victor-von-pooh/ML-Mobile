@@ -78,6 +78,17 @@ data class TrainingJob(
      * 後の処理中は保存の途中なので止めない.
      */
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
+
+    /**
+     * 終わったジョブか (完了, 中断, 失敗). 状態が分からなくても終わった時刻があれば終わったとみなす.
+     * 札は, 終わったジョブには「掛かった時間」と終わった時刻を, 動いているジョブには「経過時間」を出す.
+     */
+    val isFinished: Boolean
+        get() = when (jobState) {
+            JobState.Completed, JobState.Stopped, JobState.Failed -> true
+            JobState.Unknown -> finishedAt != null
+            JobState.Running, JobState.Finishing -> false
+        }
 }
 
 /** 曲線の 1 つの点. 横はエポック, 縦は値. */

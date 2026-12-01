@@ -46,13 +46,15 @@
     <string name="problems_hint">問題を押して選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
     <string name="problems_empty">問題がありません. Mac の ML-Studio の問題の設定の段階で問題を作ってください</string>
     <string name="problems_selected">選択中</string>
-    <!-- 段階の札を開いたときの詳細 -->
+    <!-- 段階の行を開いたときの詳細 -->
     <string name="stage_detail_reason">理由: %1$s</string>
     <string name="stage_detail_no_reason">理由は ML-Studio から返っていません</string>
     <string name="stage_detail_unreadable">この段階の進みを読めませんでした</string>
     <string name="stage_detail_back">戻る段階: %1$s</string>
     <string name="stage_detail_open">詳細を開く</string>
     <string name="stage_detail_close">詳細を閉じる</string>
+    <string name="stage_detail_mark_open">▲</string>
+    <string name="stage_detail_mark_closed">▼</string>
     <string name="stage_detail_opened">開いています</string>
     <string name="stage_detail_closed">閉じています</string>
     <string name="stage_problem">問題の設定</string>
@@ -93,7 +95,12 @@
     <string name="training_epoch">エポック</string>
     <string name="training_elapsed">経過時間</string>
     <string name="training_remaining">残り時間</string>
-    <string name="training_started">開始</string>
+    <string name="training_started">開始時刻</string>
+    <string name="training_finished">終了時刻</string>
+    <string name="training_taken">掛かった時間</string>
+    <string name="training_epoch_progress_description">%1$d%%</string>
+    <string name="duration_under_minute">1 分未満</string>
+    <string name="duration_minutes_only">%1$d 分</string>
     <string name="training_time">%1$s</string>
     <string name="training_epoch_of">%1$d / %2$d</string>
     <string name="training_epoch_current">%1$d</string>

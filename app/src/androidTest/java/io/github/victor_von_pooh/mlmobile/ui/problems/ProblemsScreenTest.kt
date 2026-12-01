@@ -2,6 +2,9 @@ package io.github.victor_von_pooh.mlmobile.ui.problems
 
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.SemanticsMatcher
@@ -131,6 +134,31 @@ class ProblemsScreenTest {
 
         stageRow("データの分析").performClick()
         composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun keepsDetailOpenWhenSnapshotIsReplacedByFreshList() {
+        // 最後に読めた一覧で開いた行は, 読み直しに成功して新しい一覧に替わっても開いたままにする
+        var state by mutableStateOf(
+            Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
+        )
+        composeRule.setContent {
+            MLMobileTheme {
+                ProblemsContent(
+                    state = state,
+                    selectedId = null,
+                    onRefresh = {},
+                    onSelect = {},
+                    onOpenConnect = {},
+                )
+            }
+        }
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+
+        composeRule.runOnIdle { state = Loadable(value = listOf(churn)) }
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
     }
 
     @Test

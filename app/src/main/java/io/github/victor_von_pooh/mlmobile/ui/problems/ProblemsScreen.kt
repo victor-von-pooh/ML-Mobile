@@ -84,6 +84,9 @@ fun ProblemsScreen(
     )
 }
 
+/** 問題の札の内側の余白. テストが札の上の余白を押すためにも使う. */
+internal val CARD_PADDING = 16.dp
+
 /**
  * 問題の一覧と進みの画面の中身. 見出し, 読めなかったときの札, 問題ごとの札の順に並べる.
  *
@@ -102,6 +105,11 @@ fun ProblemsContent(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 開いている段階の行. 「問題の識別子/段階の鍵」の組の並び.
+    // LoadableColumn の外に置く (最後に読めた一覧から読み直しに成功して中身を描く場所が替わっても, 開いた行を閉じないため).
+    // rememberSaveable は画面の回転でも値を戻す. 一覧に無くなった問題の組も残る (一覧に戻ったとき開いたままにするため.
+    // 組が増えるのは利用者が行を押した数だけ)
+    var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     LoadableColumn(
         title = stringResource(R.string.problems_title),
         state = state,
@@ -109,9 +117,6 @@ fun ProblemsContent(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
     ) { problems ->
-        // 開いている段階の札. 「問題の識別子/段階の鍵」の並び. 画面の回転と, 読み直しで一覧が替わっても残す
-        // (rememberSaveable は回転でも値を戻す. 読めた一覧の値で開く札を覚えるので, 最後に読めた一覧でも開ける)
-        var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
         if (problems.isEmpty()) {
             Text(stringResource(R.string.problems_empty))
         } else {
@@ -141,8 +146,8 @@ fun ProblemsContent(
 /**
  * 問題 1 つの札. 名前と 5 つの段階の状態を出し, 押すとその問題を選ぶ.
  *
- * 押せる札 (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. ただし中の段階の行は,
- * 自分でも押せる (詳細を開く) ので, 札とは別の読み上げの単位になる.
+ * 押せる札 (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. ただし段階の行は単独で押せる
+ * (詳細を開く) ので, 札とは別の読み上げの単位になる. 問題を選ぶには, 名前の行か札の余白を押す.
  */
 @Composable
 private fun ProblemCard(
@@ -162,7 +167,7 @@ private fun ProblemCard(
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(CARD_PADDING),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -241,7 +246,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
             }
             // 開き閉じの印. 飾りなので読み上げからは外す (開き閉じは stateDescription が伝える)
             Text(
-                text = if (open) "▲" else "▼",
+                text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics {},

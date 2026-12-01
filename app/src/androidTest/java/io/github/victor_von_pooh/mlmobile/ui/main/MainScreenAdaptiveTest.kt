@@ -112,8 +112,12 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { showWith(it, widthClass, mainViewModel) }
     }
 
+    /** 問題の札を探す条件. 一覧は非同期で出るので, 使う前に waitUntilCount で待つ. */
+    private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
+
     private fun openResultsTab() {
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        composeRule.waitUntilCount(problemCard)
+        composeRule.onNode(problemCard).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
     }
 
@@ -193,11 +197,14 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.recreate()
         show(WidthClass.Expanded)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        // 作り直した後は一覧を読み直すので, 結論が 2 か所に出るのを待つ
+        composeRule.waitUntilCount(hasText("解約を見分けます"), 2)
         composeRule.onAllNodesWithText("解約を見分けます").assertCountEquals(2)
 
         // 結果のタブを離れて戻ると, 隠し直され, 詳細も保たれる
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
+        composeRule.waitUntilCount(hasText("承知の上で結論を見る"), 2)
         composeRule.onAllNodesWithText("承知の上で結論を見る").assertCountEquals(2)
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
     }
@@ -287,6 +294,8 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
+        // 結果の一覧は非同期で出るので, 札が出るのを待つ
+        composeRule.waitUntilCount(hasText("文字の分類"))
         composeRule.onNodeWithText("文字の分類").assertIsDisplayed()
         composeRule.waitForIdle()
         val afterOpen = loads.get()
@@ -328,14 +337,13 @@ class MainScreenAdaptiveTest {
         }
         // 見えている物を座標で押す (見えない, 他の物に覆われている配置の不具合を隠さないため)
         // (密度を 1 にしているので, 窓の余白 (上と下の帯) も dp 扱いになり, テストの領域は実機より狭い. そのため一覧は流して見る)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction())
+        composeRule.waitUntilCount(problemCard)
+        composeRule.onNode(problemCard)
             .performScrollTo()
             .assertIsDisplayed()
             .clickCardHeader()
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasContentDescription("詳細を見る: 解約の予測")).fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitUntilCount(hasContentDescription("詳細を見る: 解約の予測"))
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         // 一覧は札まで流してあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)

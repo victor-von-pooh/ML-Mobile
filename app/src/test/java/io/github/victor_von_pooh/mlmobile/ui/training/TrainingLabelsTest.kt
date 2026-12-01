@@ -5,11 +5,13 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.ZoneOffset
 
 /** ジョブの値から画面の文への振り分けを確かめる. */
 class TrainingLabelsTest {
@@ -102,5 +104,92 @@ class TrainingLabelsTest {
         // 他は読む操作と同じ文
         assertEquals(apiProblemMessage(ApiProblem.Unreachable), stopProblemMessage(ApiProblem.Unreachable))
         assertEquals(apiProblemMessage(ApiProblem.UnexpectedStatus(302)), stopProblemMessage(ApiProblem.UnexpectedStatus(302)))
+    }
+
+    @Test
+    fun advancesElapsedByTimeSinceLoad() {
+        assertEquals(125.0, liveElapsedSec(125.0, 1_000L, 1_000L)!!, 0.0)
+        assertEquals(185.0, liveElapsedSec(125.0, 1_000L, 61_000L)!!, 0.0)
+        // 今が読んだ時刻より前 (時計の戻り) なら進めない
+        assertEquals(125.0, liveElapsedSec(125.0, 5_000L, 1_000L)!!, 0.0)
+        assertNull(liveElapsedSec(null, 0L, 10_000L))
+        assertNull(liveElapsedSec(Double.NaN, 0L, 10_000L))
+    }
+
+    @Test
+    fun formatsElapsedInMinutes() {
+        assertEquals(Message(R.string.value_none), elapsedMessage(null))
+        assertEquals(Message(R.string.duration_under_minute), elapsedMessage(0.0))
+        assertEquals(Message(R.string.duration_under_minute), elapsedMessage(59.0))
+        assertEquals(Message(R.string.duration_minutes_only, listOf(1L)), elapsedMessage(60.0))
+        assertEquals(Message(R.string.duration_minutes_only, listOf(12L)), elapsedMessage(725.0))
+        assertEquals(Message(R.string.duration_hours, listOf(1L, 5L)), elapsedMessage(3900.0))
+        assertEquals(Message(R.string.duration_under_minute), elapsedMessage(-5.0))
+    }
+
+    @Test
+    fun takenTimeUsesElapsedThenTimestamps() {
+        val utc = ZoneOffset.UTC
+        val withElapsed = TrainingJob(
+            job = "j", state = "completed", startedAt = "2026-11-30T21:00:00+09:00",
+            finishedAt = "2026-11-30T21:30:00+09:00", elapsedSec = 600.0,
+        )
+        assertEquals(600.0, takenSec(withElapsed, utc)!!, 0.0)
+        val withoutElapsed = withElapsed.copy(elapsedSec = null)
+        assertEquals(1800.0, takenSec(withoutElapsed, utc)!!, 0.0)
+        // 時差の無い時刻どうしでも差は出る
+        val local = withoutElapsed.copy(startedAt = "2026-11-30T21:00:00", finishedAt = "2026-11-30T21:01:30")
+        assertEquals(90.0, takenSec(local, utc)!!, 0.0)
+        // 終わりが始めより前なら出さない
+        assertNull(takenSec(withoutElapsed.copy(finishedAt = "2026-11-30T20:00:00+09:00"), utc))
+        // 経過の秒が 0 以下なら無いのと同じ (時刻の差を使う)
+        assertEquals(1800.0, takenSec(withElapsed.copy(elapsedSec = 0.0), utc)!!, 0.0)
+        assertNull(takenSec(withElapsed.copy(elapsedSec = 0.0, finishedAt = null), utc))
+        // 値が無い, 読めないときは null
+        assertNull(takenSec(withoutElapsed.copy(finishedAt = null), utc))
+        assertNull(takenSec(withoutElapsed.copy(startedAt = "きのう"), utc))
+    }
+
+    @Test
+    fun decidesFinishedJobs() {
+        assertEquals(true, TrainingJob("a", "completed").isFinished)
+        assertEquals(true, TrainingJob("a", "stopped").isFinished)
+        assertEquals(true, TrainingJob("a", "failed").isFinished)
+        assertEquals(false, TrainingJob("a", "running").isFinished)
+        assertEquals(false, TrainingJob("a", "finishing").isFinished)
+        assertEquals(false, TrainingJob("a", null).isFinished)
+        assertEquals(true, TrainingJob("a", "unknown", finishedAt = "2026-11-30T21:00:00").isFinished)
+    }
+
+    @Test
+    fun computesEpochProgressBar() {
+        assertEquals(0.6f, epochFraction(EpochProgress(12.0, 20.0))!!, 0.0001f)
+        assertEquals(1f, epochFraction(EpochProgress(20.0, 20.0))!!, 0.0f)
+        // 読み上げは割合だけ (数は数の行が読む)
+        assertEquals(
+            Message(R.string.training_epoch_progress_description, listOf(60)),
+            epochProgressMessage(EpochProgress(12.0, 20.0)),
+        )
+        // 全体が分からない, 今が分からないときは棒を出さない
+        listOf(EpochProgress(3.0, null), EpochProgress(3.0, 0.0), EpochProgress(3.0, 2.0), EpochProgress(null, 20.0), null).forEach {
+            assertNull(epochFraction(it))
+            assertNull(epochProgressMessage(it))
+        }
+    }
+
+    @Test
+    fun findsNextMinuteBoundaryAcrossRunningJobs() {
+        val a = TrainingJob("a", "running", elapsedSec = 100.0)
+        val b = TrainingJob("b", "running", elapsedSec = 10.0)
+        val done = TrainingJob("c", "completed", elapsedSec = 59.0)
+        // a は 100 秒 = 1 分 40 秒. 次に 2 分 (119.5 秒) になる 19.5 秒後. b は 10 秒. 49.5 秒後. 近い方
+        assertEquals(19_500L, millisUntilNextMinute(listOf(a, b, done), 0L, 0L))
+        // 5 秒たてば, 14.5 秒後
+        assertEquals(14_500L, millisUntilNextMinute(listOf(a, b), 0L, 5_000L))
+        // 終わったジョブだけ, 経過の秒が無いジョブだけなら動かさない
+        assertNull(millisUntilNextMinute(listOf(done), 0L, 0L))
+        assertNull(millisUntilNextMinute(listOf(TrainingJob("d", "running")), 0L, 0L))
+        // 境目の直前でも, 最低 1 秒は待つ
+        assertEquals(1_000L, millisUntilNextMinute(listOf(a), 0L, 19_000L))
     }
 }

@@ -6,8 +6,11 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.secondsBetween
+import java.time.ZoneId
 import java.util.Locale
 
 // ジョブの値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
@@ -54,6 +57,75 @@ fun durationMessage(seconds: Double?): Message {
         total < 3600 -> Message(R.string.duration_minutes, listOf(total / 60, total % 60))
         else -> Message(R.string.duration_hours, listOf(total / 3600, total % 3600 / 60))
     }
+}
+
+/**
+ * 動いているジョブの経過の秒を, 読み込んだ時刻 [loadedAtMs] から今 [nowMs] までの分だけ進める
+ * (どちらも端末が起きてからのミリ秒. 時計の種類は [TrainingViewModel] の `clock` を見る).
+ * 読み込んだ [elapsedSec] は読み込んだ時点の値なので, 次に読み込むまでの間を札の側で足す.
+ * 経過の秒が無いか有限でなければ null. 今が読み込んだ時刻より前なら進めない.
+ */
+fun liveElapsedSec(elapsedSec: Double?, loadedAtMs: Long, nowMs: Long): Double? {
+    if (elapsedSec == null || !elapsedSec.isFinite()) return null
+    return elapsedSec + (nowMs - loadedAtMs).coerceAtLeast(0L) / 1000.0
+}
+
+/**
+ * 経過時間と掛かった時間 [seconds] の文. 分の単位で出す (経過時間は 1 分ごとにしか更新しないため, 掛かった時間もそろえる).
+ * 1 分に満たなければ「1 分未満」, 1 時間に満たなければ「12 分」, 以上は「1 時間 5 分」. 分からなければ「-」.
+ */
+fun elapsedMessage(seconds: Double?): Message {
+    if (seconds == null || !seconds.isFinite()) return Message(R.string.value_none)
+    val total = Math.round(seconds.coerceAtLeast(0.0))
+    return when {
+        total < 60 -> Message(R.string.duration_under_minute)
+        total < 3600 -> Message(R.string.duration_minutes_only, listOf(total / 60))
+        else -> Message(R.string.duration_hours, listOf(total / 3600, total % 3600 / 60))
+    }
+}
+
+/**
+ * 終わったジョブの掛かった時間 (秒). ML-Studio が実験に書いた時間 (`elapsed_sec`) を使い,
+ * 無いか 0 以下なら, 開始時刻から終了時刻までを数える. どちらも出せなければ null (画面は「-」).
+ */
+fun takenSec(job: TrainingJob, zone: ZoneId = ZoneId.systemDefault()): Double? =
+    job.elapsedSec?.takeIf { it.isFinite() && it > 0.0 } ?: secondsBetween(job.startedAt, job.finishedAt, zone)
+
+/**
+ * 動いているジョブの経過時間の表示が次に変わるまでのミリ秒. 札ごとの分の境目のうち一番近い物 (画面で 1 つの時計にまとめるため).
+ * 動いているジョブが無いか, 経過の秒が無いときは null (時計を動かさない).
+ * 境目の直前に起きて同じ表示を繰り返さないよう, 最低 1 秒は待つ.
+ */
+fun millisUntilNextMinute(jobs: List<TrainingJob>, loadedAtMs: Long, nowMs: Long): Long? =
+    jobs.filter { !it.isFinished }
+        .mapNotNull { job ->
+            val elapsed = liveElapsedSec(job.elapsedSec, loadedAtMs, nowMs) ?: return@mapNotNull null
+            val intoMinute = (elapsed * 1000).toLong() % 60_000L
+            // 表示は秒を四捨五入してから分を数えるので, 分の 59.5 秒目が表示の変わる所
+            var wait = 59_500L - intoMinute
+            if (wait <= 0L) wait += 60_000L
+            wait.coerceAtLeast(1_000L)
+        }
+        .minOrNull()
+
+/** 使える全体のエポック数. 0 以下, 有限でない, 今のエポックより小さい値は分からないのと同じ ([epochMessage] と同じ決まり). */
+private fun usableTotal(epoch: EpochProgress?): Double? {
+    val current = epoch?.current ?: return null
+    return epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
+}
+
+/** エポックの進みの割合 (0 から 1). 今のエポックか全体が分からなければ null (棒を出さない). */
+fun epochFraction(epoch: EpochProgress?): Float? {
+    val total = usableTotal(epoch) ?: return null
+    val current = epoch?.current ?: return null
+    if (!current.isFinite()) return null
+    return (current / total).toFloat().coerceIn(0f, 1f)
+}
+
+/** 進みの棒の読み上げの文「60%」. 数の行が「12 / 20」と読むので, 棒は割合だけを読む. 棒を出さないときは null. */
+fun epochProgressMessage(epoch: EpochProgress?): Message? {
+    val fraction = epochFraction(epoch) ?: return null
+    return Message(R.string.training_epoch_progress_description, listOf(Math.round(fraction * 100)))
 }
 
 /**

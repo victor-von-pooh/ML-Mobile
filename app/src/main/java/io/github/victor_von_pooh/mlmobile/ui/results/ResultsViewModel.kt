@@ -30,7 +30,7 @@ class ResultsViewModel(
     openSnapshot: (suspend () -> SnapshotSlot<List<InferenceResult>>?)? = null,
     load: suspend () -> ApiResult<List<InferenceResult>>,
 ) : ViewModel() {
-    private val loader = Loader(viewModelScope, openSnapshot, load)
+    private val loader = Loader(viewModelScope, openSnapshot, load = load)
 
     /** 結果の一覧を読む様子. 読めた物は新しい順の結果の並び. */
     val state: StateFlow<Loadable<List<InferenceResult>>> = loader.state
