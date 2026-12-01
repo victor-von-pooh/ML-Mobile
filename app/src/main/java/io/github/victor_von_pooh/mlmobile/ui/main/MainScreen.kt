@@ -199,7 +199,15 @@ fun MainScreen(
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
         // 別のつなぐ先の通知は開かない (空にするだけ). 前の ML-Studio の問題とジョブを新しい ML-Studio で選ばないため
-        if (!request.isFor(currentConnection())) {
+        // 今のつなぐ先を読めなければ (端末の保存の失敗) null にする. 印の付いた要求は開かず空にし, アプリは落とさない
+        val current = try {
+            currentConnection()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (!request.isFor(current)) {
             openRequests.consume(request)
             return@LaunchedEffect
         }

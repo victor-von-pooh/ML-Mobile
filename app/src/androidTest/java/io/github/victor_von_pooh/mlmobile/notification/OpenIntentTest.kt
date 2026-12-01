@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.widget.WidgetState
+import io.github.victor_von_pooh.mlmobile.widget.openTrainingIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,5 +59,21 @@ class OpenIntentTest {
         val intent = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Completed, connection = null))
 
         assertFalse(intent.hasExtra(TrainingNotifier.EXTRA_CONNECTION))
+    }
+
+    @Test
+    fun widgetIntentCarriesConnectionExtraWhenKnown() {
+        val state = WidgetState.NoTraining("p1", "解約の引き止め")
+
+        val intent = openTrainingIntent(context, state, connection = 111)
+
+        assertEquals(111, intent.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0))
+    }
+
+    @Test
+    fun widgetIntentOmitsConnectionExtraWhenUnknown() {
+        val state = WidgetState.NoTraining("p1", "解約の引き止め")
+
+        assertFalse(openTrainingIntent(context, state, connection = null).hasExtra(TrainingNotifier.EXTRA_CONNECTION))
     }
 }

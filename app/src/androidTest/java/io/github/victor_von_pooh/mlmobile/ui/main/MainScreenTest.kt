@@ -254,6 +254,20 @@ class MainScreenTest {
     }
 
     @Test
+    fun dropsNotificationRequestWhenCurrentConnectionCannotBeRead() {
+        val requests = TrainingOpenRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        // 今のつなぐ先を読むときに保存の失敗が起きても, アプリは落ちず, 印の付いた要求は開かずに空にする
+        show(mainViewModel, requests, currentConnection = { throw java.io.IOException("読めない") })
+
+        composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY)) }
+
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        composeRule.runOnIdle { assertNull(mainViewModel.selected.value) }
+        composeRule.onNodeWithText("問題").assertIsSelected()
+    }
+
+    @Test
     fun opensNotificationRequestOfCurrentConnection() {
         val requests = TrainingOpenRequests()
         val mainViewModel = MainViewModel(SavedStateHandle())
