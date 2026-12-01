@@ -34,6 +34,8 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
+import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
@@ -64,6 +66,8 @@ class MainScreenTest {
     private fun show(
         mainViewModel: MainViewModel = MainViewModel(SavedStateHandle()),
         openRequests: TrainingOpenRequests = TrainingOpenRequests(),
+        shortcutRequests: ShortcutRequests = ShortcutRequests(),
+        rememberedProblem: suspend () -> SelectedProblem? = { null },
         findProblemName: suspend (String) -> String? = { null },
     ) {
         composeRule.setContent {
@@ -74,6 +78,8 @@ class MainScreenTest {
                     onOpenConnect = { openedConnect++ },
                     onOpenSettings = { openedSettings++ },
                     openRequests = openRequests,
+                    shortcutRequests = shortcutRequests,
+                    rememberedProblem = rememberedProblem,
                     findProblemName = findProblemName,
                     mainViewModel = mainViewModel,
                 )
@@ -176,6 +182,56 @@ class MainScreenTest {
         composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
         composeRule.waitUntil(5_000) { requests.request.value == null }
+    }
+
+    @Test
+    fun opensTabsForShortcutRequests() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, shortcutRequests = requests)
+
+        // 問題を選んでいなければ, 開いたタブが問題のタブで選ぶ案内を出す
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
+        composeRule.onNodeWithText("写真").assertIsSelected()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+
+        // 選んでいる問題はそのまま (ショートカットは問題を替えない)
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
+        composeRule.onNodeWithText("学習").assertIsSelected()
+        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun restoresRememberedProblemForShortcutWhenNoneSelected() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(
+            mainViewModel,
+            shortcutRequests = requests,
+            rememberedProblem = { SelectedProblem("a1b2c3d4e5f6", "解約の引き止め") },
+        )
+
+        // ランチャーが画面を作り直した後 (選んでいる問題が空) は, 覚えた問題を戻して開く
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
+        composeRule.onNodeWithText("写真").assertIsSelected()
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun keepsSelectedProblemForShortcutEvenIfRemembered() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, shortcutRequests = requests, rememberedProblem = { SelectedProblem("z9", "別の問題") })
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
     }
 
     @Test

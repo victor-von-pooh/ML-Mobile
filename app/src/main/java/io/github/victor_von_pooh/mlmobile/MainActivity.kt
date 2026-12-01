@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.trainingOpenRequestOf
+import io.github.victor_von_pooh.mlmobile.shortcut.shortcutTargetOf
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -42,8 +43,12 @@ class MainActivity : ComponentActivity() {
         postOpenRequest(intent)
     }
 
-    /** 通知の Intent に問題の識別子があれば, 学習のタブで開く頼みとして預ける. 形が合わない物は預けない. */
+    /** 通知の Intent に問題の識別子があれば, またはショートカットの Intent なら, 学習のタブで開く頼みとして預ける. 形が合わない物は預けない. */
     private fun postOpenRequest(intent: Intent?) {
+        // ショートカットは action だけを見る (extra は読まない). 他のアプリが同じ Intent を送っても, 開くのはタブだけ
+        shortcutTargetOf(intent?.action)?.let {
+            (application as MLMobileApplication).container.shortcutRequests.post(it)
+        }
         val request = trainingOpenRequestOf(
             problemId = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_ID),
             problemName = intent?.getStringExtra(TrainingNotifier.EXTRA_PROBLEM_NAME),
