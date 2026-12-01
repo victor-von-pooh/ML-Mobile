@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -279,7 +280,7 @@ class MultipleStudiosTest {
 
     /**
      * 書き込みが済んだ直後に呼び元を取り消しても, [onForget] が最後まで呼ばれることを確認する.
-     * [onForget] は取り消されていれば投げる作りにして, 守りが無いと呼ばれ切らない形にしてある.
+     * [onForget] は取り消されると投げる作りにし, 守りが無いと最後まで呼ばれないことを確かめられるようにした.
      */
     private fun runCancelledAfterEdit(prepare: suspend (ConnectionStore) -> Unit, action: suspend (ConnectionStore) -> Unit) =
         kotlinx.coroutines.test.runTest {
@@ -297,6 +298,7 @@ class MultipleStudiosTest {
             job = launch(start = CoroutineStart.LAZY) { action(target) }
             job.start()
             job.join()
+            advanceUntilIdle()
             assertEquals(1, forgotten)
         }
 

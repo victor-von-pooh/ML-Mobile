@@ -426,7 +426,7 @@ class ConnectionStore(
      * 書き込みの後に呼び元 (ViewModel の `viewModelScope` など) が取り消されても [onForget] が抜けないよう,
      * `NonCancellable` (取り消されない) で包む. 抜けると, つなぐ先は替わったのに前の ML-Studio の
      * 写真の履歴と一覧の控えが残る. [forget] は書き込みの後に評価し, 真のときだけ [onForget] を呼ぶ.
-     * [onForget] の中の失敗 (ファイルを消せないなど) は, 呼ぶ側が握りつぶす決まり ([io.github.victor_von_pooh.mlmobile.AppContainer]).
+     * [onForget] の中の失敗 (ファイルを消せないなど) は, 呼ぶ側で捕まえて続ける決まり ([io.github.victor_von_pooh.mlmobile.AppContainer]).
      */
     private suspend fun editAndForget(forget: () -> Boolean, transform: (MutablePreferences) -> Unit) {
         withContext(NonCancellable) {
