@@ -27,7 +27,7 @@
 次の物は CI (GitHub Actions) が PR のたびに見ているので, 手順書では省きます. 端末でしか見られない物に時間を使うためです. ただし, CI が部品を見ているだけの物でも, 端末での実際の動きを見る必要がある物は手順に残してあります.
 
 - 単体テスト: QR コードの中身の解き方, 宛先の検査, ML-Studio の API の答えの読み方, 理由から文への振り分け, トークンの保存の形と暗号の失敗の扱い, 写真を縮める計算と送る形, 履歴の保存と上限, 履歴の絞り込み
-- 画面のテスト (エミュレータ): 各タブの部品の出方と文, 最後に読めた一覧と帯の出方 (学習を止める操作が出ないことを含む), 通知の許可の部品の見た目, 通知を押したときの画面の移り, 写真の履歴の増え方と消去と絞り込み, 複数枚の結果の一覧, 結果の絞り込み (タブの行き来, 回転, 詳細との組み合わせ), 本物の Keystore の暗号の往復と改ざんの検出. 画面を横向きにしたときの並びは 4 章で, 端末で見ます
+- 画面のテスト (エミュレータ): 各タブの部品の出方と文, 最後に読めた一覧と帯の出方 (学習を止める操作が出ないことを含む), 通知の許可の部品の見た目, 通知を押したときの画面の移り, 写真の履歴の増え方と消去と絞り込み, 複数枚の結果の一覧, 結果の絞り込み (タブの切り替え, 回転, 詳細との組み合わせ), 本物の Keystore の暗号の往復と改ざんの検出. 画面を横向きにしたときの並びは 4 章で, 端末で見ます
 - 本物の ML-Studio とつなぐ試験 (`studio-e2e`): 本物の ML-Studio を起動し, 接続コードの交換 (`POST /pair`), `GET /info`, トークンの保存と覚えたつなぐ先での再接続, 見本の問題 1 件が一覧に出て選べること, 学習, 結果, 写真のタブの「まだ無い」状態の案内を, エミュレータのアプリで見ている. 学習のジョブがある問題や 5 段階の状態の読み取りの中身は, 端末で見ます (4 章)
 
 この手順書が見るのは, 学習の実行と曲線, 学習を止める操作, 結果の詳細, 写真の推論の通し, カメラ, 別のアプリの画面 (ギャラリー), 通知の許可の窓と本物の通知, WorkManager が動く間隔, ホーム画面のウィジェットとクイック設定のタイルの見え方, 画面ロックと再起動, 読み上げ, Tailscale を挟んだ家の外からの道, 署名した APK です.
@@ -255,23 +255,24 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 ### 自動のテストで確認する
 
-次の確認は, エミュレータの自動のテストで行います. 実機では見ません.
-画面を横向きにしたときの並び (手順 15), 暗い表示, TalkBack の読み上げは, この章の手順で見ます.
+次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
+画面を横向きにしたときの並び (手順 15), 暗い表示, TalkBack の読み上げは, この章の手順で確認します.
 
-- 回転しても, 開いた赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
-- 詳細を開いて戻ると, 一覧を流した位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
-- 絞り込みのチップの並びと, 判定の組の見出し. 種類が 1 つしか無い一覧では種類の組が出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`、`hidesKindChipsWhenOnlyOneKind`
-- 「下回る」で赤の結果だけが残り, 件数の文が出て, 赤の要約は隠れたままであること: `ResultsScreenTest` の `levelChipNarrowsListAndReportsSelectedState`
-- 種類のチップで, その種類の結果だけが出て, もう一度押すと外れること: `ResultsScreenTest` の `kindChipAloneShowsOnlyThatKindAndTapAgainClearsIt`
-- 種類と判定を組み合わせ, 「上回る」を足すと両方に当たる結果が出ること: `ResultsScreenTest` の `kindAndLevelCombine`、`severalLevelsAreAddedInsideOneKind`。判定が色だけでなく文字でも分かること: `ResultsScreenTest` の `showsHeadlineForEachLevelWithoutColorNames`
-- 当たる結果が無いと「条件に合う結果はありません」が出て, 「絞り込みを外す」で全てに戻ること: `ResultsScreenTest` の `showsNoMatchMessageAndClearsFilter`
+- 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
+- 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
+- 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
+- 「下回る」で赤の結果だけが残ること. 件数の文が出て, 赤の要約は隠れたままであること: `ResultsScreenTest` の `levelChipNarrowsListAndReportsSelectedState`
+- 種類のチップで, その種類の結果だけが出て, もう一度タップすると外れること: `ResultsScreenTest` の `kindChipAloneShowsOnlyThatKindAndTapAgainClearsIt`
+- 判定のチップをもう一度タップすると, 種類の絞り込みだけが残ること: `ResultsScreenTest` の `levelChipTapAgainRemovesOnlyTheLevelFilter`
+- 種類と判定を組み合わせ, 「上回る」を足すと, 両方に一致する結果が出ること: `ResultsScreenTest` の `kindAndLevelCombine`, `severalLevelsAreAddedInsideOneKind`
+- 判定が色だけでなく文字列でも分かること: `ResultsScreenTest` の `showsHeadlineForEachLevelWithoutColorNames`
+- 一致する結果が無いと「条件に合う結果はありません」が出て, 「絞り込みを外す」で全ての結果に戻ること: `ResultsScreenTest` の `showsNoMatchMessageAndClearsFilter`
 - 他のタブへ移って戻っても, 絞り込みが残ること: `ResultsFilterNavigationTest` の `filterStaysAfterSwitchingTabs`
 - 回転しても, 絞り込みが残ること: `ResultsFilterNavigationTest` の `filterStaysAfterRecreate`
 - 別の問題を選ぶと, 絞り込みが外れること: `ResultsFilterNavigationTest` の `filterIsClearedWhenAnotherProblemIsSelected`
-- 横幅が広いとき, 右に出している結果が絞り込みで隠れたら, 右の欄が案内に戻ること: `ResultsFilterNavigationTest` の `expandedShowsPlaceholderWhenFilterHidesSelectedResult`
-- 続けて戻る操作をすると, 見た目が変わらないだけの戻りにならず, 結果のタブから出ること: `ResultsFilterNavigationTest` の `backAfterDetailWasHiddenByFilterLeavesResultsTab`
-- 最後に読めた一覧でも絞り込めること (赤の要約は隠れたまま): `ResultsScreenTest` の `filterWorksOnSnapshotToo`
-
+- 横幅が広いとき, 詳細を表示している結果が絞り込みで隠れたら, 右の詳細欄が案内に戻ること: `ResultsFilterNavigationTest` の `expandedShowsPlaceholderWhenFilterHidesSelectedResult`
+- 続けて戻る操作をすると, 何も起きない戻りにならず, 結果のタブから抜けること: `ResultsFilterNavigationTest` の `backAfterDetailWasHiddenByFilterLeavesResultsTab`
+- 最後に読めた一覧でも絞り込めること. 赤の要約は隠れたままであること: `ResultsScreenTest` の `filterWorksOnSnapshotToo`
 
 ## 5. 写真のタブ
 
@@ -676,10 +677,9 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 
 ### 自動のテストで確認する
 
-次の確認は, エミュレータの自動のテストで行います. 実機では見ません.
+次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
 
 - 学習のタブで最後に読めた一覧を出し, 回転しても一覧と帯が残ること: `ResultsFilterNavigationTest` の `trainingSnapshotAndBannerStayAfterRecreate`
-
 
 ## 14. クイック設定のタイル
 

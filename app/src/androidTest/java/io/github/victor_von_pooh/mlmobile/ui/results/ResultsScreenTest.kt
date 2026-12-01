@@ -510,14 +510,14 @@ class ResultsScreenTest {
     fun kindChipAloneShowsOnlyThatKindAndTapAgainClearsIt() {
         showFilterable(filterTargets)
 
-        chip("画像").performClick()
+        chip("画像").performScrollTo().performClick()
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 2 件を出しています").performScrollTo().assertIsDisplayed()
 
-        chip("画像").performClick()
+        chip("画像").performScrollTo().performClick()
         composeRule.onNodeWithText("黄の既製").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("灰の既製").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("4 件のうち", substring = true).assertCountEquals(0)
@@ -527,18 +527,36 @@ class ResultsScreenTest {
     fun severalLevelsAreAddedInsideOneKind() {
         showFilterable(filterTargets)
 
-        chip("画像").performClick()
-        chip("下回る").performClick()
+        chip("画像").performScrollTo().performClick()
+        chip("下回る").performScrollTo().performClick()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
 
-        // 「上回る」を足すと, 画像のうち上回るか下回る結果が出る. 既製のモデルは出ない
-        chip("上回る").performClick()
+        // 「上回る」を足すと, 画像のうち「上回る」か「下回る」の結果が出る. 既製のモデルは出ない
+        chip("上回る").performScrollTo().performClick()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 2 件を出しています").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun levelChipTapAgainRemovesOnlyTheLevelFilter() {
+        showFilterable(filterTargets)
+
+        chip("画像").performScrollTo().performClick()
+        chip("下回る").performScrollTo().performClick()
+        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+
+        // 「下回る」を外すと, 種類の絞り込みだけが残る
+        chip("下回る").performScrollTo().performClick()
+        chip("下回る").assertIsNotSelected()
+        chip("画像").assertIsSelected()
+        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+        composeRule.onNodeWithText("4 件のうち 2 件を出しています").assertIsDisplayed()
     }
 
     @Test

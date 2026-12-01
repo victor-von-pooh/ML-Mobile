@@ -46,9 +46,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 結果の一覧の絞り込みと流した位置が, 画面の移り変わりをまたいで残ることのテスト.
+ * 結果の一覧の絞り込みとスクロール位置が, 画面遷移をまたいで残ることのテスト.
  * 一覧の部品だけのテストは `ResultsScreenTest` にある. ここは `MainScreen` ごと出して,
- * タブの行き来, 画面の回転 (Activity の作り直し), 詳細への移り, 戻る操作を通す.
+ * タブの切り替え, 画面の回転 (Activity の再作成), 詳細画面への遷移, 戻る操作を通す.
  * 広い幅の確認は, 画面の密度を 1 に下げて 2 列が収まるようにする (`MainScreenAdaptiveTest` と同じ).
  */
 @RunWith(AndroidJUnit4::class)
@@ -122,7 +122,7 @@ class ResultsFilterNavigationTest {
         composeRule.onNodeWithText("結果").performClick()
     }
 
-    /** 絞り込みのチップ. 札の中の同じ文字と区別するため, 押せる物に絞る. */
+    /** 絞り込みのチップ. カードの中の同じ文字列と区別するため, クリックできる要素に絞る. */
     private fun chip(text: String) = hasText(text) and hasClickAction()
 
     private fun clickChip(text: String) {
@@ -142,14 +142,14 @@ class ResultsFilterNavigationTest {
         openResultsTab()
         val lastButton = hasContentDescription("詳細を見る: 結果15")
         composeRule.waitUntilCount(lastButton)
-        // 一番下の札は, 流す前は画面の外にある
+        // 一番下のカードは, スクロール前は画面の外にある
         composeRule.onNode(lastButton).assertIsNotDisplayed()
 
         composeRule.onNode(lastButton).performScrollTo().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         pressBack()
 
-        // 一覧に戻り, 流していた位置のまま (先頭に戻らず, 一番下の札が見えている)
+        // 一覧に戻り, スクロール位置が保たれている (先頭に戻らず, 一番下のカードが見える)
         composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
         composeRule.onNode(lastButton).assertIsDisplayed()
         composeRule.onNodeWithText("結果01").assertIsNotDisplayed()
@@ -178,7 +178,7 @@ class ResultsFilterNavigationTest {
         openResultsTab()
         clickChip("下回る")
 
-        // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
+        // 画面を回転したときと同じように Activity を再作成しても, 絞り込みは残る
         composeRule.activityRule.scenario.recreate()
         show()
         composeRule.onNodeWithText("結果").performClick()
@@ -195,6 +195,7 @@ class ResultsFilterNavigationTest {
         show(mainViewModel = mainViewModel)
         openResultsTab()
         clickChip("下回る")
+        composeRule.onNode(chip("下回る")).assertIsSelected()
 
         composeRule.onNodeWithText("問題").performClick()
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
@@ -214,7 +215,7 @@ class ResultsFilterNavigationTest {
         composeRule.clickDetail("赤の画像")
         composeRule.onNodeWithText("共有する").assertIsDisplayed()
 
-        // 選んだ赤の結果が隠れる絞り込みにすると, 右の欄は案内に戻る
+        // 詳細を表示している赤の結果が隠れる絞り込みにすると, 右の詳細欄は案内に戻る
         clickChip("上回る")
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
         composeRule.onNodeWithText("共有する").assertDoesNotExist()
@@ -229,14 +230,14 @@ class ResultsFilterNavigationTest {
         clickChip("上回る")
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
 
-        // 見た目が変わらないだけの戻りにならず, 1 回の戻る操作で結果のタブから出る
+        // 何も起きない戻りにならず, 1 回の戻る操作で結果のタブから抜ける
         pressBack()
 
         composeRule.onNodeWithText("問題").assertIsSelected()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
     }
 
-    /** 読み込みに必ず失敗し, 控えだけを返す学習のタブの ViewModel の作り方. */
+    /** 読み込みが必ず失敗し, 保存済みの一覧だけを返す学習タブ用の ViewModel を作る. */
     private val snapshotTraining: (String) -> ViewModelProvider.Factory = {
         val slot = object : SnapshotSlot<List<TrainingJob>> {
             override suspend fun save(value: List<TrainingJob>) = Unit
@@ -282,7 +283,7 @@ class ResultsFilterNavigationTest {
         composeRule.waitUntilCount(hasText(banner))
         composeRule.onNodeWithText("20 / 20").assertIsDisplayed()
 
-        // 画面の回転と同じに Activity を作り直しても, 一覧と帯は残る
+        // 画面を回転したときと同じように Activity を再作成しても, 一覧と帯は残る
         composeRule.activityRule.scenario.recreate()
         composeRule.activityRule.scenario.onActivity(::showSnapshotTraining)
         composeRule.onNodeWithText("学習").performClick()
