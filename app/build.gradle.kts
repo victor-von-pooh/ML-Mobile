@@ -136,6 +136,8 @@ dependencies {
     androidTestImplementation(libs.ktor.client.mock)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // ウィジェットの中身 (文, ボタン, 押したときの動き) を確かめる
+    androidTestImplementation(libs.androidx.glance.appwidget.testing)
     // 行き先の履歴を確かめる navController (TestNavHostController)
     androidTestImplementation(libs.androidx.navigation.testing)
     // 画面のテストが空の Activity を立てるための manifest. debug の版だけに入れる
