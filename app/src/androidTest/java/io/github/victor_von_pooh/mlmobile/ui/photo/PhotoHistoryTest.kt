@@ -68,7 +68,7 @@ class PhotoHistoryTest {
     private fun show(store: PhotoHistoryStore = PhotoHistoryStore(directory)): PhotoViewModel {
         val viewModel = PhotoViewModel(
             loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "図形の分類", "image"))) },
-            upload = { _, _ -> ApiResult.Ok(prediction) },
+            upload = { _, _, _ -> ApiResult.Ok(prediction) },
             problemId = "p1",
             history = store,
         )

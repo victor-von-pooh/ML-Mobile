@@ -45,7 +45,7 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先の殻の [path] へ multipart の体を POST で送る (写真の推論). 覚えていなければ送らずに
+     * 覚えたつなぐ先の ML-Studio の [path] へ multipart の本文を POST で送る. 覚えていなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.postForm] と同じ.
      */
     suspend fun <T> postForm(
@@ -57,4 +57,17 @@ class StudioClient(
         val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
         return api.postForm(connection, path, parts, deserializer, timeoutMillis)
     }
+
+    /**
+     * 覚えたつなぐ先を読み直さず, 渡した [connection] へ multipart の本文を POST で送る (写真の推論).
+     * 送り始めるときにとった接続で最後まで送り, 縮めている間や待っている間につなぐ先が替わっても,
+     * 別の ML-Studio へ写真が届かないようにするため.
+     */
+    suspend fun <T> postForm(
+        connection: Connection,
+        path: String,
+        parts: List<PartData>,
+        deserializer: DeserializationStrategy<T>,
+        timeoutMillis: Long,
+    ): ApiResult<T> = api.postForm(connection, path, parts, deserializer, timeoutMillis)
 }

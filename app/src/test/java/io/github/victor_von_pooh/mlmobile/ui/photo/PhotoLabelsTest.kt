@@ -40,6 +40,26 @@ class PhotoLabelsTest {
     }
 
     @Test
+    fun batchMessagesNeverAskToSendAgain() {
+        // まとめて送るときは送り直す物が無いので, 待つ理由は「写真を選び直してください」で終える
+        val retryable = listOf(
+            ApiProblem.TooManyFailures, ApiProblem.NoConnection, ApiProblem.Unreachable,
+            ApiProblem.TimedOut, ApiProblem.ServerError(502),
+        )
+        val ids = retryable.map { batchProblemMessage(it).id }
+        assertEquals(
+            listOf(
+                R.string.photo_batch_problem_busy, R.string.photo_batch_problem_connection_changed,
+                R.string.photo_batch_problem_unreachable, R.string.photo_batch_problem_timed_out,
+                R.string.photo_batch_problem_server_error,
+            ),
+            ids,
+        )
+        // 写真そのものの理由は 1 枚用の文と同じ
+        assertEquals(photoProblemMessage(ApiProblem.UnexpectedStatus(413)), batchProblemMessage(ApiProblem.UnexpectedStatus(413)))
+    }
+
+    @Test
     fun sortsPhotoStatusesIntoMessages() {
         val cases = mapOf(
             // 400: 写真が読めない, またはこの一式が写真を受け付けない
