@@ -444,6 +444,41 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun pickedTimeChangesRowAndRangeText() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 23 * 60, endMinute = 7 * 60)))
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().performClick()
+        composeRule.waitUntilCount(hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog()))
+        composeRule.onNode(hasText("数字で入力する") and hasAnyAncestor(isDialog())).performClick()
+        val fields = hasSetTextAction() and hasAnyAncestor(isDialog())
+        composeRule.waitUntilCount(fields, count = 2)
+
+        // ダイアログの 1 つ目の入力欄が時, 2 つ目が分
+        composeRule.onAllNodes(fields)[0].performTextReplacement("22")
+        composeRule.onAllNodes(fields)[1].performTextReplacement("30")
+        val decide = hasText("決める") and hasClickAction() and hasAnyAncestor(isDialog())
+        composeRule.onNode(decide).performClick()
+
+        composeRule.waitUntilCount(decide, count = 0)
+        composeRule.onNode(hasContentDescription("始まりの時刻, 22 時 30 分. 押して選び直します")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("22:30 から 7:00 までは知らせません").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun turningOffQuietHoursHidesTimeRows() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
+        composeRule.onNode(quietSwitch).performScrollTo().assertIsOn()
+        // オンのときは見つかることを先に確かめる (でないと, 下の「0 件」が何も確認していないことになる)
+        composeRule.onAllNodes(hasContentDescription("始まりの時刻", substring = true)).assertCountEquals(1)
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNode(quietSwitch).performClick()
+
+        composeRule.onNode(quietSwitch).assertIsOff()
+        composeRule.onAllNodes(hasContentDescription("始まりの時刻", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodesWithText("までは知らせません", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun sameStartAndEndShowsNoteInsteadOfRange() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 8 * 60, endMinute = 8 * 60)))
 

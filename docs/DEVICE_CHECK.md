@@ -57,7 +57,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 | 章 | 始める本数 | 状態 |
 | --- | --- | --- |
 | 4 章 | 1 本 | 動き続ける長い学習 (エポックが多い物). 動いているまま止める (「学習を止める」で中断になる) |
-| 6 章 | 3 本 (手順 7, 8, 13 で 1 本ずつ) | 数エポックで終わる短い学習 |
+| 6 章 | 3 本 (手順 7, 8, 10 で 1 本ずつ) | 数エポックで終わる短い学習 |
 | 7 章と 8 章 | 1 本 | 動き続ける長い学習 (4 章とは別の 1 本). 7 章から動かし, 8 章の手順 15 で止める. 7 章の最初の 1 本は動かしたままにして, 8 章の前提を残す |
 | 9 章 | 1 本 | 完了 |
 | 14 章 | 1 本 | 動き続ける長い学習. 手順 3 で止める |
@@ -379,22 +379,12 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 通知が出ない
 9. すること: Tailscale を戻す
     - [ ] こうなれば良い: 戻してから 30 分以内に, 切っている間に終わった学習の通知が出る
-10. すること: 設定の画面の「知らせを出さない時間帯」の区切りを見る
-    - [ ] こうなれば良い: 「知らせを出さない時間帯を使う」がオフで, 始まりと終わりの時刻の行は出ていない
-11. すること: 「知らせを出さない時間帯を使う」をオンにし, 「始まりの時刻」の行を押す
-    - [ ] こうなれば良い: 「始まりの時刻 23:00」「終わりの時刻 7:00」の行が出て, その下に「23:00 から 7:00 までは知らせません」の文が出る
-    - [ ] こうなれば良い: 「始まりの時刻」の行を押すと, 時刻を選ぶ窓が開く. 窓に「数字で入力する」のボタンがあり, 押すと数字の入力に替わり, ボタンが「時計の盤で選ぶ」になる
-    - [ ] こうなれば良い: 窓で時と分を選んで「決める」を押すと, 行の時刻が変わり, 行の下の「23:00 から 7:00 までは知らせません」の文が, 選んだ時刻に変わる
-12. すること: 時刻を選ぶ窓を開いて時の欄を替えかけたまま, Pixel 8 を横向きにして縦向きへ戻す
-    - [ ] こうなれば良い: 窓が開いたままで, 替えかけの時刻が残っている
-13. すること: 「確認の間隔」を「15 分」にしておく. 始まりを今の時刻の 5 分前, 終わりを 20 分後にして, 学習を 1 本完了させ, 時間帯の間に確認が 1 回以上動くまで待つ
-    - [ ] こうなれば良い: 通知が出ない. ウィジェットとタイルは更新される
-14. すること: 時間帯が終わった後, 確認の間隔の 2 倍待つ
-    - [ ] こうなれば良い: 時間帯の間に終わった学習の通知が, 1 回の確認でそろって出る. 多いときは「ほか N 件」になる
-15. すること: 始まりと終わりを同じ時刻にする
-    - [ ] こうなれば良い: 「始まりと終わりが同じ時刻のときは, 時間帯を使いません」が出る
-16. すること: 「知らせを出さない時間帯を使う」をオフに戻す
-    - [ ] こうなれば良い: 始まりと終わりの行が消える
+10. すること: 時間帯の間に WorkManager の確認が動くのを待つ
+    - 「確認の間隔」を「15 分」にしておく
+    - 「知らせを出さない時間帯を使う」をオンにし, 始まりを今の時刻の 5 分前, 終わりを 20 分後にする
+    - 学習を 1 本完了させ, 時間帯の間に WorkManager の確認が 1 回以上動くまで待つ
+    - 待った後で, 「知らせを出さない時間帯を使う」をオフに戻す
+    - [ ] こうなれば良い: 時間帯の間は通知が出ず, ウィジェットとタイルは更新される (オフに戻した後に, 時間帯の間に終わった学習の通知が出ても良い)
 
 ### 自動のテストで確認する
 
@@ -419,6 +409,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 警告が出たときに 1 回だけ通知し、同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`、`notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
 - 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
 - 「知らせを出さない時間帯」の間は通知せず、終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
+- 「知らせを出さない時間帯」の設定の画面で確認すること:
+  - 初期状態ではオフで、始まりと終わりの時刻の行が出ないこと: `SettingsScreenTest` の `quietHoursAreOffByDefaultAndHideTimes`
+  - オンにすると「23:00」「7:00」の行と「23:00 から 7:00 までは知らせません」の文が出ること: `SettingsScreenTest` の `turningOnQuietHoursShowsTimesAndReadsThemAloud`
+  - 行をタップすると時刻のダイアログが開き、数字の入力に切り替えられること: `SettingsScreenTest` の `pickingStartTimeOpensTimePickerAndSavesChoice`、`timePickerCanSwitchToNumberInputAndBack`
+  - ダイアログで選んだ時刻が、行と「22:30 から 7:00 までは知らせません」のような文に反映されること: `SettingsScreenTest` の `pickedTimeChangesRowAndRangeText`
+  - 画面を回転したときと同じ、状態の保存と復元をしても、ダイアログと入力途中の時刻が残ること: `SettingsScreenTest` の `openTimePickerAndPartialInputSurviveRecreation`
+  - 始まりと終わりが同じ時刻のときは、時間帯を使わないことを伝える文が出ること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
+  - オフに戻すと時刻の行が消えること: `SettingsScreenTest` の `turningOffQuietHoursHidesTimeRows`
+- 時間帯 (23:00 から 7:00) の間は何回確認しても通知が出ず、7:00 になると、時間帯の間に終わった学習の通知がまとめて出ること: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
+- 時間帯の間に 12 件終わると、10 件は 1 件ずつ通知され、残りの 2 件は「ほか 2 件の学習が終わりました」の 1 件にまとまること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
+- 始まりと終わりが同じ時刻のときは、時間帯を使わずに通知が出ること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`
+- 始まりの時刻は時間帯に含まれ、終わりの時刻は含まれないこと: `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
 - 一覧の一部しか読めなかった回に、保存した警告を削除しないこと: `TrainingEventsPollerTest` の `truncatedListKeepsNotifiedWarningsOfJobsNotInTheList`、`partialListWithFailedProblemsKeepsNotifiedWarnings`
 - 警告の処理で例外が出ても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `warningFailureDoesNotStopFinishedCheck`
 - 古い ML-Studio (`warning` が無い) では何も出ないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
