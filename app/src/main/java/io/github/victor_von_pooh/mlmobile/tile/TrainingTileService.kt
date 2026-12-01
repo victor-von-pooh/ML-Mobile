@@ -9,9 +9,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
-import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
-import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -40,14 +38,13 @@ class TrainingTileService : TileService() {
         listening?.cancel()
         listening = scope.launch {
             try {
-                // まず覚えた様子をすぐ描く (開いた瞬間に古い文や空のタイルを見せないため)
-                val remembered = container.widgetStore.snapshot()
-                render(remembered)
-                // 覚えた様子が無い, 5 分より古い, 未接続, 問題を選んでいない, のどれかのときだけ 1 回読み直す ([needsTileReload]).
                 // 読み直しはアプリが動いている間続く処理として走るので, クイック設定を閉じても読んだ様子は覚える
-                if (needsTileReload(remembered, System.currentTimeMillis())) {
-                    render(container.widgetUpdater.reloadForTile().await())
-                }
+                refreshTile(
+                    readRemembered = { container.widgetStore.snapshot() },
+                    reload = { container.widgetUpdater.reloadForTile() },
+                    nowMillis = System::currentTimeMillis,
+                    render = ::render,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -99,24 +96,17 @@ class TrainingTileService : TileService() {
     /** 様子 [snapshot] をタイルに描く. */
     private fun render(snapshot: WidgetSnapshot?) {
         val tile = qsTile ?: return
-        val text = tileTextOf(snapshot)
-        val status = text.status.resolve(this)
-        val statusSpoken = text.statusSpoken.resolve(this)
-        val label = getString(R.string.tile_label)
-        // 読み上げは状態に, 失敗の 1 文を続ける
-        val spoken = listOfNotNull(statusSpoken, text.notice?.resolve(this)).joinToString(". ")
+        val display = tileDisplayOf(this, snapshot)
 
-        tile.label = label
-        // 前の様子を出しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
-        tile.subtitle = if (text.notice != null) getString(R.string.widget_compact_stale, status) else status
-        tile.state = if (text.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = display.label
+        tile.subtitle = display.subtitle
+        tile.state = if (display.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // 見出しと状態を分けて渡すと, 読み上げは「学習の進み」の後に状態を読む
-            tile.contentDescription = label
-            tile.stateDescription = spoken
+            tile.contentDescription = display.label
+            tile.stateDescription = display.spoken
         } else {
-            // Android 10 は stateDescription が無いので, 1 つの文にまとめる
-            tile.contentDescription = "$label. $spoken"
+            tile.contentDescription = display.combinedDescription
         }
         tile.updateTile()
     }
