@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.notification
 
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.isFinished
 import kotlinx.coroutines.test.runTest
@@ -17,6 +18,23 @@ class TrainingNotificationTest {
         assertEquals(R.string.notification_training_completed, finishedTitle(JobState.Completed))
         assertEquals(R.string.notification_training_stopped, finishedTitle(JobState.Stopped))
         assertEquals(R.string.notification_training_failed, finishedTitle(JobState.Failed))
+    }
+
+    @Test
+    fun lossLineDependsOnSeries() {
+        assertEquals(R.string.notification_training_loss_valid, lossLineRes(FinalLoss(true, 0.1, 3.0)))
+        assertEquals(R.string.notification_training_loss_train, lossLineRes(FinalLoss(false, 0.1, 3.0)))
+    }
+
+    @Test
+    fun bodyCombinesProblemAndLossInAllFourCases() {
+        assertEquals(
+            NotificationBody("問題: A / 検証の損失 0.123 (10 エポック目)", "問題: A\n検証の損失 0.123 (10 エポック目)"),
+            notificationBody("問題: A", "検証の損失 0.123 (10 エポック目)"),
+        )
+        assertEquals(NotificationBody("問題: A", null), notificationBody("問題: A", null))
+        assertEquals(NotificationBody("検証の損失 0.123 (10 エポック目)", null), notificationBody(null, "検証の損失 0.123 (10 エポック目)"))
+        assertEquals(NotificationBody(null, null), notificationBody(null, null))
     }
 
     @Test
@@ -92,5 +110,24 @@ class TrainingNotificationTest {
         requests.post(second)
         requests.consume(first)
         assertEquals(second, requests.request.value)
+    }
+
+    @Test
+    fun requestOfOtherConnectionIsNotForCurrentOne() {
+        val request = trainingOpenRequestOf("p1", "A", "j1", connection = 111)
+        assertTrue(request!!.isFor(111))
+        // 切り替えた先 (印が違う) や, つないでいないときは受けない
+        assertFalse(request.isFor(222))
+        assertFalse(request.isFor(null))
+        // 印の無い要求 (ウィジェットなど) はつなぐ先を問わない
+        assertTrue(TrainingOpenRequest("p1", "A").isFor(222))
+    }
+
+    @Test
+    fun clearEmptiesHeldRequest() {
+        val requests = TrainingOpenRequests()
+        requests.post(TrainingOpenRequest("p1", "A", connection = 111))
+        requests.clear()
+        assertNull(requests.request.value)
     }
 }

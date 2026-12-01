@@ -1,9 +1,12 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.data.fetchRunningList
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import kotlinx.coroutines.CancellationException
@@ -124,8 +127,15 @@ class TrainingWidgetUpdater(
             if (!connectionStore.hasUnreadableSaved()) store.clear()
             return
         }
+        val key = connectionKeyOf(connection.url)
         val problem = store.problem()
-        if (problem != null && problem.connection != connectionKeyOf(connection.url)) store.clear()
+        if (problem != null) {
+            if (problem.connection != key) store.clear()
+            return
+        }
+        // 問題を選んでいないときの実行中の 1 件は, 読んだときと別のつなぐ先なら忘れる (前の ML-Studio の問題を出さないため)
+        val job = store.snapshot()?.state as? WidgetState.Job
+        if (job?.jobId != null && job.connection != key) store.clearSnapshot()
     }
 
     private suspend fun loadLocked(): WidgetSnapshot? {
@@ -135,10 +145,32 @@ class TrainingWidgetUpdater(
         forgetStale()
         val problem = store.problem()
         val result: ApiResult<List<TrainingJob>>? = problem?.let { client.fetchTraining(it.id) }
-        val fresh = widgetStateOf(connection != null, problem, result)
-        val snapshot = mergeSnapshot(store.snapshot(), fresh, now())
-        // 問題が選び替わっていたら書かれない. そのときは新しい問題の読み直しが走っているので, 覚えてある様子を返す
-        return if (store.saveSnapshot(snapshot, problem)) snapshot else store.snapshot()
+        // 問題を選んでいないときだけ, 全ての問題の実行中の学習を読む (選んでいれば不要な通信は増やさない)
+        val key = connection?.let { connectionKeyOf(it.url) }
+        val running = if (connection != null && problem == null) readRunning() else null
+        val fresh = widgetStateOf(connection != null, problem, result, running, key)
+        val previous = store.snapshot()
+        val snapshot = if (problem == null) {
+            mergeRunningSnapshot(previous, fresh, running, key, now())
+        } else {
+            mergeSnapshot(previous, fresh, now())
+        }
+        // 問題が選び替わるか, 読んでいる間につなぐ先が替わっていたら書かれない.
+        // そのときは新しい読み直しが走っているので, 覚えてある様子を返す
+        val stillCurrent: suspend () -> Boolean = {
+            connectionStore.connection.first()?.let { connectionKeyOf(it.url) } == key
+        }
+        return if (store.saveSnapshot(snapshot, problem, stillCurrent)) snapshot else store.snapshot()
+    }
+
+    /**
+     * 全ての問題の実行中の学習を, 新しい経路 1 回だけで読む.
+     * 経路が無い ML-Studio (404) では, 問題の数だけ読む古い読み方に戻らず, 実行中が 0 件の扱いにする
+     * (ウィジェットとタイルは間をおいて何度も読むので, 通信を増やさないため).
+     */
+    private suspend fun readRunning(): ApiResult<RunningJobs> {
+        val result = client.fetchRunningList()
+        return if (result is ApiResult.Failed && result.problem == ApiProblem.NotFound) ApiResult.Ok(RunningJobs(emptyList())) else result
     }
 
     /**

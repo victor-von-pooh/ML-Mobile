@@ -2,19 +2,34 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 学習の終わりの確認 ([TrainingEventsPoller]) の, since の扱い, 重複しないこと, 問題の名前の引き方を確かめる. */
 class TrainingEventsPollerTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
+
+    // 通知を押したときに今のつなぐ先と合わせる印. 知らせる件に付く
+    private val key = connectionKeyOf(connection.url)
 
     private val infoJson = """{"name": "ML-Studio", "versions": [1], "now": "2026-12-01T10:00:00+09:00"}"""
 
@@ -38,10 +53,24 @@ class TrainingEventsPollerTest {
     ) {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
-        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        val memory = MemoryDataStore()
+
+        /** 真の間は, 保存した値の読み出しが失敗する (つなぐ先の読み出しの失敗を作るため). */
+        var failReads = false
+        private val dataStore = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow {
+                if (failReads) throw IOException("読めません")
+                emitAll(memory.data)
+            }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = memory.updateData(transform)
+        }
+        val store = ConnectionStore(dataStore, FakeTokenCipher())
+        var onRequest: suspend (String) -> Unit = {}
         val engine = MockEngine { request ->
             // 経路の頭 (/api/mobile/v1) を除いた所で振り分ける
             val path = request.url.encodedPath.removePrefix(StudioApi.BASE_PATH)
+            onRequest(path)
             respond(
                 bodies[path] ?: "{}",
                 statuses[path] ?: HttpStatusCode.OK,
@@ -49,7 +78,8 @@ class TrainingEventsPollerTest {
             )
         }
         var kinds = NotificationKinds.All
-        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store, { kinds }) { items, overflow ->
+        var quiet = false
+        val poller = TrainingEventsPoller(StudioClient(store, StudioApi(engine)), store, { kinds }, { quiet }) { items, overflow ->
             shown += items
             overflows += overflow
         }
@@ -124,15 +154,78 @@ class TrainingEventsPollerTest {
         assertEquals(listOf(0), f.overflows)
         assertEquals(
             listOf(
-                FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed),
-                FinishedTraining("j2", "p1", "解約の引き止め", JobState.Stopped),
+                FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed, key),
+                FinishedTraining("j2", "p1", "解約の引き止め", JobState.Stopped, key),
                 // 名前が空白だけの問題と, 問題の無いジョブと, 一覧に無い問題は名前が null (画面は「-」)
-                FinishedTraining("j3", "p2", null, JobState.Failed),
-                FinishedTraining("j4", null, null, JobState.Completed),
-                FinishedTraining("j5", "unknown-problem", null, JobState.Completed),
+                FinishedTraining("j3", "p2", null, JobState.Failed, key),
+                FinishedTraining("j4", null, null, JobState.Completed, key),
+                FinishedTraining("j5", "unknown-problem", null, JobState.Completed, key),
             ),
             shown,
         )
+    }
+
+    @Test
+    fun staysSilentAndKeepsSinceDuringQuietHours() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T23:30:00+09:00", item("j1", "p1", "completed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.quiet = true
+
+        assertEquals(PollResult.Quiet, f.poller.poll())
+
+        // 問い合わせず, 知らせず, since も進めない
+        assertEquals(0, f.requested("/events").size)
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun notifiesEverythingFromQuietHoursTogetherAfterTheyEnd() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-02T07:15:00+09:00", item("j1", "p1", "completed"), item("j2", "p1", "failed")),
+            "/problems" to problemsJson,
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T22:00:00+09:00")
+        f.quiet = true
+        f.poller.poll()
+        f.poller.poll()
+        assertEquals(emptyList<Any>(), f.shown)
+
+        f.quiet = false
+        assertEquals(PollResult.Checked(2), f.poller.poll())
+
+        // 時間帯の前に覚えた since で読むので, 間に終わった 2 件がまとめて 1 回で知らせる
+        assertEquals("since=2026-12-01T22%3A00%3A00%2B09%3A00", f.requested("/events").single().url.encodedQuery)
+        assertEquals(listOf("j1", "j2"), f.shown.single().map { it.job })
+        assertEquals("2026-12-02T07:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun overflowIsCountedAcrossQuietHours() = runTest {
+        val jobs = (1..12).map { item("j$it", "p1", "stopped") }.toTypedArray()
+        val f = fixture("/events" to eventsJson("2026-12-02T07:15:00+09:00", *jobs), "/problems" to problemsJson)
+        f.store.saveEventsSince(connection, "2026-12-01T22:00:00+09:00")
+        f.quiet = true
+        f.poller.poll()
+        f.quiet = false
+
+        f.poller.poll()
+
+        assertEquals(TrainingEventsPoller.MAX_NOTIFICATIONS, f.shown.single().size)
+        assertEquals(listOf(2), f.overflows)
+    }
+
+    @Test
+    fun firstRunStillSavesBaseDuringQuietHours() = runTest {
+        val f = fixture("/info" to infoJson)
+        f.quiet = true
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
     }
 
     @Test
@@ -143,7 +236,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(PollResult.Checked(1), f.poller.poll())
 
-        assertEquals(listOf(FinishedTraining("j1", "p1", null, JobState.Completed)), f.shown.single())
+        assertEquals(listOf(FinishedTraining("j1", "p1", null, JobState.Completed, key)), f.shown.single())
     }
 
     @Test
@@ -164,6 +257,171 @@ class TrainingEventsPollerTest {
 
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    private fun curveJson(vararg series: String) = """{"x": "epoch", "monitor": null, "series": [${series.joinToString(",")}]}"""
+
+    private fun seriesJson(name: String, vararg points: Pair<Int, Double>) =
+        """{"name": "$name", "points": [${points.joinToString(",") { "[${it.first}, ${it.second}]" }}]}"""
+
+    private suspend fun completedFixture(curve: String?, vararg extra: Pair<String, String>): Fixture {
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed")), "/problems" to problemsJson, *extra)
+        curve?.let { f.bodies["/jobs/j1/curve"] = it }
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        return f
+    }
+
+    @Test
+    fun addsLastValidationLossToCompletedJob() = runTest {
+        val f = completedFixture(
+            curveJson(
+                seriesJson("train/loss", 1 to 0.9, 10 to 0.2),
+                seriesJson("valid/loss", 1 to 0.8, 10 to 0.123),
+            ),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(validation = true, value = 0.123, epoch = 10.0), f.shown.single().single().loss)
+        assertEquals(1, f.requested("/jobs/j1/curve").size)
+    }
+
+    @Test
+    fun usesTrainingLossWhenNoValidationLoss() = runTest {
+        val f = completedFixture(curveJson(seriesJson("train/loss", 1 to 0.9, 5 to 0.25)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(validation = false, value = 0.25, epoch = 5.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun addsNoLossWhenCurveHasNeitherSeries() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss"), seriesJson("other", 1 to 1.0)))
+
+        f.poller.poll()
+
+        assertNull(f.shown.single().single().loss)
+    }
+
+    @Test
+    fun fallsBackToTrainingLossWhenAllValidationPointsAreNaN() = runTest {
+        val f = completedFixture(
+            curveJson(
+                """{"name": "valid/loss", "points": [[1, null], [2, null]]}""",
+                seriesJson("train/loss", 1 to 0.9, 2 to 0.4),
+            ),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(false, 0.4, 2.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun skipsNaNLastPointAndUsesPreviousOne() = runTest {
+        val f = completedFixture(
+            curveJson("""{"name": "valid/loss", "points": [[1, 0.8], [2, 0.6], [3, null]]}"""),
+        )
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(true, 0.6, 2.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun fallsBackToTrainingLossWhenValidationSeriesIsEmpty() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss"), seriesJson("train/loss", 1 to 0.7)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(false, 0.7, 1.0), f.shown.single().single().loss)
+    }
+
+    @Test
+    fun choosesPointWithLargestEpochWhenPointsAreUnordered() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 5 to 0.2, 1 to 0.9, 10 to 0.1, 3 to 0.5)))
+
+        f.poller.poll()
+
+        assertEquals(FinalLoss(true, 0.1, 10.0), f.shown.single().single().loss)
+    }
+
+    // since を残したまま宛先だけを書き替える (ConnectionStore.save は宛先が違うと since を自分で消すので, 保存の値を直に書く)
+    private suspend fun replaceActiveUrl(f: Fixture, url: String?) {
+        f.memory.edit { preferences ->
+            if (url == null) preferences.remove(stringPreferencesKey("url")) else preferences[stringPreferencesKey("url")] = url
+        }
+    }
+
+    private val sinceBefore = "2026-12-01T10:00:00+09:00"
+
+    @Test
+    fun doesNotNotifyOrAdvanceSinceWhenConnectionChangesWhileReadingCurve() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        // 曲線を読んでいる最中に, つなぐ先の宛先だけが替わったことにする
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, "http://other.example.ts.net:8000") }
+
+        assertEquals(PollResult.NoConnection, f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        // 実装が since を進めていれば, ここが 10:15 になる
+        assertEquals(sinceBefore, f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyWhenConnectionIsForgottenWhileReadingCurve() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        // 曲線を読んでいる最中に, つなぐ先が消えた (activeUrl が null) ことにする
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, null) }
+
+        assertEquals(PollResult.NoConnection, f.poller.poll())
+
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals(sinceBefore, f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotNotifyOrAdvanceSinceWhenReadingActiveUrlFails() = runTest {
+        val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
+        // 曲線を読んだ後の, 宛先の読み出しが失敗する
+        f.onRequest = { path -> if (path == "/jobs/j1/curve") f.failReads = true }
+
+        // 例外は仕事 (TrainingEventsWorker) が受けて次の回を待つ
+        assertThrows(IOException::class.java) { runBlocking { f.poller.poll() } }
+
+        f.failReads = false
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals(sinceBefore, f.store.eventsSince())
+    }
+
+    @Test
+    fun notifiesWithoutLossWhenCurveCannotBeRead() = runTest {
+        val f = completedFixture(null)
+        f.statuses["/jobs/j1/curve"] = HttpStatusCode.InternalServerError
+
+        assertEquals(PollResult.Checked(1), f.poller.poll())
+
+        assertEquals(listOf(FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed, key)), f.shown.single())
+        // 通知は出し, since も進む
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun doesNotReadCurveForStoppedFailedOrOverflowJobs() = runTest {
+        val items = (1..12).map { item("c$it", "p1", "completed") } + item("s1", "p1", "stopped") + item("f1", "p1", "failed")
+        val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *items.toTypedArray()), "/problems" to problemsJson)
+        f.bodies["/jobs/c12/curve"] = curveJson(seriesJson("valid/loss", 1 to 0.5))
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        f.poller.poll()
+
+        // 知らせる 10 件のうち完了の分だけ読む. 「ほか N 件」に回る古い分と, 中断と失敗は読まない
+        val read = f.engine.requestHistory.map { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) }.filter { it.endsWith("/curve") }
+        assertEquals(8, read.size)
+        for (job in listOf("s1", "f1", "c1", "c2", "c3", "c4")) assertFalse(job, "/jobs/$job/curve" in read)
+        assertEquals(4, f.overflows.single())
+        assertEquals(FinalLoss(true, 0.5, 1.0), f.shown.single().first { it.job == "c12" }.loss)
     }
 
     @Test

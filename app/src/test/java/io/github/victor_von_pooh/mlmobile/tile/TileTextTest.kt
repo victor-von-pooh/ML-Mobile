@@ -133,9 +133,35 @@ class TileTextTest {
     }
 
     @Test
-    fun alwaysReloadsWhenNotConnectedOrNoProblem() {
-        // 問題が無いので通信せずに済み, つなぎ直した後の様子をすぐ出せる
+    fun alwaysReloadsWhenNotConnected() {
+        // 通信せずに済み, つなぎ直した後の様子をすぐ出せる
         assertTrue(needsTileReload(snapshot(WidgetState.NotConnected), nowMillis = 1_000L))
-        assertTrue(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L))
+    }
+
+    @Test
+    fun noProblemReloadsOnlyWhenStale() {
+        // 問題を選んでいないときは実行中の学習を読むので, 新しければ読み直さない
+        assertFalse(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L))
+        assertTrue(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L + TILE_STALE_MILLIS))
+    }
+
+    @Test
+    fun runningOfAnotherProblemShowsOthersWithoutName() {
+        val text = tileTextOf(snapshot(WidgetState.Job(id, name, "running", 3, 10, jobId = "j9", others = 1)))
+        val base = Message(R.string.widget_running_of, listOf(3, 10))
+        assertEquals(Message(R.string.widget_with_others, listOf(base, 1)), text.status)
+        assertEquals(
+            Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_spoken, listOf(3, 10)), 1)),
+            text.statusSpoken,
+        )
+        assertTrue(text.active)
+        // 名前はどこにも入らない
+        assertFalse(text.toString().contains(name))
+    }
+
+    @Test
+    fun noOthersLeavesTextAsIs() {
+        val text = tileTextOf(snapshot(WidgetState.Job(id, name, "running", 3, 10, jobId = "j9", others = 0)))
+        assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), text.status)
     }
 }

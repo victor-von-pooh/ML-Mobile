@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +55,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
+import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -137,6 +145,9 @@ fun SettingsScreen(
                 }
             },
             onIntervalSelect = viewModel::setCheckInterval,
+            onQuietEnabledChange = viewModel::setQuietEnabled,
+            onQuietStartChange = viewModel::setQuietStart,
+            onQuietEndChange = viewModel::setQuietEnd,
             onSwitch = { viewModel.switchTo(it, onSwitched) },
             onRemove = { viewModel.remove(it, onSwitched, onDisconnected) },
             onAddStudio = onAddStudio,
@@ -162,6 +173,9 @@ fun SettingsContent(
     onAddStudio: () -> Unit,
     modifier: Modifier = Modifier,
     permissionContent: @Composable () -> Unit = {},
+    onQuietEnabledChange: (Boolean) -> Unit = {},
+    onQuietStartChange: (Int) -> Unit = {},
+    onQuietEndChange: (Int) -> Unit = {},
 ) {
     // 保存した値を読み終えるまでは何も出さない (初めの値を見せて, すぐ替わらないようにするため)
     if (!state.loaded) return
@@ -170,6 +184,9 @@ fun SettingsContent(
     var confirmingRemove by rememberSaveable { mutableStateOf<String?>(null) }
     // 切り替えの確認の窓を出している ML-Studio の宛先 (出していなければ null)
     var confirmingSwitch by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // 時刻を選ぶ窓を出している側 (出していなければ null). 画面の回転では出したままにする
+    var pickingQuiet by rememberSaveable { mutableStateOf<QuietEdge?>(null) }
 
     Column(
         modifier = modifier
@@ -265,6 +282,13 @@ fun SettingsContent(
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        QuietHoursSection(
+            quiet = state.quietHours,
+            onEnabledChange = onQuietEnabledChange,
+            onPick = { pickingQuiet = it },
+        )
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SectionHeading(R.string.settings_section_connection)
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -328,6 +352,18 @@ fun SettingsContent(
                 versionName?.let { Message(R.string.settings_value, listOf(it)) } ?: Message(R.string.value_none),
             )
         }
+    }
+
+    pickingQuiet?.let { edge ->
+        QuietTimeDialog(
+            edge = edge,
+            initialMinute = if (edge == QuietEdge.Start) state.quietHours.startMinute else state.quietHours.endMinute,
+            onDismiss = { pickingQuiet = null },
+            onConfirm = { minute ->
+                pickingQuiet = null
+                if (edge == QuietEdge.Start) onQuietStartChange(minute) else onQuietEndChange(minute)
+            },
+        )
     }
 
     val switching = state.studios.firstOrNull { it.url == confirmingSwitch }
@@ -448,6 +484,112 @@ private fun KindSwitch(kind: NotificationKind, checked: Boolean, enabled: Boolea
         )
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
+}
+
+/** 時間帯の始まりと終わりのどちらか. */
+enum class QuietEdge { Start, End }
+
+@StringRes
+private fun quietEdgeLabel(edge: QuietEdge): Int =
+    if (edge == QuietEdge.Start) R.string.settings_quiet_start else R.string.settings_quiet_end
+
+/** 知らせを出さない時間帯の区切り. 使うスイッチと, 使うときだけ始まりと終わりの時刻の行を出す. */
+@Composable
+private fun QuietHoursSection(quiet: QuietHours, onEnabledChange: (Boolean) -> Unit, onPick: (QuietEdge) -> Unit) {
+    SectionHeading(R.string.settings_section_quiet)
+    Text(
+        stringResource(R.string.settings_quiet_summary),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = quiet.enabled, role = Role.Switch, onValueChange = onEnabledChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            stringResource(R.string.settings_quiet_switch),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = quiet.enabled, onCheckedChange = null)
+    }
+    if (!quiet.enabled) return
+    QuietEdge.entries.forEach { edge ->
+        val minute = if (edge == QuietEdge.Start) quiet.startMinute else quiet.endMinute
+        val label = stringResource(quietEdgeLabel(edge))
+        val time = stringResource(R.string.settings_quiet_time, minute / 60, minute % 60)
+        // 「23:00」は読み上げが数字の並びになりやすいので, 「23 時 0 分」で読ませる
+        val spoken = stringResource(R.string.settings_quiet_time_spoken, label, minute / 60, minute % 60)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clearAndSetSemantics {
+                    contentDescription = spoken
+                    role = Role.Button
+                    onClick { onPick(edge); true }
+                }
+                .clickable(onClick = { onPick(edge) })
+                .padding(start = 32.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(time, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+    val note = if (quiet.isEmptyRange) {
+        stringResource(R.string.settings_quiet_empty)
+    } else {
+        stringResource(
+            R.string.settings_quiet_range,
+            stringResource(R.string.settings_quiet_time, quiet.startMinute / 60, quiet.startMinute % 60),
+            stringResource(R.string.settings_quiet_time, quiet.endMinute / 60, quiet.endMinute % 60),
+        )
+    }
+    Text(
+        note,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 4.dp),
+    )
+}
+
+/**
+ * 時刻を選ぶ窓. Material 3 の TimePicker (24 時間表示) を使う. 画面が小さい向きや文字が大きいときも
+ * 切れないよう, 中身を流せるようにする.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuietTimeDialog(edge: QuietEdge, initialMinute: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    val pickerState = rememberTimePickerState(initialHour = initialMinute / 60, initialMinute = initialMinute % 60, is24Hour = true)
+    // 時計の盤は TalkBack で操作しにくいことがあるので, 数字の入力 (TimeInput) に切り替えられるようにする. 回転でも残す
+    var inputMode by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_quiet_pick, stringResource(quietEdgeLabel(edge)))) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (inputMode) TimeInput(state = pickerState) else TimePicker(state = pickerState)
+                // TextButton は 48dp の押せる大きさを持つ. 文が切り替え先を表すので, 読み上げでも切り替え先が分かる
+                TextButton(onClick = { inputMode = !inputMode }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(if (inputMode) R.string.settings_quiet_to_dial else R.string.settings_quiet_to_input))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(pickerState.hour * 60 + pickerState.minute) }) {
+                Text(stringResource(R.string.settings_quiet_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_dismiss)) } },
+    )
 }
 
 /** 設定の区切りの見出し. 読み上げの見出しの移動 (heading) で飛べる. */

@@ -51,17 +51,27 @@ class WidgetStore(private val dataStore: DataStore<Preferences>) {
      * 読んでいる間に問題が選び替わることがあるので, 確認と書き込みを 1 つの書き込みの中で行う
      * (前の問題の様子が残らないため).
      *
-     * @return 書いたら true. 問題が替わっていて書かなかったら false
+     * @param stillCurrent 読み始めたときのつなぐ先が今も続いているか. 違えば書かない (前のつなぐ先の結果を残さないため)
+     * @return 書いたら true. 問題かつなぐ先が替わっていて書かなかったら false
      */
-    suspend fun saveSnapshot(snapshot: WidgetSnapshot, forProblem: WidgetProblem?): Boolean {
+    suspend fun saveSnapshot(
+        snapshot: WidgetSnapshot,
+        forProblem: WidgetProblem?,
+        stillCurrent: suspend () -> Boolean = { true },
+    ): Boolean {
         var written = false
         dataStore.edit {
-            if (decode(it[PROBLEM], WidgetProblem.serializer()) == forProblem) {
+            if (decode(it[PROBLEM], WidgetProblem.serializer()) == forProblem && stillCurrent()) {
                 it[SNAPSHOT] = json.encodeToString(WidgetSnapshot.serializer(), snapshot)
                 written = true
             }
         }
         return written
+    }
+
+    /** 読んだ様子だけを忘れる (選んでいる問題は残す). */
+    suspend fun clearSnapshot() {
+        dataStore.edit { it.remove(SNAPSHOT) }
     }
 
     /** 選んでいる問題と読んだ様子を忘れる. つなぐ先が無くなったり替わったりしたとき. */

@@ -342,6 +342,8 @@
     <string name="notification_training_failed">学習が失敗しました</string>
     <string name="notification_training_more">ほか %1$d 件の学習が終わりました</string>
     <string name="notification_training_problem">問題: %1$s</string>
+    <string name="notification_training_loss_valid">検証の損失 %1$s (%2$s エポック目)</string>
+    <string name="notification_training_loss_train">学習の損失 %1$s (%2$s エポック目)</string>
     <string name="notification_permission_ask">学習が終わったときに通知で知らせます. 通知を許可してください. 許可していない間に終わった学習は, 後から知らせられません. 許可の窓が出ないときは, 端末の設定で通知を許可してください</string>
     <string name="notification_permission_allow">通知を許可する</string>
     <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても知らせられません. 許可するまでに終わった学習は, 後から知らせられません. 端末の設定で通知を許可してください</string>
@@ -350,7 +352,7 @@
 
     <!-- ホーム画面のウィジェット (widget/) -->
     <string name="widget_label">学習の進み</string>
-    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します</string>
+    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します. 問題を選んでいないときは, 実行中の学習を出します</string>
     <string name="widget_problem">問題: %1$s</string>
     <string name="widget_not_connected">ML-Studio につないでいません. アプリでつないでください</string>
     <string name="widget_no_problem">アプリで問題を選んでください</string>
@@ -366,6 +368,7 @@
     <string name="widget_running_current">実行中 %1$d</string>
     <string name="widget_running_of">実行中 %1$d / %2$d</string>
     <string name="widget_running_spoken">実行中 %2$d エポック中 %1$d</string>
+    <string name="widget_with_others">%1$s (ほか %2$d 件)</string>
     <string name="widget_notice_unreadable">最新の様子は読めませんでした</string>
     <string name="widget_updated">更新 %1$s</string>
     <string name="widget_never_updated">まだ更新していません</string>
@@ -397,6 +400,19 @@
     <string name="settings_interval_30_minutes">30 分</string>
     <string name="settings_interval_1_hour">1 時間</string>
     <string name="settings_interval_3_hours">3 時間</string>
+    <string name="settings_section_quiet">知らせを出さない時間帯</string>
+    <string name="settings_quiet_switch">知らせを出さない時間帯を使う</string>
+    <string name="settings_quiet_summary">決めた時間帯の間は, 学習が終わっても知らせません. 時間帯が終わった後の最初の確認で, その間に終わった学習を知らせます. 多いときは, 「ほか N 件の学習が終わりました」の 1 つにまとまります. ウィジェットとタイルは, 時間帯の間も更新します</string>
+    <string name="settings_quiet_to_input">数字で入力する</string>
+    <string name="settings_quiet_to_dial">時計の盤で選ぶ</string>
+    <string name="settings_quiet_start">始まりの時刻</string>
+    <string name="settings_quiet_end">終わりの時刻</string>
+    <string name="settings_quiet_time">%1$d:%2$02d</string>
+    <string name="settings_quiet_time_spoken">%1$s, %2$d 時 %3$d 分. 押して選び直します</string>
+    <string name="settings_quiet_range">%1$s から %2$s までは知らせません</string>
+    <string name="settings_quiet_empty">始まりと終わりが同じ時刻のときは, 時間帯を使いません</string>
+    <string name="settings_quiet_pick">%1$sを選ぶ</string>
+    <string name="settings_quiet_confirm">決める</string>
     <string name="settings_section_connection">接続先</string>
     <string name="settings_no_connection">つないでいる ML-Studio はありません</string>
     <string name="settings_studios_summary">学習の終わりの知らせは, 今使っている ML-Studio の分だけ届きます</string>

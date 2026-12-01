@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -61,13 +62,42 @@ suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
  * @property problemId 問題の識別子. 通知を押したときに選ぶ問題. 分からなければ null
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
+ * @property connection 知らせたときのつなぐ先の印 ([connectionKeyOf]). 通知を押したとき, 今のつなぐ先と違えば開かないために載せる. 分からなければ null
+ * @property loss 完了した学習の最終エポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
  */
 data class FinishedTraining(
     val job: String,
     val problemId: String?,
     val problemName: String?,
     val state: JobState,
+    val connection: Int? = null,
+    val loss: FinalLoss? = null,
 )
+
+/**
+ * 曲線の最後の点にある損失. 通知の本文に付ける.
+ *
+ * @property validation 検証の損失 (`valid/loss`) なら true, 学習の損失 (`train/loss`) なら false
+ * @property value 損失の値
+ * @property epoch その点のエポック
+ */
+data class FinalLoss(val validation: Boolean, val value: Double, val epoch: Double)
+
+/** 検証の損失を表す系列の名前. */
+const val VALID_LOSS_SERIES = "valid/loss"
+
+/** 学習の損失を表す系列の名前. */
+const val TRAIN_LOSS_SERIES = "train/loss"
+
+/**
+ * 曲線から最後の損失を選ぶ. 検証の損失の最後の点があればそれを, 無ければ学習の損失の最後の点を使う. どちらも無ければ null.
+ */
+fun Curve.finalLoss(): FinalLoss? {
+    series.firstOrNull { it.name == VALID_LOSS_SERIES }?.pairs?.lastOrNull()
+        ?.let { return FinalLoss(validation = true, value = it.value, epoch = it.epoch) }
+    return series.firstOrNull { it.name == TRAIN_LOSS_SERIES }?.pairs?.lastOrNull()
+        ?.let { FinalLoss(validation = false, value = it.value, epoch = it.epoch) }
+}
 
 /** 知らせる状態か. 終わった 3 つだけ (動いている途中と, 知らない値は知らせない). */
 val JobState.isFinished: Boolean
@@ -80,6 +110,9 @@ sealed interface PollResult {
 
     /** 最初の回. 基準の時刻を覚えただけで, 知らせは出していない. */
     data object Started : PollResult
+
+    /** 知らせを出さない時間帯の間. 問い合わせず, `since` も進めない (時間帯が終わった後の最初の確認でまとめて知らせる). */
+    data object Quiet : PollResult
 
     /** 確認できた. [shown] は, 知らせる種類に絞った後の, 通知した件数 (切った種類の終わりは数えない). */
     data class Checked(val shown: Int) : PollResult
@@ -103,6 +136,8 @@ sealed interface PollResult {
  * @param store つなぐ先と `since` の保存
  * @param kinds 知らせる終わりの種類を読む処理. 確認のたびに呼ぶ (設定を変えたらすぐ効くため).
  *   切った種類の終わりは知らせないが, `since` は今までどおり進める (入れ直したときに古い終わりをまとめて知らせないため)
+ * @param quiet 今が知らせを出さない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
+ *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で知らせる)
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
@@ -110,6 +145,7 @@ class TrainingEventsPoller(
     private val client: StudioClient,
     private val store: ConnectionStore,
     private val kinds: suspend () -> NotificationKinds = { NotificationKinds.All },
+    private val quiet: suspend () -> Boolean = { false },
     private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
@@ -122,6 +158,9 @@ class TrainingEventsPoller(
         // since が無いのは最初の回 (つないだ直後と, つなぐ先を替えた後). 基準を決めるだけで知らせない
         // (つなぐ前に終わった学習をまとめて知らせないため)
         val since = store.eventsSince() ?: return start(connection)
+
+        // 知らせを出さない時間帯の間は何もしない. since を残すので, 間に終わった学習は時間帯の後の確認で読める
+        if (quiet()) return PollResult.Quiet
 
         val response = when (val result = client.fetchEvents(since)) {
             is ApiResult.Ok -> result.value
@@ -142,7 +181,13 @@ class TrainingEventsPoller(
         // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
         val overflow = all.size - finished.size
-        if (all.isNotEmpty()) show(finished.withNames(), overflow)
+        if (all.isNotEmpty()) {
+            val named = finished.withNames(connectionKeyOf(connection.url))
+            // 曲線を読んでいる間につなぐ先が替わったら, 前の ML-Studio の学習なので知らせず, since も進めない.
+            // 宛先だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
+            if (store.activeUrl() != connection.url) return PollResult.NoConnection
+            show(named, overflow)
+        }
 
         // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
         response.now?.let { store.saveEventsSince(connection, it) }
@@ -169,7 +214,7 @@ class TrainingEventsPoller(
             .distinctBy { it.job }
 
     /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
-    private suspend fun List<TrainingEvent>.withNames(): List<FinishedTraining> {
+    private suspend fun List<TrainingEvent>.withNames(connection: Int): List<FinishedTraining> {
         val names: Map<String, String?> = when (val result = client.fetchProblems()) {
             // 名前が空の問題は null にする (画面は「-」を出す)
             is ApiResult.Ok -> result.value.associate { it.id to it.name?.takeUnless { name -> name.isBlank() } }
@@ -178,7 +223,19 @@ class TrainingEventsPoller(
         return map { event ->
             // 問題の識別子は通知の中の行き先に入れるので, 形が合わなければ捨てる
             val problem = event.problem?.takeIf { isIdentifier(it) }
-            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState)
+            FinishedTraining(event.job, problem, problem?.let { names[it] }, event.jobState, connection, finalLossOf(event))
+        }
+    }
+
+    /**
+     * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は通知に必須ではないので, 完了以外のジョブと, 曲線を読めないとき
+     * (通信の失敗, 形が合わない) は null にして, 通知は今までどおり出す.
+     */
+    private suspend fun finalLossOf(event: TrainingEvent): FinalLoss? {
+        if (event.jobState != JobState.Completed) return null
+        return when (val result = client.fetchCurve(event.job)) {
+            is ApiResult.Ok -> result.value.finalLoss()
+            is ApiResult.Failed -> null
         }
     }
 

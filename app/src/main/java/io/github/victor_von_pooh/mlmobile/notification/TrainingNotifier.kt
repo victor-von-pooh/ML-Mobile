@@ -13,8 +13,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.ui.training.formatEpoch
+import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
 
 /** 通知の題. 終わった 3 つの状態に自然な文を当てる. それ以外の状態は知らせないので null. */
 @StringRes
@@ -25,6 +28,28 @@ fun finishedTitle(state: JobState): Int? =
         JobState.Failed -> R.string.notification_training_failed
         JobState.Running, JobState.Finishing, JobState.Unknown -> null
     }
+
+/** 損失の行の文字列を選ぶ. 書式引数は値, エポックの順. */
+@StringRes
+fun lossLineRes(loss: FinalLoss): Int =
+    if (loss.validation) R.string.notification_training_loss_valid else R.string.notification_training_loss_train
+
+/**
+ * 通知の本文.
+ *
+ * @property collapsed 折りたたんだときの 1 行. 行が 2 つあれば「 / 」でつなぐ. 行が無ければ null
+ * @property expanded 広げたときの本文. 行が 2 つあるときだけ, 改行でつないで持つ. それ以外は null (折りたたんだ行のままでよいため)
+ */
+data class NotificationBody(val collapsed: String?, val expanded: String?)
+
+/** 問題の行 [problem] と損失の行 [loss] (どちらも無ければ null) から, 通知の本文を作る. */
+fun notificationBody(problem: String?, loss: String?): NotificationBody {
+    val lines = listOfNotNull(problem, loss)
+    return NotificationBody(
+        collapsed = lines.takeIf { it.isNotEmpty() }?.joinToString(" / "),
+        expanded = lines.takeIf { it.size > 1 }?.joinToString("\n"),
+    )
+}
 
 /**
  * 学習の終わりを端末の通知に出す.
@@ -51,8 +76,13 @@ class TrainingNotifier(private val context: Context) {
         for (item in items) {
             val title = finishedTitle(item.state) ?: continue
             val builder = builder(context.getString(title), openIntent(item))
-            // 問題の名前が無いときは本文ごと省く (「問題: -」と出しても意味が無いため)
-            item.problemName?.let { builder.setContentText(context.getString(R.string.notification_training_problem, it)) }
+            // 問題の名前が無いときはその行を省く (「問題: -」と出しても意味が無いため)
+            val body = notificationBody(
+                item.problemName?.let { context.getString(R.string.notification_training_problem, it) },
+                item.loss?.let { context.getString(lossLineRes(it), formatValue(it.value), formatEpoch(it.epoch)) },
+            )
+            body.collapsed?.let { builder.setContentText(it) }
+            body.expanded?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
             manager.notify(item.job, NOTIFICATION_ID, builder.build())
         }
         if (overflow > 0) {
@@ -116,6 +146,9 @@ class TrainingNotifier(private val context: Context) {
         /** 終わったジョブの識別子を運ぶ extra のキー. */
         const val EXTRA_JOB = "io.github.victor_von_pooh.mlmobile.JOB"
 
+        /** 通知を出したときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]) を運ぶ extra のキー. */
+        const val EXTRA_CONNECTION = "io.github.victor_von_pooh.mlmobile.CONNECTION"
+
         /** 通知を押したときに運ぶ問題の名前の名前. */
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
 
@@ -158,6 +191,7 @@ internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
                 uri.appendPath(it)
             }
             putExtra(TrainingNotifier.EXTRA_JOB, item.job)
+            item.connection?.let { putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
             uri.appendPath(item.job)
         }
         data = uri.build()

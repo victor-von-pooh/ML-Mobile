@@ -4,6 +4,7 @@ import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
+import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
@@ -18,6 +19,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,6 +113,41 @@ class SettingsViewModelTest {
         // 知らせを切っている間は仕事を入れない. 値だけ覚え, 入れたときに使う
         assertTrue(scheduler.calls.isEmpty())
         assertEquals(CheckInterval.Minutes30, settings.checkInterval.first())
+    }
+
+    @Test
+    fun quietHoursAreOffByDefaultAndSaveWithoutTouchingScheduler() = runTest {
+        val viewModel = viewModel()
+        assertEquals(QuietHours(), settings.quietHours.first())
+
+        viewModel.setQuietStart(22 * 60 + 30)
+        viewModel.setQuietEnd(6 * 60)
+        viewModel.setQuietEnabled(true)
+
+        // 確認のたびに設定を読むので, 仕事は入れ直さない
+        assertTrue(scheduler.calls.isEmpty())
+        assertEquals(QuietHours(true, 22 * 60 + 30, 6 * 60), viewModel.state.first { it.quietHours.enabled }.quietHours)
+        assertEquals(QuietHours(true, 22 * 60 + 30, 6 * 60), SettingsStore(dataStore).quietHours.first())
+    }
+
+    @Test
+    fun outOfRangeQuietMinutesAreClamped() = runTest {
+        settings.setQuietStart(99999)
+        settings.setQuietEnd(-5)
+
+        assertEquals(QuietHours(false, 24 * 60 - 1, 0), settings.quietHours.first())
+    }
+
+    @Test
+    fun outOfRangeSavedQuietMinutesFallBackToDefaultOnRead() = runTest {
+        // 保存の関数を通さず, DataStore に範囲の外の値を直に書く (書き換わった, 壊れたファイル)
+        dataStore.edit {
+            it[booleanPreferencesKey("quiet_enabled")] = true
+            it[intPreferencesKey("quiet_start_minute")] = 99999
+            it[intPreferencesKey("quiet_end_minute")] = -1
+        }
+
+        assertEquals(QuietHours(true, QuietHours.DEFAULT_START_MINUTE, QuietHours.DEFAULT_END_MINUTE), settings.quietHours.first())
     }
 
     @Test
