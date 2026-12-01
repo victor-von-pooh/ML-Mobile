@@ -3,7 +3,10 @@ package io.github.victor_von_pooh.mlmobile.ui.largefont
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,7 +17,6 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.fail
 
 /** 端末の文字の大きさを最大 (fontScale 2.0) にした状態で [content] を描く. 画面の密度 (dp と px の比) は今の端末のまま. */
@@ -29,22 +31,35 @@ const val LARGE_FONT_SCALE = 2f
 /** 押せる物の高さの下限 (dp). docs/DESIGN.md の読み上げと大きさの決まりと同じ値. */
 private const val MIN_TOUCH_DP = 48
 
-private val hasTextLayout = SemanticsMatcher("文の配置を持つ") { it.config.contains(SemanticsActions.GetTextLayoutResult) }
+private val hasTextLayout = SemanticsMatcher("テキストの配置結果を持つ") { it.config.contains(SemanticsActions.GetTextLayoutResult) }
+
+/** 調べた結果. [problems] は崩れている所の文, [skipped] は押せる物を取り直せず調べられなかった数. */
+data class LargeFontReport(val problems: List<String>, val skipped: Int)
 
 /**
- * 今描いている画面が, 大きな文字で崩れていないかを調べる. 次のどれかがあれば, 全ての場所をまとめて失敗として報告する.
- * - 文が切れている. 行数を決めて省略した文 (`maxLines` を指定した文) は対象にしない (全文は読み上げが伝える).
- * - 文が画面の横にはみ出している.
- * - 2 つの文が重なっている.
- * - 押せる物の高さが 48dp 未満.
+ * 今描いている画面が, 大きな文字で崩れていないかを調べ, 崩れている所を全てまとめて返す (落とさない). 調べる物は次の 5 つ.
+ * - 文が切れている. 高さが足りない文と, 1 行が文の幅を超える文 (`softWrap = false` や折り返せない長い語. `overflow = Clip`)
+ *   が対象. 切れて省略する文 (`maxLines` を指定し `overflow = Ellipsis` にした文) だけは対象にしない (全文は読み上げが伝える).
+ * - 文が, 画面 (その文を載せたウィンドウの幅) の横にはみ出している.
+ * - スクロールする祖先を持たない文が, 親に切られて一部しか見えていない.
+ * - 2 つの文が重なっている. 縦の重なりが, 短い方の 1 行の高さの 1 割を超えたら重なりとする.
+ * - 押せる物の高さか幅が 48dp 未満.
+ *
+ * `TextLayoutResult.didOverflowWidth` は使わない. 文の入れ物が文の幅に縮んだだけでも真になる
+ * (折り返す文の配置の幅は上限の幅で, 入れ物は一番長い行の幅になるため) ので, 切れていない文まで失敗にしてしまう.
+ * 代わりに, 行の右端が入れ物の幅を超えているかで見る.
+ *
+ * 押せる物の判定は, 1 つずつ画面に出してから行い (スクロールする列の外にある物は, 押せる範囲が切られた値になるため),
+ * 取り直せなかった物は数えて [LargeFontReport.skipped] に入れる. 押せる範囲の下限は高さも幅も 48dp.
  */
-fun ComposeContentTestRule.assertFitsLargeFont() {
+fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
     waitForIdle()
     val failures = mutableListOf<String>()
-    val screenWidth = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.widthPixels
+
+    class Laid(val node: SemanticsNode, val rect: Rect, val lineHeight: Float)
 
     val textNodes = onAllNodes(hasTextLayout, useUnmergedTree = true).fetchSemanticsNodes()
-    val laidOut = mutableListOf<Pair<SemanticsNode, Rect>>()
+    val laidOut = mutableListOf<Laid>()
     for (node in textNodes) {
         val results = mutableListOf<TextLayoutResult>()
         runOnUiThread { node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results) }
@@ -52,54 +67,85 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
         val label = node.describe()
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
-        // 高さが足りず文が切れているか, 1 行が (折り返せない長い語で) 文の幅を超えているか.
-        // hasVisualOverflow は使わない (文の幅が配置の幅より小さいだけで真になるため)
-        val tooWide = (0 until result.lineCount).any { result.getLineRight(it) > result.multiParagraph.width + 1f }
-        if ((result.didOverflowHeight || tooWide) && result.layoutInput.maxLines == Int.MAX_VALUE) failures += "文が切れている: $label"
-        // 画面の外へ流す余白 (スクロールで隠れた分) は縦だけなので, 横の位置は切られていない値を使う
+        val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
+        val tooWide = (0 until result.lineCount).any { result.getLineRight(it) > node.size.width + 1f }
+        if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label"
+
+        // 横の位置は, スクロールで切られていない値 (positionInRoot と size) を使う
         val left = node.positionInRoot.x
         val right = left + node.size.width
-        if (left < -1f || right > screenWidth + 1f) failures += "横にはみ出している: $label"
-        // 流れる列の外へ隠れている文 (一部だけ見えている文も) は, 重なりを調べない
+        val rootWidth = node.layoutInfo.coordinates.findRootCoordinates().size.width
+        if (left < -1f || right > rootWidth + 1f) failures += "横にはみ出している: $label"
+
         val visible = node.boundsInRoot
-        if (visible.width >= node.size.width - 1f && visible.height >= node.size.height - 1f) {
-            laidOut += node to Rect(left, node.positionInRoot.y, right, node.positionInRoot.y + node.size.height)
+        val fullyVisible = visible.width >= node.size.width - 1f && visible.height >= node.size.height - 1f
+        if (!fullyVisible && !node.hasScrollableAncestor()) failures += "親に切られている: $label"
+        // スクロールして隠れている文 (一部だけ見えている文も) は, 重なりを調べない
+        if (fullyVisible && result.lineCount > 0) {
+            val lineHeight = result.getLineBottom(0) - result.getLineTop(0)
+            laidOut += Laid(node, Rect(left, node.positionInRoot.y, right, node.positionInRoot.y + node.size.height), lineHeight)
         }
     }
     for (i in laidOut.indices) for (j in i + 1 until laidOut.size) {
-        val a = laidOut[i].second
-        val b = laidOut[j].second
-        // 別の窓 (確認の窓や詳細の窓) の文とは, 座標が別なので比べない
-        if (laidOut[i].first.root !== laidOut[j].first.root) continue
-        val overlap = a.intersect(b)
-        if (overlap.width <= 1f || overlap.height <= 1f) continue
-        val smaller = minOf(a.width * a.height, b.width * b.height)
-        if (overlap.width * overlap.height > smaller * 0.25f) {
-            failures += "文が重なっている: ${laidOut[i].first.describe()} と ${laidOut[j].first.describe()}"
+        val a = laidOut[i]
+        val b = laidOut[j]
+        // ダイアログの文とは座標が別なので比べない
+        if (a.node.root !== b.node.root) continue
+        val overlap = a.rect.intersect(b.rect)
+        if (overlap.width <= 1f || overlap.height <= 0f) continue
+        if (overlap.height > minOf(a.lineHeight, b.lineHeight) * OVERLAP_RATIO) {
+            failures += "文が重なっている: ${a.node.describe()} と ${b.node.describe()}"
         }
     }
 
-    // 押せる物は 1 つずつ画面に出してから高さを見る (流れる列の外にある物の押せる範囲は, 切られた値になるため)
+    // 押せる物は 1 つずつ画面に出してから見る
+    var skipped = 0
     val clickableCount = onAllNodes(hasClickAction()).fetchSemanticsNodes().size
     for (index in 0 until clickableCount) {
         val target = onAllNodes(hasClickAction())[index]
         try {
             target.performScrollTo()
         } catch (_: Throwable) {
-            // 流れる列の中に無い物は, そのままの位置で調べる
+            // スクロールする列の中に無い物は, そのままの位置で調べる
         }
         val node = try {
             target.fetchSemanticsNode()
         } catch (_: Throwable) {
+            skipped++
             continue
         }
-        val minPx = MIN_TOUCH_DP * node.layoutInfo.density.density
-        if (node.touchBoundsInRoot.height < minPx - 1f) {
-            failures += "押せる高さが 48dp 未満 (${node.touchBoundsInRoot.height / node.layoutInfo.density.density}dp): ${node.describe()}"
+        val density = node.layoutInfo.density.density
+        val minPx = MIN_TOUCH_DP * density
+        val bounds = node.touchBoundsInRoot
+        if (bounds.height < minPx - 1f || bounds.width < minPx - 1f) {
+            failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
         }
     }
+    if (skipped > 0) Log.w("LargeFont", "押せる物を取り直せず, 調べなかった数: $skipped")
+    return LargeFontReport(failures.distinct(), skipped)
+}
 
-    if (failures.isNotEmpty()) fail("fontScale 2.0 で崩れている所:\n" + failures.distinct().joinToString("\n"))
+/** [largeFontReport] で崩れが 1 つでもあれば, 全ての場所をまとめて失敗にする. 調べなかった物の数も文に入れる. */
+fun ComposeContentTestRule.assertFitsLargeFont() {
+    val report = largeFontReport()
+    if (report.problems.isNotEmpty() || report.skipped > 0) {
+        fail("fontScale 2.0 で崩れている所:\n" + report.problems.joinToString("\n") + "\n(調べられなかった押せる物: ${report.skipped})")
+    }
+}
+
+/** 重なりとみなす縦の重なりの割合 (短い方の 1 行の高さに対する). */
+private const val OVERLAP_RATIO = 0.1f
+
+/** 上にたどって, スクロールする祖先があるか. */
+private fun SemanticsNode.hasScrollableAncestor(): Boolean {
+    var current = parent
+    while (current != null) {
+        if (current.config.contains(SemanticsActions.ScrollBy) || current.config.contains(SemanticsProperties.VerticalScrollAxisRange) ||
+            current.config.contains(SemanticsProperties.HorizontalScrollAxisRange)
+        ) return true
+        current = current.parent
+    }
+    return false
 }
 
 private fun SemanticsNode.describe(): String {
