@@ -218,8 +218,12 @@ fun MainScreen(
     val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
     // 結果のタブの内から外へ移ったときだけ消す (画面を作り直した直後の最初の「外」では, 回転で残した記憶を消さない)
     var wasOnResults by remember { mutableStateOf(false) }
+    // 結果のタブの中で結果を選んだ直後か. 次に作る結果の行き先が一覧を読み直すかどうかを決める
+    val selectionSwitch = remember { OneShot() }
     LaunchedEffect(onResultsTab) {
         if (wasOnResults && !onResultsTab) mainViewModel.clearAcknowledged()
+        // 結果を選んだ印が使われないまま残らないようにする
+        if (!onResultsTab) selectionSwitch.armed = false
         wasOnResults = onResultsTab
     }
     val useRail = widthClass.usesRail
@@ -318,8 +322,8 @@ fun MainScreen(
                     }
                 }
                 composable<ResultsRoute> {
-                    // この行き先を作った時点で結果のタブの内にいたか (一覧と詳細の間の移り変わりか). 他のタブから入ったときは false
-                    val skipInitialRefresh = remember { wasOnResults }
+                    // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
+                    val skipInitialRefresh = remember { selectionSwitch.take() }
                     val problem = selected
                     if (problem == null) {
                         TabPlaceholder(MainTab.Results, null)
@@ -332,6 +336,7 @@ fun MainScreen(
                             )
                             val openDetail: (String) -> Unit = {
                                 // launchSingleTop は, 二度押しで同じ詳細を重ねないため
+                                selectionSwitch.armed = true
                                 navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
                             }
                             if (widthClass.isExpanded) {
@@ -364,8 +369,8 @@ fun MainScreen(
                 // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる).
                 // 広い幅では一覧と並べて出す
                 composable<ResultDetailRoute> { entry ->
-                    // この行き先を作った時点で結果のタブの内にいたか (一覧と詳細の間の移り変わりか). 他のタブから入ったときは false
-                    val skipInitialRefresh = remember { wasOnResults }
+                    // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
+                    val skipInitialRefresh = remember { selectionSwitch.take() }
                     val route: ResultDetailRoute = entry.toRoute()
                     val problem = selected
                     if (problem == null) {
@@ -396,6 +401,7 @@ fun MainScreen(
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
                                         onOpenDetail = {
+                                            selectionSwitch.armed = true
                                             navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
                                         },
                                         onOpenConnect = onOpenConnect,
@@ -442,6 +448,21 @@ fun MainScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * 1 度だけ使う印. [take] は印を返して消す.
+ * 結果を選んだ直後に作る行き先が, 一覧を読み直さずに済むかを渡すのに使う (行き先の作られる時機は移り変わりの後に遅れるため,
+ * 今どのタブにいるかでは決められない).
+ */
+private class OneShot {
+    var armed = false
+
+    fun take(): Boolean {
+        val value = armed
+        armed = false
+        return value
     }
 }
 
