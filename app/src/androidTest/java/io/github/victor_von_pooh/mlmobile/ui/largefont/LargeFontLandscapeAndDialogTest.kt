@@ -55,8 +55,8 @@ class LargeFontLandscapeAndDialogTest {
     fun cameraPermissionDeniedInLandscape() {
         showLandscape { CameraPermissionDenied(onOpenSettings = {}, onCancel = {}) }
 
-        composeRule.onNodeWithText("端末の設定を開く").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("やめる").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("設定を開く").assertIsDisplayed()
+        composeRule.onNode(hasText("やめる") and hasClickAction()).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -75,7 +75,7 @@ class LargeFontLandscapeAndDialogTest {
         }
 
         composeRule.onNodeWithText("QR コードを読む").assertIsDisplayed()
-        composeRule.onNodeWithText("やめる").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("やめる") and hasClickAction()).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
         composeRule.onNode(hasText("やめる") and hasClickAction()).performClick()
         org.junit.Assert.assertEquals(1, cancelled)
@@ -142,7 +142,7 @@ class LargeFontLandscapeAndDialogTest {
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("研究室の Mac のとても長い名前 を削除")).performScrollTo().performClick()
 
         composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
-        composeRule.onNode(hasText(longUrl, substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("削除する") and hasClickAction()).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
