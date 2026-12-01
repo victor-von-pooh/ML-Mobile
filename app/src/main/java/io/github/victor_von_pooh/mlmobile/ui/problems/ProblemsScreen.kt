@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,6 +39,7 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.training.READOUT_OVERLAY_MAX_FONT_SCALE
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
@@ -200,6 +202,7 @@ private fun ProblemCard(
 
 /**
  * 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ出す.
+ * 文字が大きいとき (1.3 倍より上) は, 状態の名前を段階の名前の下に回す.
  * 押すと詳細 ([StageDetailView]) を行の下に開き, もう一度押すと閉じる.
  *
  * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
@@ -220,17 +223,29 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                 .semantics { stateDescription = openState },
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row {
+                val name: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
                         text = stringResource(stageName(stage)),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
+                        modifier = modifier,
                     )
+                }
+                val value: @Composable () -> Unit = {
                     Text(
                         text = stringResource(progressValue(progress)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+                // 文字が大きいときは状態を名前の下に回す (横に並べると名前が単語の途中で折り返されるため)
+                if (LocalDensity.current.fontScale > READOUT_OVERLAY_MAX_FONT_SCALE) {
+                    name(Modifier)
+                    value()
+                } else {
+                    Row {
+                        name(Modifier.weight(1f))
+                        value()
+                    }
                 }
                 val summary = progress?.summary.orEmpty()
                 // 開いていない間は 1 行に切る. 全文は開いた詳細に出す

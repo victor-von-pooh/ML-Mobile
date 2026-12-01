@@ -9,7 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -150,6 +152,11 @@ class LargeFontTest {
 
         composeRule.onNodeWithText("問題の一覧と進み").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
+
+        // 長い段階名が 1 語のまま収まる (高さが 1 行の段階名と同じ)
+        val longName = composeRule.onNodeWithText("モデルの作成・選定", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shortName = composeRule.onNodeWithText("推論", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(shortName.height, longName.height)
 
         // 段階の行を開いた詳細も調べる
         composeRule.onNode(hasText("データの分析", substring = true) and hasClickAction()).performScrollTo().performClick()
