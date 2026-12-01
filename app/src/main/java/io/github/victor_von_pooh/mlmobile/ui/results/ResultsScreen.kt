@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -42,6 +43,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -55,12 +57,18 @@ import kotlinx.serialization.json.put
  * @param viewModel 結果の一覧を読む ViewModel
  * @param problemName 選んだ問題の名前
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
+ * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
  */
 @Composable
 fun ResultsScreen(
     viewModel: ResultsViewModel,
     problemName: String,
     onOpenConnect: () -> Unit,
+    acknowledged: Set<String>,
+    onAcknowledge: (String) -> Unit,
+    onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
@@ -69,8 +77,6 @@ fun ResultsScreen(
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    val acknowledged by viewModel.acknowledged.collectAsStateWithLifecycle()
-
     ResultsContent(
         state = state,
         problemName = problemName,
@@ -78,7 +84,8 @@ fun ResultsScreen(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
         acknowledged = acknowledged,
-        onAcknowledge = viewModel::acknowledge,
+        onAcknowledge = onAcknowledge,
+        onOpenDetail = onOpenDetail,
     )
 }
 
@@ -92,6 +99,7 @@ fun ResultsScreen(
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
+ * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
  */
 @Composable
 fun ResultsContent(
@@ -102,6 +110,7 @@ fun ResultsContent(
     modifier: Modifier = Modifier,
     acknowledged: Set<String> = emptySet(),
     onAcknowledge: (String) -> Unit = {},
+    onOpenDetail: (String) -> Unit = {},
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -126,6 +135,7 @@ fun ResultsContent(
                     result = result,
                     acknowledged = result.id in acknowledged,
                     onAcknowledge = { onAcknowledge(result.id) },
+                    onOpenDetail = { onOpenDetail(result.id) },
                 )
             }
         }
@@ -138,7 +148,12 @@ fun ResultsContent(
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す).
  */
 @Composable
-private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
+private fun ResultCard(
+    result: InferenceResult,
+    acknowledged: Boolean,
+    onAcknowledge: () -> Unit,
+    onOpenDetail: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -165,6 +180,15 @@ private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowl
                 holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
                 else -> BriefLines(brief)
             }
+            // 札の全体を押せる物にすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
+            // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
+            // 読み上げには一式の名前を添え, 札が複数あっても何の詳細か分かるようにする
+            // 名前が無い札は, 作った時刻を添えて見分けられるようにする (時刻も無ければ「なし」)
+            val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
+            val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
+            TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
+                Text(stringResource(R.string.results_open_detail))
+            }
         }
     }
 }
@@ -176,7 +200,7 @@ private fun ResultCard(result: InferenceResult, acknowledged: Boolean, onAcknowl
  * 色の名前は画面の文に出さない (ML-Provide と同じ).
  */
 @Composable
-private fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
+internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
     val level = verdict.levelType
     // 緑, 黄, 赤は段階の見出しを, 灰は常に「判定できません」を見出しにする
     val headline = if (usesReasonAsHeadline(verdict)) {
@@ -234,7 +258,7 @@ private fun experimentColor(level: VerdictLevel): Color =
 
 /** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [bundleName] は一式の名前 (無ければ null), [onShow] は押したとき. */
 @Composable
-private fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
+internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // 隠した理由の見出しと本文を 1 つにまとめて読む (隠していることとその理由を続けて伝えるため).
         // heading() は, 読み上げの見出しの移動で止まれる印
@@ -259,7 +283,7 @@ private fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
 
 /** 要約の 3 行 (決めたこと, 確かさ, 次の手). ML-Provide の結果の画面の要約と同じ順. */
 @Composable
-private fun BriefLines(brief: Brief) {
+internal fun BriefLines(brief: Brief) {
     BriefLine(R.string.results_decided, brief.decided?.let { AnnotatedString(it) })
     BriefLine(R.string.results_verdict, verdictText(brief))
     BriefLine(R.string.results_next, brief.next?.let { AnnotatedString(it) })

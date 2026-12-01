@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.R
 
 /**
@@ -19,9 +20,10 @@ import io.github.victor_von_pooh.mlmobile.R
  *
  * @param label 項目の名前の文の番号
  * @param value 値の文の番号と入れる値. 値が無いときは `Message(R.string.value_none)` (「-」) を渡す
+ * @param wrapValue 値が長くなりうるときは真. 値が残りの幅の中で折り返し, 項目の名前を詰めない (識別子など)
  */
 @Composable
-fun InfoRow(@StringRes label: Int, value: Message, modifier: Modifier = Modifier) {
+fun InfoRow(@StringRes label: Int, value: Message, modifier: Modifier = Modifier, wrapValue: Boolean = false) {
     Row(modifier = modifier.fillMaxWidth()) {
         val labelText = stringResource(label)
         // *value.args.toTypedArray() は, 並びを 1 つずつの引数に広げて渡す書き方
@@ -37,13 +39,14 @@ fun InfoRow(@StringRes label: Int, value: Message, modifier: Modifier = Modifier
             text = labelText,
             style = MaterialTheme.typography.bodyMedium,
             // clearAndSetSemantics {} は, この文字の読み上げを空にする (値の側がまとめて読むため)
-            modifier = Modifier.weight(1f).clearAndSetSemantics {},
+            modifier = (if (wrapValue) Modifier else Modifier.weight(1f)).clearAndSetSemantics {},
         )
         Text(
             text = valueText,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { contentDescription = spoken },
+            modifier = (if (wrapValue) Modifier.weight(1f) else Modifier).semantics { contentDescription = spoken },
+            textAlign = if (wrapValue) TextAlign.End else TextAlign.Unspecified,
         )
     }
 }

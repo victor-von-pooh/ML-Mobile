@@ -53,4 +53,30 @@ class MainViewModelTest {
 
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), viewModel.selected.value)
     }
+
+    @Test
+    fun remembersAcknowledgedAndClearsOnLeavingResultsTab() {
+        val viewModel = MainViewModel(SavedStateHandle())
+
+        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
+        viewModel.acknowledge("r1")
+        viewModel.acknowledge("r2")
+        assertEquals(setOf("r1", "r2"), viewModel.acknowledged.value)
+        viewModel.clearAcknowledged()
+        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
+    }
+
+    @Test
+    fun clearsAcknowledgedWhenProblemChangesButNotOnRename() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+        viewModel.acknowledge("r1")
+
+        // 同じ問題の名前の更新では消さない
+        viewModel.update(listOf(Problem(id = "p1", name = "解約の予測")))
+        assertEquals(setOf("r1"), viewModel.acknowledged.value)
+        // 別の問題へ替えると, 古い問題の承知は残さない
+        viewModel.select(SelectedProblem("p2", "図形の仕分け"))
+        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
+    }
 }

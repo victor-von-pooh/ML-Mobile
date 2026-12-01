@@ -54,19 +54,4 @@ class ResultsViewModelTest {
 
         assertEquals(Loadable(value = emptyList<InferenceResult>()), viewModel.state.value)
     }
-
-    @Test
-    fun remembersAcknowledgedIdsAcrossRefreshes() = runTest {
-        val viewModel = ResultsViewModel { ApiResult.Ok(listOf(first)) }
-
-        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
-        viewModel.acknowledge("r1")
-        viewModel.acknowledge("r2")
-        // 読み直しでは消えない
-        viewModel.refresh()
-        assertEquals(setOf("r1", "r2"), viewModel.acknowledged.value)
-        // 結果のタブを離れたときは空にする
-        viewModel.clearAcknowledged()
-        assertEquals(emptySet<String>(), viewModel.acknowledged.value)
-    }
 }
