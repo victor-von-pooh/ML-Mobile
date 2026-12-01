@@ -2,24 +2,25 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,33 +30,35 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -65,12 +68,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.navigation.NavDestination
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
-import io.github.victor_von_pooh.mlmobile.data.fetchProblems
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
+import io.github.victor_von_pooh.mlmobile.data.fetchProblems
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ResultDetailRoute
@@ -78,12 +80,12 @@ import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
-import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
-import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
-import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
+import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
@@ -192,7 +194,7 @@ fun MainScreen(
         wasOnResults = onResultsTab
     }
     val useRail = widthClass.usesRail
-    // 結果の一覧と詳細が別の行き先でも, 一覧を流した位置を保つために 1 か所で持つ (広い幅だけで使う).
+    // 結果の一覧を流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
     // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
     // 左端の縦の帯と, 上の帯とタブの画面を横に並べる. 狭い幅は帯が無いので Scaffold 1 つだけと同じ
@@ -236,6 +238,12 @@ fun MainScreen(
                 startDestination = ProblemsRoute,
                 // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
                 modifier = Modifier.padding(innerPadding),
+                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, この 2 つの間の移り変わりだけ動きを付けない
+                // (動かすと, 横に見えている一覧まで入れ替わって見えるため). 他のタブとの出入りは既定の淡い切り替えのまま
+                enterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                exitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                popEnterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                popExitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
             ) {
                 composable<ProblemsRoute> {
                     // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
@@ -280,14 +288,7 @@ fun MainScreen(
                         }
                     }
                 }
-                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, 一覧と詳細の間の行き先の移り変わりに動きを付けない
-                // (動かすと, 横に見えている一覧まで入れ替わって見えるため)
-                composable<ResultsRoute>(
-                    enterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                    exitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-                    popEnterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                    popExitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-                ) {
+                composable<ResultsRoute> {
                     val problem = selected
                     if (problem == null) {
                         TabPlaceholder(MainTab.Results, null)
@@ -321,6 +322,7 @@ fun MainScreen(
                                     acknowledged = acknowledged,
                                     onAcknowledge = mainViewModel::acknowledge,
                                     onOpenDetail = openDetail,
+                                    scrollState = resultsListScroll,
                                 )
                             }
                         }
@@ -328,12 +330,7 @@ fun MainScreen(
                 }
                 // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる).
                 // 広い幅では一覧と並べて出す
-                composable<ResultDetailRoute>(
-                    enterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                    exitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-                    popEnterTransition = { if (widthClass.isExpanded) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                    popExitTransition = { if (widthClass.isExpanded) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-                ) { entry ->
+                composable<ResultDetailRoute> { entry ->
                     val route: ResultDetailRoute = entry.toRoute()
                     val problem = selected
                     if (problem == null) {
@@ -437,15 +434,15 @@ private fun MainTabBar(navController: NavHostController) {
 }
 
 /**
- * 左端の縦のタブの帯 (NavigationRail). 横向きの電話や大きな画面で, 下の帯の代わりに出す.
- * 横向きでは縦の幅が足りず, 下の帯が画面の高さを使ってしまうので, 縦に並べて高さを空ける.
+ * 左端の縦のタブの帯 (NavigationRail). 高さの低い画面 (横向きの電話など) で 4 つのタブが収まらないときは縦に流せる. 横向きの電話や大きな画面で, 下の帯の代わりに出す.
+ * 横向きでは高さが足りず, 下の帯が画面の高さを使ってしまうので, 縦に並べて高さを空ける.
  * 中身と押したときの動きは [MainTabBar] と同じ.
  */
 @Composable
 private fun MainTabRail(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG)) {
+    NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG).verticalScroll(rememberScrollState())) {
         MainTab.entries.forEach { tab ->
             val selected = destination.isInTab(tab)
             NavigationRailItem(
@@ -502,6 +499,10 @@ private fun ResultsPanes(
                 onAcknowledge = onAcknowledge,
                 onOpenDetail = onOpenDetail,
                 scrollState = listScroll,
+                selectedId = detailId,
+                // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. そのたびに読み直さないよう,
+                // 読み直しは結果のタブを開いたとき (詳細を選んでいない一覧) だけにする
+                refreshOnResume = detailId == null,
             )
         }
         VerticalDivider()
@@ -539,6 +540,10 @@ private fun ResultDetailPlaceholder() {
         Text(stringResource(R.string.results_pick_detail), style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+/** 移り変わりの前と後の行き先が, どちらも結果のタブの内 (一覧と詳細の間) か. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.withinResults(): Boolean =
+    initialState.destination.isResultsArea() && targetState.destination.isResultsArea()
 
 /** 結果のタブの内 (一覧か詳細) か. 詳細でも下の帯は「結果」を選んだままにし, 離れたときの隠し直しも同じ範囲で行う. */
 private fun NavDestination?.isResultsArea(): Boolean =

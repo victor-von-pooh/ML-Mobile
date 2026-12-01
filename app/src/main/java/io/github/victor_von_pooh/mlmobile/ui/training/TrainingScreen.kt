@@ -2,18 +2,23 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +31,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -126,7 +131,7 @@ fun TrainingScreen(
  * @param onStop 確認の窓で「止める」を押したとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param sideBySide ジョブの札を左に, 選んだジョブの曲線を右に並べるか. 並べないときは曲線を札の下に出す
+ * @param sideBySide ジョブの札を左の欄に, 選んだジョブの曲線を右の欄に並べるか. 並べないときは曲線を札の下に出す
  */
 @Composable
 fun TrainingContent(
@@ -147,41 +152,41 @@ fun TrainingContent(
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LoadableColumn(
-        title = stringResource(R.string.training_title),
-        state = state,
-        onRefresh = onRefresh,
-        onOpenConnect = onOpenConnect,
-        modifier = modifier,
-        header = {
-            Text(
-                text = stringResource(R.string.main_selected_problem, problemName),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
-    ) { jobs ->
-        stop.problem?.let { problem ->
-            ProblemPanel(
-                problem = problem,
-                message = stopProblemMessage(problem),
-                onRetry = {
-                    onDismissStopProblem()
-                    onRefresh()
-                },
-                onOpenConnect = onOpenConnect,
-            )
-        }
-        if (jobs.isEmpty()) {
-            Text(stringResource(R.string.training_empty))
-        } else {
-            Text(
-                text = stringResource(R.string.training_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
-            val showCurve = selectedJob != null && jobs.any { it.job == selectedJob }
-            val jobCards: @Composable ColumnScope.() -> Unit = {
+    // 札の欄 (見出しから札まで). 並べないときは, 選んだジョブの曲線も札の下に続ける
+    val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
+        LoadableColumn(
+            title = stringResource(R.string.training_title),
+            state = state,
+            onRefresh = onRefresh,
+            onOpenConnect = onOpenConnect,
+            modifier = columnModifier,
+            header = {
+                Text(
+                    text = stringResource(R.string.main_selected_problem, problemName),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+        ) { jobs ->
+            stop.problem?.let { problem ->
+                ProblemPanel(
+                    problem = problem,
+                    message = stopProblemMessage(problem),
+                    onRetry = {
+                        onDismissStopProblem()
+                        onRefresh()
+                    },
+                    onOpenConnect = onOpenConnect,
+                )
+            }
+            if (jobs.isEmpty()) {
+                Text(stringResource(R.string.training_empty))
+            } else {
+                Text(
+                    text = stringResource(R.string.training_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
                     JobCard(
                         job = job,
@@ -192,32 +197,49 @@ fun TrainingContent(
                         onStop = { confirmJob = job.job },
                     )
                 }
-            }
-            val curveSection: @Composable () -> Unit = {
-                CurveSection(
-                    state = curve,
-                    totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
-                    onRefresh = onRefreshCurve,
-                    onOpenConnect = onOpenConnect,
-                )
-            }
-            if (sideBySide && showCurve) {
-                // 広い画面では札を左, 曲線を右に並べる. 読み上げは左から右の順 (札を選んでから曲線へ進む)
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(
-                        modifier = Modifier.weight(1f).semantics { isTraversalGroup = true; traversalIndex = 0f },
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        content = jobCards,
+                if (!sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
+                    CurveSection(
+                        state = curve,
+                        totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
+                        onRefresh = onRefreshCurve,
+                        onOpenConnect = onOpenConnect,
                     )
-                    Column(modifier = Modifier.weight(1f).semantics { isTraversalGroup = true; traversalIndex = 1f }) {
-                        curveSection()
-                    }
                 }
-            } else {
-                jobCards()
-                if (showCurve) curveSection()
             }
         }
+    }
+
+    if (sideBySide) {
+        // 広い画面では左に札, 右に曲線を置く. 左右は別々に流せ, 札を選ぶ前も左右の幅を変えない
+        // (選んだ途端に札の置き場所が動かないため). 読み上げは左から右の順 (札を選んでから曲線へ進む)
+        Row(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
+                jobsColumn(Modifier)
+            }
+            VerticalDivider()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .semantics { isTraversalGroup = true; traversalIndex = 1f }
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            ) {
+                val jobs = state.value.orEmpty()
+                if (selectedJob != null && jobs.any { it.job == selectedJob }) {
+                    CurveSection(
+                        state = curve,
+                        totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
+                        onRefresh = onRefreshCurve,
+                        onOpenConnect = onOpenConnect,
+                    )
+                } else {
+                    Text(stringResource(R.string.training_pick_curve), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    } else {
+        jobsColumn(modifier)
     }
 
     confirmJob?.let { job ->

@@ -2,13 +2,13 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,8 +33,8 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
@@ -132,7 +132,7 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge)
+            result != null -> ResultDetailCard(result, acknowledged, onAcknowledge, announce = !showBack)
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -147,14 +147,19 @@ fun ResultDetailContent(
                         Text(stringResource(R.string.common_loading))
                     }
                 }
-            else -> Text(stringResource(R.string.results_not_found))
+            else -> Text(stringResource(if (showBack) R.string.results_not_found else R.string.results_not_found_side))
         }
     }
 }
 
-/** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. */
+/** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. [announce] は一覧と並べているか. */
 @Composable
-private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onAcknowledge: () -> Unit) {
+private fun ResultDetailCard(
+    result: InferenceResult,
+    acknowledged: Boolean,
+    onAcknowledge: () -> Unit,
+    announce: Boolean,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -167,6 +172,8 @@ private fun ResultDetailCard(result: InferenceResult, acknowledged: Boolean, onA
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics {
                     heading()
+                    // 一覧と並べているとき, 結果を選び替えたことを読み上げで知らせる (右の欄の名前が替わるため)
+                    if (announce) liveRegion = LiveRegionMode.Polite
                     if (name == null) contentDescription = noneSpoken
                 },
             )

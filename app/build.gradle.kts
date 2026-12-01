@@ -88,7 +88,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    // 画面の幅の区分 (電話は Compact, 横向きや折りたたみは Medium 以上) で並べ方を切り替える
+    // 画面の幅の区分 (縦の電話は Compact, 小さなタブレットは Medium, 横向きの電話と大きなタブレットは Expanded) で並べ方を切り替える
     implementation(libs.androidx.compose.material3.adaptive)
     // 画面の下書き (Preview) を Android Studio で見るための道具. debug の版だけに入れる
     debugImplementation(libs.androidx.compose.ui.tooling)

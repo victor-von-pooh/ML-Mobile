@@ -2,7 +2,10 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,7 +23,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -37,6 +42,7 @@ import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -152,7 +158,7 @@ class MainScreenAdaptiveTest {
         // 結果を選ぶ前は, 右に案内を出す
         openResultsTab()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("一覧から結果を選ぶと, ここに詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
 
         // 選ぶと, 一覧を残したまま右に詳細が出る. 赤の判定の結論は隠れたまま
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
@@ -208,7 +214,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果").performClick()
 
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
-        composeRule.onNodeWithText("一覧から結果を選ぶと, ここに詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
     }
 
     @Test
@@ -241,5 +247,90 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").assertDoesNotExist()
+    }
+
+    /** 読み込みの回数を数える, 結果 2 件の一覧を返す結果のタブの ViewModel の作り方. */
+    private fun twoResults(loads: java.util.concurrent.atomic.AtomicInteger): (String) -> ViewModelProvider.Factory = {
+        viewModelFactory {
+            initializer {
+                ResultsViewModel {
+                    loads.incrementAndGet()
+                    ApiResult.Ok(
+                        listOf(
+                            InferenceResult(id = "r1", bundle = "解約の予測", brief = Brief(decided = "解約を見分けます")),
+                            InferenceResult(id = "r2", bundle = "文字の分類", brief = Brief(decided = "文字を分けます")),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun expandedDoesNotReloadWhenSelectingResultsAndBackReturnsToList() {
+        val loads = java.util.concurrent.atomic.AtomicInteger()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    MLMobileTheme {
+                        MainScreen(
+                            container = container,
+                            onOpenConnect = {},
+                            onOpenSettings = {},
+                            widthClass = WidthClass.Expanded,
+                            problemsViewModelFactory = fakeProblems,
+                            resultsViewModelFactory = twoResults(loads),
+                        )
+                    }
+                }
+            }
+        }
+        openResultsTab()
+        composeRule.onNodeWithText("文字の分類").assertIsDisplayed()
+        composeRule.waitForIdle()
+        val afterOpen = loads.get()
+
+        // 2 件続けて選んでも読み直さない. 選んだ札には「選択中」が付く
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("詳細を見る: 文字の分類")).performClick()
+        composeRule.onNodeWithText("選択中").assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertEquals(afterOpen, loads.get())
+
+        // 戻る操作を 1 回押すと一覧 (詳細を選ぶ前) に戻る
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
+    }
+
+    @Test
+    fun expandedFitsLandscapePhoneHeight() {
+        // 高さが低い横向きの電話 (800 x 360dp). 縦の帯は縦に流せ, 一覧と詳細は 2 列のまま
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    MLMobileTheme {
+                        Box(Modifier.size(800.dp, 360.dp)) {
+                            MainScreen(
+                                container = container,
+                                onOpenConnect = {},
+                                onOpenSettings = {},
+                                widthClass = WidthClass.Expanded,
+                                problemsViewModelFactory = fakeProblems,
+                                resultsViewModelFactory = redResults,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        // 縦の帯が流せるので, 一番下のタブにも届く
+        composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結果").performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().performClick()
+        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
     }
 }

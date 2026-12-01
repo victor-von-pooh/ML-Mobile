@@ -1,26 +1,27 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +63,9 @@ import kotlinx.serialization.json.put
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
- * @param scrollState 一覧の流した位置. 広い画面で一覧と詳細が別の行き先になっても位置を保つため, 外から渡せる
+ * @param scrollState 一覧の流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
+ * @param selectedId 詳細を並べて出しているときの, 右に出している結果の識別子 (一覧で強調する). 並べないときは null
+ * @param refreshOnResume 画面が前に出るたびに読み直すか. 一覧を作り直しても読み直したくないとき (広い幅で結果を選んだとき) は false
  */
 @Composable
 fun ResultsScreen(
@@ -74,12 +77,14 @@ fun ResultsScreen(
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    selectedId: String? = null,
+    refreshOnResume: Boolean = true,
 ) {
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (refreshOnResume) viewModel.refresh() }
 
     ResultsContent(
         state = state,
@@ -91,6 +96,7 @@ fun ResultsScreen(
         onAcknowledge = onAcknowledge,
         onOpenDetail = onOpenDetail,
         scrollState = scrollState,
+        selectedId = selectedId,
     )
 }
 
@@ -106,6 +112,7 @@ fun ResultsScreen(
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
  * @param scrollState 一覧の流した位置
+ * @param selectedId 右に詳細を出している結果の識別子. その札に枠と「選択中」を付ける. 無ければ null
  */
 @Composable
 fun ResultsContent(
@@ -118,6 +125,7 @@ fun ResultsContent(
     onAcknowledge: (String) -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
+    selectedId: String? = null,
 ) {
     LoadableColumn(
         title = stringResource(R.string.results_title),
@@ -142,6 +150,7 @@ fun ResultsContent(
                 ResultCard(
                     result = result,
                     acknowledged = result.id in acknowledged,
+                    selected = result.id == selectedId,
                     onAcknowledge = { onAcknowledge(result.id) },
                     onOpenDetail = { onOpenDetail(result.id) },
                 )
@@ -161,8 +170,13 @@ private fun ResultCard(
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     onOpenDetail: () -> Unit,
+    selected: Boolean = false,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        // 右に詳細を出している札は枠を太くする (色だけに頼らず「選択中」の文も出す)
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,6 +193,13 @@ private fun ResultCard(
                     if (name == null) contentDescription = noneSpoken
                 },
             )
+            if (selected) {
+                Text(
+                    text = stringResource(R.string.results_selected),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
             result.experimentVerdict?.let { ExperimentVerdictLine(it) }

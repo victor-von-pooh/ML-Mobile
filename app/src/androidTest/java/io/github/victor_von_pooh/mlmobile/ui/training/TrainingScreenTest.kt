@@ -5,8 +5,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -95,6 +95,33 @@ class TrainingScreenTest {
         val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
         val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
         assertTrue("曲線が札の右にあること", curveTitle.left > jobs.right)
+    }
+
+    @Test
+    fun sideBySideKeepsJobsInLeftHalfBeforeSelecting() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f),
+            ) {
+                MLMobileTheme {
+                    TrainingContent(
+                        state = Loadable(value = listOf(running, completed)),
+                        problemName = "解約の引き止め",
+                        selectedJob = null,
+                        curve = Loadable(),
+                        stop = StopState(),
+                        onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                        onDismissStopProblem = {}, onOpenConnect = {},
+                        sideBySide = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").assertIsDisplayed()
+        val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
+        val hint = composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").getUnclippedBoundsInRoot()
+        assertTrue("札が左の欄にあること", hint.left > jobs.right)
     }
 
     @Test
