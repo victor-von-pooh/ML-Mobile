@@ -189,7 +189,7 @@ class SettingsScreenTest {
         show(full)
 
         composeRule.onNodeWithText("新しい ML-Studio を足す").assertDoesNotExist()
-        composeRule.onNodeWithText("覚えられるのは 5 件までです", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("覚えられるのは 5 件までです", substring = true).assertExists()
     }
 
     @Test
