@@ -112,7 +112,7 @@ class SettingsScreenTest {
     @Test
     fun permissionGuideShowsOnlyWhileNotificationsAreOn() {
         show(withPermissionCard = true)
-        composeRule.onNodeWithText("通知の許可の案内").assertIsDisplayed()
+        composeRule.onNodeWithText("通知の許可の案内").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("学習の終わりを通知で知らせる").performClick()
 
@@ -125,7 +125,7 @@ class SettingsScreenTest {
 
         // 初めは 15 分が選ばれている
         composeRule.onNodeWithText("15 分").assertIsSelected()
-        listOf("15 分", "30 分", "1 時間", "3 時間").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("15 分", "30 分", "1 時間", "3 時間").forEach { composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
 
         composeRule.onNodeWithText("1 時間").performClick()
 
@@ -137,9 +137,9 @@ class SettingsScreenTest {
     fun showsStudioNameUrlAndVersion() {
         show(connected)
 
-        composeRule.onNodeWithText("家の Mac").assertIsDisplayed()
-        composeRule.onNodeWithText("https://home.example.ts.net:8765").assertIsDisplayed()
-        composeRule.onNodeWithText("今使っています").assertIsDisplayed()
+        composeRule.onNodeWithText("家の Mac").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("https://home.example.ts.net:8765").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("今使っています").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("0.1.0").performScrollTo().assertIsDisplayed()
     }
 
@@ -147,9 +147,9 @@ class SettingsScreenTest {
     fun listsAllStudiosAndOnlyOthersCanBeSwitchedTo() {
         show(two)
 
-        composeRule.onNodeWithText("家の Mac").assertIsDisplayed()
-        composeRule.onNodeWithText("研究室の Mac").assertIsDisplayed()
-        composeRule.onNodeWithText("https://lab.example.ts.net:8765").assertIsDisplayed()
+        composeRule.onNodeWithText("家の Mac").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("研究室の Mac").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("https://lab.example.ts.net:8765").performScrollTo().assertIsDisplayed()
         // 切り替えは今使っていない 1 件だけ. 削除は両方に出る
         composeRule.onAllNodesWithText("切り替える").assertCountEquals(1)
         composeRule.onAllNodesWithText("削除").assertCountEquals(2)
@@ -192,7 +192,7 @@ class SettingsScreenTest {
     fun unnamedStudioShowsAnExplanationInsteadOfDash() {
         show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))))
 
-        composeRule.onNodeWithText("名前を読めていません").assertIsDisplayed()
+        composeRule.onNodeWithText("名前を読めていません").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -253,7 +253,7 @@ class SettingsScreenTest {
     fun withoutStudiosShowsNoteAndNoSwitchOrRemove() {
         show()
 
-        composeRule.onNodeWithText("つないでいる ML-Studio はありません").assertIsDisplayed()
+        composeRule.onNodeWithText("つないでいる ML-Studio はありません").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("削除").assertCountEquals(0)
     }
 
@@ -308,6 +308,6 @@ class SettingsScreenTest {
         composeRule.onNode(hasText("失敗した学習を知らせる") and hasClickAction()).performClick()
 
         composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
-        composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("知らせる終わり方を選びます", substring = true).performScrollTo().assertIsDisplayed()
     }
 }

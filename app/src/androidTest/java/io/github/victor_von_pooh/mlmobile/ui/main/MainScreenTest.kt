@@ -267,6 +267,21 @@ class MainScreenTest {
         }
     }
 
+    /** 問題の札を探す条件. 一覧は非同期で出るので, 押す前に waitUntilCount で待つ. */
+    private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
+
+    private fun clickProblemCard() {
+        composeRule.waitUntilCount(problemCard)
+        composeRule.onNode(problemCard).clickCardHeader()
+    }
+
+    /** 結論を隠している帯のボタン「承知の上で結論を見る」を押す. 結果の一覧か詳細が出るまで待ってから押す. */
+    private fun clickAcknowledge() {
+        val button = hasText("承知の上で結論を見る")
+        composeRule.waitUntilCount(button)
+        composeRule.onNode(button).performClick()
+    }
+
     /**
      * Activity [activity] に, 決まった一覧を読むつながった後の画面を載せる.
      * 選んだ問題の ViewModel は既定のまま Activity から受け取る (作り直しの後も残るかを確かめるため).
@@ -284,7 +299,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity(::showWithProblems)
 
         // 問題の札を押して選ぶ
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         for (tab in listOf("学習", "結果", "写真")) {
@@ -296,7 +311,7 @@ class MainScreenTest {
     @Test
     fun keepsSelectedProblemAfterRecreate() {
         composeRule.activityRule.scenario.onActivity(::showWithProblems)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         // 画面の回転と同じに Activity を作り直す. 中身は作り直した Activity に載せ直す
@@ -477,9 +492,9 @@ class MainScreenTest {
     @Test
     fun hidesRedBriefAgainAfterLeavingResultsTab() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        clickAcknowledge()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 隠し直す
@@ -493,7 +508,7 @@ class MainScreenTest {
     @Test
     fun opensDetailFromCardAndKeepsRedHeldThenReturnsToList() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
 
         // 札の「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
@@ -504,7 +519,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("結果").assertIsSelected()
 
         // 詳細で結論を見ると, 戻った一覧でも出ている
-        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        clickAcknowledge()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").performClick()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
@@ -522,7 +537,7 @@ class MainScreenTest {
     fun doesNotRestoreDetailOfAnotherProblem() {
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -541,9 +556,9 @@ class MainScreenTest {
     fun clearsAcknowledgedWhenProblemChanges() {
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        clickAcknowledge()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
 
         // 問題を替えて元へ戻しても, 前の問題の承知は残らない
@@ -557,7 +572,7 @@ class MainScreenTest {
     @Test
     fun resultsTabTapReturnsFromDetailToList() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -570,15 +585,17 @@ class MainScreenTest {
     @Test
     fun keepsAcknowledgedRedBriefAfterRecreate() {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
+        clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNodeWithText("承知の上で結論を見る").performClick()
+        clickAcknowledge()
 
         // 画面の回転と同じに Activity を作り直しても, 見た状態は保つ
         composeRule.activityRule.scenario.recreate()
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
         composeRule.onNodeWithText("結果").performClick()
 
+        // 作り直した後は一覧を読み直すので, 結論が出るのを待つ
+        composeRule.waitUntilCount(hasText("解約を見分けます"))
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }

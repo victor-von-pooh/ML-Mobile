@@ -13,6 +13,6 @@ internal fun ComposeTestRule.waitUntilCount(matcher: SemanticsMatcher, count: In
 /** 結果の札の「詳細を見る」を, 一覧が出るまで最大 5 秒待ってから押す. */
 internal fun ComposeTestRule.clickDetail(title: String) {
     val button = hasContentDescription("詳細を見る: $title")
-    waitUntil(5_000) { onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+    waitUntilCount(button)
     onNode(button).performClick()
 }
