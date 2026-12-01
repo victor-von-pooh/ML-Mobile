@@ -209,6 +209,22 @@ class MainScreenTest {
     }
 
     @Test
+    fun shortcutTabsShowSelectedProblemName() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, shortcutRequests = requests)
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+
+        // 「学習」と「写真」のショートカットは, どちらも選んでいた問題の名前を出して開く
+        for ((target, tab) in listOf(ShortcutTarget.Training to "学習", ShortcutTarget.Photo to "写真")) {
+            composeRule.runOnIdle { requests.post(target) }
+            composeRule.waitUntil(5_000) { requests.request.value == null }
+            composeRule.onNodeWithText(tab).assertIsSelected()
+            composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun restoresRememberedProblemForShortcutWhenNoneSelected() {
         val requests = ShortcutRequests()
         val mainViewModel = MainViewModel(SavedStateHandle())

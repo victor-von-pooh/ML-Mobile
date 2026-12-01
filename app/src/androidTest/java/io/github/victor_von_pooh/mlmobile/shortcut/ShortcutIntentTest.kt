@@ -10,6 +10,8 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.runBlocking
+import io.github.victor_von_pooh.mlmobile.data.Connection
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +63,64 @@ class ShortcutIntentTest {
             assertEquals(ShortcutTarget.Photo, container.shortcutRequests.request.value)
         }
         container.shortcutRequests.consume(ShortcutTarget.Photo)
+    }
+
+    @Test
+    fun shortcutWhileAppIsOpenPostsNewTarget() {
+        container.shortcutRequests.clear()
+        try {
+            launch(ShortcutTarget.Photo).use { scenario ->
+                container.shortcutRequests.consume(ShortcutTarget.Photo)
+                // アプリを開いたまま, もう一度ショートカットを押すと, 開いている MainActivity の onNewIntent に Intent が届く.
+                // onNewIntent は protected なので, 反射で呼ぶ (別の Activity を重ねると, テストの後始末が止まるため)
+                val intent = Intent(context, MainActivity::class.java).apply { action = ShortcutTarget.Training.action }
+                var startIntent: Intent? = null
+                scenario.onActivity { activity ->
+                    startIntent = activity.intent
+                    MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java)
+                        .apply { isAccessible = true }
+                        .invoke(activity, intent)
+                }
+                assertEquals(ShortcutTarget.Training, container.shortcutRequests.request.value)
+                // onNewIntent は今の Intent を差し替える. ActivityScenario が後始末できるよう, 開いたときの Intent に戻す
+                scenario.onActivity { it.intent = startIntent }
+            }
+        } finally {
+            container.shortcutRequests.clear()
+        }
+    }
+
+    @Test
+    fun forgettingConnectionDropsHeldShortcutRequest() {
+        // つなぐ先を消す (接続を削除する) と, 預けた頼みは捨てる. つなぎ直した後に前の頼みで開かない
+        runBlocking {
+            container.connectionStore.save(Connection("http://mac.example.ts.net:8765", "token-for-test"))
+            try {
+                container.shortcutRequests.post(ShortcutTarget.Training)
+                container.connectionStore.clear()
+                assertNull(container.shortcutRequests.request.value)
+            } finally {
+                container.connectionStore.clear()
+            }
+        }
+    }
+
+    @Test
+    fun switchingStudioDropsHeldShortcutRequest() {
+        runBlocking {
+            val home = Connection("http://mac.example.ts.net:8765", "token-home")
+            val lab = Connection("http://lab.example.ts.net:8765", "token-lab")
+            container.connectionStore.clear()
+            container.connectionStore.save(home)
+            container.connectionStore.save(lab)
+            try {
+                container.shortcutRequests.post(ShortcutTarget.Photo)
+                container.connectionStore.switchTo(home.url)
+                assertNull(container.shortcutRequests.request.value)
+            } finally {
+                container.connectionStore.clear()
+            }
+        }
     }
 
     @Test
