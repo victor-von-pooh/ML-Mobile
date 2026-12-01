@@ -120,6 +120,26 @@ class MainViewModel(
         _requestedJob.update { if (it == job) null else it }
     }
 
+    private val _requestedResult = MutableStateFlow<String?>(null)
+
+    /**
+     * 結果のタブで詳細を開く結果の識別子. 開く要求が無ければ null.
+     * 新しい結果の通知をタップしたとき [openResult] が置き, 結果のタブが処理したら [consumeRequestedResult] で空にする.
+     * 別の問題を選んだときも空にする.
+     */
+    val requestedResult: StateFlow<String?> = _requestedResult.asStateFlow()
+
+    /** 問題 [problem] を選び, その結果のタブで結果 [result] の詳細を開く要求を置く. */
+    fun openResult(problem: SelectedProblem, result: String) {
+        select(problem)
+        _requestedResult.value = result
+    }
+
+    /** 結果 [result] の要求を処理したので空にする. 別の結果の要求に替わっていたら残す. */
+    fun consumeRequestedResult(result: String) {
+        _requestedResult.update { if (it == result) null else it }
+    }
+
     /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶と結果の絞り込みも空にする. */
     fun select(problem: SelectedProblem) {
         if (_selected.value?.id != problem.id) {
@@ -128,6 +148,7 @@ class MainViewModel(
             _photoHistoryFilter.value = PhotoHistoryFilter()
             // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
             _requestedJob.value = null
+            _requestedResult.value = null
         }
         // SavedStateHandle は `handle[鍵] = 値` で書く
         savedState[KEY_ID] = problem.id

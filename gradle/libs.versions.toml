@@ -39,6 +39,10 @@ junit = "4.13.2"
 androidxTestExtJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 
+# スクリーンショットのテスト (Roborazzi が Robolectric の上で画面を撮影し, 保存した画像と比較する)
+roborazzi = "1.79.0"
+robolectric = "4.18.1"
+
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -96,6 +100,10 @@ androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 # 通知の許可などをテストの前に与える GrantPermissionRule
 androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTestRunner" }
+# スクリーンショットのテスト. roborazzi-compose は Compose の画面を撮影する API
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -103,3 +111,5 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 # Compose のコンパイラと kotlinx.serialization のプラグインは Kotlin と同じ版にする
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+# スクリーンショットを撮影して比較する Gradle のプラグイン (recordRoborazziDebug と verifyRoborazziDebug のタスクを足す)
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

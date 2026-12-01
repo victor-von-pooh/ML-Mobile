@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -60,6 +61,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric が strings.xml や theme などのリソースを読めるようにする
+            isIncludeAndroidResources = true
+        }
     }
 
     buildFeatures {
@@ -128,6 +136,14 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
 
+    // スクリーンショットのテスト (Robolectric の上で Compose の画面を撮影し, 保存した画像と比較する. 端末は不要)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+
     // 画面のテスト (端末かエミュレータの上で動く)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
@@ -142,4 +158,12 @@ dependencies {
     androidTestImplementation(libs.androidx.navigation.testing)
     // 画面のテストが空の Activity を立てるための manifest. debug の版だけに入れる
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// 保存したスクリーンショットを単体テストの入力にする
+// (画像だけを書き換えたときも, 前の結果を使い回さず比較し直すため)
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/test/screenshots")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
 }

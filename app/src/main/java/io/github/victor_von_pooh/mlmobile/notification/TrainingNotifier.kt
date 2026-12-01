@@ -16,6 +16,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.ResultAlert
 import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
 import io.github.victor_von_pooh.mlmobile.data.WarningAlert
 import io.github.victor_von_pooh.mlmobile.ui.training.warningText
@@ -122,6 +123,32 @@ class TrainingNotifier(private val context: Context) {
     }
 
     /**
+     * 新しい結果を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
+     *
+     * 学習の通知とは別のチャネル ([RESULT_CHANNEL_ID]) で出す. 通知の tag は `result!<問題の ID>!<結果の ID>` の形にして,
+     * 学習の通知と置き換わらないようにする. 同じ結果をもう一度出したときは置き換わる.
+     * タップすると, 結果のタブでその結果の詳細を開く ([resultIntentOf]).
+     */
+    @SuppressLint("MissingPermission")
+    fun showResults(alerts: List<ResultAlert>) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
+        createChannel(context)
+        for (alert in alerts) {
+            val tag = "$RESULT_TAG_PREFIX${alert.problemId}!${alert.resultId}"
+            val intent = PendingIntent.getActivity(
+                context,
+                tag.hashCode(),
+                resultIntentOf(context, alert),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val builder = builder(context.getString(R.string.notification_result_new), intent, RESULT_CHANNEL_ID)
+                .setContentText(context.getString(R.string.notification_training_problem, alert.problemName))
+            manager.notify(tag, NOTIFICATION_ID, builder.build())
+        }
+    }
+
+    /**
      * 通知の共通の作り. 題 [title] と, 押したときの [intent] を付ける.
      *
      * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開版 (`setPublicVersion`) を出す.
@@ -167,6 +194,12 @@ class TrainingNotifier(private val context: Context) {
         /** 「学習の警告」のチャネルの ID. 一度作ったら変えない. */
         const val WARNING_CHANNEL_ID = "training_warning"
 
+        /** 「新しい結果」のチャネルの ID. 一度作ったら変えない. */
+        const val RESULT_CHANNEL_ID = "new_result"
+
+        /** 新しい結果の通知の tag の先頭. ジョブの ID や警告の tag と重ならない形 (ID に `!` は入らない). */
+        private const val RESULT_TAG_PREFIX = "result!"
+
         /** 警告の通知の tag の先頭. ジョブの ID や「ほか N 件」の tag と重ならない形 (ID に `!` は入らない). */
         private const val WARNING_TAG_PREFIX = "warning!"
 
@@ -185,11 +218,14 @@ class TrainingNotifier(private val context: Context) {
         /** 通知を出したときのつなぐ先の印 ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]) を運ぶ extra のキー. */
         const val EXTRA_CONNECTION = "io.github.victor_von_pooh.mlmobile.CONNECTION"
 
+        /** 通知をタップしたときに開く結果の ID を運ぶ extra のキー. */
+        const val EXTRA_RESULT = "io.github.victor_von_pooh.mlmobile.RESULT"
+
         /** 通知を押したときに運ぶ問題の名前の名前. */
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
 
         /**
-         * 「学習の終わり」と「学習の警告」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を出す前の両方で呼んでよい.
+         * 「学習の終わり」「学習の警告」「新しい結果」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を出す前の両方で呼んでよい.
          * 許可の窓より前にチャネルがあると, 端末の通知の設定にこのアプリの項目が出る.
          */
         fun createChannel(context: Context) {
@@ -210,6 +246,13 @@ class TrainingNotifier(private val context: Context) {
                     context.getString(R.string.notification_warning_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply { description = context.getString(R.string.notification_warning_channel_description) },
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    RESULT_CHANNEL_ID,
+                    context.getString(R.string.notification_result_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = context.getString(R.string.notification_result_channel_description) },
             )
         }
     }
@@ -240,4 +283,22 @@ internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
             uri.appendPath(item.job)
         }
         data = uri.build()
+    }
+
+/**
+ * 新しい結果の通知をタップしたときにアプリを開く Intent.
+ *
+ * extra には, 問題の ID, 問題の名前, 結果の ID, 接続先のキーを載せる. [MainActivity] はこれを読み, 結果のタブで詳細を開く.
+ * `data` には結果ごとに違う Uri (`mlmobile://result/<問題>/<結果>`) を入れる. 同じ Intent かどうかを区別するためだけの値で,
+ * [MainActivity] は読まない.
+ */
+internal fun resultIntentOf(context: Context, alert: ResultAlert): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, alert.problemId)
+        putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, alert.problemName)
+        putExtra(TrainingNotifier.EXTRA_RESULT, alert.resultId)
+        alert.connection?.let { putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
+        data = Uri.Builder().scheme("mlmobile").authority("result")
+            .appendPath(alert.problemId).appendPath(alert.resultId).build()
     }

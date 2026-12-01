@@ -72,8 +72,8 @@ internal fun intervalLabel(interval: CheckInterval): Int =
         CheckInterval.Hours3 -> R.string.settings_interval_3_hours
     }
 
-/** 通知する種類 (学習の完了, 中断, 失敗と学習の警告). 設定画面の 4 つのスイッチに対応する. */
-enum class NotificationKind { Completed, Stopped, Failed, Warning }
+/** 通知する種類 (学習の完了, 中断, 失敗, 学習の警告, 新しい結果). 設定画面のスイッチに対応する. */
+enum class NotificationKind { Completed, Stopped, Failed, Warning, Results }
 
 internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =
     when (kind) {
@@ -81,6 +81,7 @@ internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =
         NotificationKind.Stopped -> stopped
         NotificationKind.Failed -> failed
         NotificationKind.Warning -> warning
+        NotificationKind.Results -> results
     }
 
 /** 終わりの種類のスイッチに出す文. */
@@ -91,6 +92,7 @@ internal fun kindLabel(kind: NotificationKind): Int =
         NotificationKind.Stopped -> R.string.settings_kind_stopped
         NotificationKind.Failed -> R.string.settings_kind_failed
         NotificationKind.Warning -> R.string.settings_kind_warning
+        NotificationKind.Results -> R.string.settings_kind_results
     }
 
 /**
@@ -145,6 +147,7 @@ fun SettingsScreen(
                     NotificationKind.Stopped -> viewModel.setNotifyStopped(enabled)
                     NotificationKind.Failed -> viewModel.setNotifyFailed(enabled)
                     NotificationKind.Warning -> viewModel.setNotifyWarning(enabled)
+                    NotificationKind.Results -> viewModel.setNotifyResults(enabled)
                 }
             },
             onIntervalSelect = viewModel::setCheckInterval,
@@ -241,8 +244,8 @@ fun SettingsContent(
                 onChange = { onKindsChange(kind, it) },
             )
         }
-        // 4 つとも切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
-        if (state.notificationsEnabled && !state.kinds.completed && !state.kinds.stopped && !state.kinds.failed && !state.kinds.warning) {
+        // 全ての種類が切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
+        if (state.notificationsEnabled && NotificationKind.entries.none { state.kinds.isOn(it) }) {
             Text(
                 stringResource(R.string.settings_kinds_all_off),
                 style = MaterialTheme.typography.bodyMedium,
