@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -37,6 +38,7 @@ import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -447,6 +449,8 @@ class TrainingScreenTest {
     fun loadsOnShowAndOpensCurveOnPress() {
         showScreen(ArrayDeque(listOf(listOf(running, completed))), ApiResult.Ok(running))
 
+        // 一覧は非同期で読むので, 出るのを待つ
+        composeRule.waitUntilCount(hasText("3 / 20"))
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
         composeRule.onNodeWithText("10 / 10").performClick()
         composeRule.waitUntil(5_000) {
@@ -463,6 +467,7 @@ class TrainingScreenTest {
         val after = running.copy(state = "stopped")
         showScreen(ArrayDeque(listOf(listOf(running), listOf(after))), ApiResult.Ok(running))
 
+        composeRule.waitUntilCount(hasText("実行中"))
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("学習を止める").performClick()
         composeRule.onNodeWithText("止める").performClick()
