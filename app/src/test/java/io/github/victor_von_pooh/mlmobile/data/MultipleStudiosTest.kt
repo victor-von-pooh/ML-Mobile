@@ -3,8 +3,15 @@ package io.github.victor_von_pooh.mlmobile.data
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
+import io.github.victor_von_pooh.mlmobile.testing.HookedDataStore
 import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -270,6 +277,54 @@ class MultipleStudiosTest {
         store.switchTo(home.url)
         assertEquals("p1", io.github.victor_von_pooh.mlmobile.shortcut.restorableProblem(saved, store.connection.first()?.url)?.id)
     }
+
+    /**
+     * 書き込みが済んだ直後に呼び元を取り消しても, [onForget] が最後まで呼ばれることを確認する.
+     * [onForget] は取り消されると投げる作りにし, 守りが無いと最後まで呼ばれないことを確かめられるようにした.
+     */
+    private fun runCancelledAfterEdit(prepare: suspend (ConnectionStore) -> Unit, action: suspend (ConnectionStore) -> Unit) =
+        kotlinx.coroutines.test.runTest {
+            val hooked = HookedDataStore()
+            var forgotten = 0
+            val target = ConnectionStore(hooked, cipher, onForget = {
+                currentCoroutineContext().ensureActive()
+                forgotten++
+            })
+            prepare(target)
+            forgotten = 0
+            lateinit var job: Job
+            hooked.afterUpdate = { job.cancel() }
+            // 代入の前に動き出さないよう, 遅らせて始める
+            job = launch(start = CoroutineStart.LAZY) { action(target) }
+            job.start()
+            job.join()
+            advanceUntilIdle()
+            assertEquals(1, forgotten)
+        }
+
+    @Test
+    fun saveForgetsEvenIfCancelledAfterEdit() = runCancelledAfterEdit(
+        prepare = { it.save(home) },
+        action = { it.save(lab) },
+    )
+
+    @Test
+    fun switchToForgetsEvenIfCancelledAfterEdit() = runCancelledAfterEdit(
+        prepare = { it.save(home); it.save(lab) },
+        action = { it.switchTo(home.url) },
+    )
+
+    @Test
+    fun removeForgetsEvenIfCancelledAfterEdit() = runCancelledAfterEdit(
+        prepare = { it.save(home); it.save(lab) },
+        action = { it.remove(lab.url) },
+    )
+
+    @Test
+    fun clearForgetsEvenIfCancelledAfterEdit() = runCancelledAfterEdit(
+        prepare = { it.save(home) },
+        action = { it.clear() },
+    )
 
     @Test
     fun identityChangesWithTheActiveStudioAndNeverForgets() = runTest {
