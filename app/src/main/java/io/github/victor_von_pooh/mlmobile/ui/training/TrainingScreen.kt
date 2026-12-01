@@ -347,7 +347,12 @@ fun TrainingContent(
         AlertDialog(
             onDismissRequest = { confirmJob = null },
             title = { Text(stringResource(R.string.training_stop_confirm_title)) },
-            text = { Text(stringResource(R.string.training_stop_confirm_message)) },
+            text = {
+                Text(
+                    stringResource(R.string.training_stop_confirm_message),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

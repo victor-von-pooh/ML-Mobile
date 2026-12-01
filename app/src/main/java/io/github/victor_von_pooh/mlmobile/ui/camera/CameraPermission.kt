@@ -41,10 +41,12 @@ import io.github.victor_von_pooh.mlmobile.R
  * 3. 断られたら, 理由と次の手 (端末の設定で許す) を出す. 設定から戻ったら許可を見直す
  *
  * @param onCancel カメラを使うのをやめるときに呼ぶ
+ * @param deniedModifier 断られた画面に渡す [Modifier]. 置く側が高さを決めてスクロールさせるときに使う
  */
 @Composable
 fun CameraPermissionGate(
     onCancel: () -> Unit,
+    deniedModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -81,6 +83,7 @@ fun CameraPermissionGate(
         denied -> CameraPermissionDenied(
             onOpenSettings = { openAppSettings(context) },
             onCancel = onCancel,
+            modifier = deniedModifier,
         )
         else -> Text(
             text = stringResource(R.string.camera_permission_waiting),
@@ -100,6 +103,8 @@ fun CameraPermissionDenied(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // この部品自体はスクロールさせない (写真の画面のようにスクロールする列の中に置かれることがあり, 入れ子にすると落ちるため).
+    // 低い高さで押し出されるときは, 置く側が [modifier] でスクロールさせる
     Column(
         modifier = modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -139,9 +139,24 @@ fun ConnectContent(
     }
 }
 
-/** カメラで QR コードを読む部品 (許可を求める所から). */
+/**
+ * カメラで QR コードを読む部品 (許可を求める所から).
+ *
+ * @param permissionGate カメラの許可を求めてから中身を出す部品. 画面のテストでは許可の窓を出さない物を渡す
+ * @param qrScanner 映像を出して QR コードを読む部品. 画面のテストではカメラを使わない物を渡す
+ */
 @Composable
-private fun CameraScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
+internal fun CameraScanner(
+    onScanned: (String) -> Unit,
+    onCancel: () -> Unit,
+    permissionGate: @Composable (onCancel: () -> Unit, deniedModifier: Modifier, content: @Composable () -> Unit) -> Unit =
+        { cancel, deniedModifier, content ->
+            CameraPermissionGate(onCancel = cancel, deniedModifier = deniedModifier, content = content)
+        },
+    qrScanner: @Composable (onScanned: (String) -> Unit, modifier: Modifier) -> Unit = { scanned, modifier ->
+        QrScanner(onScanned = scanned, modifier = modifier)
+    },
+) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.scan_title),
@@ -150,14 +165,15 @@ private fun CameraScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
                 .padding(16.dp)
                 .semantics { heading() },
         )
-        CameraPermissionGate(onCancel = onCancel) {
+        // 許可を断られた画面は, 残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが押し出されるため)
+        permissionGate(onCancel, Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 text = stringResource(R.string.scan_guide),
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            QrScanner(
-                onScanned = onScanned,
-                modifier = Modifier
+            qrScanner(
+                onScanned,
+                Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(16.dp),

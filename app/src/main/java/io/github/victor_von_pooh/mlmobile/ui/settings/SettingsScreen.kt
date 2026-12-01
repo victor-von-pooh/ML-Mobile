@@ -372,7 +372,10 @@ fun SettingsContent(
             onDismissRequest = { confirmingSwitch = null },
             title = { Text(stringResource(R.string.settings_switch_title)) },
             text = {
-                Text(stringResource(R.string.settings_switch_message, switching.name ?: stringResource(R.string.settings_studio_name_unknown)))
+                Text(
+                    stringResource(R.string.settings_switch_message, switching.name ?: stringResource(R.string.settings_studio_name_unknown)),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
             },
             confirmButton = {
                 TextButton(
@@ -401,6 +404,7 @@ fun SettingsContent(
                         removing.name ?: stringResource(R.string.settings_studio_name_unknown),
                         removing.url,
                     ),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {
