@@ -312,6 +312,7 @@
     <string name="settings_switch_named">%1$s に切り替える</string>
     <string name="settings_switch_temporary">保存した接続の情報を今は取り出せません. しばらくしてからもう一度試すか, アプリを開き直してください</string>
     <string name="settings_switch_unreadable">保存した接続の情報を取り出せなかったので, この ML-Studio を一覧から削除しました. QR コードを読んで追加し直してください</string>
+    <string name="settings_switch_failed">操作を終えられませんでした. もう一度試してください</string>
     <string name="settings_remove">削除</string>
     <string name="settings_remove_named">%1$s を削除</string>
     <string name="settings_add_studio">新しい ML-Studio を追加</string>

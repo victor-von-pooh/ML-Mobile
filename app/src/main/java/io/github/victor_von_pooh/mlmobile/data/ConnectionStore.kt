@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -145,7 +147,7 @@ class ConnectionStore(
         // edit の中の書き換えはまとめて 1 度にファイルへ書かれる (途中で止まっても半分だけ書かれない)
         var changed = false
         var full = false
-        dataStore.edit { preferences ->
+        editAndForget(forget = { changed }) { preferences ->
             val activeUrl = preferences[URL]
             val others = readOthers(preferences)
             val same = others.firstOrNull { it.url == connection.url }
@@ -154,7 +156,7 @@ class ConnectionStore(
                 val rest = others.filterNot { it.url == connection.url }
                 if ((pushed?.let { 1 } ?: 0) + rest.size + 1 > MAX_STUDIOS) {
                     full = true
-                    return@edit
+                    return@editAndForget
                 }
                 writeOthers(preferences, listOfNotNull(pushed) + rest)
                 preferences.remove(EVENTS_SINCE)
@@ -171,7 +173,6 @@ class ConnectionStore(
             preferences.remove(MIGRATION_FAILURES)
         }
         if (full) throw TooManyStudiosException()
-        if (changed) onForget()
     }
 
     /**
@@ -185,22 +186,22 @@ class ConnectionStore(
     suspend fun switchTo(url: String): SwitchResult {
         var result: SwitchResult = SwitchResult.NotFound
         var changed = false
-        dataStore.edit { preferences ->
+        editAndForget(forget = { changed }) { preferences ->
             if (preferences[URL] == url) {
                 result = SwitchResult.Switched
-                return@edit
+                return@editAndForget
             }
             val others = readOthers(preferences)
-            val target = others.firstOrNull { it.url == url } ?: return@edit
+            val target = others.firstOrNull { it.url == url } ?: return@editAndForget
             when (decrypt(target.token)) {
                 is Decrypted.Permanent -> {
                     writeOthers(preferences, others - target)
                     result = SwitchResult.Unreadable
-                    return@edit
+                    return@editAndForget
                 }
                 is Decrypted.Temporary -> {
                     result = SwitchResult.TemporarilyUnreadable
-                    return@edit
+                    return@editAndForget
                 }
                 is Decrypted.Token -> Unit
             }
@@ -209,7 +210,6 @@ class ConnectionStore(
             result = SwitchResult.Switched
             changed = true
         }
-        if (changed) onForget()
         return result
     }
 
@@ -224,11 +224,11 @@ class ConnectionStore(
     suspend fun remove(url: String): RemoveResult {
         var result: RemoveResult = RemoveResult.Removed
         var changed = false
-        dataStore.edit { preferences ->
+        editAndForget(forget = { changed }) { preferences ->
             val others = readOthers(preferences)
             if (preferences[URL] != url) {
                 writeOthers(preferences, others.filterNot { it.url == url })
-                return@edit
+                return@editAndForget
             }
             changed = true
             val removed = SavedStudio(url, preferences[NAME], active = true)
@@ -245,14 +245,12 @@ class ConnectionStore(
                 result = RemoveResult.SwitchedToOther(removed, SavedStudio(next.url, next.name, active = true))
             }
         }
-        if (changed) onForget()
         return result
     }
 
     /** 今使う 1 件を消す. ほかの件は残す (後から [remove] か [switchTo] で扱う). 写真の履歴なども消す ([onForget]). */
     suspend fun clear() {
-        dataStore.edit { preferences -> clearActive(preferences) }
-        onForget()
+        editAndForget(forget = { true }) { preferences -> clearActive(preferences) }
     }
 
     /** 学習の終わりを読んだ所までの時刻 (ML-Studio が返した `now`). まだ無ければ null. */
@@ -384,8 +382,8 @@ class ConnectionStore(
     private suspend fun recordMigrationFailure(legacyToken: String): Boolean {
         if (!migrationFailureCounted.compareAndSet(false, true)) return true
         var usable = true
-        dataStore.edit { preferences ->
-            if (preferences[TOKEN] != legacyToken) return@edit
+        editAndForget(forget = { !usable }) { preferences ->
+            if (preferences[TOKEN] != legacyToken) return@editAndForget
             val failures = (preferences[MIGRATION_FAILURES] ?: 0) + 1
             if (failures >= MAX_MIGRATION_FAILURES) {
                 preferences.remove(URL)
@@ -399,8 +397,6 @@ class ConnectionStore(
                 preferences[MIGRATION_FAILURES] = failures
             }
         }
-        // 捨てたときは, 別の ML-Studio の履歴を残さないよう edit の外で知らせる
-        if (!usable) onForget()
         return usable
     }
 
@@ -412,7 +408,7 @@ class ConnectionStore(
      */
     private suspend fun discardUnreadable(encrypted: String) {
         var discarded = false
-        dataStore.edit { preferences ->
+        editAndForget(forget = { discarded }) { preferences ->
             if (preferences[ENCRYPTED_TOKEN] == encrypted) {
                 discarded = true
                 preferences.remove(URL)
@@ -422,7 +418,21 @@ class ConnectionStore(
                 preferences[DISCARDED] = true
             }
         }
-        if (discarded) onForget()
+    }
+
+    /**
+     * つなぐ先を変える書き込み [transform] と, 続く [onForget] を 1 まとまりとして最後まで行う.
+     *
+     * 書き込みの後に呼び元 (ViewModel の `viewModelScope` など) が取り消されても [onForget] が抜けないよう,
+     * `NonCancellable` (取り消されない) で包む. 抜けると, つなぐ先は替わったのに前の ML-Studio の
+     * 写真の履歴と一覧の控えが残る. [forget] は書き込みの後に評価し, 真のときだけ [onForget] を呼ぶ.
+     * [onForget] の中の失敗 (ファイルを消せないなど) は, 呼ぶ側が握りつぶす決まり ([io.github.victor_von_pooh.mlmobile.AppContainer]).
+     */
+    private suspend fun editAndForget(forget: () -> Boolean, transform: (MutablePreferences) -> Unit) {
+        withContext(NonCancellable) {
+            dataStore.edit { transform(it) }
+            if (forget()) onForget()
+        }
     }
 
     /** この起動で, 平文の移行の失敗をもう数えたか. */

@@ -13,6 +13,7 @@ import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.data.SwitchResult
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,6 +55,9 @@ enum class SwitchProblem {
 
     /** 覚えたトークンを読めず, その件を消した. QR コードを読み直して足し直す. */
     Unreadable,
+
+    /** 予想しない失敗で切り替えか削除を終えられなかった. もう一度試せる. */
+    Failed,
 }
 
 /**
@@ -142,17 +146,24 @@ class SettingsViewModel(
         if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
-            when (connections.switchTo(url)) {
-                SwitchResult.Switched -> onSwitched()
-                SwitchResult.TemporarilyUnreadable -> {
-                    switchProblem.value = SwitchProblem.Temporary
-                    busy.value = false
+            // 画面を移る (成功) 以外では必ず戻す. 例外で戻らないと, 設定のボタンが押せないままになる
+            var leaving = false
+            try {
+                when (connections.switchTo(url)) {
+                    SwitchResult.Switched -> {
+                        leaving = true
+                        onSwitched()
+                    }
+                    SwitchResult.TemporarilyUnreadable -> switchProblem.value = SwitchProblem.Temporary
+                    SwitchResult.Unreadable -> switchProblem.value = SwitchProblem.Unreadable
+                    SwitchResult.NotFound -> Unit
                 }
-                SwitchResult.Unreadable -> {
-                    switchProblem.value = SwitchProblem.Unreadable
-                    busy.value = false
-                }
-                SwitchResult.NotFound -> busy.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                switchProblem.value = SwitchProblem.Failed
+            } finally {
+                if (!leaving) busy.value = false
             }
         }
     }
@@ -165,10 +176,25 @@ class SettingsViewModel(
         if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
-            when (connections.remove(url)) {
-                RemoveResult.Removed -> busy.value = false
-                is RemoveResult.SwitchedToOther -> onSwitched()
-                is RemoveResult.NoneLeft -> onDisconnected()
+            var leaving = false
+            try {
+                when (connections.remove(url)) {
+                    RemoveResult.Removed -> Unit
+                    is RemoveResult.SwitchedToOther -> {
+                        leaving = true
+                        onSwitched()
+                    }
+                    is RemoveResult.NoneLeft -> {
+                        leaving = true
+                        onDisconnected()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                switchProblem.value = SwitchProblem.Failed
+            } finally {
+                if (!leaving) busy.value = false
             }
         }
     }
