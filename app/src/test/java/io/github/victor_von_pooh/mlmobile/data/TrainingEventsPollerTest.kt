@@ -485,7 +485,7 @@ class TrainingEventsPollerTest {
             HttpStatusCode.NotFound to ApiProblem.NotFound,
         )
         for ((status, problem) in cases) {
-            val f = fixture("/events" to "{}")
+            val f = fixture("/events" to "{}", "/training/running" to runningJson())
             f.statuses["/events"] = status
             f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
 
@@ -494,6 +494,32 @@ class TrainingEventsPollerTest {
             assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
             assertEquals(emptyList<Any>(), f.shown)
         }
+    }
+
+    @Test
+    fun jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T11:00:00+09:00", item("j1", "p1", "completed"), item("j2", "p1", "failed")),
+            "/problems" to problemsJson,
+            "/training/running" to runningJson(),
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+
+        // 接続を拒否される間は、何回確認しても通知せず、since も進めない
+        f.onRequest = { _ -> throw java.net.ConnectException("Connection refused") }
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), f.poller.poll())
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), f.poller.poll())
+        assertEquals(emptyList<Any>(), f.shown)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+
+        // 戻ると、切れている間に終わった 2 件が出る. その次の確認では、同じジョブが出ない
+        f.onRequest = {}
+        assertEquals(PollResult.Checked(2), f.poller.poll())
+        assertEquals(listOf("j1", "j2"), f.shown.flatten().map { it.job })
+        assertEquals("2026-12-01T11:00:00+09:00", f.store.eventsSince())
+        f.bodies["/events"] = eventsJson("2026-12-01T11:15:00+09:00")
+        assertEquals(PollResult.Checked(0), f.poller.poll())
+        assertEquals(2, f.shown.flatten().size)
     }
 
     @Test

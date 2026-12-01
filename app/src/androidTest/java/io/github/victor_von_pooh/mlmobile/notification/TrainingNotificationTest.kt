@@ -13,6 +13,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
+import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.ktor.client.engine.mock.MockEngine
@@ -20,11 +21,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.net.ConnectException
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +54,18 @@ class TrainingNotificationTest {
 
     /** モックの ML-Studio がレスポンスで返す、終了した学習. */
     private var events = listOf<Event>()
+
+    /** 偽なら、モックの ML-Studio は接続を拒否する (Tailscale が切れた状態). */
+    private var reachable = true
+
+    /** モックの ML-Studio が受け付けるトークン. これと違うトークンには 401 を返す (再起動でトークンが変わった状態). */
+    private var acceptedToken = connection.token
+
+    /** 接続を拒否したり 401 を返したりした回数. 失敗の原因がモックだと確かめるために数える. */
+    private var refused = 0
+
+    /** モックの ML-Studio が答えに入れる今の時刻 (次の確認の `since` になる). */
+    private var studioNow = "2026-12-01T10:00:00+09:00"
     private lateinit var container: AppContainer
 
     private data class Event(val job: String, val state: String, val problem: String = "p1", val curve: String? = null, val finishedAt: String = FINISHED_AT)
@@ -59,15 +74,25 @@ class TrainingNotificationTest {
     fun setUp() {
         manager.cancelAll()
         val engine = MockEngine { request ->
+            if (!reachable) {
+                refused++
+                throw ConnectException("Connection refused")
+            }
+            if (request.headers["x-studio-token"] != acceptedToken) {
+                refused++
+                return@MockEngine respond("{}", HttpStatusCode.Unauthorized, jsonHeaders)
+            }
             val path = request.url.encodedPath.removePrefix("/api/mobile/v1")
             val body = when {
                 path == "/events" -> {
                     // 本物の ML-Studio と同じに, since より後に終わった学習だけを返す (時刻は同じ +09:00 なので文字列で比べられる)
                     val since = request.url.parameters["since"].orEmpty()
                     val items = events.filter { it.finishedAt > since }
-                    """{"now":"2026-12-01T10:00:00+09:00","items":[${items.joinToString(",") { it.toJson() }}]}"""
+                    """{"now":"$studioNow","items":[${items.joinToString(",") { it.toJson() }}]}"""
                 }
-                path == "/info" -> """{"name":"mac","now":"2026-12-01T10:00:00+09:00"}"""
+                path == "/info" -> """{"name":"mac","now":"$studioNow"}"""
+                path == "/training/running" -> """{"items":[]}"""
+                path.startsWith("/problems/") && path.endsWith("/results") -> """{"items":[]}"""
                 path == "/problems" -> """{"items":[{"id":"p1","name":"解約の引き止め"},{"id":"p2","name":"図形の仕分け"}]}"""
                 path.startsWith("/jobs/") && path.endsWith("/curve") -> {
                     val job = path.removePrefix("/jobs/").removeSuffix("/curve")
@@ -77,6 +102,10 @@ class TrainingNotificationTest {
             }
             respond(body, HttpStatusCode.OK, jsonHeaders)
         }
+        reachable = true
+        acceptedToken = connection.token
+        refused = 0
+        studioNow = "2026-12-01T10:00:00+09:00"
         container = AppContainer(context, engine)
         runBlocking {
             container.connectionStore.clear()
@@ -305,6 +334,83 @@ class TrainingNotificationTest {
         events = listOf(Event("job-b", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
         assertEquals(PollResult.Checked(1), poll(LocalTime.of(3, 0)))
         assertEquals("job-b", awaitShown(1).single().tag)
+    }
+
+    @Test
+    fun noNotificationWhileUnreachableAndShownAfterItReturns() {
+        events = listOf(Event("job-a", "completed"))
+        reachable = false
+
+        // 接続できない間は、何回確認しても通知が出ない
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
+        assertTrue(refused >= 2)
+        assertEquals(0, manager.activeNotifications.size)
+
+        // 接続が戻ると、同じ学習の通知が 1 件だけ出る (出ないのが接続のせいだと確かめるため)
+        reachable = true
+        assertEquals(PollResult.Checked(1), poll())
+        val note = awaitShown(1).single()
+        assertEquals("job-a", note.tag)
+        assertEquals("学習が終わりました", note.title())
+    }
+
+    @Test
+    fun jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns() {
+        // 接続が切れる前に終わった学習は、先に通知される
+        events = listOf(Event("job-before", "completed"))
+        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(listOf("job-before"), awaitShown(1).map { it.tag })
+        manager.cancelAll()
+
+        // 切れている間に 3 件が終わる (完了、中断、失敗)
+        reachable = false
+        events = listOf(
+            Event("job-before", "completed"),
+            Event("job-a", "completed", finishedAt = "2026-12-01T10:10:00+09:00"),
+            Event("job-b", "stopped", finishedAt = "2026-12-01T10:20:00+09:00"),
+            Event("job-c", "failed", problem = "p2", finishedAt = "2026-12-01T10:30:00+09:00"),
+        )
+        assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
+        assertEquals(0, manager.activeNotifications.size)
+
+        // 戻ると 3 件がそろって出る (ML-Studio の今の時刻は進んでいる). 前に通知した job-before は、もう一度出ない
+        reachable = true
+        studioNow = "2026-12-01T11:00:00+09:00"
+        assertEquals(PollResult.Checked(3), poll())
+        val byJob = awaitShown(3).associateBy { it.tag }
+        assertEquals(setOf("job-a", "job-b", "job-c"), byJob.keys)
+        assertEquals("学習が終わりました", byJob.getValue("job-a").title())
+        assertEquals("学習を中断しました", byJob.getValue("job-b").title())
+        assertEquals("学習が失敗しました", byJob.getValue("job-c").title())
+
+        // その後の確認では、同じ通知が増えない
+        assertEquals(PollResult.Checked(0), poll())
+        assertEquals(3, awaitShown(3).size)
+    }
+
+    @Test
+    fun afterStudioRestartTokenChangesAndReconnectingShowsNotifications() {
+        events = listOf(Event("job-a", "completed"))
+
+        // ML-Studio を再起動するとトークンが変わり、古いトークンは 401 になる. 通知は出ない
+        acceptedToken = "new-token"
+        assertEquals(PollResult.Failed(ApiProblem.Unauthorized), poll())
+        assertTrue(refused >= 1)
+        assertEquals(0, manager.activeNotifications.size)
+
+        // QR コードを読み直して新しいトークンを保存する. 宛先が同じなら基準の時刻は残るので、
+        // 401 の間に終わった job-a の通知が、読み直した後の確認で出る
+        runBlocking { container.connectionStore.save(Connection(connection.url, "new-token")) }
+        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(listOf("job-a"), awaitShown(1).map { it.tag })
+
+        // その後に終わった学習も通知される (job-a は繰り返し出ない)
+        events = listOf(Event("job-a", "completed"), Event("job-new", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
+        assertEquals(PollResult.Checked(1), poll())
+        val byJob = awaitShown(2).associateBy { it.tag }
+        assertEquals(setOf("job-a", "job-new"), byJob.keys)
+        assertEquals("学習が終わりました", byJob.getValue("job-new").title())
     }
 
     @Test
