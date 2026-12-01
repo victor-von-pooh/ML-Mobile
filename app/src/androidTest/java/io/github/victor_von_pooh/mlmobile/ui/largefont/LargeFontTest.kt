@@ -430,7 +430,10 @@ class LargeFontTest {
         return nodes.sortedBy { it.config[androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex] }.map { node ->
             node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text
                 ?: node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull()
-                ?: node.children.firstNotNullOfOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text }
+                ?: node.children.firstNotNullOfOrNull {
+                    it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text
+                        ?: it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull()
+                }
                 ?: "?"
         }
     }
