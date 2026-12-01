@@ -52,7 +52,7 @@ class PhotoViewModelTest {
     ): PhotoViewModel {
         val viewModel = PhotoViewModel(
             loadBundles = { ApiResult.Ok(bundles) },
-            upload = { bundle, jpeg ->
+            upload = { _, bundle, jpeg ->
                 sent += bundle to jpeg
                 upload(bundle, jpeg)
             },
@@ -99,7 +99,7 @@ class PhotoViewModelTest {
     @Test
     fun doesNothingWithoutBundles() = runTest {
         var prepared = false
-        val viewModel = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _ -> error("送らない") })
+        val viewModel = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _, _ -> error("送らない") })
         viewModel.refresh()
 
         assertFalse(viewModel.submit { prepared = true; ready })
@@ -252,7 +252,7 @@ class PhotoViewModelTest {
     private fun withHistory(store: PhotoHistoryStore, upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction> = { _, _ -> ApiResult.Ok(prediction) }): PhotoViewModel {
         val viewModel = PhotoViewModel(
             loadBundles = { ApiResult.Ok(bundles) },
-            upload = upload,
+            upload = { _, bundle, jpeg -> upload(bundle, jpeg) },
             problemId = "p1",
             history = store,
             makeThumbnail = { byteArrayOf(7, 7) },

@@ -34,7 +34,7 @@ fun effectiveBundle(bundles: List<PhotoBundle>?, selected: String?): String? =
  * 写真の経路で意味が決まる番号は ML-Studio の文の意味に合わせてここで選び, 他は共通の文 ([apiProblemMessage]) を使う.
  * - 400: 写真が読めない, またはこの一式が写真を受け付けない (番号が同じで, 次の手も「別の写真か別の一式」で同じ)
  * - 413: 写真が大きすぎる. 415: JPEG と PNG 以外
- * - 429: 他の写真を処理中. 失敗が続いて止めているときの 429 も次の手が同じ「待ってから送り直す」ので 1 つの文にする
+ * - 429: 他の写真を処理中 (ML-Studio は写真を同時に 3 つまで受ける)
  * - 404: 一式が無い
  */
 fun photoProblemMessage(problem: ApiProblem): Message =
@@ -72,4 +72,53 @@ fun prepareFailureMessage(failure: PrepareFailure): Message =
         PrepareFailure.Unreadable -> Message(R.string.photo_failure_unreadable)
         PrepareFailure.TooLarge -> Message(R.string.photo_failure_too_large)
         PrepareFailure.NoCamera -> Message(R.string.photo_failure_no_camera)
+    }
+
+/** まとめて送るとき, 失敗した写真の後をどうするか. */
+enum class BatchFailureKind {
+    /** この写真だけの問題 (大きすぎる, 読めないなど). 次の写真は続けて送る. */
+    PerPhoto,
+
+    /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合). 続くようなら止める. */
+    Trouble,
+
+    /** 続けても同じ失敗を重ねる (他の写真を処理中の 429 が送り直しても続く, 接続の見直し, 一式が無い). すぐ止める. */
+    Stop,
+}
+
+/**
+ * まとめて送った 1 枚の失敗 [problem] の扱い. 429 (他の写真を処理中) は呼ぶ側が 1 回送り直した後の物なので,
+ * 429 とつなぐ先の見直しが要る理由, 一式が無い理由では送り続けずに止める.
+ */
+fun batchFailureKind(problem: ApiProblem): BatchFailureKind =
+    when (problem) {
+        ApiProblem.TooManyFailures, ApiProblem.NoConnection, is ApiProblem.BadConnection,
+        ApiProblem.Unauthorized, ApiProblem.NotFound -> BatchFailureKind.Stop
+        ApiProblem.Unreachable, ApiProblem.TimedOut, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> BatchFailureKind.Trouble
+        is ApiProblem.UnexpectedStatus ->
+            if (problem.status in setOf(400, 413, 415)) BatchFailureKind.PerPhoto else BatchFailureKind.Trouble
+    }
+
+/**
+ * まとめて送った写真の失敗 [problem] の文. 1 枚ずつの送り直しのボタンが無いので, 「もう一度送ってください」で終わる
+ * 1 枚用の文は使わず, 待ってから写真を選び直す案内にする. 写真そのものの理由は 1 枚用の文と同じ.
+ */
+fun batchProblemMessage(problem: ApiProblem): Message =
+    when (problem) {
+        ApiProblem.TooManyFailures -> Message(R.string.photo_batch_problem_busy)
+        ApiProblem.NoConnection -> Message(R.string.photo_batch_problem_connection_changed)
+        ApiProblem.Unreachable -> Message(R.string.photo_batch_problem_unreachable)
+        ApiProblem.TimedOut -> Message(R.string.photo_batch_problem_timed_out)
+        is ApiProblem.ServerError -> Message(R.string.photo_batch_problem_server_error)
+        else -> photoProblemMessage(problem)
+    }
+
+/** 止めた理由 [problem] の短い要約. 読み上げの知らせ (まとめて送る様子の 1 行) に入れる. */
+fun batchStopReason(problem: ApiProblem): Message =
+    when (problem) {
+        ApiProblem.TooManyFailures -> Message(R.string.photo_batch_reason_busy)
+        ApiProblem.NoConnection -> Message(R.string.photo_batch_reason_connection_changed)
+        ApiProblem.NotFound -> Message(R.string.photo_batch_reason_not_found)
+        ApiProblem.Unauthorized, is ApiProblem.BadConnection -> Message(R.string.photo_batch_reason_connection)
+        else -> Message(R.string.photo_batch_reason_trouble)
     }

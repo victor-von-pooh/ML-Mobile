@@ -18,7 +18,7 @@ sealed interface ApiResult<out T> {
  * 殻との接続の画面だけが使う理由 (QR コードの中身, API の版) は [ConnectProblem] に置き,
  * ここには全ての画面に共通の物だけを置く. 文は画面の側 (ui/common/ApiMessages.kt) で選ぶ.
  * 同じ番号でも経路で意味が違う物 (429 は, 読む経路ではトークンの誤りが続いたこと, 写真の推論では
- * 他の写真を処理中) は, ここでは 1 つの仲間にし, 画面の側が経路に合う文を選ぶ
+ * 他の写真を処理中 (ML-Studio は写真を同時に 3 つまで受ける)) は, ここでは 1 つの仲間にし, 画面の側が経路に合う文を選ぶ
  * (写真の推論は ui/photo/PhotoLabels.kt. どちらの 429 も「しばらく待ってからもう一度」が次の手のため).
  */
 sealed interface ApiProblem {
@@ -34,7 +34,10 @@ sealed interface ApiProblem {
     /** トークンが合わない (401). 殻を起動し直してトークンが変わったときなど. */
     data object Unauthorized : ApiProblem
 
-    /** 失敗が続いて, ML-Studio がこの端末からの要求を 60 秒止めている (429). */
+    /**
+ * 429. 読む経路では, トークンの誤りが続いて ML-Studio がこの端末からの要求を 60 秒止めている.
+ * 写真の推論では, 他の写真を処理中 (同時に受けるのは 3 つまで).
+ */
     data object TooManyFailures : ApiProblem
 
     /** 殻に届かない (Tailscale が切れている, 殻が動いていない, つながるまでの時間切れなど). */
