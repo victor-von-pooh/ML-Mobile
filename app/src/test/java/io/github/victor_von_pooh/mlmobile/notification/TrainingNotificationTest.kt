@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.notification
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
 import io.github.victor_von_pooh.mlmobile.data.isFinished
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,6 +19,13 @@ class TrainingNotificationTest {
         assertEquals(R.string.notification_training_completed, finishedTitle(JobState.Completed))
         assertEquals(R.string.notification_training_stopped, finishedTitle(JobState.Stopped))
         assertEquals(R.string.notification_training_failed, finishedTitle(JobState.Failed))
+    }
+
+    @Test
+    fun warningTitleUsesTheSameTextAsTheScreen() {
+        assertEquals(R.string.training_warning_not_finite, warningTitle(TrainingWarning.LossNotFinite))
+        assertEquals(R.string.training_warning_stalled, warningTitle(TrainingWarning.LossStalled))
+        assertNull(warningTitle(TrainingWarning.None))
     }
 
     @Test

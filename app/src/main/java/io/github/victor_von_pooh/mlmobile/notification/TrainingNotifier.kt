@@ -16,6 +16,9 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
+import io.github.victor_von_pooh.mlmobile.data.WarningAlert
+import io.github.victor_von_pooh.mlmobile.ui.training.warningText
 import io.github.victor_von_pooh.mlmobile.ui.training.formatEpoch
 import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
 
@@ -28,6 +31,10 @@ fun finishedTitle(state: JobState): Int? =
         JobState.Failed -> R.string.notification_training_failed
         JobState.Running, JobState.Finishing, JobState.Unknown -> null
     }
+
+/** 警告の通知の題. 画面の警告の文と同じ. 警告が無い ([TrainingWarning.None]) ときは null. */
+@StringRes
+fun warningTitle(warning: TrainingWarning): Int? = warningText(warning)
 
 /** 損失の行の文字列を選ぶ. 書式引数は値, エポックの順. */
 @StringRes
@@ -92,17 +99,40 @@ class TrainingNotifier(private val context: Context) {
     }
 
     /**
+     * 学習の警告を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
+     *
+     * 学習の終わりとは別のチャネル ([WARNING_CHANNEL_ID]) で出す. 通知の tag は `warning!` にジョブの ID を付けたものにして,
+     * 同じジョブの完了通知と置き換わらないようにする. 同じジョブの同じ警告をもう一度出したときは置き換わる.
+     * 押したときの開き方は完了通知と同じ ([openIntentOf]).
+     */
+    @SuppressLint("MissingPermission")
+    fun showWarnings(alerts: List<WarningAlert>) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
+        createChannel(context)
+        for (alert in alerts) {
+            val title = warningTitle(alert.warning) ?: continue
+            val tag = WARNING_TAG_PREFIX + alert.job
+            // 開く先の組み立ては完了通知と同じ. 終わった状態は使わないので, 動いている状態を入れる
+            val target = FinishedTraining(alert.job, alert.problemId, alert.problemName, JobState.Running, alert.connection)
+            val builder = builder(context.getString(title), openIntent(target, tag), WARNING_CHANNEL_ID)
+                .setContentText(context.getString(R.string.notification_training_problem, alert.problemName))
+            manager.notify(tag, NOTIFICATION_ID, builder.build())
+        }
+    }
+
+    /**
      * 通知の共通の作り. 題 [title] と, 押したときの [intent] を付ける.
      *
      * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開版 (`setPublicVersion`) を出す.
      * 画面を開いた後は, 名前の入った通常の通知が出る.
      */
-    private fun builder(title: String, intent: PendingIntent): NotificationCompat.Builder {
-        val public = NotificationCompat.Builder(context, CHANNEL_ID)
+    private fun builder(title: String, intent: PendingIntent, channel: String = CHANNEL_ID): NotificationCompat.Builder {
+        val public = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_tab_training)
             .setContentTitle(title)
             .build()
-        return NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_tab_training)
             .setContentTitle(title)
             .setContentIntent(intent)
@@ -134,6 +164,12 @@ class TrainingNotifier(private val context: Context) {
         /** 「学習の終わり」のチャネルの識別子. 一度作ったら変えない (変えると利用者の設定が別のチャネルになる). */
         const val CHANNEL_ID = "training_finished"
 
+        /** 「学習の警告」のチャネルの ID. 一度作ったら変えない. */
+        const val WARNING_CHANNEL_ID = "training_warning"
+
+        /** 警告の通知の tag の先頭. ジョブの ID や「ほか N 件」の tag と重ならない形 (ID に `!` は入らない). */
+        private const val WARNING_TAG_PREFIX = "warning!"
+
         /** 通知の番号. 通知は (tag, id) の組で区別し, tag にジョブの識別子を使う. */
         private const val NOTIFICATION_ID = 1
 
@@ -153,7 +189,7 @@ class TrainingNotifier(private val context: Context) {
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
 
         /**
-         * 「学習の終わり」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を出す前の両方で呼んでよい.
+         * 「学習の終わり」と「学習の警告」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を出す前の両方で呼んでよい.
          * 許可の窓より前にチャネルがあると, 端末の通知の設定にこのアプリの項目が出る.
          */
         fun createChannel(context: Context) {
@@ -165,7 +201,16 @@ class TrainingNotifier(private val context: Context) {
             ).apply {
                 description = context.getString(R.string.notification_channel_description)
             }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+            // 警告は完了より急ぐので, 音や表示を別に決められるよう別のチャネルにする
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    WARNING_CHANNEL_ID,
+                    context.getString(R.string.notification_warning_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = context.getString(R.string.notification_warning_channel_description) },
+            )
         }
     }
 }

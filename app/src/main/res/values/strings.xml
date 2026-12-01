@@ -91,6 +91,9 @@
     <string name="job_state_unknown">未完了</string>
     <string name="training_hint">ジョブを押すと, 損失の曲線を出します</string>
     <string name="training_empty">この問題の学習はまだありません. Mac の ML-Studio の学習・評価の段階で学習を始めてください</string>
+    <string name="training_warning_not_finite">損失が NaN になりました</string>
+    <string name="training_warning_stalled">損失が下がっていません</string>
+    <string name="training_warning_spoken">警告: %1$s</string>
     <string name="training_selected">選択中</string>
     <string name="training_epoch">エポック</string>
     <string name="training_elapsed">経過時間</string>
@@ -348,6 +351,8 @@
     <string name="api_problem_server_error">ML-Studio が応答を返せませんでした. 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確認してください</string>
 
     <!-- 学習の終わりの通知と, 通知の許可 -->
+    <string name="notification_warning_channel_name">学習の警告</string>
+    <string name="notification_warning_channel_description">損失が NaN になったときや, 下がらなくなったときに知らせます</string>
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに知らせます</string>
     <string name="notification_training_completed">学習が終わりました</string>
@@ -405,8 +410,9 @@
     <string name="settings_kind_completed">完了した学習を知らせる</string>
     <string name="settings_kind_stopped">中断した学習を知らせる</string>
     <string name="settings_kind_failed">失敗した学習を知らせる</string>
-    <string name="settings_kinds_summary">知らせる終わり方を選びます. 上のスイッチを切っている間は選べません</string>
-    <string name="settings_kinds_all_off">3 つとも切ると通知は出ませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
+    <string name="settings_kind_warning">学習の警告を知らせる</string>
+    <string name="settings_kinds_summary">知らせる種類を選びます. 上のスイッチを切っている間は選べません</string>
+    <string name="settings_kinds_all_off">4 つとも切ると通知は出ませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
     <string name="settings_section_interval">確認の間隔</string>
     <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く知らせますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
     <string name="settings_interval_15_minutes">15 分</string>

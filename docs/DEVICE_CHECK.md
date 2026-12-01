@@ -407,15 +407,23 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
 - オンに戻した後の最初の確認は時刻を覚えるだけで、通知は次の確認から出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
 - 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
-- 完了、中断、失敗の 初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
+- 完了、中断、失敗、学習の警告の 4 つのスイッチが、初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
 - 切った種類の通知は出ず、オンに戻しても後から出ないこと: `TrainingNotificationTest` (エミュレータ) の `offKindIsNotShownAndNotShownLaterEither`
-- 3 つとも切ると通知が出ないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが出ること: `onlyFailedOnShowsOnlyFailed`
-- 3 つとも切ると電池の補足が出て、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
-- 全体のスイッチをオフにすると 3 つのスイッチが押せなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
-- 保存した 3 つのスイッチの状態を読み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
+- 4 つとも切ると通知が出ないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが出ること: `onlyFailedOnShowsOnlyFailed`
+- 4 つとも切ると電池の補足が出て、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
+- 全体のスイッチをオフにすると 4 つのスイッチが押せなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
+- 保存した 4 つのスイッチの状態を読み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
 - 完了の通知に検証の損失の行が出て、広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
 - 検証の損失が無いときは学習の損失の行が出ること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
 - 中断の通知には損失の行が出ないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
+- 警告が出たときに 1 回だけ通知し、同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`、`notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
+- 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
+- 「知らせを出さない時間帯」の間は通知せず、終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
+- 一覧の一部しか読めなかった回に、保存した警告を削除しないこと: `TrainingEventsPollerTest` の `truncatedListKeepsNotifiedWarningsOfJobsNotInTheList`、`partialListWithFailedProblemsKeepsNotifiedWarnings`
+- 警告の処理で例外が出ても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `warningFailureDoesNotStopFinishedCheck`
+- 古い ML-Studio (`warning` が無い) では何も出ないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
+- 一覧とジョブのカードに、アイコンと文で警告が出て、「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`、`jobCardShowsWarning`
+- 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
 - 通知のジョブの曲線が開くこと: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob`
 - 別の問題を選んでいても、通知の問題に切り替わること: `NotificationOpensJobTest` の `opensCurveEvenWhenAnotherProblemIsSelected`
 - 曲線を開いたまま画面を回しても、曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
@@ -478,8 +486,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
    - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い
 2. すること: 問題のタブで, 状態 (済み, 古い, 実行中など) の札を見る
    - [ ] こうなれば良い: 状態ごとの色の違いが分かる
-3. すること: 設定の画面とホーム画面のウィジェットを見る. 設定の画面では, 「完了した学習を知らせる」「中断した学習を知らせる」「失敗した学習を知らせる」の 3 つのスイッチも見て, TalkBack で 1 つずつ触れる. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る
-   - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 3 つのスイッチは「スイッチ, オン」「スイッチ, オフ」と状態が読まれ, 二度押しで切り替わる. 上をオフにすると「無効」と読まれ, 薄く表示されても文字が読める. 行の高さは 48dp 以上で, 押し損ねない
+3. すること: 設定の画面とホーム画面のウィジェットを見る. 設定の画面では, 「完了した学習を知らせる」「中断した学習を知らせる」「失敗した学習を知らせる」「学習の警告を知らせる」の 4 つのスイッチも見て, TalkBack で 1 つずつ触れる. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る
+   - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 4 つのスイッチは「スイッチ, オン」「スイッチ, オフ」と状態が読まれ, 二度押しで切り替わる. 上をオフにすると「無効」と読まれ, 薄く表示されても文字が読める. 行の高さは 48dp 以上で, 押し損ねない
 4. すること: TalkBack で, 学習のタブの損失の曲線に触れる
    - [ ] こうなれば良い: 「損失の曲線のグラフ. 横はエポック, 縦は損失」と, 系列の要約が読まれる
 5. すること: TalkBack で, 系列のボタンを押して隠し, 隠した系列と最後の 1 つのボタンを聞く

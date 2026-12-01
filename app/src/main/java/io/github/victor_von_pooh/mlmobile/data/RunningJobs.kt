@@ -124,6 +124,7 @@ data class RunningItem(
     val state: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     val epoch: EpochProgress? = null,
+    val warning: String? = null,
 ) {
     /** 札に出す 1 件にする. 経過の秒は [now] までの開始時刻からの時間 (読めなければ null). 問題の名前が無ければ識別子を出す. */
     fun toRunningJob(now: Instant): RunningJob {
@@ -137,7 +138,7 @@ data class RunningItem(
         return RunningJob(
             problem = problem,
             problemName = problemName?.takeIf { it.isNotBlank() } ?: problem,
-            job = TrainingJob(job = job, state = state, startedAt = startedAt, epoch = epoch, elapsedSec = elapsed?.coerceAtLeast(0.0)),
+            job = TrainingJob(job = job, state = state, startedAt = startedAt, epoch = epoch, warning = warning, elapsedSec = elapsed?.coerceAtLeast(0.0)),
         )
     }
 }
