@@ -2,6 +2,8 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 
 import androidx.lifecycle.SavedStateHandle
 import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -78,5 +80,21 @@ class MainViewModelTest {
         // 別の問題へ替えると, 古い問題の承知は残さない
         viewModel.select(SelectedProblem("p2", "図形の仕分け"))
         assertEquals(emptySet<String>(), viewModel.acknowledged.value)
+    }
+
+    @Test
+    fun keepsResultsFilterUntilProblemChanges() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+        val filter = ResultsFilter(levels = setOf(VerdictLevel.Bad))
+        viewModel.setResultsFilter(filter)
+
+        // 名前の更新や同じ問題の選び直しでは外さない
+        viewModel.update(listOf(Problem(id = "p1", name = "解約の予測")))
+        viewModel.select(SelectedProblem("p1", "解約の予測"))
+        assertEquals(filter, viewModel.resultsFilter.value)
+        // 別の問題へ替えると外す
+        viewModel.select(SelectedProblem("p2", "図形の仕分け"))
+        assertEquals(ResultsFilter(), viewModel.resultsFilter.value)
     }
 }
