@@ -656,9 +656,9 @@ class TrainingScreenTest {
 
     private fun startComparing() {
         composeRule.waitUntilCount(hasText("3 / 20"))
-        composeRule.onNodeWithText("3 / 20").performClick()
+        composeRule.onNodeWithText("3 / 20").performScrollTo().performClick()
         composeRule.waitUntilCount(hasText("ほかの学習と比べる"))
-        composeRule.onNodeWithText("ほかの学習と比べる").performClick()
+        composeRule.onNodeWithText("ほかの学習と比べる").performScrollTo().performClick()
         composeRule.onNodeWithText("j1 (完了)").performClick()
     }
 
@@ -669,13 +669,13 @@ class TrainingScreenTest {
 
         // 相手の曲線は非同期で読むので, 凡例に出るのを待つ
         composeRule.waitUntilCount(hasText("j1 の train/loss"))
-        composeRule.onNodeWithText("11/30 21:05 の train/loss").assertIsDisplayed()
-        composeRule.onNodeWithText("j1 の valid/loss").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の train/loss").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("j1 の valid/loss").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("比べるのをやめる").performClick()
+        composeRule.onNodeWithText("比べるのをやめる").performScrollTo().performClick()
         composeRule.onAllNodesWithText("j1 の train/loss").assertCountEquals(0)
-        composeRule.onNodeWithText("train/loss").assertIsDisplayed()
-        composeRule.onNodeWithText("ほかの学習と比べる").assertIsDisplayed()
+        composeRule.onNodeWithText("train/loss").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ほかの学習と比べる").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -688,7 +688,7 @@ class TrainingScreenTest {
         tester.emulateSavedInstanceStateRestore()
 
         composeRule.waitUntilCount(hasText("j1 の train/loss"))
-        composeRule.onNodeWithText("比べるのをやめる").assertIsDisplayed()
+        composeRule.onNodeWithText("比べるのをやめる").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -697,7 +697,7 @@ class TrainingScreenTest {
         startComparing()
 
         composeRule.waitUntilCount(hasText("比べる学習の曲線を読めませんでした. 元の曲線だけを出しています"))
-        composeRule.onNodeWithText("train/loss").assertIsDisplayed()
+        composeRule.onNodeWithText("train/loss").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("j1 の train/loss").assertCountEquals(0)
     }
 }

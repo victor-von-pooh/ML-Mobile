@@ -522,6 +522,13 @@ private fun CurveSection(
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val curve = state.value
         if (curve != null) {
+            // 比べる操作は曲線の下に置く (曲線と系列のボタンの位置を, 比べないときと変えないため)
+            val partnerLabel = partner?.let { labels.getValue(it.job) }
+            val other = compareState.value
+            CurveChart(
+                curve, view = view, onViewChange = onViewChange, totalEpochs = totalEpochs,
+                compare = partnerLabel?.let { compareOf(labels.getValue(selectedJob), it, other) },
+            )
             if (partner == null) {
                 if (others.isNotEmpty()) {
                     OutlinedButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -529,13 +536,11 @@ private fun CurveSection(
                     }
                 }
             } else {
-                val partnerLabel = labels.getValue(partner.job)
                 Text(
-                    stringResource(R.string.curve_compare_now, partnerLabel),
+                    stringResource(R.string.curve_compare_now, partnerLabel!!),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // 相手を読めていないときは, 元の曲線を残したまま短い文で知らせる
-                val other = compareState.value
                 if (other == null) {
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (compareState.problem != null) {
@@ -548,13 +553,6 @@ private fun CurveSection(
                 OutlinedButton(onClick = { onCompare(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.curve_compare_stop))
                 }
-                CurveChart(
-                    curve, view = view, onViewChange = onViewChange, totalEpochs = totalEpochs,
-                    compare = compareOf(labels.getValue(selectedJob), partnerLabel, other),
-                )
-            }
-            if (partner == null) {
-                CurveChart(curve, view = view, onViewChange = onViewChange, totalEpochs = totalEpochs)
             }
         } else {
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
