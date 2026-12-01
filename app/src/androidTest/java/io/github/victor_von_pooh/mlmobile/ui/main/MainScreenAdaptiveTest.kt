@@ -111,7 +111,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { showWith(it, widthClass, mainViewModel) }
     }
 
-    /** 問題の一覧は非同期で出るので, 問題の札が出るのを待ってから押す. */
+    /** 問題の札を探す条件. 一覧は非同期で出るので, 使う前に waitUntilCount で待つ. */
     private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
 
     private fun openResultsTab() {

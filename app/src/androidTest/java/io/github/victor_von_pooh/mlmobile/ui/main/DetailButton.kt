@@ -5,7 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 
-/** 非同期で出る部品が, 条件に合う数になるまで最大 5 秒待つ. */
+/** 非同期で出る札が count 個になるまで, 最大 5 秒待つ. */
 internal fun ComposeTestRule.waitUntilCount(matcher: SemanticsMatcher, count: Int = 1) {
     waitUntil(5_000) { onAllNodes(matcher).fetchSemanticsNodes().size == count }
 }
