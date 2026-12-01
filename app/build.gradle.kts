@@ -97,11 +97,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    // 殻との通信 (Ktor の client. 下の層は OkHttp)
+    // ML-Studio との通信 (Ktor の client. 下の層は OkHttp)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
 
-    // 端末に覚える値 (殻の宛先とトークン)
+    // 端末に覚える値 (ML-Studio の宛先とトークン)
     implementation(libs.androidx.datastore.preferences)
 
     // 学習の終わりを決まった間隔で確認する仕事 (WorkManager)

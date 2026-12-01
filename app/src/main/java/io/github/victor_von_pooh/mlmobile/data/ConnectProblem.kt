@@ -48,7 +48,7 @@ sealed interface ConnectProblem {
     /** トークンか接続コードの誤りが続いて, ML-Studio がしばらく受け付けない (429). */
     data object TooManyFailures : ConnectProblem
 
-    /** ML-Studio に届かない (Tailscale が切れている, ML-Studio が動いていない, 時間切れなど). */
+    /** ML-Studio に届かない (Tailscale が切れている, 動いていない, 時間切れなど). */
     data object Unreachable : ConnectProblem
 
     /** スマホ用の API が無い (404). ML-Studio を `--mobile` 無しで起動している. */

@@ -79,7 +79,7 @@ data class ForgetNotice(val removed: String, val next: String)
  *
  * アプリを開いたとき ([autoOpen] が真) に覚えたつなぐ先でつながったときだけ進む. QR コードを読んで
  * つながったときは進まず, 「つながりました」と ML-Studio の名前を見せてから「問題を見る」で進ませる
- * (読んだ ML-Studio が思った ML-Studio かを確かめられるようにするため).
+ * (つながった先が目的の ML-Studio かを確かめられるようにするため).
  */
 fun shouldOpenMain(state: ConnectUiState, autoOpen: Boolean): Boolean =
     autoOpen && state.restored && state.status is ConnectStatus.Connected
