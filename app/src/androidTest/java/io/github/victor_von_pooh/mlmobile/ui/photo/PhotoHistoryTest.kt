@@ -264,11 +264,11 @@ class PhotoHistoryTest {
 
         // 最初は何も選ばれていない. 件数の文は出ない
         chip("図形の分類").performScrollTo().assertIsNotSelected().assertTouchHeightIsEqualTo(48.dp)
-        composeRule.onAllNodesWithText("15 件中", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("15 件のうち", substring = true).assertCountEquals(0)
 
         chip("文字").performScrollTo().performClick()
         chip("文字").assertIsSelected()
-        composeRule.onNodeWithText("15 件中 2 件を出しています").assertIsDisplayed()
+        composeRule.onNodeWithText("15 件のうち 2 件を出しています").assertIsDisplayed()
         assertEquals(2, rowCount("あ 87.3%"))
         assertEquals(0, rowCount("丸 87.3%"))
 
@@ -282,7 +282,7 @@ class PhotoHistoryTest {
         showSeeded()
 
         chip("図形の分類").performScrollTo().performClick()
-        composeRule.onNodeWithText("15 件中 13 件を出しています").assertExists()
+        composeRule.onNodeWithText("15 件のうち 13 件を出しています").assertExists()
         // 絞り込んだ後の 13 件のうち 10 件を出し, 残りは 3 件
         assertEquals(10, rowCount("丸 87.3%"))
         composeRule.onNodeWithText("もっと見る (残り 3 件)").performScrollTo().performClick()
@@ -318,5 +318,81 @@ class PhotoHistoryTest {
 
         composeRule.waitUntilCount(hasText("まだ履歴がありません. 写真で推論すると, ここに残ります"))
         assertTrue(runBlocking { PhotoHistoryStore(directory).observe("p1").first() }.isEmpty())
+    }
+
+    private fun entryOf(id: String, bundleId: String, bundleName: String, top: String) = PhotoHistoryEntry(
+        id = id, problemId = "p1", problemName = "図形の仕分け", bundleId = bundleId, bundleName = bundleName,
+        savedAtMillis = 1_000L, classes = listOf(PhotoClass(top, 0.873)),
+    )
+
+    /** 履歴と絞り込みを外から決められる写真の画面を出す. 絞り込みの今の値は [filterState] で見る. */
+    private fun showHoisted(
+        history: androidx.compose.runtime.MutableState<List<PhotoHistoryEntry>>,
+        filterState: androidx.compose.runtime.MutableState<PhotoHistoryFilter>,
+    ) {
+        composeRule.setContent {
+            MLMobileTheme {
+                PhotoContent(
+                    bundles = io.github.victor_von_pooh.mlmobile.ui.common.Loadable(loading = true),
+                    selectedBundle = null,
+                    send = PhotoSend.Idle,
+                    problemName = "図形の仕分け",
+                    onRefresh = {}, onOpenConnect = {}, onSelectBundle = {}, onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+                    history = history.value,
+                    historyFilter = PhotoHistoryFilterState(filterState.value) { filterState.value = it },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun dropsFilterWhenHistoryBecomesEmpty() {
+        val a = entryOf("a", "b1", "図形の分類", "丸")
+        val b = entryOf("b", "b2", "文字", "あ")
+        val history = androidx.compose.runtime.mutableStateOf(listOf(a, b))
+        val filter = androidx.compose.runtime.mutableStateOf(PhotoHistoryFilter(bundleIds = setOf("b2")))
+        showHoisted(history, filter)
+        composeRule.onNodeWithText("2 件のうち 1 件を出しています").assertExists()
+
+        // 1 件ずつ消して空になったら, 絞り込みも外れる
+        composeRule.runOnUiThread { history.value = listOf(b) }
+        composeRule.runOnUiThread { history.value = emptyList() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { !filter.value.isActive }
+        assertTrue(!filter.value.isActive)
+    }
+
+    @Test
+    fun dropsSelectionWhoseEntriesWereDeleted() {
+        val a = entryOf("a", "b1", "図形の分類", "丸")
+        val b = entryOf("b", "b2", "文字", "あ")
+        val history = androidx.compose.runtime.mutableStateOf(listOf(a, b))
+        val filter = androidx.compose.runtime.mutableStateOf(PhotoHistoryFilter(bundleIds = setOf("b2")))
+        showHoisted(history, filter)
+        assertEquals(0, composeRule.onAllNodesWithTextCount("丸 87.3%"))
+
+        // 選んだ一式の履歴を消すと, 選んだ物が外れ, 残った履歴が出る
+        composeRule.runOnUiThread { history.value = listOf(a) }
+        composeRule.waitUntil(timeoutMillis = 5_000) { !filter.value.isActive }
+        composeRule.waitUntilCount(hasText("丸 87.3%"))
+        composeRule.onAllNodesWithText("履歴の絞り込み: 推論の一式").assertCountEquals(0)
+    }
+
+    @Test
+    fun goesBackToFirstTenWhenFilterChanges() {
+        val store = PhotoHistoryStore(directory)
+        seed(store, 25, "b1", "図形の分類", "丸", 1_000L)
+        seed(store, 3, "b2", "文字", "あ", 5_000L)
+        show(store)
+        composeRule.waitUntilCount(hasText("あ 87.3%"), count = 3)
+
+        // 新しい 3 件 (あ) と, 丸の 7 件で 10 件. 「もっと見る」で 20 件に増える
+        assertEquals(7, rowCount("丸 87.3%"))
+        composeRule.onNodeWithText("もっと見る (残り 18 件)").performScrollTo().performClick()
+        composeRule.waitUntilCount(hasText("丸 87.3%"), count = 17)
+
+        // 絞り込みを入れて外すと, 先頭の 10 件に戻る
+        chip("文字").performScrollTo().performClick()
+        chip("文字").performScrollTo().performClick()
+        composeRule.waitUntilCount(hasText("丸 87.3%"), count = 7)
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -108,19 +109,27 @@ fun ColumnScope.PhotoHistorySection(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    // 履歴を消して無くなった一式と種類の選びは外す. 履歴が空の間は外さない
-    // (画面を作り直した直後は, 履歴を読み込むまで一覧が空で, 回転で残した選びまで消えるため)
-    LaunchedEffect(history, filter) {
-        val pruned = filter.pruned(history)
-        if (history.isNotEmpty() && pruned != filter) onFilterChange(pruned)
-    }
-    val effective = filter.pruned(history)
-    val matched = filterHistory(history, effective)
+    // 絞り込みを替える入り口はここ 1 か所. 替えたら先頭の 10 件から出し直す (利用者の操作, 自動で外すとき, 全て消すときの全てで同じ)
     val changeFilter: (PhotoHistoryFilter) -> Unit = {
-        // 絞り込みを替えたら, 先頭の 10 件から出し直す
         shown = PAGE_SIZE
         onFilterChange(it)
     }
+    // 履歴が空でなくなった後に空になったか. 回転の直後は履歴を読み込むまで一覧が空なので, 空になっただけでは外さない
+    var hadHistory by remember { mutableStateOf(false) }
+    LaunchedEffect(history, filter) {
+        if (history.isNotEmpty()) {
+            hadHistory = true
+            // 履歴を消して無くなった一式と種類は外す
+            val pruned = filter.pruned(history)
+            if (pruned != filter) changeFilter(pruned)
+        } else if (hadHistory) {
+            // 1 件ずつ消して空になったときと, 接続先の切り替えで消えたときに, 古い絞り込みを残さない
+            hadHistory = false
+            if (filter.isActive) changeFilter(PhotoHistoryFilter())
+        }
+    }
+    val effective = filter.pruned(history)
+    val matched = filterHistory(history, effective)
     if (history.isEmpty()) {
         Text(stringResource(R.string.photo_history_empty))
     } else {
@@ -166,7 +175,7 @@ fun ColumnScope.PhotoHistorySection(
                 TextButton(onClick = {
                     confirmingClear = false
                     // 全て消したら, 履歴の無い絞り込みを残さない
-                    onFilterChange(PhotoHistoryFilter())
+                    changeFilter(PhotoHistoryFilter())
                     onClear()
                 }) { Text(stringResource(R.string.photo_history_clear_confirm)) }
             },
@@ -342,7 +351,7 @@ private fun HistoryDetailDialog(
  * 件数の文は常にある入れ物 (liveRegion) の中に出し, 0 件のときは案内と「絞り込みを外す」を出す.
  *
  * @param history 絞り込む前の履歴
- * @param shownCount 絞り込みに当たる履歴の数
+ * @param shownCount 絞り込みの条件に合う履歴の数
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -356,7 +365,7 @@ internal fun PhotoHistoryFilterBar(
     val classes = historyClassOptions(history)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (bundles.size >= 2 || filter.bundleIds.isNotEmpty()) {
-            FilterGroupLabel(R.string.photo_history_filter_bundle)
+            FilterGroupLabel(R.string.photo_history_filter_bundle_group)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -371,7 +380,7 @@ internal fun PhotoHistoryFilterBar(
             }
         }
         if (classes.size >= 2 || filter.classNames.isNotEmpty()) {
-            FilterGroupLabel(R.string.photo_history_filter_class)
+            FilterGroupLabel(R.string.photo_history_filter_class_group)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

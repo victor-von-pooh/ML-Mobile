@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.main
 import androidx.lifecycle.SavedStateHandle
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -138,7 +139,7 @@ class MainViewModelTest {
     fun dropsPhotoHistoryFilterOnlyWhenProblemChanges() {
         val viewModel = MainViewModel(SavedStateHandle())
         viewModel.select(SelectedProblem("p1", "解約の引き止め"))
-        val filter = io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter(bundleIds = setOf("b1"))
+        val filter = PhotoHistoryFilter(bundleIds = setOf("b1"))
         viewModel.setPhotoHistoryFilter(filter)
 
         // 同じ問題の選び直しでは外さない
@@ -146,6 +147,6 @@ class MainViewModelTest {
         assertEquals(filter, viewModel.photoHistoryFilter.value)
         // 別の問題へ替えると外す
         viewModel.select(SelectedProblem("p2", "図形の仕分け"))
-        assertEquals(io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter(), viewModel.photoHistoryFilter.value)
+        assertEquals(PhotoHistoryFilter(), viewModel.photoHistoryFilter.value)
     }
 }

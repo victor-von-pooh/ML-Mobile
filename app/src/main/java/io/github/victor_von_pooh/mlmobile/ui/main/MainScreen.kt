@@ -89,6 +89,7 @@ import io.github.victor_von_pooh.mlmobile.shortcut.rememberedProblemOf
 import io.github.victor_von_pooh.mlmobile.ui.common.RefreshableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterState
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
@@ -481,8 +482,7 @@ fun MainScreen(
                                 problemName = problem.name,
                                 problemId = problem.id,
                                 onOpenConnect = onOpenConnect,
-                                historyFilter = photoHistoryFilter,
-                                onHistoryFilterChange = mainViewModel::setPhotoHistoryFilter,
+                                historyFilter = PhotoHistoryFilterState(photoHistoryFilter, mainViewModel::setPhotoHistoryFilter),
                             )
                         }
                     }
