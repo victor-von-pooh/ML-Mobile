@@ -2,8 +2,16 @@ package io.github.victor_von_pooh.mlmobile.ui.problems
 
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -71,9 +79,16 @@ class ProblemsScreenTest {
     /** 問題 [name] の札. 押せる札は中の文を 1 つにまとめるので, 名前を含む押せる物で探す. */
     private fun card(name: String) = composeRule.onNode(hasText(name, substring = true) and hasClickAction())
 
-    /** 札の中の文を読み上げの順に並べた物. */
-    private fun cardTexts(name: String): List<String> =
-        card(name).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+    private fun SemanticsNodeInteraction.assertStateDescription(expected: String): SemanticsNodeInteraction =
+        assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
+
+    /** 段階の行. 押せる行は中の文を 1 つにまとめるので, 段階の名前を含む押せる物で探す. [index] は一覧の何番目の札か. */
+    private fun stageRow(stage: String, index: Int = 0) =
+        composeRule.onAllNodes(hasText(stage, substring = true) and hasClickAction())[index]
+
+    /** 段階の行の中の文を読み上げの順に並べた物. */
+    private fun rowTexts(stage: String, index: Int = 0): List<String> =
+        stageRow(stage, index).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
 
     @Test
     fun showsStagesAndStates() {
@@ -81,7 +96,6 @@ class ProblemsScreenTest {
 
         card("解約の引き止め").assertIsDisplayed()
         card("図形の写真の仕分け").assertIsDisplayed()
-        val texts = cardTexts("解約の引き止め")
         // 段階の名前の直後にその段階の状態の名前を読む (ML-Studio と同じ語)
         listOf(
             "問題の設定" to "済み",
@@ -89,13 +103,12 @@ class ProblemsScreenTest {
             "モデルの作成・選定" to "未着手",
             "推論" to "不明",
         ).forEach { (stage, state) ->
-            assertEquals(stage, state, texts[texts.indexOf(stage) + 1])
+            assertEquals(stage, state, rowTexts(stage)[1])
         }
         // 状態の短い文は状態の名前の後に出す
-        assertEquals("学習のプロジェクトを書き出しました", texts[texts.indexOf("済み") + 1])
-        val other = cardTexts("図形の写真の仕分け")
-        assertEquals("前提が不足", other[other.indexOf("問題の設定") + 1])
-        assertEquals("不要", other[other.indexOf("データの分析") + 1])
+        assertEquals("学習のプロジェクトを書き出しました", rowTexts("問題の設定")[2])
+        assertEquals("前提が不足", rowTexts("問題の設定", 1)[1])
+        assertEquals("不要", rowTexts("データの分析", 1)[1])
     }
 
     @Test
@@ -103,8 +116,88 @@ class ProblemsScreenTest {
         show(Loadable(value = listOf(churn)))
 
         // 読めない段階は「-」を出し, 読み上げでは段階の名前に続けて読む
-        val texts = cardTexts("解約の引き止め")
-        assertEquals("-", texts[texts.indexOf("学習・評価") + 1])
+        assertEquals("-", rowTexts("学習・評価")[1])
+    }
+
+    @Test
+    fun opensAndClosesStageDetail() {
+        show(Loadable(value = listOf(churn)))
+
+        // 開く前は, 理由の全文も戻る段階も出ない
+        composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
+        stageRow("データの分析").assertStateDescription("閉じています").performClick()
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+        stageRow("データの分析").assertStateDescription("開いています")
+        // 札を押したのではないので, 問題は選ばれない
+        assertEquals(emptyList<String>(), selected)
+
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun keepsDetailOpenWhenSnapshotIsReplacedByFreshList() {
+        // 最後に読めた一覧で開いた行は, 読み直しに成功して新しい一覧に替わっても開いたままにする
+        var state by mutableStateOf(
+            Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
+        )
+        composeRule.setContent {
+            MLMobileTheme {
+                ProblemsContent(
+                    state = state,
+                    selectedId = null,
+                    onRefresh = {},
+                    onSelect = {},
+                    onOpenConnect = {},
+                )
+            }
+        }
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+
+        composeRule.runOnIdle { state = Loadable(value = listOf(churn)) }
+
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
+    }
+
+    @Test
+    fun explainsMissingReasonAndUnreadableStage() {
+        show(Loadable(value = listOf(churn)))
+
+        stageRow("モデルの作成・選定").performClick()
+        composeRule.onNodeWithText("理由は ML-Studio から返っていません").assertIsDisplayed()
+        stageRow("学習・評価").performClick()
+        composeRule.onNodeWithText("この段階の進みを読めませんでした").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsBackStageOnlyWhenResponseHasIt() {
+        val stale = Problem(
+            id = "ffffeeeedddd",
+            name = "古い問題",
+            progress = mapOf("model" to StageProgress("blocked", "データの分析の物がありません", "data")),
+        )
+        show(Loadable(value = listOf(stale)))
+
+        stageRow("モデルの作成・選定").performClick()
+        composeRule.onNodeWithText("戻る段階: データの分析").assertIsDisplayed()
+        stageRow("問題の設定").performClick()
+        composeRule.onAllNodesWithText("戻る段階", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun opensDetailOfSnapshotList() {
+        // 最後に読めた一覧を出している間も開ける (読めた時点の値)
+        show(
+            Loadable(
+                problem = ApiProblem.Unreachable,
+                snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00"),
+            ),
+        )
+
+        stageRow("データの分析").performClick()
+        composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
     }
 
     @Test
@@ -122,7 +215,7 @@ class ProblemsScreenTest {
         card("図形の写真の仕分け").assertIsSelected()
         card("解約の引き止め").assertIsNotSelected()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
-        card("解約の引き止め").performClick()
+        card("解約の引き止め").clickCardHeader()
 
         assertEquals(listOf("a1b2c3d4e5f6"), selected)
     }

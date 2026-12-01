@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
@@ -271,7 +272,7 @@ class MainScreenTest {
 
     private fun clickProblemCard() {
         composeRule.waitUntilCount(problemCard)
-        composeRule.onNode(problemCard).performClick()
+        composeRule.onNode(problemCard).clickCardHeader()
     }
 
     /** 赤の結論を隠している帯の「承知の上で結論を見る」を, 結果の一覧か詳細が出るまで待ってから押す. */

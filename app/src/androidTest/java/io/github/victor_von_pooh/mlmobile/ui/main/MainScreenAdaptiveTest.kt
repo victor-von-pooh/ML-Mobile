@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -116,7 +117,7 @@ class MainScreenAdaptiveTest {
 
     private fun openResultsTab() {
         composeRule.waitUntilCount(problemCard)
-        composeRule.onNode(problemCard).performClick()
+        composeRule.onNode(problemCard).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
     }
 
@@ -340,7 +341,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNode(problemCard)
             .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
+            .clickCardHeader()
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntilCount(hasContentDescription("詳細を見る: 解約の予測"))
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
