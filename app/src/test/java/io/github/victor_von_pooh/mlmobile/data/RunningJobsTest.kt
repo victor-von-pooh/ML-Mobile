@@ -1,5 +1,13 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import io.github.victor_von_pooh.mlmobile.testing.FakeTokenCipher
+import io.github.victor_von_pooh.mlmobile.testing.MemoryDataStore
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -9,6 +17,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -160,5 +170,182 @@ class RunningJobsTest {
             // 取り消しのまま止まる (失敗の件数にして結果を返さない)
         }
         assertTrue(job.isCancelled)
+    }
+
+    // ここから下は, 新しい経路と古い読み方の切り替え ([fetchRunningJobs]) のテスト.
+    // 本物に近い MockEngine を使う.
+
+    private val runningJson = """
+        {"items": [
+          {"problem": "p1", "problem_name": "解約", "job": "job-new", "state": "finishing",
+           "started_at": "2026-12-01T10:00:00+09:00", "epoch": {"current": 3, "total": 10}},
+          {"problem": "p2", "problem_name": "", "job": "job-old", "state": "running", "started_at": null, "epoch": null}
+        ], "truncated": false}
+    """.trimIndent()
+
+    private val problemsJson = """{"items": [{"id": "p1", "name": "解約", "progress": {}}, {"id": "p2", "name": "図形", "progress": {}}]}"""
+
+    private val trainingJson1 = """{"items": [{"job": "old-a", "state": "running", "started_at": "2026-12-01T09:00:00+09:00"}, {"job": "old-b", "state": "completed"}]}"""
+
+    private val trainingJson2 = """{"items": [{"job": "old-c", "state": "finishing", "started_at": "2026-12-01T10:00:00+09:00"}]}"""
+
+    /** 経路の末尾ごとに決めた答えを返す MockEngine で, つないだ StudioClient と呼ばれた経路の記録を作る. */
+    private suspend fun clientFor(answers: Map<String, Pair<HttpStatusCode, String>>): Pair<StudioClient, MockEngine> {
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath.removePrefix("/api/mobile/v1")
+            val (status, body) = answers.entries.firstOrNull { path == it.key }?.value
+                ?: (HttpStatusCode.NotFound to """{"detail": "見つかりません"}""")
+            respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
+        return StudioClient(store, StudioApi(engine)) to engine
+    }
+
+    private fun paths(engine: MockEngine) = engine.requestHistory.map { it.url.encodedPath.removePrefix("/api/mobile/v1") }
+
+    @Test
+    fun readsRunningJobsWithOneCallOnNewRoute() = runTest {
+        val (client, engine) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to runningJson)))
+
+        val result = client.fetchRunningJobs()
+
+        val ok = result as ApiResult.Ok
+        assertEquals(listOf("/training/running"), paths(engine))
+        assertEquals(listOf("job-new", "job-old"), ok.value.items.map { it.job.job })
+        assertEquals(listOf("解約", "p2"), ok.value.items.map { it.problemName })
+        assertEquals(EpochProgress(3.0, 10.0), ok.value.items[0].job.epoch)
+        assertEquals(JobState.Finishing, ok.value.items[0].job.jobState)
+        assertEquals(0, ok.value.failed)
+        assertFalse(ok.value.truncated)
+    }
+
+    @Test
+    fun countsElapsedFromStartTimeOnNewRoute() = runTest {
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to runningJson)))
+
+        val result = client.fetchRunningList(now = { Instant.parse("2026-12-01T01:02:00Z") })
+
+        val items = (result as ApiResult.Ok).value.items
+        // 10:00 (+09:00) は 01:00 (UTC) なので 120 秒. 開始時刻が無い物は null (画面は「-」)
+        assertEquals(120.0, items[0].job.elapsedSec!!, 0.0)
+        assertEquals(null, items[1].job.elapsedSec)
+    }
+
+    @Test
+    fun readsTruncatedFlag() = runTest {
+        val body = """{"items": [], "truncated": true}"""
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to body)))
+
+        val result = client.fetchRunningJobs()
+
+        assertEquals(ApiResult.Ok(RunningJobs(emptyList(), 0, truncated = true)), result)
+    }
+
+    @Test
+    fun fallsBackToPerProblemReadingOn404() = runTest {
+        val (client, engine) = clientFor(
+            mapOf(
+                "/problems" to (HttpStatusCode.OK to problemsJson),
+                "/problems/p1/training" to (HttpStatusCode.OK to trainingJson1),
+                "/problems/p2/training" to (HttpStatusCode.OK to trainingJson2),
+            ),
+        )
+
+        val result = client.fetchRunningJobs()
+
+        val ok = result as ApiResult.Ok
+        assertEquals("/training/running", paths(engine).first())
+        assertEquals(setOf("/training/running", "/problems", "/problems/p1/training", "/problems/p2/training"), paths(engine).toSet())
+        // 問題ごとに別の答え. 新しい順に並び, 問題の名前は問題の一覧から付く
+        assertEquals(listOf("old-c", "old-a"), ok.value.items.map { it.job.job })
+        assertEquals(listOf("図形", "解約"), ok.value.items.map { it.problemName })
+        assertEquals(0, ok.value.failed)
+        assertFalse(ok.value.truncated)
+    }
+
+    @Test
+    fun doesNotFallBackOn502() = runTest {
+        val (client, engine) = clientFor(
+            mapOf(
+                "/training/running" to (HttpStatusCode.BadGateway to """{"detail": "答えられません"}"""),
+                "/problems" to (HttpStatusCode.OK to problemsJson),
+            ),
+        )
+
+        val result = client.fetchRunningJobs()
+
+        assertEquals(ApiResult.Failed(ApiProblem.ServerError(502)), result)
+        assertEquals(listOf("/training/running"), paths(engine))
+    }
+
+    @Test
+    fun doesNotFallBackOn401() = runTest {
+        val (client, engine) = clientFor(
+            mapOf("/training/running" to (HttpStatusCode.Unauthorized to """{"detail": "トークンが合いません"}""")),
+        )
+
+        val result = client.fetchRunningJobs()
+
+        assertEquals(ApiResult.Failed(ApiProblem.Unauthorized), result)
+        assertEquals(listOf("/training/running"), paths(engine))
+    }
+
+    @Test
+    fun failsWhenOldStudioCannotReadProblems() = runTest {
+        val (client, _) = clientFor(emptyMap())
+
+        val result = client.fetchRunningJobs()
+
+        // 新しい経路も問題の一覧の経路も 404 なので, 古い読み方の失敗をそのまま返す
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), result)
+    }
+
+    @Test
+    fun doesNotFallBackOn429() = runTest {
+        val (client, engine) = clientFor(
+            mapOf("/training/running" to (HttpStatusCode.TooManyRequests to """{"detail": "しばらく待ってください"}""")),
+        )
+
+        val result = client.fetchRunningJobs()
+
+        assertEquals(ApiResult.Failed(ApiProblem.TooManyFailures), result)
+        assertEquals(listOf("/training/running"), paths(engine))
+    }
+
+    @Test
+    fun showsNoElapsedForBrokenOrFutureStartTime() = runTest {
+        val body = """
+            {"items": [
+              {"problem": "p1", "problem_name": "解約", "job": "broken", "state": "running", "started_at": "いつか"},
+              {"problem": "p1", "problem_name": "解約", "job": "future", "state": "running", "started_at": "2026-12-01T12:00:00+09:00"}
+            ], "truncated": false}
+        """.trimIndent()
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to body)))
+
+        val result = client.fetchRunningList(now = { Instant.parse("2026-12-01T01:00:00Z") })
+
+        val items = (result as ApiResult.Ok).value.items
+        // 書式が壊れていれば null (画面は「-」). 未来の時刻は 0 に丸める
+        assertNull(items[0].job.elapsedSec)
+        assertEquals(0.0, items[1].job.elapsedSec!!, 0.0)
+    }
+
+    @Test
+    fun dropsUnknownAndUnrecognizedStatesOnNewRoute() = runTest {
+        val body = """
+            {"items": [
+              {"problem": "p1", "job": "a", "state": "running"},
+              {"problem": "p1", "job": "b", "state": "unknown"},
+              {"problem": "p1", "job": "c", "state": "weird"},
+              {"problem": "p1", "job": "d", "state": null},
+              {"problem": "p1", "job": "e", "state": "completed"}
+            ], "truncated": false}
+        """.trimIndent()
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to body)))
+
+        val result = client.fetchRunningJobs()
+
+        assertEquals(listOf("a"), (result as ApiResult.Ok).value.items.map { it.job.job })
     }
 }

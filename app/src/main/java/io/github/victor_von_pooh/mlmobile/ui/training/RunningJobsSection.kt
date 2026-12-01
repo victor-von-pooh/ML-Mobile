@@ -55,10 +55,12 @@ fun RunningJobsSection(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val truncated by viewModel.truncated.collectAsStateWithLifecycle()
     val nowMs by rememberElapsedClock(state.value?.map { it.job }, state.loadedAtMs)
     RunningJobsContent(
         state = state,
         failed = failed,
+        truncated = truncated,
         nowMs = nowMs,
         onOpen = onOpen,
         onRetry = viewModel::refresh,
@@ -75,6 +77,7 @@ fun RunningJobsSection(
  *
  * @param state 実行中の学習を読む様子
  * @param failed ジョブの一覧を読めなかった問題の数
+ * @param truncated 一覧が 50 件で切られているか. 真なら札の下に知らせを出す
  * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を [Loadable.loadedAtMs] から数える
  * @param onOpen 札を押したとき
  * @param onRetry 読み直すとき
@@ -88,6 +91,7 @@ fun RunningJobsContent(
     onRetry: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    truncated: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -108,6 +112,13 @@ fun RunningJobsContent(
                     )
                 }
                 RunningJobCards(value, state.loadedAtMs, nowMs, onOpen)
+                if (truncated) {
+                    Text(
+                        text = stringResource(R.string.running_truncated),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             snapshot != null -> {
                 SnapshotBanner(snapshot.savedAt, note = stringResource(R.string.running_snapshot_note))
