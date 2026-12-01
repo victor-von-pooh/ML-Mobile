@@ -355,6 +355,9 @@
     <string name="notification_warning_channel_description">損失が NaN になったときや, 下がらなくなったときに知らせます</string>
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに知らせます</string>
+    <string name="notification_result_channel_name">新しい結果</string>
+    <string name="notification_result_channel_description">結果の一覧に新しい結果が増えたときに知らせます</string>
+    <string name="notification_result_new">新しい結果があります</string>
     <string name="notification_training_completed">学習が終わりました</string>
     <string name="notification_training_stopped">学習を中断しました</string>
     <string name="notification_training_failed">学習が失敗しました</string>
@@ -411,8 +414,9 @@
     <string name="settings_kind_stopped">中断した学習を知らせる</string>
     <string name="settings_kind_failed">失敗した学習を知らせる</string>
     <string name="settings_kind_warning">学習の警告を知らせる</string>
+    <string name="settings_kind_results">新しい結果を知らせる</string>
     <string name="settings_kinds_summary">知らせる種類を選びます. 上のスイッチを切っている間は選べません</string>
-    <string name="settings_kinds_all_off">4 つとも切ると通知は出ませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
+    <string name="settings_kinds_all_off">全ての種類を切ると通知は出ませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
     <string name="settings_section_interval">確認の間隔</string>
     <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く知らせますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
     <string name="settings_interval_15_minutes">15 分</string>

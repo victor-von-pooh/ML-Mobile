@@ -137,7 +137,10 @@ class SettingsViewModel(
             if (enabled) {
                 // 切っていた間に終わった学習を, 入れ直した途端にまとめて知らせない. 読んだ所までの時刻を消し,
                 // 次の確認を最初の回 (今の時刻を覚えるだけ) にする (通知が許されていない間の扱いと同じ)
-                connections.connection.first()?.let { connections.saveEventsSince(it, null) }
+                connections.connection.first()?.let {
+                    connections.saveEventsSince(it, null)
+                    connections.saveResultsSeen(it, null)
+                }
                 scheduler.schedule(settings.checkInterval.first(), replace = true)
             } else {
                 scheduler.cancel()
@@ -160,6 +163,9 @@ class SettingsViewModel(
 
     /** 学習の警告の通知をオンにするかオフにするか. */
     fun setNotifyWarning(enabled: Boolean) = apply { settings.setNotifyWarning(enabled) }
+
+    /** 新しい結果の通知をオンにするかオフにするか. */
+    fun setNotifyResults(enabled: Boolean) = apply { settings.setNotifyResults(enabled) }
 
     /**
      * 知らせを出さない時間帯を使うか切るか. 確認のたびに設定を読むので, 仕事の入れ直しは要らない.

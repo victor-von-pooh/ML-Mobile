@@ -222,9 +222,15 @@ fun MainScreen(
         }
         val name = request.problemName ?: findProblemName(request.problemId) ?: noName
         val problem = SelectedProblem(request.problemId, name)
-        // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く
-        if (request.jobId != null) mainViewModel.openJob(problem, request.jobId) else mainViewModel.select(problem)
-        navController.openTab(MainTab.Training)
+        if (request.resultId != null) {
+            // 新しい結果の通知. 結果のタブで, その結果の詳細を開く (詳細への移動は下の LaunchedEffect が行う)
+            mainViewModel.openResult(problem, request.resultId)
+            navController.openTab(MainTab.Results)
+        } else {
+            // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く
+            if (request.jobId != null) mainViewModel.openJob(problem, request.jobId) else mainViewModel.select(problem)
+            navController.openTab(MainTab.Training)
+        }
         openRequests.consume(request)
     }
 
@@ -272,6 +278,18 @@ fun MainScreen(
     // 結果の一覧を流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
     // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
+    // 通知で開く結果があれば, 結果のタブの中でその詳細へ移る. 結果のタブにいるときだけ行う.
+    // 前に開いていた詳細が重なっているときは, 一覧まで戻ってから開く (戻るで前の詳細に戻らないため)
+    val requestedResult by mainViewModel.requestedResult.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedResult, selected, onResultsTab) {
+        val id = requestedResult ?: return@LaunchedEffect
+        val problem = selected ?: return@LaunchedEffect
+        if (!onResultsTab) return@LaunchedEffect
+        navController.popBackStack(ResultsRoute, inclusive = false)
+        selectionSwitch.armed = true
+        navController.navigate(ResultDetailRoute(id, problem.id)) { launchSingleTop = true }
+        mainViewModel.consumeRequestedResult(id)
+    }
     // 左端の縦の帯と, 上の帯とタブの画面を横に並べる. 狭い幅は帯が無いので Scaffold 1 つだけと同じ
     Row(modifier = modifier.fillMaxSize()) {
         if (useRail) MainTabRail(navController)

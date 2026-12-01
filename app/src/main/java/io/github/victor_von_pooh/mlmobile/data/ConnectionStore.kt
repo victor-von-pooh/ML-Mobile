@@ -162,6 +162,7 @@ class ConnectionStore(
                 writeOthers(preferences, listOfNotNull(pushed) + rest)
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
+                preferences.remove(RESULTS_SEEN)
                 changed = activeUrl != null
             } else if (same != null) {
                 writeOthers(preferences, others - same)
@@ -325,9 +326,41 @@ class ConnectionStore(
             if (preferences[URL] == connection.url && storedToken(preferences) == connection.token) {
                 if (notified.isEmpty()) {
                     preferences.remove(WARNINGS_NOTIFIED)
+                    preferences.remove(RESULTS_SEEN)
                 } else {
                     preferences[WARNINGS_NOTIFIED] = json.encodeToString(notified)
                 }
+                written = true
+            }
+        }
+        return written
+    }
+
+    /**
+     * 結果の通知で, もう見た結果. 要素は `問題の ID/結果の ID`.
+     * まだ基準を決めていない (最初の確認がまだ), または読めなければ null.
+     * 空の一覧と null は違う. 空は「基準を決めたが, 結果が 1 件も無い」ことを表す.
+     */
+    suspend fun resultsSeen(): List<String>? =
+        dataStore.data.first()[RESULTS_SEEN]?.let {
+            try {
+                json.decodeFromString<List<String>>(it)
+            } catch (_: SerializationException) {
+                null
+            }
+        }
+
+    /**
+     * もう見た結果を [seen] に置き換えて保存する. null なら削除し, 次の確認を最初の回 (基準を決めるだけ) にする.
+     * [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
+     *
+     * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
+     */
+    suspend fun saveResultsSeen(connection: Connection, seen: List<String>?): Boolean {
+        var written = false
+        dataStore.edit { preferences ->
+            if (preferences[URL] == connection.url && storedToken(preferences) == connection.token) {
+                if (seen == null) preferences.remove(RESULTS_SEEN) else preferences[RESULTS_SEEN] = json.encodeToString(seen)
                 written = true
             }
         }
@@ -346,6 +379,7 @@ class ConnectionStore(
         preferences.remove(NAME)
         preferences.remove(EVENTS_SINCE)
         preferences.remove(WARNINGS_NOTIFIED)
+        preferences.remove(RESULTS_SEEN)
         preferences.remove(DISCARDED)
         preferences.remove(MIGRATION_FAILURES)
     }
@@ -358,6 +392,7 @@ class ConnectionStore(
         preferences.remove(TOKEN)
         preferences.remove(EVENTS_SINCE)
         preferences.remove(WARNINGS_NOTIFIED)
+        preferences.remove(RESULTS_SEEN)
         preferences.remove(DISCARDED)
         preferences.remove(MIGRATION_FAILURES)
     }
@@ -451,6 +486,7 @@ class ConnectionStore(
                 preferences.remove(NAME)
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
+                preferences.remove(RESULTS_SEEN)
                 preferences.remove(MIGRATION_FAILURES)
                 preferences[DISCARDED] = true
                 usable = false
@@ -477,6 +513,7 @@ class ConnectionStore(
                 preferences.remove(NAME)
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
+                preferences.remove(RESULTS_SEEN)
                 preferences[DISCARDED] = true
             }
         }
@@ -518,6 +555,7 @@ class ConnectionStore(
 
         /** 警告を通知したジョブ (ジョブの ID から警告の値への JSON). 接続先ごとの値で, `since` と同じ所で削除する. */
         private val WARNINGS_NOTIFIED = stringPreferencesKey("warnings_notified")
+        private val RESULTS_SEEN = stringPreferencesKey("results_seen")
 
         /** 今使う ML-Studio の名前 (`GET /info`). 一覧に出すだけで, 無くても動く. */
         private val NAME = stringPreferencesKey("studio_name")

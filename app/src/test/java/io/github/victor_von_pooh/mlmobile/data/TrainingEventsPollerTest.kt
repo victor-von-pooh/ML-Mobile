@@ -54,6 +54,7 @@ class TrainingEventsPollerTest {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
         val warnings = mutableListOf<WarningAlert>()
+        val resultAlerts = mutableListOf<ResultAlert>()
 
         /** 真の間は, 警告を通知する処理が例外を投げる (警告の処理の失敗を作るため). */
         var warningsThrow = false
@@ -92,6 +93,7 @@ class TrainingEventsPollerTest {
                 if (warningsThrow) error("通知に失敗しました")
                 warnings += it
             },
+            showResults = { resultAlerts += it },
         ) { items, overflow ->
             shown += items
             overflows += overflow
@@ -137,6 +139,8 @@ class TrainingEventsPollerTest {
     fun sendsSinceEncodedAndSavesResponseNow() = runTest {
         val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00"))
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        // 結果の確認も問題の一覧を読むので, ここでは切る (終わった学習が無い回に名前を引かないことを確かめるため)
+        f.kinds = NotificationKinds(results = false)
 
         assertEquals(PollResult.Checked(0), f.poller.poll())
 
@@ -561,7 +565,7 @@ class TrainingEventsPollerTest {
             "/problems" to problemsJson,
         )
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
-        f.kinds = NotificationKinds(false, false, false)
+        f.kinds = NotificationKinds(false, false, false, results = false)
 
         assertEquals(PollResult.Checked(0), f.poller.poll())
 
@@ -818,5 +822,216 @@ class TrainingEventsPollerTest {
         f.store.save(Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
 
         assertEquals(emptyMap<String, String>(), f.store.warningsNotified())
+    }
+
+    // ---- 新しい結果の通知 ----
+
+    private fun resultsJson(vararg ids: String) =
+        """{"items": [${ids.joinToString(",") { """{"id": "$it", "bundle": "b1", "kind": "image", "created_at": "2026-12-01T09:00:00+09:00"}""" }}]}"""
+
+    /** 結果の確認を試す下ごしらえ. 学習の終わりは無い回にする. p1 と p2 の結果の一覧を決める. */
+    private suspend fun resultFixture(p1: List<String>, p2: List<String> = emptyList()): Fixture {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
+            "/problems" to problemsJson,
+            "/problems/p1/results" to resultsJson(*p1.toTypedArray()),
+            "/problems/p2/results" to resultsJson(*p2.toTypedArray()),
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        return f
+    }
+
+    @Test
+    fun firstCheckOnlyRemembersExistingResults() = runTest {
+        val f = resultFixture(listOf("r1", "r2"), listOf("r3"))
+        // since が無い最初の回. 今ある結果は通知せず, 覚える
+        f.store.saveEventsSince(connection, null)
+        f.bodies["/info"] = infoJson
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertEquals(listOf("p1/r1", "p1/r2", "p2/r3"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun baselineIsSetOnTheFirstRegularCheckWhenNothingWasRemembered() = runTest {
+        val f = resultFixture(listOf("r1"))
+
+        assertEquals(PollResult.Checked(0, 0, 0), f.poller.poll())
+
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertEquals(listOf("p1/r1"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun notifiesOnlyTheNewResultAndNotAgain() = runTest {
+        val f = resultFixture(listOf("r1"), listOf("r3"))
+        f.poller.poll()
+
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        assertEquals(PollResult.Checked(0, 0, 1), f.poller.poll())
+        assertEquals(PollResult.Checked(0, 0, 0), f.poller.poll())
+
+        assertEquals(listOf(ResultAlert("p1", "解約の引き止め", "r2", key)), f.resultAlerts)
+        assertEquals(listOf("p1/r1", "p2/r3", "p1/r2"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun notifiesNewResultOfAnotherProblemWithItsName() = runTest {
+        val f = resultFixture(listOf("r1"), listOf("r3"))
+        f.poller.poll()
+
+        f.bodies["/problems/p2/results"] = resultsJson("r4", "r3")
+        f.poller.poll()
+
+        // 名前が空の問題は識別子を出す
+        assertEquals(listOf(ResultAlert("p2", "p2", "r4", key)), f.resultAlerts)
+    }
+
+    @Test
+    fun sameResultIdInAnotherProblemIsANewResult() = runTest {
+        val f = resultFixture(listOf("r1"), emptyList())
+        f.poller.poll()
+
+        f.bodies["/problems/p2/results"] = resultsJson("r1")
+        f.poller.poll()
+
+        assertEquals(listOf(ResultAlert("p2", "p2", "r1", key)), f.resultAlerts)
+    }
+
+    @Test
+    fun partialReadAtFirstCheckDoesNotSetTheBaseline() = runTest {
+        val f = resultFixture(listOf("r1"), listOf("r3"))
+        f.statuses["/problems/p2/results"] = HttpStatusCode.BadGateway
+
+        f.poller.poll()
+        // 読めなかった問題の結果を後で全て新しい結果にしないため, 基準は決めない
+        assertNull(f.store.resultsSeen())
+
+        f.statuses.remove("/problems/p2/results")
+        f.poller.poll()
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertEquals(listOf("p1/r1", "p2/r3"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun partialReadKeepsSeenResultsAndDoesNotRepeat() = runTest {
+        val f = resultFixture(listOf("r1"), listOf("r3"))
+        f.poller.poll()
+
+        // p2 を読めない回に, p1 に新しい結果が増える
+        f.statuses["/problems/p2/results"] = HttpStatusCode.BadGateway
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        f.poller.poll()
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+
+        // p2 が戻っても, 前に見た r3 は通知しない
+        f.statuses.remove("/problems/p2/results")
+        f.poller.poll()
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun resultsMissingForOneRoundAreNotNotifiedWhenTheyReturn() = runTest {
+        val f = resultFixture(listOf("r1", "r0"))
+        f.poller.poll()
+
+        // 一部の一式を読めなかった回は, 一覧から結果が消える
+        f.bodies["/problems/p1/results"] = resultsJson("r1")
+        f.poller.poll()
+        f.bodies["/problems/p1/results"] = resultsJson("r1", "r0")
+        f.poller.poll()
+
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+    }
+
+    @Test
+    fun failingToReadAllProblemsKeepsTheSavedState() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        f.statuses["/problems/p1/results"] = HttpStatusCode.BadGateway
+        f.statuses["/problems/p2/results"] = HttpStatusCode.BadGateway
+
+        assertEquals(PollResult.Checked(0, 0, 0), f.poller.poll())
+
+        assertEquals(listOf("p1/r1"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun resultsSwitchOffDoesNotReadResultsAndForgetsSeen() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        f.kinds = NotificationKinds(results = false)
+        val before = f.requested("/problems/p1/results").size
+
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        assertEquals(PollResult.Checked(0, 0, 0), f.poller.poll())
+
+        assertEquals(before, f.requested("/problems/p1/results").size)
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertNull(f.store.resultsSeen())
+
+        // 入れ直した回は基準を決めるだけで, 切っていた間の結果 (r2) は通知しない
+        f.kinds = NotificationKinds()
+        f.poller.poll()
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertEquals(listOf("p1/r2", "p1/r1"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun quietHoursSkipResultsAndNotifyAfterwards() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        f.quiet = true
+
+        assertEquals(PollResult.Quiet, f.poller.poll())
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+
+        f.quiet = false
+        assertEquals(PollResult.Checked(0, 0, 1), f.poller.poll())
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun resultsBeyondTheLimitAreNotifiedInTheNextCheck() = runTest {
+        val f = resultFixture(listOf("r0"))
+        f.poller.poll()
+        val ids = (1..12).map { "n$it" }
+        f.bodies["/problems/p1/results"] = resultsJson(*ids.toTypedArray(), "r0")
+
+        f.poller.poll()
+        assertEquals(ids.take(10), f.resultAlerts.map { it.resultId })
+
+        f.poller.poll()
+        assertEquals(ids, f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun resultFailureDoesNotStopFinishedCheck() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j9", "p1", "completed")),
+            "/problems" to problemsJson,
+            "/problems/p1/results" to resultsJson("r1"),
+            "/problems/p2/results" to resultsJson(),
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.store.saveResultsSeen(connection, emptyList())
+
+        assertEquals(PollResult.Checked(1, 0, 1), f.poller.poll())
+
+        assertEquals(listOf("j9"), f.shown.single().map { it.job })
+        assertEquals(listOf("r1"), f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun switchingStudioForgetsSeenResults() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+
+        f.store.save(Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
+
+        assertNull(f.store.resultsSeen())
     }
 }
