@@ -12,7 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.unit.dp
@@ -509,10 +509,10 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun filterChipsAreAtLeast48dpHigh() {
+    fun filterChipsHave48dpTouchTarget() {
         showFilterable(filterTargets)
 
-        chip("良い").assertHeightIsAtLeast(48.dp)
+        chip("良い").assertTouchHeightIsEqualTo(48.dp)
     }
 
     @Test
