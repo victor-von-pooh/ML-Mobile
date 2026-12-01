@@ -72,14 +72,15 @@ internal fun intervalLabel(interval: CheckInterval): Int =
         CheckInterval.Hours3 -> R.string.settings_interval_3_hours
     }
 
-/** 知らせる終わりの種類. 設定の画面の 3 つのスイッチに対応する. */
-enum class NotificationKind { Completed, Stopped, Failed }
+/** 通知する種類 (学習の完了, 中断, 失敗と学習の警告). 設定画面の 4 つのスイッチに対応する. */
+enum class NotificationKind { Completed, Stopped, Failed, Warning }
 
 internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =
     when (kind) {
         NotificationKind.Completed -> completed
         NotificationKind.Stopped -> stopped
         NotificationKind.Failed -> failed
+        NotificationKind.Warning -> warning
     }
 
 /** 終わりの種類のスイッチに出す文. */
@@ -89,6 +90,7 @@ internal fun kindLabel(kind: NotificationKind): Int =
         NotificationKind.Completed -> R.string.settings_kind_completed
         NotificationKind.Stopped -> R.string.settings_kind_stopped
         NotificationKind.Failed -> R.string.settings_kind_failed
+        NotificationKind.Warning -> R.string.settings_kind_warning
     }
 
 /**
@@ -142,6 +144,7 @@ fun SettingsScreen(
                     NotificationKind.Completed -> viewModel.setNotifyCompleted(enabled)
                     NotificationKind.Stopped -> viewModel.setNotifyStopped(enabled)
                     NotificationKind.Failed -> viewModel.setNotifyFailed(enabled)
+                    NotificationKind.Warning -> viewModel.setNotifyWarning(enabled)
                 }
             },
             onIntervalSelect = viewModel::setCheckInterval,
@@ -238,8 +241,8 @@ fun SettingsContent(
                 onChange = { onKindsChange(kind, it) },
             )
         }
-        // 3 つとも切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
-        if (state.notificationsEnabled && !state.kinds.completed && !state.kinds.stopped && !state.kinds.failed) {
+        // 4 つとも切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
+        if (state.notificationsEnabled && !state.kinds.completed && !state.kinds.stopped && !state.kinds.failed && !state.kinds.warning) {
             Text(
                 stringResource(R.string.settings_kinds_all_off),
                 style = MaterialTheme.typography.bodyMedium,

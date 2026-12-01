@@ -424,6 +424,7 @@ private fun JobCard(
                         )
                     }
                 }
+                TrainingWarningRow(job.trainingWarning)
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 // 進みの棒. 全体のエポック数が分かるときだけ出す. 数は上の行が読むので, 棒は割合だけを読む
                 val fraction = epochFraction(job.epoch)

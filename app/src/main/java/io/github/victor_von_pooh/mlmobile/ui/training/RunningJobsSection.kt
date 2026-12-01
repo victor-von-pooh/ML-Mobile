@@ -192,6 +192,7 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+                TrainingWarningRow(job.trainingWarning)
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)
