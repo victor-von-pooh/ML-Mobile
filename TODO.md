@@ -47,4 +47,11 @@
 
 ## 条件待ち
 
-無し
+### 結果の詳細から, 元の学習の損失の曲線を開く
+- 何を: 結果の詳細の画面に入口を置く. 押すと, その結果を作った学習の損失の曲線が開く. 既にある MainViewModel.openJob と, ジョブの識別子の形を確かめる処理を使う (#50, #51)
+- なぜ: 結果から元の学習へ移るには, 結果がジョブの識別子を持つ必要がある. 今は ML-Studio のスマホ用の API で `GET /problems/{problem}/results` が返す 1 件にも, ML-Provide の `GET /results` にも, ジョブの識別子が無い. このため ML-Mobile だけでは作れない
+- 終わりの条件: 結果の詳細から学習の損失の曲線が開け, CI の android-ui と studio-e2e が通る
+- つながり: 次の 3 つが各アプリに入ること
+  1. 学習が一式を作るとき, その段階 (ML-Found または ML-Dashboard) が, ジョブの識別子を一式の登録に書く
+  2. ML-Provide が, それを結果に写し, `GET /results` の 1 件に `job` (ジョブの識別子) を足す
+  3. ML-Studio のスマホ用の API が, `GET /problems/{problem}/results` の 1 件に `job` を足す
