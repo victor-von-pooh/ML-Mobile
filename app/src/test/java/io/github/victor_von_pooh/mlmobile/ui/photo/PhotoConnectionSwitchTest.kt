@@ -68,7 +68,7 @@ class PhotoConnectionSwitchTest {
             makeThumbnail = { it },
             workDispatcher = Dispatchers.Unconfined,
             currentConnection = { store.connection.first() },
-            isConnectionUnreadable = { store.hasUnreadableSaved() },
+            currentIdentity = { store.identity() },
         )
         vm.refresh()
         return vm

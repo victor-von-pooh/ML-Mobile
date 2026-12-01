@@ -129,8 +129,9 @@ data class PhotoBatch(
  * @param loadBundles 写真を受け付ける一式の一覧を 1 回読む処理
  * @param currentConnection 今覚えているつなぐ先. 送り始めたときの物と比べ, 送っている間に接続先が替わったら
  *   送るのをやめる (別の ML-Studio の結果を, 前の問題の履歴に書かないため). 単体テストでは決めた値を返す処理を渡す
- * @param isConnectionUnreadable つなぐ先を覚えているのに, 一時の失敗で今は読めないか. 読めないだけのときは,
- *   接続が替わったとは見なさない (読めないのは替わったのとは別なので, 送っている途中の写真を止めないため)
+ * @param currentIdentity 今覚えているつなぐ先の印 (宛先と暗号のままのトークンから作る. 復号しない). つなぐ先が替わったかは,
+ *   この印で比べる. 履歴の書き込みの順番待ちの中で呼ぶので, 復号しない軽い読み方でなければならない
+ *   (復号に失敗して捨てる流れは履歴を全て消そうとして, 同じ順番待ちで止まってしまうため)
  * @param busyRetryMillis 429 (他の写真を処理中) のとき, 送り直すまで待つ時間
  * @param upload 縮めた写真 (JPEG の中身) を一式 (識別子) に送って推論する処理. 送り始めたときにとった接続 [Connection] を
  *   そのまま渡す (送る時点で覚えた接続を読み直さないので, 途中で接続が替わっても別の ML-Studio へ届かない).
@@ -145,7 +146,7 @@ class PhotoViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val currentConnection: suspend () -> Connection? = { null },
-    private val isConnectionUnreadable: suspend () -> Boolean = { false },
+    private val currentIdentity: suspend () -> String? = { null },
     private val busyRetryMillis: Long = BUSY_RETRY_MILLIS,
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, load = loadBundles)
@@ -177,7 +178,13 @@ class PhotoViewModel(
     /** 送り直すための, 縮めた写真と一式. 送り終えたら捨てる (大きな値を持ち続けないため). */
     private var pending: Pending? = null
 
-    private class Pending(val bundle: String, val jpeg: ByteArray, val connection: Connection?)
+    private class Pending(val bundle: String, val jpeg: ByteArray, val identity: String?)
+
+    /**
+     * 送り始めたときのつなぐ先. [connection] で送り, [identity] が替わったかの比べの元になる.
+     * [connection] は復号したトークンを持つので, 送り直す写真には持たせず ([Pending]), 送り直すときに読み直して [identity] が同じか比べる.
+     */
+    private class Start(val connection: Connection?, val identity: String?)
 
     /** 履歴に残す問題の名前を替える. */
     fun updateProblemName(name: String) {
@@ -218,7 +225,7 @@ class PhotoViewModel(
         thumbnailOf: suspend () -> ByteArray?,
         prediction: PhotoPrediction,
         savedAtMillis: Long,
-        start: Connection?,
+        start: Start,
     ) {
         val store = history ?: return
         withContext(NonCancellable) {
@@ -247,30 +254,19 @@ class PhotoViewModel(
     }
 
     /**
-     * 今のつなぐ先が, 送り始めたときの [start] から替わったか. 読み込みの例外 (入出力の失敗など) と,
-     * 覚えているのに一時の失敗で今は読めないときは, 替わったとは見なさない (一時の失敗で送っている最中の写真を止めないため).
+     * 今のつなぐ先が, 送り始めたときの [start] から替わったか. 印 ([currentIdentity]) で比べる.
+     * 読み込みの例外 (入出力の失敗など) は替わったとは見なさない. 覚えているのに一時の失敗で今は読めないときも,
+     * 保存した暗号文は変わらないので替わったとは見なされない (一時の失敗で送っている最中の写真を止めないため).
      */
-    private suspend fun changedSince(start: Connection?): Boolean {
+    private suspend fun changedSince(start: Start): Boolean {
         val now = try {
-            currentConnection()
+            currentIdentity()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return false
         }
-        if (now == start) return false
-        if (now == null) {
-            // 消えたのか, 今は読めないだけか
-            val unreadable = try {
-                isConnectionUnreadable()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                true
-            }
-            return !unreadable
-        }
-        return true
+        return now != start.identity
     }
 
     /**
@@ -310,7 +306,7 @@ class PhotoViewModel(
         val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return false
         if (!begin(PhotoSend.Preparing)) return false
         viewModelScope.launch {
-            val start = readConnection()
+            val start = readStart()
             val prepared = try {
                 prepare()
             } catch (e: CancellationException) {
@@ -367,7 +363,7 @@ class PhotoViewModel(
 
     private suspend fun runBatch(bundle: String, prepares: List<suspend () -> PrepareResult>) {
         var trouble = 0
-        val start = readConnection()
+        val start = readStart()
         for ((index, prepare) in prepares.withIndex()) {
             val number = index + 1
             // 送っている間につなぐ先が替わったら止める (別の ML-Studio に送り続けず, 結果を履歴にも残さないため)
@@ -392,7 +388,7 @@ class PhotoViewModel(
                 stopBatch(ApiProblem.NoConnection)
                 return
             }
-            var result = uploadSafely(start, bundle, jpeg)
+            var result = uploadSafely(start.connection, bundle, jpeg)
             // 429 は他の写真を処理中のこと. 少し待って 1 回だけ送り直し, それでも 429 なら止める
             // (送り直しも, 始めたときの接続のまま送る. 待っている間に替わっていたら送り直さずに止める)
             if (result is ApiResult.Failed && result.problem == ApiProblem.TooManyFailures) {
@@ -403,7 +399,7 @@ class PhotoViewModel(
                     stopBatch(ApiProblem.NoConnection)
                     return
                 }
-                result = uploadSafely(start, bundle, jpeg)
+                result = uploadSafely(start.connection, bundle, jpeg)
             }
             if (changedSince(start)) {
                 stopBatch(ApiProblem.NoConnection)
@@ -433,15 +429,31 @@ class PhotoViewModel(
         updateBatch { it.copy(running = false) }
     }
 
-    /** 送り始めるときのつなぐ先. 読めなければ null (送れないので, そのまま失敗として扱われる). */
-    private suspend fun readConnection(): Connection? =
-        try {
+    /**
+     * 送り始めるときのつなぐ先. 印を先に読み, 次に接続を読む (間に替わると, 印と接続がずれ,
+     * 後の比べで替わったと分かって送らないため). 読めなければ接続は null (送れないので, そのまま失敗として扱われる).
+     */
+    private suspend fun readStart(identity: String? = null, useIdentity: Boolean = false): Start {
+        val id = if (useIdentity) {
+            identity
+        } else {
+            try {
+                currentIdentity()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val connection = try {
             currentConnection()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
         }
+        return Start(connection, id)
+    }
 
     private suspend fun uploadSafely(start: Connection?, bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
         try {
@@ -459,7 +471,7 @@ class PhotoViewModel(
     fun resend() {
         val target = pending ?: return
         if (!begin(PhotoSend.Sending)) return
-        viewModelScope.launch { sendNow(target.bundle, target.jpeg, target.connection) }
+        viewModelScope.launch { sendNow(target.bundle, target.jpeg, readStart(target.identity, useIdentity = true)) }
     }
 
     /** 写真を送れる形にできなかったことを知らせる (カメラのアプリが無いときなど, 画面の側で分かった失敗). */
@@ -475,8 +487,8 @@ class PhotoViewModel(
     }
 
     /** [jpeg] を一式 [bundle] に送り, 結果を様子に入れる. */
-    private suspend fun sendNow(bundle: String, jpeg: ByteArray, start: Connection?) {
-        pending = Pending(bundle, jpeg, start)
+    private suspend fun sendNow(bundle: String, jpeg: ByteArray, start: Start) {
+        pending = Pending(bundle, jpeg, start.identity)
         _send.value = PhotoSend.Sending
         if (changedSince(start)) {
             // 縮めている間などにつなぐ先が替わった. 前の ML-Studio へも新しい方へも送らない
@@ -485,7 +497,7 @@ class PhotoViewModel(
             return
         }
         val result = try {
-            upload(start, bundle, jpeg)
+            upload(start.connection, bundle, jpeg)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -543,7 +555,7 @@ class PhotoViewModel(
                         problemId = problem,
                         history = container.photoHistory,
                         currentConnection = { container.connectionStore.connection.first() },
-                        isConnectionUnreadable = { container.connectionStore.hasUnreadableSaved() },
+                        currentIdentity = { container.connectionStore.identity() },
                     )
                 }
             }

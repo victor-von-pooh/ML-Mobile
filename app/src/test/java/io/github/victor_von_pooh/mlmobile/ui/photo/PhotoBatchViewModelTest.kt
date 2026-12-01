@@ -11,6 +11,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -53,7 +54,7 @@ class PhotoBatchViewModelTest {
 
     private fun create(
         connection: () -> Connection? = { null },
-        unreadable: () -> Boolean = { false },
+        identity: suspend () -> String? = { connection()?.let { "${it.url}|${it.token}" } },
         history: PhotoHistoryStore? = null,
         makeThumbnail: (ByteArray) -> ByteArray? = { it },
         upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction>,
@@ -69,7 +70,7 @@ class PhotoBatchViewModelTest {
             makeThumbnail = makeThumbnail,
             workDispatcher = Dispatchers.Unconfined,
             currentConnection = { connection() },
-            isConnectionUnreadable = { unreadable() },
+            currentIdentity = { identity() },
             busyRetryMillis = 0,
         )
         viewModel.refresh()
@@ -357,20 +358,30 @@ class PhotoBatchViewModelTest {
     }
 
     @Test
-    fun unreadableOrFailingConnectionReadDoesNotStopSending() = runTest {
-        // 一時の失敗で読めないだけ (覚えてはいる) なら, 替わったとは見なさない
-        var reads = 0
-        val viewModel = create(connection = { if (reads++ == 0) a else null }, unreadable = { true }) { _, _ -> ApiResult.Ok(prediction("丸")) }
+    fun failingIdentityReadDoesNotStopSending() = runTest {
+        // 印の読み込みが入出力の失敗でも, 落ちず, 替わったとは見なさない
+        var n = 0
+        val viewModel = create(connection = { a }, identity = { if (n++ == 0) "a" else throw IOException("読めない") }) { _, _ ->
+            ApiResult.Ok(prediction("丸"))
+        }
         viewModel.submitBatch(photos(2))
         assertNull(viewModel.batch().stoppedBy)
         assertEquals(2, viewModel.batch().doneCount)
+    }
 
-        // 読み込みの例外でも落ちず, 止めない
-        var n = 0
-        val failing = create(connection = { if (n++ == 0) a else throw IOException("読めない") }) { _, _ -> ApiResult.Ok(prediction("丸")) }
-        failing.submitBatch(photos(2))
-        assertNull(failing.batch().stoppedBy)
-        assertEquals(2, failing.batch().doneCount)
+    @Test
+    fun clearAllRunsAfterHistoryWriteThatWasInsideTheLock() = runTest(UnconfinedTestDispatcher()) {
+        val history = store()
+        val entry = PhotoHistoryEntry(id = "", problemId = "p1", problemName = "n", bundleId = "b1", savedAtMillis = 1)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // 書き込みの順番待ちの中で止まっている間に「全て消す」が来ても, 順番を待って, 書いた後に消す (替えた後に古い結果が残らない)
+        val writer = launch { history.addIf(entry, null) { gate.await(); true } }
+        val clearer = launch { history.clearAll() }
+        assertTrue(history.observe("p1").first().isEmpty())
+        gate.complete(Unit)
+        writer.join()
+        clearer.join()
+        assertTrue(history.observe("p1").first().isEmpty())
     }
 
     @Test
