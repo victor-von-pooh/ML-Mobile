@@ -7,9 +7,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
-import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
-import io.github.victor_von_pooh.mlmobile.data.InfoResult
+import io.github.victor_von_pooh.mlmobile.data.RemoveResult
+import io.github.victor_von_pooh.mlmobile.data.SavedStudio
+import io.github.victor_von_pooh.mlmobile.data.SwitchResult
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
 import kotlinx.coroutines.NonCancellable
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,16 +31,30 @@ import kotlinx.coroutines.withContext
  * @property loaded 保存した値を読み終えたか. 読み終えるまでは画面に何も出さない (初めの値を見せて, すぐ替わらないようにするため)
  * @property notificationsEnabled 学習の終わりを通知で知らせるか
  * @property checkInterval 学習の終わりを確認する間隔
- * @property connection 今つないでいる ML-Studio. 覚えていなければ null
- * @property studioName 今つないでいる ML-Studio の名前. まだ読めていない, 読めなかったときは null
+ * @property studios 覚えた ML-Studio の一覧 (今使う 1 件が先頭). 覚えていなければ空
+ * @property switchProblem 直前の切り替えができなかった理由. 無ければ null
+ * @property busy 切り替えか削除の途中か (二度押しで画面の移動が重ならないよう, 押せなくする)
  */
 data class SettingsState(
     val loaded: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val checkInterval: CheckInterval = CheckInterval.Default,
-    val connection: Connection? = null,
-    val studioName: String? = null,
-)
+    val studios: List<SavedStudio> = emptyList(),
+    val switchProblem: SwitchProblem? = null,
+    val busy: Boolean = false,
+) {
+    /** 新しい ML-Studio を足せるか (覚えた件数が上限に届いていないか). */
+    val canAdd: Boolean get() = studios.size < ConnectionStore.MAX_STUDIOS
+}
+
+/** 切り替えができなかった理由. */
+enum class SwitchProblem {
+    /** 覚えたトークンを一時の不具合で今は読めない. アプリを開き直せば読めるかもしれない. */
+    Temporary,
+
+    /** 覚えたトークンを読めず, その件を消した. QR コードを読み直して足し直す. */
+    Unreadable,
+}
 
 /**
  * 設定の画面の動き.
@@ -49,35 +63,36 @@ data class SettingsState(
  * (知らせを切ったら取り消し, 入れたら戻し, 間隔を替えたら新しい間隔で入れ直す).
  *
  * @param settings 設定の保存
- * @param connections つなぐ先の保存. 「接続を解除する」で消す
+ * @param connections つなぐ先の保存. 覚えた ML-Studio の切り替えと削除をここで行う
  * @param scheduler 学習の終わりの確認の仕事の登録の入口
- * @param loadStudioName つなぐ先の ML-Studio の名前を読む関数 (読めなければ null. 名前は表示だけに使う)
  */
 class SettingsViewModel(
     private val settings: SettingsStore,
     private val connections: ConnectionStore,
     private val scheduler: TrainingEventsScheduler,
-    private val loadStudioName: suspend (Connection) -> String? = { null },
 ) : ViewModel() {
-    private val studioName = MutableStateFlow<String?>(null)
+    private val switchProblem = MutableStateFlow<SwitchProblem?>(null)
+
+    /** 切り替えか削除の途中か. 成功すると画面を移るので, 戻すのは失敗して画面に留まるときだけ. */
+    private val busy = MutableStateFlow(false)
 
     /** 画面に出す物. 保存した値が変わるたびに新しくなる. */
     val state: StateFlow<SettingsState> = combine(
         settings.notificationsEnabled,
         settings.checkInterval,
-        connections.connection,
-        studioName,
-    ) { enabled, interval, connection, name ->
-        SettingsState(loaded = true, notificationsEnabled = enabled, checkInterval = interval, connection = connection, studioName = name)
+        connections.studios,
+        switchProblem,
+        busy,
+    ) { enabled, interval, studios, problem, working ->
+        SettingsState(
+            loaded = true,
+            notificationsEnabled = enabled,
+            checkInterval = interval,
+            studios = studios,
+            switchProblem = problem,
+            busy = working,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsState())
-
-    init {
-        // 名前は通信で読むので, 画面が開いたあとに出る (つながらなくても設定は触れる)
-        viewModelScope.launch {
-            val connection = connections.connection.first() ?: return@launch
-            studioName.update { loadStudioName(connection) }
-        }
-    }
 
     /**
      * 値の保存と仕事の登録を 1 つずつ順に行うための鍵. 続けて押されても, 保存と登録の順がずれないようにする
@@ -118,11 +133,43 @@ class SettingsViewModel(
         }
     }
 
-    /** 接続を解除する (覚えたつなぐ先を消す). 消し終えてから [onDone] を呼ぶ. */
-    fun disconnect(onDone: () -> Unit) {
+    /**
+     * 覚えた ML-Studio [url] に切り替える. 切り替えたら [onSwitched] を呼ぶ (つなぎ直す画面へ移る).
+     * できなかったときは [SwitchProblem] を画面に出し, 移らない.
+     */
+    fun switchTo(url: String, onSwitched: () -> Unit) {
+        // 処理の途中の押し直しは受けない (画面の移動が 2 重にならないため)
+        if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            connections.clear()
-            onDone()
+            switchProblem.value = null
+            when (connections.switchTo(url)) {
+                SwitchResult.Switched -> onSwitched()
+                SwitchResult.TemporarilyUnreadable -> {
+                    switchProblem.value = SwitchProblem.Temporary
+                    busy.value = false
+                }
+                SwitchResult.Unreadable -> {
+                    switchProblem.value = SwitchProblem.Unreadable
+                    busy.value = false
+                }
+                SwitchResult.NotFound -> busy.value = false
+            }
+        }
+    }
+
+    /**
+     * 覚えた ML-Studio [url] を消す (トークンも消える). 今使う件を消したときは, ほかの件があれば替えて
+     * [onSwitched], 無ければ [onDisconnected] を呼ぶ (どちらもつなぎ直す画面へ移る). 今使っていない件なら画面に留まる.
+     */
+    fun remove(url: String, onSwitched: () -> Unit, onDisconnected: () -> Unit) {
+        if (!busy.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            switchProblem.value = null
+            when (connections.remove(url)) {
+                RemoveResult.Removed -> busy.value = false
+                is RemoveResult.SwitchedToOther -> onSwitched()
+                is RemoveResult.NoneLeft -> onDisconnected()
+            }
         }
     }
 
@@ -138,9 +185,6 @@ class SettingsViewModel(
                         settings = container.settingsStore,
                         connections = container.connectionStore,
                         scheduler = container.eventsScheduler,
-                        loadStudioName = { connection ->
-                            (container.studioApi.fetchInfo(connection) as? InfoResult.Ok)?.info?.name
-                        },
                     )
                 }
             }
