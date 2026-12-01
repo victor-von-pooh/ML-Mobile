@@ -3,11 +3,11 @@ package io.github.victor_von_pooh.mlmobile.ui.largefont
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -49,15 +49,11 @@ class LargeFontCheckTest {
     }
 
     @Test
-    fun findsSmallButton() {
-        // Material 3 は小さなボタンの押せる範囲を 48dp に広げるので, その広げる仕組みを切って調べる
+    fun findsSmallClickable() {
+        // Compose は指の操作を受ける部品の押せる範囲を 48dp に広げるので, 広がらない物 (意味だけで押せる印を持つ物) で調べる
         assertFound(
             "押せる大きさが 48dp 未満",
-            problemsOf {
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                    Button(onClick = {}, modifier = Modifier.height(30.dp)) { Text("押す") }
-                }
-            },
+            problemsOf { Box(Modifier.size(100.dp, 30.dp).semantics { onClick { true } }) },
         )
     }
 

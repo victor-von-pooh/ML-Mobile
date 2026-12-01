@@ -116,10 +116,11 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         }
         val density = node.layoutInfo.density.density
         val minPx = MIN_TOUCH_DP * density
-        // touchBoundsInRoot は使わない (Compose は押せる物の判定を 48dp まで自動で広げるので, 小さな物も 48dp に見えるため).
-        // 部品の配置の大きさ (切られていない値) で見る
-        if (node.size.height < minPx - 1f || node.size.width < minPx - 1f) {
-            failures += "押せる大きさが 48dp 未満 (${node.size.width / density}dp x ${node.size.height / density}dp): ${node.describe()}"
+        // 押せる範囲 (touchBoundsInRoot) で見る. Compose は, 指の操作を受ける部品の押せる範囲を 48dp まで自動で広げるので,
+        // 広げられない物 (親に切られた物, 指の操作を持たず意味だけ持つ物) と, 広げても足りない物が見つかる
+        val bounds = node.touchBoundsInRoot
+        if (bounds.height < minPx - 1f || bounds.width < minPx - 1f) {
+            failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
         }
     }
     if (skipped > 0) Log.w("LargeFont", "押せる物を取り直せず, 調べなかった数: $skipped")
