@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.largefont
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
@@ -42,14 +43,18 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
         onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first().id
     }
     val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    // 全ての窓を取れるようにする. 動いている窓が自分の画面とは限らない (CI のエミュレータで起きる)
+    automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+    val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
     val bounds = mutableMapOf<String, Rect>()
     val next = mutableMapOf<String, String>()
     val nameById = ids.entries.associate { it.value to it.key }
-    for (attempt in 0 until 20) {
-        val rootInfo = automation.rootInActiveWindow
-        if (rootInfo != null) {
+    for (attempt in 0 until 40) {
+        val roots = (automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow))
+            .filter { it.packageName?.toString() == appPackage }
+        if (roots.isNotEmpty()) {
             for (name in names) {
-                val info = findByName(rootInfo, name) ?: continue
+                val info = roots.firstNotNullOfOrNull { findByName(it, name) } ?: continue
                 bounds[name] = Rect().also { info.getBoundsInScreen(it) }
                 info.refreshWithExtraData(EXTRA_TRAVERSAL_BEFORE, Bundle())
                 nameById[info.extras.getInt(EXTRA_TRAVERSAL_BEFORE, -1)]?.let { next[name] = it }
@@ -60,7 +65,10 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
         if (bounds.size == names.size) break
         Thread.sleep(250)
     }
-    check(bounds.size == names.size) { "画面に出ていない部品がある: ${names - bounds.keys}" }
+    check(bounds.size == names.size) {
+        val seen = automation.windows.joinToString { "${it.type}:${it.root?.packageName}" }
+        "画面に出ていない部品がある: ${names - bounds.keys} (窓: $seen, 自分の窓の数: ${automation.windows.count { it.root?.packageName?.toString() == appPackage }})"
+    }
 
     // 前後の関係が無い部品は, 画面の上から下, 同じ行では左から右 (横書き) に読まれる. 先にこの順に並べる
     val ordered = names.sortedWith { a, b ->
