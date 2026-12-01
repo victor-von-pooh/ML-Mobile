@@ -24,6 +24,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,7 @@ fun ConnectScreen(
     autoOpen: Boolean,
     onOpenMain: () -> Unit,
     modifier: Modifier = Modifier,
+    startScanning: Boolean = false,
 ) {
     // collectAsStateWithLifecycle は, 画面が裏に回っている間は読むのを止める (電池を使わないため)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -64,6 +68,15 @@ fun ConnectScreen(
     // 画面を描く途中で画面を移ると描き直しのたびに移ろうとするので, 移る操作は描く処理の外に出す
     LaunchedEffect(openNow) {
         if (openNow) currentOnOpenMain()
+    }
+    // 設定の「新しい ML-Studio を追加」から来たときは, 開いてすぐ QR コードを読み始める.
+    // 回転や「やめる」の後に読み直さないよう, 1 度使ったら印を倒す (回転では保たれる)
+    var pendingScan by rememberSaveable { mutableStateOf(startScanning) }
+    LaunchedEffect(pendingScan) {
+        if (pendingScan) {
+            pendingScan = false
+            viewModel.startScan()
+        }
     }
     ConnectContent(
         state = state,
@@ -183,6 +196,15 @@ private fun ConnectBody(
             // 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにする)
             modifier = Modifier.semantics { heading() },
         )
+
+        // 消した ML-Studio の代わりに別の ML-Studio につないだ案内. 読み上げでも知らせる
+        state.forgetNotice?.let { notice ->
+            Text(
+                stringResource(R.string.connect_forget_notice, notice.removed, notice.next),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         // 様子の変わりを読み上げで知らせる. 後から出る部品でなく, 常に在る入れ物に liveRegion を付ける
         Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
