@@ -3,7 +3,9 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,20 @@ class TrainingViewModelTest {
 
     private val running = TrainingJob(job = "j2", state = "running")
     private val stopped = TrainingJob(job = "j2", state = "stopped")
+
+    @Test
+    fun showsSnapshotOfJobsWhenCannotReachStudio() = runTest {
+        val saved = Snapshot(listOf(running), "2026-12-01T10:00:00+09:00")
+        val viewModel = TrainingViewModel(
+            loadJobs = { ApiResult.Failed(ApiProblem.Unreachable) },
+            stopJob = { ApiResult.Ok(running) },
+            openSnapshot = { FakeSnapshotSlot(saved) },
+        )
+
+        viewModel.refresh()
+
+        assertEquals(Loadable(problem = ApiProblem.Unreachable, snapshot = saved), viewModel.state.value)
+    }
 
     @Test
     fun loadsOnRefreshAndKeepsListOnFailure() = runTest {

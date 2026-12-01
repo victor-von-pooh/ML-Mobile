@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,9 @@ fun RefreshableColumn(
  * - 初めて読んでいる間は「読んでいます…」を出す
  * - 読めなかったら [ProblemPanel] を出す. 前に読めた物があれば, その下に残す
  * - 前に読めた物があるときの読み直しは, 上の回る印だけで知らせる
+ * - 読めた物が無くても, ML-Studio に届かないなどで読めず, 最後に読めた一覧の控えがあれば, 札の下に
+ *   「<時刻> の時点の一覧です」の帯 ([SnapshotBanner]) と控えの中身を出す. 控えの中身を描く間は
+ *   [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
  * @param title 画面の見出し
  * @param state 殻から読む様子 (ViewModel の [Loader] の state)
@@ -114,7 +118,7 @@ fun <T> LoadableColumn(
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     RefreshableColumn(
-        refreshing = state.loading && state.value != null,
+        refreshing = state.loading && (state.value != null || state.snapshot != null),
         onRefresh = onRefresh,
         modifier = modifier,
     ) {
@@ -122,8 +126,12 @@ fun <T> LoadableColumn(
         header()
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val value = state.value
+        val snapshot = state.snapshot
         if (value != null) {
             content(value)
+        } else if (snapshot != null) {
+            SnapshotBanner(snapshot.savedAt)
+            CompositionLocalProvider(LocalShowingSnapshot provides true) { content(snapshot.value) }
         } else {
             // 読み込み中を読み上げで知らせる. 後から出る行でなく, 常に在る入れ物に liveRegion を付ける
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

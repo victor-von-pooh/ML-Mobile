@@ -41,6 +41,7 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
@@ -145,7 +146,9 @@ fun ResultsContent(
 /**
  * 結果 1 件の札. 一式の名前, 一式の種類, 作った時刻, 元の実験の判定, 要約を出す.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
- * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す).
+ * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す. 控えを出す間も同じ).
+ * 最後に読めた一覧の控えを出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
+ * (詳細は一覧を読めたときの物から出すので, 控えからは開けないため. 共有も詳細から行うので出ない).
  */
 @Composable
 private fun ResultCard(
@@ -184,10 +187,13 @@ private fun ResultCard(
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
             // 読み上げには一式の名前を添え, 札が複数あっても何の詳細か分かるようにする
             // 名前が無い札は, 作った時刻を添えて見分けられるようにする (時刻も無ければ「なし」)
+            val showingSnapshot = LocalShowingSnapshot.current
             val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
             val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
-            TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
-                Text(stringResource(R.string.results_open_detail))
+            if (!showingSnapshot) {
+                TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
+                    Text(stringResource(R.string.results_open_detail))
+                }
             }
         }
     }

@@ -64,6 +64,8 @@
     <string name="common_loading">ML-Studio から読んでいます…</string>
     <string name="common_retry">もう一度読む</string>
     <string name="common_open_connect">ML-Studio との接続を開く</string>
+    <!-- ML-Studio につながらないときに出す, 最後に読めた一覧の帯. %1$s は読めた時刻 (例: 11/30 21:05) -->
+    <string name="snapshot_banner">%1$s の時点の一覧です. ML-Studio につながると新しくなります</string>
 
     <!-- 学習の進み具合の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
     <string name="job_state_running">実行中</string>

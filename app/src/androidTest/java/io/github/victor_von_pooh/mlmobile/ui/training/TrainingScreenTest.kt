@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -231,4 +232,38 @@ class TrainingScreenTest {
         }
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
     }
+
+    @Test
+    fun showsSnapshotWithoutStopButtonOrCurve() {
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(
+                        problem = ApiProblem.Unreachable,
+                        snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
+                    ),
+                    problemName = "解約の引き止め",
+                    // 控えを出す前に選んでいたジョブがあっても, 曲線は出さない
+                    selectedJob = "j2",
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = { selected += it }, onStop = { stopped += it },
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("実行中").assertIsDisplayed()
+        composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
+        // 実行中のジョブでも, 控えの中では止める操作と曲線を出さない
+        composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
+        composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
+        composeRule.onAllNodesWithText("ジョブを押すと", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("実行中").performClick()
+        assertTrue(selected.isEmpty())
+    }
+
+    private val selected = mutableListOf<String>()
 }
