@@ -6,9 +6,12 @@ import android.content.pm.ShortcutManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
+import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,6 +64,64 @@ class ShortcutIntentTest {
             assertEquals(ShortcutTarget.Photo, container.shortcutRequests.request.value)
         }
         container.shortcutRequests.consume(ShortcutTarget.Photo)
+    }
+
+    @Test
+    fun shortcutWhileAppIsOpenPostsNewTarget() {
+        container.shortcutRequests.clear()
+        try {
+            launch(ShortcutTarget.Photo).use { scenario ->
+                container.shortcutRequests.consume(ShortcutTarget.Photo)
+                // アプリを開いたまま, もう一度ショートカットを押すと, 開いている MainActivity の onNewIntent に Intent が届く
+                val intent = Intent(context, MainActivity::class.java).apply { action = ShortcutTarget.Training.action }
+                var startIntent: Intent? = null
+                scenario.onActivity { activity ->
+                    startIntent = activity.intent
+                    try {
+                        InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, intent)
+                    } finally {
+                        // onNewIntent は今の Intent を差し替える. ActivityScenario が後始末できるよう, 開いたときの Intent に戻す
+                        activity.intent = startIntent
+                    }
+                }
+                assertEquals(ShortcutTarget.Training, container.shortcutRequests.request.value)
+            }
+        } finally {
+            container.shortcutRequests.clear()
+        }
+    }
+
+    @Test
+    fun forgettingConnectionDropsHeldShortcutRequest() {
+        // 接続を削除すると, 保留中のリクエストは捨てる. 再接続した後に前のリクエストで開かない
+        runBlocking {
+            container.connectionStore.save(Connection("http://mac.example.ts.net:8765", "token-for-test"))
+            try {
+                container.shortcutRequests.post(ShortcutTarget.Training)
+                container.connectionStore.clear()
+                assertNull(container.shortcutRequests.request.value)
+            } finally {
+                container.connectionStore.clear()
+            }
+        }
+    }
+
+    @Test
+    fun switchingStudioDropsHeldShortcutRequest() {
+        runBlocking {
+            val home = Connection("http://mac.example.ts.net:8765", "token-home")
+            val lab = Connection("http://lab.example.ts.net:8765", "token-lab")
+            container.connectionStore.clear()
+            container.connectionStore.save(home)
+            container.connectionStore.save(lab)
+            try {
+                container.shortcutRequests.post(ShortcutTarget.Photo)
+                container.connectionStore.switchTo(home.url)
+                assertNull(container.shortcutRequests.request.value)
+            } finally {
+                container.connectionStore.clear()
+            }
+        }
     }
 
     @Test
