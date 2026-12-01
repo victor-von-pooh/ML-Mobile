@@ -7,7 +7,7 @@
     android:viewportWidth="48"
     android:viewportHeight="48">
     <path
-        android:fillColor="#3F51B5"
+        android:fillColor="@color/brand_indigo"
         android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
     <group
         android:translateX="12"

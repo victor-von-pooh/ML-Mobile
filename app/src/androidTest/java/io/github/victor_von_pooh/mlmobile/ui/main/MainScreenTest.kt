@@ -67,6 +67,7 @@ class MainScreenTest {
         mainViewModel: MainViewModel = MainViewModel(SavedStateHandle()),
         openRequests: TrainingOpenRequests = TrainingOpenRequests(),
         shortcutRequests: ShortcutRequests = ShortcutRequests(),
+        rememberedProblem: suspend () -> SelectedProblem? = { null },
         findProblemName: suspend (String) -> String? = { null },
     ) {
         composeRule.setContent {
@@ -77,6 +78,7 @@ class MainScreenTest {
                     onOpenSettings = { openedSettings++ },
                     openRequests = openRequests,
                     shortcutRequests = shortcutRequests,
+                    rememberedProblem = rememberedProblem,
                     findProblemName = findProblemName,
                     mainViewModel = mainViewModel,
                 )
@@ -198,6 +200,35 @@ class MainScreenTest {
         composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
         composeRule.onNodeWithText("学習").assertIsSelected()
         composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.waitUntil(5_000) { requests.request.value == null }
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun restoresRememberedProblemForShortcutWhenNoneSelected() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(
+            mainViewModel,
+            shortcutRequests = requests,
+            rememberedProblem = { SelectedProblem("a1b2c3d4e5f6", "解約の引き止め") },
+        )
+
+        // ランチャーが画面を作り直した後 (選んでいる問題が空) は, 覚えた問題を戻して開く
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
+        composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
+        composeRule.onNodeWithText("写真").assertIsSelected()
+        assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
+    }
+
+    @Test
+    fun keepsSelectedProblemForShortcutEvenIfRemembered() {
+        val requests = ShortcutRequests()
+        val mainViewModel = MainViewModel(SavedStateHandle())
+        show(mainViewModel, shortcutRequests = requests, rememberedProblem = { SelectedProblem("z9", "別の問題") })
+        composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
+
+        composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
         composeRule.waitUntil(5_000) { requests.request.value == null }
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
     }

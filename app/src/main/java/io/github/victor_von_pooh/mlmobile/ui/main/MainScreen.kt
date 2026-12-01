@@ -58,6 +58,7 @@ import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
+import io.github.victor_von_pooh.mlmobile.shortcut.rememberedProblemOf
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
@@ -107,6 +108,8 @@ enum class MainTab(
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
  * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
  * @param shortcutRequests アイコンの長押しのショートカットの頼みの置き場. 頼みが来たら, 選んでいる問題はそのままでそのタブを開く
+ * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に覚えた問題. 今のつなぐ先の物だけ).
+ *   戻す問題が無ければ null
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
@@ -128,6 +131,7 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     shortcutRequests: ShortcutRequests = container.shortcutRequests,
+    rememberedProblem: suspend () -> SelectedProblem? = { rememberedProblemOf(container.widgetStore, container.connectionStore) },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
@@ -152,10 +156,12 @@ fun MainScreen(
         openRequests.consume(request)
     }
 
-    // ショートカットで開いたときは, 選んでいる問題を変えずにタブだけ開く (選んでいなければタブが選ぶ案内を出す)
+    // ショートカットで開いたときは, タブを開く. 選んでいる問題は替えず, 空のとき (ランチャーが画面を作り直した後) だけ
+    // 端末に覚えた今のつなぐ先の問題を戻す. 戻せなければタブが選ぶ案内を出す
     val shortcutRequest by shortcutRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(shortcutRequest) {
         val target = shortcutRequest ?: return@LaunchedEffect
+        if (mainViewModel.selected.value == null) rememberedProblem()?.let(mainViewModel::select)
         navController.openTab(target.toTab())
         shortcutRequests.consume(target)
     }
