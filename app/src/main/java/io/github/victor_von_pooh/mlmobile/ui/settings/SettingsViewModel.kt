@@ -158,7 +158,7 @@ class SettingsViewModel(
     /** 失敗の知らせを入れるか切るか. */
     fun setNotifyFailed(enabled: Boolean) = apply { settings.setNotifyFailed(enabled) }
 
-    /** 学習の警告の知らせを入れるか切るか. */
+    /** 学習の警告の通知をオンにするかオフにするか. */
     fun setNotifyWarning(enabled: Boolean) = apply { settings.setNotifyWarning(enabled) }
 
     /**

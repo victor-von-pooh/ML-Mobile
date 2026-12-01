@@ -29,7 +29,7 @@ fun warningText(warning: TrainingWarning): Int? =
     }
 
 /**
- * 札に出す警告の行. 三角のアイコンと短い文を並べる. 警告が無ければ何も描かない.
+ * カードに出す警告の行. 三角のアイコンと短い文を並べる. 警告が無ければ何も描かない.
  *
  * 色だけに頼らないよう, アイコンと文を必ず付け, 色は警告の色 (`error`) にする.
  * 読み上げでは, アイコンは読ませず, 文を「警告: …」と読ませる.
@@ -54,7 +54,7 @@ fun TrainingWarningRow(warning: TrainingWarning, modifier: Modifier = Modifier) 
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.error,
-            // 読み上げは文の前に「警告」を付けた物にする (アイコンは読ませないので, 警告だと伝わる文はここだけ)
+            // 読み上げは文の前に「警告」を付けたものにする (アイコンは読ませないので, 警告だと伝わる文はここだけ)
             modifier = Modifier.semantics { contentDescription = spoken },
         )
     }

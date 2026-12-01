@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.data
 
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -115,7 +116,7 @@ sealed interface PollResult {
     data object Quiet : PollResult
 
     /**
-     * 確認できた. [shown] は, 知らせる種類に絞った後の, 学習の終わりを通知した件数 (切った種類の終わりは数えない).
+     * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを出した件数 (オフにした種類は数えない).
      * [warned] は, 学習の警告を通知した件数.
      */
     data class Checked(val shown: Int, val warned: Int = 0) : PollResult
@@ -141,8 +142,8 @@ sealed interface PollResult {
  *   切った種類の終わりは知らせないが, `since` は今までどおり進める (入れ直したときに古い終わりをまとめて知らせないため)
  * @param quiet 今が知らせを出さない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
  *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で知らせる)
- * @param showWarnings 学習の警告を知らせる処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
- *   警告の確認は学習の終わりの確認と同じ回で行い, 判定は [decideWarnings] が行う
+ * @param showWarnings 学習の警告を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
+ *   警告の確認は完了の確認と同じ回で行い, 判定は [decideWarnings] が行う
  * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
@@ -168,8 +169,15 @@ class TrainingEventsPoller(
         // 知らせを出さない時間帯の間は何もしない. since を残すので, 間に終わった学習は時間帯の後の確認で読める
         if (quiet()) return PollResult.Quiet
 
-        // 警告は終わりの確認の失敗に引きずられないよう, 先に別に確認する
-        val warned = checkWarnings(connection)
+        // 警告は完了の確認の失敗に引きずられないよう, 先に別に確認する.
+        // 警告の処理で例外が出ても, 完了の確認は続ける (取り消しだけはそのまま伝える)
+        val warned = try {
+            checkWarnings(connection)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
 
         val response = when (val result = client.fetchEvents(since)) {
             is ApiResult.Ok -> result.value
@@ -204,26 +212,29 @@ class TrainingEventsPoller(
     }
 
     /**
-     * 学習の警告を 1 回確認して知らせ, 知らせた件数を返す.
+     * 学習の警告を 1 回確認して通知し, 通知した件数を返す.
      *
      * 「学習の警告」のスイッチが切れている間は, 動いている学習の一覧を読まない (ML-Studio の警告の判定は軽くないため).
-     * 一覧を読めなかったときは, 何も知らせず, 覚えた警告も変えない.
-     * 読んでいる間につなぐ先が替わったときは, 前の ML-Studio の学習なので知らせず, 覚えもしない.
+     * 一覧を読めなかったときは, 何も通知せず, 保存した警告も変えない.
+     * 読んでいる間に接続先が切り替わったときは, 前の ML-Studio の学習なので通知せず, 保存もしない.
      */
     private suspend fun checkWarnings(connection: Connection): Int {
         if (!kinds().warning) return 0
-        val running = when (val result = client.fetchRunningJobs()) {
-            is ApiResult.Ok -> result.value.items
+        val list = when (val result = client.fetchRunningJobs()) {
+            is ApiResult.Ok -> result.value
             is ApiResult.Failed -> return 0
         }
-        // 宛先だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
+        val running = list.items
+        // 接続先の URL だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
         if (store.activeUrl() != connection.url) return 0
         val decision = decideWarnings(
             running = running.filter { isIdentifier(it.job.job) && isIdentifier(it.problem) },
             notified = store.warningsNotified(),
             connection = connectionKeyOf(connection.url),
+            // 一部しか読めなかった回は, 一覧に無いジョブの保存を消さない
+            partial = list.truncated || list.failed > 0,
         )
-        // 知らせた後に覚える. 覚える前に止まったときは, 次の回で同じ通知を出す (印が同じなので置き換わる)
+        // 通知した後に保存する. 保存する前に止まったときは, 次の回で同じ通知を出す (tag が同じなので置き換わる)
         if (decision.alerts.isNotEmpty()) showWarnings(decision.alerts)
         store.saveWarningsNotified(connection, decision.notified)
         return decision.alerts.size

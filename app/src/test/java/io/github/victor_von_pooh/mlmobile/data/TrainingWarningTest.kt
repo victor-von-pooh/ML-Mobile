@@ -96,6 +96,20 @@ class TrainingWarningTest {
     }
 
     @Test
+    fun partialListKeepsJobsMissingFromTheList() {
+        val notified = mapOf("j1" to "loss_stalled", "j2" to "loss_stalled", "gone" to "loss_not_finite")
+        val list = listOf(running("j2", "none"), running("j3", "loss_stalled"))
+
+        val partial = decideWarnings(list, notified, partial = true)
+        val whole = decideWarnings(list, notified)
+
+        // 一覧に無い j1 と gone は残し, 一覧にある j2 (none に戻った) は削除する
+        assertEquals(mapOf("j3" to "loss_stalled", "j1" to "loss_stalled", "gone" to "loss_not_finite"), partial.notified)
+        assertEquals(listOf("j3"), partial.alerts.map { it.job })
+        assertEquals(mapOf("j3" to "loss_stalled"), whole.notified)
+    }
+
+    @Test
     fun sameJobTwiceIsNotifiedOnce() {
         val decision = decideWarnings(listOf(running("j1", "loss_stalled"), running("j1", "loss_stalled")), emptyMap())
 

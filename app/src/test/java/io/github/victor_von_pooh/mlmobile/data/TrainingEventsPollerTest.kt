@@ -54,6 +54,9 @@ class TrainingEventsPollerTest {
         val shown = mutableListOf<List<FinishedTraining>>()
         val overflows = mutableListOf<Int>()
         val warnings = mutableListOf<WarningAlert>()
+
+        /** 真の間は, 警告を通知する処理が例外を投げる (警告の処理の失敗を作るため). */
+        var warningsThrow = false
         val memory = MemoryDataStore()
 
         /** 真の間は, 保存した値の読み出しが失敗する (つなぐ先の読み出しの失敗を作るため). */
@@ -85,7 +88,10 @@ class TrainingEventsPollerTest {
             store,
             { kinds },
             { quiet },
-            { warnings += it },
+            {
+                if (warningsThrow) error("通知に失敗しました")
+                warnings += it
+            },
         ) { items, overflow ->
             shown += items
             overflows += overflow
@@ -748,6 +754,60 @@ class TrainingEventsPollerTest {
         assertEquals(PollResult.Checked(0, 2), f.poller.poll())
 
         assertEquals((1..12).map { "j$it" }, f.warnings.map { it.job })
+    }
+
+    @Test
+    fun truncatedListKeepsNotifiedWarningsOfJobsNotInTheList() = runTest {
+        val f = warningFixture(running("j1", "loss_stalled"), running("j2", "loss_stalled"))
+        f.poller.poll()
+
+        // 50 件で切られた回: j1 は一覧に無い. j2 は警告が消え, j3 に新しい警告が出た
+        f.bodies["/training/running"] = """{"truncated": true, "items": [${running("j2", "none")},${running("j3", "loss_not_finite")}]}"""
+        f.poller.poll()
+
+        assertEquals(mapOf("j1" to "loss_stalled", "j3" to "loss_not_finite"), f.store.warningsNotified())
+
+        // 次の回で j1 がまた一覧に出ても, もう一度は通知しない
+        f.bodies["/training/running"] = runningJson(running("j1", "loss_stalled"))
+        f.poller.poll()
+        assertEquals(listOf("j1", "j2", "j3"), f.warnings.map { it.job })
+    }
+
+    @Test
+    fun partialListWithFailedProblemsKeepsNotifiedWarnings() = runTest {
+        // 古い ML-Studio: 問題ごとに読み, p2 の一覧を読めなかった (failed が 1)
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
+            "/problems" to problemsJson,
+            "/problems/p1/training" to """{"items": [{"job": "j1", "state": "running", "warning": "loss_stalled"}]}""",
+            "/problems/p2/training" to """{"items": [{"job": "j2", "state": "running", "warning": "loss_stalled"}]}""",
+        )
+        f.statuses["/training/running"] = HttpStatusCode.NotFound
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.poller.poll()
+        assertEquals(setOf("j1", "j2"), f.store.warningsNotified().keys)
+
+        f.statuses["/problems/p2/training"] = HttpStatusCode.BadGateway
+        f.poller.poll()
+
+        assertEquals(setOf("j1", "j2"), f.store.warningsNotified().keys)
+        assertEquals(2, f.warnings.size)
+    }
+
+    @Test
+    fun warningFailureDoesNotStopFinishedCheck() = runTest {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j9", "p1", "completed")),
+            "/problems" to problemsJson,
+            "/training/running" to runningJson(running("j1", "loss_stalled")),
+        )
+        f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        f.warningsThrow = true
+
+        assertEquals(PollResult.Checked(1, 0), f.poller.poll())
+
+        assertEquals(listOf("j9"), f.shown.single().map { it.job })
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
     }
 
     @Test

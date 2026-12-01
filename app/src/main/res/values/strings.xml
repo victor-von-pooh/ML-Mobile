@@ -352,7 +352,7 @@
 
     <!-- 学習の終わりの通知と, 通知の許可 -->
     <string name="notification_warning_channel_name">学習の警告</string>
-    <string name="notification_warning_channel_description">学習の損失がおかしいときに知らせます</string>
+    <string name="notification_warning_channel_description">損失が NaN になったときや, 下がらなくなったときに知らせます</string>
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに知らせます</string>
     <string name="notification_training_completed">学習が終わりました</string>

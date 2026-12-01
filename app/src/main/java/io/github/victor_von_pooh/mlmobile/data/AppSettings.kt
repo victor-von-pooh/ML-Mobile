@@ -54,7 +54,7 @@ enum class CheckInterval(val minutes: Long) {
  * @property completed 完了 ([JobState.Completed]) を知らせるか
  * @property stopped 中断 ([JobState.Stopped]) を知らせるか
  * @property failed 失敗 ([JobState.Failed]) を知らせるか
- * @property warning 学習の警告 ([TrainingWarning]) を知らせるか
+ * @property warning 学習の警告 ([TrainingWarning]) を通知するか
  */
 data class NotificationKinds(
     val completed: Boolean = true,
@@ -164,7 +164,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NOTIFY_FAILED] = enabled }
     }
 
-    /** 学習の警告の知らせを入れるか切るかを覚える. */
+    /** 学習の警告の通知をオンにするかオフにするかを保存する. */
     suspend fun setNotifyWarning(enabled: Boolean) {
         dataStore.edit { it[NOTIFY_WARNING] = enabled }
     }

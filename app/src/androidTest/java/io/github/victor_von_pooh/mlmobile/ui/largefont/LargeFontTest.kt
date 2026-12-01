@@ -218,6 +218,50 @@ class LargeFontTest {
     }
 
     @Test
+    fun jobCardsWithWarnings() {
+        val warned = running.copy(job = "j4", warning = "loss_not_finite")
+        val stalled = running.copy(job = "j5", warning = "loss_stalled")
+        showLarge {
+            RunningJobsContent(
+                state = Loadable(
+                    value = listOf(
+                        RunningJob("p1", "解約の引き止めと顧客の離れ方の分析", warned),
+                        RunningJob("p2", "図形の写真の仕分け", stalled),
+                    ),
+                    loadedAtMs = 0L,
+                ),
+                failed = 0,
+                nowMs = 0L,
+                onOpen = {},
+                onRetry = {},
+                onOpenConnect = {},
+            )
+        }
+
+        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        composeRule.onNodeWithText("損失が下がっていません").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun trainingJobCardWithWarning() {
+        showLarge {
+            TrainingContent(
+                state = Loadable(value = listOf(running.copy(job = "j6", warning = "loss_not_finite"), completed)),
+                problemName = "解約の引き止め",
+                selectedJob = null,
+                curve = Loadable(),
+                stop = StopState(),
+                onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                onDismissStopProblem = {}, onOpenConnect = {},
+            )
+        }
+
+        composeRule.onNodeWithText("損失が NaN になりました").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
     fun runningJobsSection() {
         val jobs = listOf(
             RunningJob("p1", "解約の引き止めと顧客の離れ方の分析", running),

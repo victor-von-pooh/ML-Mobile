@@ -288,7 +288,7 @@ class ConnectionStore(
      * そのとき古いつなぐ先の時刻で新しいつなぐ先の `since` を上書きしないよう, 確認と書き込みを 1 つの `edit` の中で行う.
      * 覚えたトークンは暗号なので, 比べるために復号する (復号できなければ同じとは言えないので書かない).
      *
-     * @return 書いたら true. つなぐ先が替わっていて書かなかったら false
+     * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
      */
     suspend fun saveEventsSince(connection: Connection, since: String?): Boolean {
         var written = false
@@ -302,7 +302,7 @@ class ConnectionStore(
     }
 
     /**
-     * 学習の警告をもう知らせたジョブ. ジョブの識別子から警告の値 (`loss_stalled` など) への対応.
+     * 学習の警告をもう通知したジョブ. ジョブの ID から警告の値 (`loss_stalled` など) への対応.
      * まだ無い, または読めなければ空.
      */
     suspend fun warningsNotified(): Map<String, String> =
@@ -315,7 +315,7 @@ class ConnectionStore(
         } ?: emptyMap()
 
     /**
-     * 知らせた警告を [notified] に替える. 空なら消す. [saveEventsSince] と同じに, [connection] が今のつなぐ先と同じときだけ書く.
+     * 通知した警告を [notified] に置き換えて保存する. 空なら削除する. [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
      *
      * @return 書いたら true. つなぐ先が替わっていて書かなかったら false
      */
@@ -516,7 +516,7 @@ class ConnectionStore(
         private val ENCRYPTED_TOKEN = stringPreferencesKey("token_encrypted")
         private val EVENTS_SINCE = stringPreferencesKey("events_since")
 
-        /** 警告を知らせたジョブ (ジョブの識別子から警告の値への JSON). つなぐ先ごとの値で, `since` と同じ所で消す. */
+        /** 警告を通知したジョブ (ジョブの ID から警告の値への JSON). 接続先ごとの値で, `since` と同じ所で削除する. */
         private val WARNINGS_NOTIFIED = stringPreferencesKey("warnings_notified")
 
         /** 今使う ML-Studio の名前 (`GET /info`). 一覧に出すだけで, 無くても動く. */

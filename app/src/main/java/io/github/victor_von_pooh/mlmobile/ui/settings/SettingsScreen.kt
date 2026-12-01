@@ -72,7 +72,7 @@ internal fun intervalLabel(interval: CheckInterval): Int =
         CheckInterval.Hours3 -> R.string.settings_interval_3_hours
     }
 
-/** 知らせる種類 (学習の終わり方 3 つと学習の警告). 設定の画面の 4 つのスイッチに対応する. */
+/** 通知する種類 (学習の完了, 中断, 失敗と学習の警告). 設定画面の 4 つのスイッチに対応する. */
 enum class NotificationKind { Completed, Stopped, Failed, Warning }
 
 internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =

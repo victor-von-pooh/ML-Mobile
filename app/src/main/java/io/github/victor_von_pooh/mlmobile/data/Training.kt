@@ -97,7 +97,7 @@ data class TrainingJob(
     /** 状態を型にした物. */
     val jobState: JobState get() = JobState.of(state)
 
-    /** 警告を型にした物. 知らない値は [TrainingWarning.None]. */
+    /** 警告を型にしたもの. 知らない値は [TrainingWarning.None]. */
     val trainingWarning: TrainingWarning get() = TrainingWarning.of(warning)
 
     /**

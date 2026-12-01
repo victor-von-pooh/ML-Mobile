@@ -101,9 +101,9 @@ class TrainingNotifier(private val context: Context) {
     /**
      * 学習の警告を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
      *
-     * 学習の終わりとは別のチャネル ([WARNING_CHANNEL_ID]) で出す. 通知の印は `warning-` にジョブの識別子を付けた物にして,
-     * 同じジョブの終わりの通知と置き換わらないようにする. 同じジョブの同じ警告をもう一度出したときは置き換わる.
-     * 押したときの開き方は終わりの通知と同じ ([openIntentOf]).
+     * 学習の終わりとは別のチャネル ([WARNING_CHANNEL_ID]) で出す. 通知の tag は `warning!` にジョブの ID を付けたものにして,
+     * 同じジョブの完了通知と置き換わらないようにする. 同じジョブの同じ警告をもう一度出したときは置き換わる.
+     * 押したときの開き方は完了通知と同じ ([openIntentOf]).
      */
     @SuppressLint("MissingPermission")
     fun showWarnings(alerts: List<WarningAlert>) {
@@ -113,7 +113,7 @@ class TrainingNotifier(private val context: Context) {
         for (alert in alerts) {
             val title = warningTitle(alert.warning) ?: continue
             val tag = WARNING_TAG_PREFIX + alert.job
-            // 開く先の組み立ては終わりの通知と同じ. 終わった状態は使わないので, 動いている状態を入れる
+            // 開く先の組み立ては完了通知と同じ. 終わった状態は使わないので, 動いている状態を入れる
             val target = FinishedTraining(alert.job, alert.problemId, alert.problemName, JobState.Running, alert.connection)
             val builder = builder(context.getString(title), openIntent(target, tag), WARNING_CHANNEL_ID)
                 .setContentText(context.getString(R.string.notification_training_problem, alert.problemName))
@@ -164,10 +164,10 @@ class TrainingNotifier(private val context: Context) {
         /** 「学習の終わり」のチャネルの識別子. 一度作ったら変えない (変えると利用者の設定が別のチャネルになる). */
         const val CHANNEL_ID = "training_finished"
 
-        /** 「学習の警告」のチャネルの識別子. 一度作ったら変えない. */
+        /** 「学習の警告」のチャネルの ID. 一度作ったら変えない. */
         const val WARNING_CHANNEL_ID = "training_warning"
 
-        /** 警告の通知の tag の頭. ジョブの識別子と, 「ほか N 件」の tag と重ならない形 (識別子に `!` は入らない). */
+        /** 警告の通知の tag の先頭. ジョブの ID や「ほか N 件」の tag と重ならない形 (ID に `!` は入らない). */
         private const val WARNING_TAG_PREFIX = "warning!"
 
         /** 通知の番号. 通知は (tag, id) の組で区別し, tag にジョブの識別子を使う. */
@@ -203,7 +203,7 @@ class TrainingNotifier(private val context: Context) {
             }
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
-            // 警告は終わりより急ぐので, 音や表示を別に決められるよう別のチャネルにする
+            // 警告は完了より急ぐので, 音や表示を別に決められるよう別のチャネルにする
             manager.createNotificationChannel(
                 NotificationChannel(
                     WARNING_CHANNEL_ID,
