@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -112,7 +113,7 @@ class MainScreenAdaptiveTest {
     }
 
     private fun openResultsTab() {
-        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).performClick()
+        composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("結果").performClick()
     }
 
@@ -330,7 +331,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNode(hasText("解約の引き止め", substring = true) and hasClickAction())
             .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
+            .clickCardHeader()
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(hasContentDescription("詳細を見る: 解約の予測")).fetchSemanticsNodes().isNotEmpty()

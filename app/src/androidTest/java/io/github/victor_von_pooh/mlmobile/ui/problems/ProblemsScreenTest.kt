@@ -15,11 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -191,8 +187,7 @@ class ProblemsScreenTest {
         card("図形の写真の仕分け").assertIsSelected()
         card("解約の引き止め").assertIsNotSelected()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
-        // 札の上の余白を押す (段階の行は別に押せるので, 札の真ん中を押すと段階の行に当たる)
-        card("解約の引き止め").performTouchInput { click(Offset(centerX, 8.dp.toPx())) }
+        card("解約の引き止め").clickCardHeader()
 
         assertEquals(listOf("a1b2c3d4e5f6"), selected)
     }
