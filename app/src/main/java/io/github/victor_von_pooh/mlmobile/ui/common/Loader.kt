@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 殻から読む画面の様子.
+ * ML-Studio から読む画面の様子.
  *
  * 読み直しの間も前に読めた物 [value] を残す (引いて読み直す間に画面が空にならないようにするため).
  *
@@ -33,7 +33,7 @@ data class Loadable<out T>(
 )
 
 /**
- * 殻から 1 つの物を読み, その様子を [state] に流す. 画面の ViewModel が 1 つ持って使う.
+ * ML-Studio から 1 つの物を読み, その様子を [state] に流す. 画面の ViewModel が 1 つ持って使う.
  *
  * ```
  * class ProblemsViewModel(client: StudioClient) : ViewModel() {
@@ -49,7 +49,7 @@ data class Loadable<out T>(
  * @param openSnapshot 1 回の読み込みの前に呼び, 控えの出し入れ口を作る. 読めたら控え, ML-Studio に届かないなどで
  *   読めず, まだ 1 度も読めていなければ控えを [Loadable.snapshot] に入れる. 既定は控えを使わない.
  *   つなぐ先が無いときは null を返す. `load` を最後の引数にしてあるのは, `Loader(scope) { ... }` と後ろの波括弧で渡せるようにするため
- * @param load 1 回の読み込み. 殻への問い合わせの結果を返す
+ * @param load 1 回の読み込み. ML-Studio への問い合わせの結果を返す
  */
 class Loader<T>(
     private val scope: CoroutineScope,
@@ -111,7 +111,7 @@ class Loader<T>(
             // 止められたことを知らせる例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
             throw e
         } catch (_: Exception) {
-            // 思わない例外でもアプリを落とさず, 殻に届かなかったとして「もう一度読む」を出す
+            // 思わない例外でもアプリを落とさず, ML-Studio に届かなかったとして「もう一度読む」を出す
             ApiResult.Failed(ApiProblem.Unreachable)
         }
         when (result) {

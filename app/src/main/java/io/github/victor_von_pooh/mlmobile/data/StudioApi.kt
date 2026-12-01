@@ -33,39 +33,39 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
- * 殻の `GET /api/mobile/v1/info` の答え.
+ * ML-Studio の `GET /api/mobile/v1/info` の答え.
  *
  * `@Serializable` を付けると, kotlinx.serialization のコンパイラのプラグインが JSON との読み書きの
  * コードを作る. JSON の名前は snake_case なので, Kotlin の名前と違う物は `@SerialName` で結ぶ.
- * 殻は分からない値を null にしてよい決まりなので, 名前の他は null を受け付ける.
+ * ML-Studio は分からない値を null にしてよい決まりなので, 名前の他は null を受け付ける.
  */
 @Serializable
 data class StudioInfo(
-    /** 殻の名前. */
+    /** ML-Studio の名前. */
     val name: String,
-    /** 殻の版. */
+    /** ML-Studio の版. */
     val version: String? = null,
     /** この答えを返した API の版. */
     @SerialName("api_version") val apiVersion: Int? = null,
-    /** 殻が持つ API の版の並び. */
+    /** ML-Studio が持つ API の版の並び. */
     val versions: List<Int> = emptyList(),
-    /** 殻が動く Mac の名前. */
+    /** ML-Studio が動く Mac の名前. */
     val machine: String? = null,
-    /** 殻の今の時刻 (時差付きの ISO 8601). */
+    /** ML-Studio の今の時刻 (時差付きの ISO 8601). */
     val now: String? = null,
 )
 
 /**
- * 殻の一覧の答えの形 `{"items": [...]}`.
+ * ML-Studio の一覧の答えの形 `{"items": [...]}`.
  *
- * 殻は一覧を並びのまま返さず, この形に包む (並びの外に項目を足せるようにするため).
+ * ML-Studio は一覧を並びのまま返さず, この形に包む (並びの外に項目を足せるようにするため).
  * 型の引数 `T` は 1 件の項目の型. 1 件の型が `Item` なら `ItemList.serializer(Item.serializer())` のように
  * 1 件の型の読み方を渡して一覧の読み方を作る.
  */
 @Serializable
 data class ItemList<T>(val items: List<T>)
 
-/** `GET /info` の結果. 読めたら [Ok], 読めなければ殻との接続の画面の理由付きの [Failed]. */
+/** `GET /info` の結果. 読めたら [Ok], 読めなければ ML-Studio との接続の画面の理由付きの [Failed]. */
 sealed interface InfoResult {
     data class Ok(val info: StudioInfo) : InfoResult
     data class Failed(val problem: ConnectProblem) : InfoResult
@@ -90,7 +90,7 @@ sealed interface PairResult {
 }
 
 /**
- * 殻のスマホ用の API を呼ぶ層.
+ * ML-Studio のスマホ用の API を呼ぶ層.
  *
  * 網に出す下の層 [engine] を引数で受け取る. アプリでは OkHttp を, 単体テストでは Ktor の MockEngine
  * (網に出ずに決めた答えを返す物) を渡す. DI のライブラリを使わず, 依存は引数で渡す決まり.
@@ -109,7 +109,7 @@ class StudioApi(engine: HttpClientEngine) {
         }
     }
 
-    /** 殻の答えの JSON を読む決まり. 殻が項目を足しても読めるように, 知らない項目は読み飛ばす. */
+    /** ML-Studio の答えの JSON を読む決まり. ML-Studio が項目を足しても読めるように, 知らない項目は読み飛ばす. */
     private val json = Json {
         ignoreUnknownKeys = true
         // NaN と無限大の値 (損失が発散した曲線など) が来ても答えの全体を読めなくしない. 描くときに点ごと除く
@@ -117,7 +117,7 @@ class StudioApi(engine: HttpClientEngine) {
     }
 
     /**
-     * 殻の名前と版を読み, このアプリが使う API の版を殻が持つかを確かめる.
+     * ML-Studio の名前と版を読み, このアプリが使う API の版を ML-Studio が持つかを確かめる.
      *
      * `suspend` の関数は, 答えを待つ間に呼んだ側の糸 (画面を描く糸など) を止めずに休める.
      * 呼ぶのはコルーチンの中 (ViewModel の viewModelScope.launch など) から.
@@ -192,11 +192,11 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
-     * 殻のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
+     * ML-Studio のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
      * 答えの JSON を [deserializer] で読む. 読む経路はこの 1 つの関数を通す
      * (宛先の確認, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
      *
-     * 名前は Ktor の `client.get` と同じだが, こちらは殻のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
+     * 名前は Ktor の `client.get` と同じだが, こちらは ML-Studio のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
      *
      * @param connection つなぐ先
      * @param path 経路. `/` で区切った各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
@@ -216,7 +216,7 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
-     * 殻のスマホ用の API の経路 [path] (学習を止める `/jobs/{job}/stop` など) を, 体を付けずに POST で呼び,
+     * ML-Studio のスマホ用の API の経路 [path] (学習を止める `/jobs/{job}/stop` など) を, 体を付けずに POST で呼び,
      * 答えの JSON を [deserializer] で読む. [get] と同じく, 宛先の確認, トークン, 時間切れ, 大きさの上限,
      * 答えの番号の振り分けは [request] と [send] の 1 か所にまとめてある.
      *
@@ -230,7 +230,7 @@ class StudioApi(engine: HttpClientEngine) {
         request(connection, path, deserializer) { method = HttpMethod.Post }
 
     /**
-     * 殻のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の体を付けて
+     * ML-Studio のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の体を付けて
      * POST し, 答えの JSON を [deserializer] で読む. 宛先の確認, トークン, 転送に付いて行かないこと, 本文の上限,
      * 答えの番号の振り分けは [get] と同じ 1 か所 ([request] と [send]) を通る.
      *
@@ -276,8 +276,8 @@ class StudioApi(engine: HttpClientEngine) {
     ): ApiResult<T> {
         // 送る前に宛先とトークンの形をもう一度確かめる (ts.net の外にトークンを送らないため)
         ConnectLink.problemOf(connection)?.let { return ApiResult.Failed(ApiProblem.BadConnection(it)) }
-        // 経路の形が合わなければ送らない. 殻も合わない識別子は段階を呼ばずに 404 にするので, 同じ 404 として返す
-        // (識別子は殻の答えから来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
+        // 経路の形が合わなければ送らない. ML-Studio も合わない識別子は段階を呼ばずに 404 にするので, 同じ 404 として返す
+        // (識別子は ML-Studio の答えから来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
         if (!PATH.matches(path)) return ApiResult.Failed(ApiProblem.NotFound)
 
         return send(connection.url, path, deserializer) {
@@ -394,7 +394,7 @@ class StudioApi(engine: HttpClientEngine) {
 
         /**
          * 経路の形. `/` で始まる区切りを 1 つ以上並べ, 各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
-         * (殻が `{problem}` などの識別子に受け付ける形と同じ).
+         * (ML-Studio が `{problem}` などの識別子に受け付ける形と同じ).
          */
         private val PATH = Regex("""^(/[A-Za-z0-9_-]{1,128})+$""")
 

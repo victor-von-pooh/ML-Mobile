@@ -240,7 +240,7 @@ class ConnectViewModelTest {
 
     @Test
     fun forgetStopsChecking() = runTest {
-        // 殻の答えを止めておき, 答える前に「つなぐ先を消す」を押す
+        // ML-Studio の答えを止めておき, 答える前に「つなぐ先を消す」を押す
         val answer = CompletableDeferred<Unit>()
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(
@@ -337,7 +337,7 @@ class ConnectViewModelTest {
         // つながった後の画面から戻ってきたときは進まない
         assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = false))
 
-        // QR コードを読み直してつながったときは, 殻の名前を見せるために進まない
+        // QR コードを読み直してつながったときは, ML-Studio の名前を見せるために進まない
         viewModel.onScanned(link)
         advanceUntilIdle()
 
