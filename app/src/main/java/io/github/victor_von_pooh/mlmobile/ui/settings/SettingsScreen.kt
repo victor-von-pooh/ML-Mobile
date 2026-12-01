@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -34,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,7 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
-import io.github.victor_von_pooh.mlmobile.data.Connection
+import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
@@ -65,7 +69,9 @@ internal fun intervalLabel(interval: CheckInterval): Int =
  * @param viewModel 設定の画面の動き
  * @param versionName 画面に出すアプリの版. 読めなければ null (「-」を出す)
  * @param onBack 戻る操作 (上の帯の矢印) のとき
- * @param onDisconnected 接続を解除し終えたとき (ML-Studio との接続の画面へ移る)
+ * @param onDisconnected 覚えた最後の ML-Studio を消し終えたとき (ML-Studio との接続の画面へ移る)
+ * @param onSwitched つなぐ先を切り替え終えたとき (新しいつなぐ先につなぎ直す画面へ移る)
+ * @param onAddStudio 「新しい ML-Studio を足す」を押したとき (QR コードを読む画面へ移る)
  * @param permissionContent 知らせを入れているときに, スイッチの下へ出す通知の許可の案内.
  *   既定は学習のタブと同じ部品 (許されていれば何も出ない). 画面のテストでは端末に頼らない物に替えられる
  */
@@ -76,6 +82,8 @@ fun SettingsScreen(
     versionName: String?,
     onBack: () -> Unit,
     onDisconnected: () -> Unit,
+    onSwitched: () -> Unit,
+    onAddStudio: () -> Unit,
     modifier: Modifier = Modifier,
     permissionContent: @Composable () -> Unit = { NotificationPermissionGate() },
 ) {
@@ -102,7 +110,9 @@ fun SettingsScreen(
             versionName = versionName,
             onNotificationsChange = viewModel::setNotificationsEnabled,
             onIntervalSelect = viewModel::setCheckInterval,
-            onDisconnect = { viewModel.disconnect(onDisconnected) },
+            onSwitch = { viewModel.switchTo(it, onSwitched) },
+            onRemove = { viewModel.remove(it, onSwitched, onDisconnected) },
+            onAddStudio = onAddStudio,
             permissionContent = permissionContent,
             modifier = Modifier.padding(innerPadding),
         )
@@ -119,15 +129,17 @@ fun SettingsContent(
     versionName: String?,
     onNotificationsChange: (Boolean) -> Unit,
     onIntervalSelect: (CheckInterval) -> Unit,
-    onDisconnect: () -> Unit,
+    onSwitch: (url: String) -> Unit,
+    onRemove: (url: String) -> Unit,
+    onAddStudio: () -> Unit,
     modifier: Modifier = Modifier,
     permissionContent: @Composable () -> Unit = {},
 ) {
     // 保存した値を読み終えるまでは何も出さない (初めの値を見せて, すぐ替わらないようにするため)
     if (!state.loaded) return
 
-    // 解除の確認の窓を出しているか. 画面の回転では出したままにする
-    var confirmingDisconnect by rememberSaveable { mutableStateOf(false) }
+    // 削除の確認の窓を出している ML-Studio の宛先 (出していなければ null). 画面の回転では出したままにする
+    var confirmingRemove by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -203,18 +215,46 @@ fun SettingsContent(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val connection = state.connection
-            if (connection == null) {
+            if (state.studios.isEmpty()) {
                 Text(stringResource(R.string.settings_no_connection), style = MaterialTheme.typography.bodyLarge)
             } else {
-                LabeledValue(R.string.connect_label_name, state.studioName)
-                LabeledValue(R.string.connect_label_url, connection.url)
-                TextButton(
-                    onClick = { confirmingDisconnect = true },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.settings_disconnect))
+                Text(
+                    stringResource(R.string.settings_studios_summary, ConnectionStore.MAX_STUDIOS),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            state.studios.forEachIndexed { index, studio ->
+                if (index > 0) HorizontalDivider()
+                StudioItem(
+                    studio = studio,
+                    onSwitch = { onSwitch(studio.url) },
+                    onRemove = { confirmingRemove = studio.url },
+                )
+            }
+            state.switchProblem?.let { problem ->
+                Text(
+                    stringResource(
+                        when (problem) {
+                            SwitchProblem.Temporary -> R.string.settings_switch_temporary
+                            SwitchProblem.Unreadable -> R.string.settings_switch_unreadable
+                        },
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                    // 出たときに読み上げで知らせる
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (state.canAdd) {
+                OutlinedButton(onClick = onAddStudio, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_add_studio))
                 }
+            } else {
+                Text(
+                    stringResource(R.string.settings_studios_full, ConnectionStore.MAX_STUDIOS),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -228,24 +268,71 @@ fun SettingsContent(
         }
     }
 
-    if (confirmingDisconnect) {
+    val removing = state.studios.firstOrNull { it.url == confirmingRemove }
+    if (removing != null) {
         // AlertDialog は確認の窓. 窓の外を押したり「戻る」を押したりしたら onDismissRequest が呼ばれる
         AlertDialog(
-            onDismissRequest = { confirmingDisconnect = false },
-            title = { Text(stringResource(R.string.settings_disconnect_title)) },
-            text = { Text(stringResource(R.string.settings_disconnect_message)) },
+            onDismissRequest = { confirmingRemove = null },
+            title = { Text(stringResource(R.string.settings_remove_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (removing.active) R.string.settings_remove_message_active else R.string.settings_remove_message,
+                        removing.name ?: stringResource(R.string.value_none),
+                        removing.url,
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmingDisconnect = false
-                        onDisconnect()
+                        confirmingRemove = null
+                        onRemove(removing.url)
                     },
-                ) { Text(stringResource(R.string.settings_disconnect_confirm)) }
+                ) { Text(stringResource(R.string.settings_remove_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingDisconnect = false }) { Text(stringResource(R.string.common_dismiss)) }
+                TextButton(onClick = { confirmingRemove = null }) { Text(stringResource(R.string.common_dismiss)) }
             },
         )
+    }
+}
+
+/**
+ * 覚えた ML-Studio 1 件の行. 名前と宛先を上に, 「切り替える」(今使っていない件だけ) と「削除」を下に出す.
+ * 名前と宛先は 1 つにつなげて読み上げる. 押す物の読み上げには ML-Studio の名前を含める (同じ文字のボタンが並ぶため).
+ */
+@Composable
+private fun StudioItem(studio: SavedStudio, onSwitch: () -> Unit, onRemove: () -> Unit) {
+    val label = studio.name ?: studio.url
+    val inUse = stringResource(R.string.settings_studio_in_use)
+    val spoken = if (studio.active) {
+        stringResource(R.string.settings_studio_spoken_active, label, studio.url)
+    } else {
+        stringResource(R.string.settings_studio_spoken, label, studio.url)
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
+            Text(studio.name ?: stringResource(R.string.value_none), style = MaterialTheme.typography.bodyLarge)
+            Text(studio.url, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (studio.active) {
+                Text(inUse, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!studio.active) {
+                val switchName = stringResource(R.string.settings_switch_named, label)
+                TextButton(
+                    onClick = onSwitch,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = switchName },
+                ) { Text(stringResource(R.string.settings_switch)) }
+            }
+            val removeName = stringResource(R.string.settings_remove_named, label)
+            TextButton(
+                onClick = onRemove,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeName },
+            ) { Text(stringResource(R.string.settings_remove)) }
+        }
     }
 }
 
@@ -289,13 +376,17 @@ private fun SettingsContentPreview() {
         SettingsContent(
             state = SettingsState(
                 loaded = true,
-                connection = Connection("https://example.ts.net", "token"),
-                studioName = "ML-Studio",
+                studios = listOf(
+                    SavedStudio("http://home.example.ts.net:8000", "家の Mac", active = true),
+                    SavedStudio("http://lab.example.ts.net:8000", "研究室の Mac", active = false),
+                ),
             ),
             versionName = "0.1.0",
             onNotificationsChange = {},
             onIntervalSelect = {},
-            onDisconnect = {},
+            onSwitch = {},
+            onRemove = {},
+            onAddStudio = {},
         )
     }
 }

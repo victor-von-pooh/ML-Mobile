@@ -264,6 +264,54 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun scanningADifferentUrlAddsInsteadOfReplacing() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection("http://lab.example.ts.net:8000", "lab-token"), "研究室の Mac")
+        val viewModel = viewModelOf(store, api { request -> studio(request) })
+        advanceUntilIdle()
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertEquals(Connection(url, token), store.connection.first())
+        assertEquals(listOf(url, "http://lab.example.ts.net:8000"), store.studios.first().map { it.url })
+        // 名前は ML-Studio の /info の名前を覚える
+        assertEquals("ML-Studio", store.studios.first().first().name)
+    }
+
+    @Test
+    fun scanningWhenFullIsRefusedBeforePairing() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        repeat(ConnectionStore.MAX_STUDIOS) { store.save(Connection("http://s$it.example.ts.net:8000", "t$it")) }
+        val engine = mockEngine { request -> studio(request) }
+        val viewModel = viewModelOf(store, StudioApi(engine))
+        advanceUntilIdle()
+
+        viewModel.onScanned(link)
+        advanceUntilIdle()
+
+        assertEquals(ConnectStatus.Failed(ConnectProblem.StudioLimit), viewModel.state.value.status)
+        // 使い捨ての接続コードを送っていない
+        assertTrue(engine.requestHistory.none { it.url.encodedPath.endsWith("/pair") })
+        assertEquals(ConnectionStore.MAX_STUDIOS, store.studios.first().size)
+    }
+
+    @Test
+    fun forgetSwitchesToTheNextSavedStudio() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection("http://lab.example.ts.net:8000", "lab-token"))
+        store.save(Connection(url, token))
+        val viewModel = viewModelOf(store, api { json(infoJson) })
+        advanceUntilIdle()
+
+        viewModel.forget()
+        advanceUntilIdle()
+
+        assertEquals("http://lab.example.ts.net:8000", store.connection.first()?.url)
+        assertEquals("ML-Studio", (viewModel.state.value.status as ConnectStatus.Connected).info.name)
+    }
+
+    @Test
     fun connectsSavedOnStart() = runTest {
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection(url, token))

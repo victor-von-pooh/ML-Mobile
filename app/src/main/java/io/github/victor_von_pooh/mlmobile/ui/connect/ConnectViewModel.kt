@@ -16,7 +16,9 @@ import io.github.victor_von_pooh.mlmobile.data.PairResult
 import io.github.victor_von_pooh.mlmobile.data.PairingLink
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
+import io.github.victor_von_pooh.mlmobile.data.RemoveResult
 import io.github.victor_von_pooh.mlmobile.data.TokenCipherException
+import io.github.victor_von_pooh.mlmobile.data.TooManyStudiosException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -175,13 +177,23 @@ class ConnectViewModel(
         }
     }
 
-    /** 覚えたつなぐ先を消す. */
+    /**
+     * 今のつなぐ先を消す. ほかに覚えた ML-Studio があれば, 先頭の 1 件に替えてつなぐ
+     * (覚えた物が使えないまま残らないようにするため. つなぐ先は画面に出る).
+     */
     fun forget() {
         checkJob?.cancel()
         tried = null
         triedLink = null
         _state.update { it.copy(status = ConnectStatus.NoConnection, url = null) }
-        viewModelScope.launch { store.clear() }
+        viewModelScope.launch {
+            val active = store.studios.first().firstOrNull { it.active }
+            if (active == null) {
+                store.clear()
+            } else if (store.remove(active.url) == RemoveResult.SwitchedToOther) {
+                store.connection.first()?.let { connectSaved(it) }
+            }
+        }
     }
 
     /**
@@ -209,6 +221,12 @@ class ConnectViewModel(
         checkJob?.cancel()
         _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false) }
         checkJob = viewModelScope.launch {
+            // 覚えられる件数に届いているときは, 使い捨ての接続コードを交換する前に断る
+            if (!store.canSave(link.url)) {
+                triedLink = null
+                _state.update { it.copy(status = ConnectStatus.Failed(ConnectProblem.StudioLimit)) }
+                return@launch
+            }
             // 名前の読み出しは端末の設定を引くので, 画面を動かす main のスレッドから外す
             val name = withContext(ioDispatcher) { deviceName() }
             when (val result = api.pair(link, name)) {
@@ -252,8 +270,10 @@ class ConnectViewModel(
     private suspend fun fetchAndSave(connection: Connection) {
         val status = when (val result = api.fetchInfo(connection)) {
             is InfoResult.Ok -> try {
-                store.save(connection)
+                store.save(connection, result.info.name)
                 ConnectStatus.Connected(result.info)
+            } catch (_: TooManyStudiosException) {
+                ConnectStatus.Failed(ConnectProblem.StudioLimit)
             } catch (_: TokenCipherException) {
                 // 暗号にできなければ覚えられない. 覚えないままつながったことにはしない (次の起動で切れるため)
                 ConnectStatus.Failed(ConnectProblem.CannotSaveToken)

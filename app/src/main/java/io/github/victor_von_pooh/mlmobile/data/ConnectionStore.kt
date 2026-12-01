@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,6 +12,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -23,6 +27,11 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
 
 /**
  * つなぐ先の ML-Studio (宛先とトークン) と, 学習の終わりの知らせを読んだ所までの時刻 (`since`) を覚える.
+ *
+ * 覚えられる ML-Studio は [MAX_STUDIOS] 件まで. 今使う 1 件は `url`, `token_encrypted`, `events_since`, `studio_name` の欄に置き
+ * ([connection] はこれだけを流す), ほかの件は 1 つの欄 `other_studios` に宛先, 名前, 暗号にしたトークンの並びとして置く.
+ * 切り替えは, 2 つの置き場の間で暗号のままの文字を入れ替えるだけで, トークンを復号して書き直さない.
+ * 今使う 1 件の欄は前の版と同じなので, 前の版の保存は移さずにそのまま読める (移行で失敗して今の接続を壊す道が無い).
  *
  * トークンは [cipher] で暗号にしてから書く (DataStore のファイルを読まれても, トークンをそのまま渡さないため).
  * 宛先と `since` は秘密ではないので, 平文のまま書く.
@@ -76,6 +85,28 @@ class ConnectionStore(
         }
     }
 
+
+    /**
+     * 覚えた ML-Studio の一覧 (今使う 1 件が先頭, 残りは新しく使った順). トークンは含まない (復号もしない).
+     * 設定の画面が出す物で, 切り替えと削除は宛先 [SavedStudio.url] で指す.
+     */
+    val studios: Flow<List<SavedStudio>> = dataStore.data.map { preferences ->
+        buildList {
+            preferences[URL]?.let { add(SavedStudio(it, preferences[NAME], active = true)) }
+            readOthers(preferences).forEach { add(SavedStudio(it.url, it.name, active = false)) }
+        }
+    }
+
+    /**
+     * 宛先 [url] の ML-Studio を, 上限を超えずに [save] できるか.
+     * もう覚えている宛先なら上書きか切り替えなので真. 新しい宛先は, 覚えた件数が [MAX_STUDIOS] 未満のときだけ真.
+     * 接続コードを交換する前 (使い捨ての接続コードを無駄にする前) に調べるのに使う.
+     */
+    suspend fun canSave(url: String): Boolean {
+        val list = studios.first()
+        return list.any { it.url == url } || list.size < MAX_STUDIOS
+    }
+
     /**
      * 覚えたトークンを読めなくて消したままか.
      *
@@ -96,42 +127,125 @@ class ConnectionStore(
     }
 
     /**
-     * つなぐ先を覚える. 前に覚えた物は置き換える.
+     * つなぐ先を覚えて, 今使う 1 件にする. [name] は ML-Studio の名前 (`GET /info`. 分からなければ null).
      *
-     * 宛先が前と違えば, 別の ML-Studio につないだことになるので `since` を消す (知らせを初めからにする).
-     * 同じ宛先で QR コードを読み直しただけ (トークンだけが替わる) なら `since` を残し,
-     * つながらなかった間に終わった学習も知らせる.
+     * - 今使う宛先と同じなら上書き (QR コードを読み直しただけ). `since` は残し, つながらなかった間に終わった学習も知らせる
+     * - 覚えてある別の宛先と同じなら, その件を今使う 1 件にして, 今まで使っていた件を覚えたままほかの件へ回す
+     * - 新しい宛先なら, 今まで使っていた件をほかの件へ回して足す
+     *
+     * 宛先が替わったら `since` を消し (別の ML-Studio の時刻を引き継がないため), [onForget] を呼ぶ.
+     * 新しい宛先で [MAX_STUDIOS] 件を超えるときは何も書かずに投げる (前もって [canSave] で調べる).
      *
      * @throws TokenCipherException トークンを暗号にできなかったとき (何も書かない)
+     * @throws TooManyStudiosException 覚えられる件数を超えるとき (何も書かない)
      */
-    suspend fun save(connection: Connection) {
+    suspend fun save(connection: Connection, name: String? = null) {
         // 暗号にするのは edit の外で先に行う (失敗したら何も書かずに投げ, edit の中を短く保つ)
         val encrypted = cipher.encrypt(connection.token).encode()
         // edit の中の書き換えはまとめて 1 度にファイルへ書かれる (途中で止まっても半分だけ書かれない)
         var changed = false
+        var full = false
         dataStore.edit { preferences ->
-            // 宛先が前と違う (別の ML-Studio). 初めて覚えるときは消す物が無いので呼ばない
-            changed = preferences[URL] != null && preferences[URL] != connection.url
-            if (preferences[URL] != connection.url) preferences.remove(EVENTS_SINCE)
+            val activeUrl = preferences[URL]
+            val others = readOthers(preferences)
+            val same = others.firstOrNull { it.url == connection.url }
+            if (activeUrl != connection.url) {
+                val pushed = activeAsStored(preferences)
+                val rest = others.filterNot { it.url == connection.url }
+                if ((pushed?.let { 1 } ?: 0) + rest.size + 1 > MAX_STUDIOS) {
+                    full = true
+                    return@edit
+                }
+                writeOthers(preferences, listOfNotNull(pushed) + rest)
+                preferences.remove(EVENTS_SINCE)
+                changed = activeUrl != null
+            } else if (same != null) {
+                writeOthers(preferences, others - same)
+            }
             preferences[URL] = connection.url
             preferences[ENCRYPTED_TOKEN] = encrypted
+            val shownName = name ?: if (activeUrl == connection.url) preferences[NAME] else same?.name
+            if (shownName == null) preferences.remove(NAME) else preferences[NAME] = shownName
             preferences.remove(TOKEN)
             preferences.remove(DISCARDED)
             preferences.remove(MIGRATION_FAILURES)
         }
+        if (full) throw TooManyStudiosException()
         if (changed) onForget()
     }
 
-    /** 覚えたつなぐ先を消す. 写真の履歴なども消す ([onForget]). */
-    suspend fun clear() {
+    /**
+     * 覚えてある別の ML-Studio [url] に切り替える. 今まで使っていた件は覚えたまま, ほかの件へ回す.
+     *
+     * 切り替えると `since` は消え (知らせは切り替えた先の基準から数え直す. 長く使っていなかった先の古い学習をまとめて知らせないため),
+     * [onForget] で写真の履歴も消える (別の ML-Studio の問題の履歴を残さないため).
+     * 切り替える前に, 先のトークンを復号できるか調べる. 読み直しても戻らない失敗ならその件を消し,
+     * 一時の失敗なら何も変えない. 今使っている宛先と同じなら何もせず [SwitchResult.Switched].
+     */
+    suspend fun switchTo(url: String): SwitchResult {
+        var result: SwitchResult = SwitchResult.NotFound
+        var changed = false
         dataStore.edit { preferences ->
-            preferences.remove(URL)
-            preferences.remove(TOKEN)
-            preferences.remove(ENCRYPTED_TOKEN)
-            preferences.remove(EVENTS_SINCE)
-            preferences.remove(DISCARDED)
-            preferences.remove(MIGRATION_FAILURES)
+            if (preferences[URL] == url) {
+                result = SwitchResult.Switched
+                return@edit
+            }
+            val others = readOthers(preferences)
+            val target = others.firstOrNull { it.url == url } ?: return@edit
+            when (decrypt(target.token)) {
+                is Decrypted.Permanent -> {
+                    writeOthers(preferences, others - target)
+                    result = SwitchResult.Unreadable
+                    return@edit
+                }
+                is Decrypted.Temporary -> {
+                    result = SwitchResult.TemporarilyUnreadable
+                    return@edit
+                }
+                is Decrypted.Token -> Unit
+            }
+            writeOthers(preferences, listOfNotNull(activeAsStored(preferences)) + (others - target))
+            activate(preferences, target)
+            result = SwitchResult.Switched
+            changed = true
         }
+        if (changed) onForget()
+        return result
+    }
+
+    /**
+     * 覚えた ML-Studio [url] を消す (トークンも端末から消える).
+     *
+     * 今使う 1 件を消したときは, ほかの件があれば先頭の件を今使う 1 件にする (使えない状態で残さないため).
+     * 今使う 1 件が替わるので `since` を消し, [onForget] で写真の履歴も消す. 覚えていない宛先なら何もしない.
+     */
+    suspend fun remove(url: String): RemoveResult {
+        var result = RemoveResult.Removed
+        var changed = false
+        dataStore.edit { preferences ->
+            val others = readOthers(preferences)
+            if (preferences[URL] != url) {
+                writeOthers(preferences, others.filterNot { it.url == url })
+                return@edit
+            }
+            changed = true
+            val next = others.firstOrNull()
+            clearActive(preferences)
+            if (next == null) {
+                result = RemoveResult.NoneLeft
+            } else {
+                writeOthers(preferences, others - next)
+                activate(preferences, next)
+                result = RemoveResult.SwitchedToOther
+            }
+        }
+        if (changed) onForget()
+        return result
+    }
+
+    /** 今使う 1 件を消す. ほかの件は残す (後から [remove] か [switchTo] で扱う). 写真の履歴なども消す ([onForget]). */
+    suspend fun clear() {
+        dataStore.edit { preferences -> clearActive(preferences) }
         onForget()
     }
 
@@ -161,6 +275,53 @@ class ConnectionStore(
     /** 覚えているトークンを平文で返す (暗号なら復号する). 無いか読めなければ null. */
     private fun storedToken(preferences: Preferences): String? =
         preferences[ENCRYPTED_TOKEN]?.let { (decrypt(it) as? Decrypted.Token)?.value } ?: preferences[TOKEN]
+
+    /** 今使う 1 件の欄を空にする (ほかの件の欄は触らない). */
+    private fun clearActive(preferences: MutablePreferences) {
+        preferences.remove(URL)
+        preferences.remove(TOKEN)
+        preferences.remove(ENCRYPTED_TOKEN)
+        preferences.remove(NAME)
+        preferences.remove(EVENTS_SINCE)
+        preferences.remove(DISCARDED)
+        preferences.remove(MIGRATION_FAILURES)
+    }
+
+    /** [studio] を今使う 1 件の欄に置く. `since` は消す (別の ML-Studio の時刻を引き継がないため). */
+    private fun activate(preferences: MutablePreferences, studio: StoredStudio) {
+        preferences[URL] = studio.url
+        preferences[ENCRYPTED_TOKEN] = studio.token
+        if (studio.name == null) preferences.remove(NAME) else preferences[NAME] = studio.name
+        preferences.remove(TOKEN)
+        preferences.remove(EVENTS_SINCE)
+        preferences.remove(DISCARDED)
+        preferences.remove(MIGRATION_FAILURES)
+    }
+
+    /**
+     * 今使う 1 件を, ほかの件の形にして返す. 暗号にしたトークンが無ければ (平文の移行がまだ, など) null.
+     * そのときは平文のトークンを覚えた欄へ回さない (暗号にしないまま置く道を作らないため).
+     */
+    private fun activeAsStored(preferences: Preferences): StoredStudio? {
+        val url = preferences[URL] ?: return null
+        val token = preferences[ENCRYPTED_TOKEN] ?: return null
+        return StoredStudio(url, preferences[NAME], token)
+    }
+
+    /** ほかの件を読む. 欄が無いか読めなければ空. */
+    private fun readOthers(preferences: Preferences): List<StoredStudio> {
+        val text = preferences[OTHERS] ?: return emptyList()
+        return try {
+            json.decodeFromString<List<StoredStudio>>(text)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** ほかの件を書く. 空なら欄ごと消す. */
+    private fun writeOthers(preferences: MutablePreferences, others: List<StoredStudio>) {
+        if (others.isEmpty()) preferences.remove(OTHERS) else preferences[OTHERS] = json.encodeToString(others)
+    }
 
     /** 復号の結果. 失敗は, 読み直しても戻らない物 ([Permanent]) と一時の物 ([Temporary]) に分ける. */
     private sealed interface Decrypted {
@@ -221,6 +382,7 @@ class ConnectionStore(
             if (failures >= MAX_MIGRATION_FAILURES) {
                 preferences.remove(URL)
                 preferences.remove(TOKEN)
+                preferences.remove(NAME)
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(MIGRATION_FAILURES)
                 preferences[DISCARDED] = true
@@ -247,6 +409,7 @@ class ConnectionStore(
                 discarded = true
                 preferences.remove(URL)
                 preferences.remove(ENCRYPTED_TOKEN)
+                preferences.remove(NAME)
                 preferences.remove(EVENTS_SINCE)
                 preferences[DISCARDED] = true
             }
@@ -257,23 +420,71 @@ class ConnectionStore(
     /** この起動で, 平文の移行の失敗をもう数えたか. */
     private val migrationFailureCounted = AtomicBoolean(false)
 
-    private companion object {
-        /** 平文のトークンを暗号にできなくても使い続ける起動の回数の上限 (これに届いた起動で消す). */
-        const val MAX_MIGRATION_FAILURES = 3
+    companion object {
+        /** 覚えられる ML-Studio の件数の上限 (今使う 1 件を含む). 家と研究室など, 使い分ける数に足りて, 一覧が長くならない数. */
+        const val MAX_STUDIOS = 5
 
-        val URL = stringPreferencesKey("url")
+        /** 平文のトークンを暗号にできなくても使い続ける起動の回数の上限 (これに届いた起動で消す). */
+        private const val MAX_MIGRATION_FAILURES = 3
+
+        private val URL = stringPreferencesKey("url")
 
         /** 暗号にする前の形のトークン. 以前の版が書いた物を読むためだけに残す. 今の版は書かない. */
-        val TOKEN = stringPreferencesKey("token")
+        private val TOKEN = stringPreferencesKey("token")
 
         /** 暗号にしたトークン (`<IV>:<暗号文>`. [SealedToken.encode]). */
-        val ENCRYPTED_TOKEN = stringPreferencesKey("token_encrypted")
-        val EVENTS_SINCE = stringPreferencesKey("events_since")
+        private val ENCRYPTED_TOKEN = stringPreferencesKey("token_encrypted")
+        private val EVENTS_SINCE = stringPreferencesKey("events_since")
+
+        /** 今使う ML-Studio の名前 (`GET /info`). 一覧に出すだけで, 無くても動く. */
+        private val NAME = stringPreferencesKey("studio_name")
+
+        /** 今使う件以外の件の並び ([StoredStudio] の JSON). トークンは暗号にした文字だけを置く. */
+        private val OTHERS = stringPreferencesKey("other_studios")
+
+        private val json = Json { ignoreUnknownKeys = true }
 
         /** 平文のトークンを暗号にできなかった起動の回数. */
-        val MIGRATION_FAILURES = intPreferencesKey("token_migration_failures")
+        private val MIGRATION_FAILURES = intPreferencesKey("token_migration_failures")
 
         /** トークンを読めなくて消した印. */
-        val DISCARDED = booleanPreferencesKey("token_discarded")
+        private val DISCARDED = booleanPreferencesKey("token_discarded")
     }
+}
+
+/** 一覧に出す, 覚えた ML-Studio の 1 件. トークンは持たない. [name] は ML-Studio の名前 (まだ読めていなければ null). */
+data class SavedStudio(val url: String, val name: String?, val active: Boolean)
+
+/** ほかの件として DataStore に置く形. [token] は [SealedToken.encode] の文字 (暗号にした物だけ). */
+@Serializable
+private data class StoredStudio(val url: String, val name: String? = null, val token: String)
+
+/** 覚えられる件数を超えて足そうとした. */
+class TooManyStudiosException : Exception("覚えられる ML-Studio は ${ConnectionStore.MAX_STUDIOS} 件までです")
+
+/** [ConnectionStore.switchTo] の結果. */
+enum class SwitchResult {
+    /** 切り替えた (すでに今使っている宛先だったときも). */
+    Switched,
+
+    /** その宛先は覚えていない. */
+    NotFound,
+
+    /** トークンを読み直しても戻らない形で読めず, その件を消した. QR コードを読み直して足し直してもらう. */
+    Unreadable,
+
+    /** トークンを一時の不具合で今は読めない. 何も変えていない. */
+    TemporarilyUnreadable,
+}
+
+/** [ConnectionStore.remove] の結果. */
+enum class RemoveResult {
+    /** 今使っていない件を消した (覚えていない宛先のときも). */
+    Removed,
+
+    /** 今使う件を消し, ほかの件を今使う件にした. */
+    SwitchedToOther,
+
+    /** 今使う件を消し, ほかに件が無い. */
+    NoneLeft,
 }

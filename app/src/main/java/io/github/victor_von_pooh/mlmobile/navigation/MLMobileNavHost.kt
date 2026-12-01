@@ -37,6 +37,7 @@ fun MLMobileNavHost(container: AppContainer) {
                 viewModel = viewModel,
                 autoOpen = route.autoOpen,
                 onOpenMain = navController::openMain,
+                startScanning = route.scan,
             )
         }
         composable<MainRoute> {
@@ -52,8 +53,11 @@ fun MLMobileNavHost(container: AppContainer) {
                 viewModel = viewModel,
                 versionName = container.versionName,
                 onBack = navController::popBackStack,
-                // 解除したら, 設定とつながった後の画面を履歴から外して接続の画面へ移る
+                // 最後の 1 件を削除したら, 設定とつながった後の画面を履歴から外して接続の画面へ移る
                 onDisconnected = navController::openConnect,
+                // 切り替えたら, 新しいつなぐ先につなぎ直してつながった後の画面を開き直す (選んだ問題などを引き継がない)
+                onSwitched = navController::openConnectAndOpen,
+                onAddStudio = navController::openConnectToScan,
             )
         }
     }
@@ -75,6 +79,23 @@ internal fun NavController.openMain() {
  */
 internal fun NavController.openConnect() {
     navigate(ConnectRoute(autoOpen = false)) {
+        popUpTo<MainRoute> { inclusive = true }
+    }
+}
+
+/**
+ * 切り替えたつなぐ先につなぎ直し, つながったらつながった後の画面へ進む.
+ * つながった後の画面を履歴から外すので, 選んだ問題や承知の記憶は新しい画面で空から始まる.
+ */
+internal fun NavController.openConnectAndOpen() {
+    navigate(ConnectRoute(autoOpen = true)) {
+        popUpTo<MainRoute> { inclusive = true }
+    }
+}
+
+/** 新しい ML-Studio を足すため, QR コードを読む接続の画面へ移る (つながった後の画面は履歴から外す). */
+internal fun NavController.openConnectToScan() {
+    navigate(ConnectRoute(autoOpen = false, scan = true)) {
         popUpTo<MainRoute> { inclusive = true }
     }
 }

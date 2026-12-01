@@ -55,8 +55,7 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(loadName: suspend (Connection) -> String? = { null }) =
-        SettingsViewModel(settings, connections, scheduler, loadName)
+    private fun viewModel() = SettingsViewModel(settings, connections, scheduler)
 
     @Test
     fun defaultsAreOnAndFifteenMinutes() = runTest {
@@ -126,30 +125,81 @@ class SettingsViewModelTest {
         assertEquals(SettingsStore.Snapshot(false, CheckInterval.Minutes30), reopened)
     }
 
+    private val home = Connection("http://home.example.ts.net:8000", "home-token")
+    private val lab = Connection("http://lab.example.ts.net:8000", "lab-token")
+
     @Test
-    fun stateFollowsSavedValuesAndConnection() = runTest {
-        connections.save(Connection("https://mac.example.ts.net:8765", "token"))
+    fun stateFollowsSavedValuesAndStudios() = runTest {
+        connections.save(home, "家の Mac")
+        connections.save(lab, "研究室の Mac")
         settings.setCheckInterval(CheckInterval.Hour1)
-        val viewModel = viewModel(loadName = { "ML-Studio" })
+        val viewModel = viewModel()
 
         // state は購読されている間だけ動くので, 1 度読んで値を確認する
-        val state = viewModel.state.first { it.connection != null && it.studioName != null }
+        val state = viewModel.state.first { it.studios.size == 2 }
 
         assertEquals(CheckInterval.Hour1, state.checkInterval)
-        assertEquals("https://mac.example.ts.net:8765", state.connection?.url)
-        assertEquals("ML-Studio", state.studioName)
+        assertEquals(listOf("研究室の Mac", "家の Mac"), state.studios.map { it.name })
+        assertTrue(state.studios.first().active)
+        assertTrue(state.canAdd)
     }
 
     @Test
-    fun disconnectClearsConnectionThenNotifies() = runTest {
-        connections.save(Connection("https://mac.example.ts.net:8765", "token"))
+    fun switchToChangesActiveThenNotifies() = runTest {
+        connections.save(home, "家の Mac")
+        connections.save(lab, "研究室の Mac")
+        var switched = false
+
+        viewModel().switchTo(home.url) { switched = true }
+
+        assertEquals(home, connections.connection.first())
+        assertTrue(switched)
+    }
+
+    @Test
+    fun switchFailureShowsProblemAndDoesNotNotify() = runTest {
+        val cipher = FakeTokenCipher()
+        val store = ConnectionStore(MemoryDataStore(), cipher)
+        store.save(home)
+        store.save(lab)
+        cipher.decryptFailsTemporarily = true
+        val viewModel = SettingsViewModel(settings, store, scheduler)
+        var switched = false
+
+        viewModel.switchTo(home.url) { switched = true }
+
+        assertFalse(switched)
+        assertEquals(SwitchProblem.Temporary, viewModel.state.first { it.switchProblem != null }.switchProblem)
+        assertEquals(lab.url, store.studios.first().first { it.active }.url)
+    }
+
+    @Test
+    fun removingInactiveStaysAndRemovingLastDisconnects() = runTest {
+        connections.save(home)
+        connections.save(lab)
         val viewModel = viewModel()
-        var done = false
+        var switched = 0
+        var disconnected = 0
 
-        viewModel.disconnect { done = true }
+        viewModel.remove(home.url, { switched++ }, { disconnected++ })
+        assertEquals(0, switched + disconnected)
+        assertEquals(lab, connections.connection.first())
 
+        viewModel.remove(lab.url, { switched++ }, { disconnected++ })
+        assertEquals(1, disconnected)
         assertNull(connections.connection.first())
-        assertTrue(done)
+    }
+
+    @Test
+    fun removingActiveWithOthersSwitches() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        var switched = false
+
+        viewModel().remove(lab.url, { switched = true }, {})
+
+        assertTrue(switched)
+        assertEquals(home, connections.connection.first())
     }
 
     @Test

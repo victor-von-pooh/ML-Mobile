@@ -17,9 +17,10 @@ import kotlinx.serialization.Serializable
  *
  * @property autoOpen 覚えたつなぐ先で殻につながったら, そのままつながった後の画面へ進むか.
  *   アプリを開いたときは真. つながった後の画面から戻ってきたときは偽 (つなぐ先を見直しに来たので, すぐ戻さない)
+ * @property scan 開いてすぐ QR コードを読み始めるか. 設定の「新しい ML-Studio を足す」から来たときは真
  */
 @Serializable
-data class ConnectRoute(val autoOpen: Boolean = true)
+data class ConnectRoute(val autoOpen: Boolean = true, val scan: Boolean = false)
 
 /** つながった後の画面 (下のタブを持つ). */
 @Serializable
