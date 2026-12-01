@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
@@ -7,8 +9,6 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -169,7 +169,7 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
  * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックは言い換える)
  * @property notice 読み直しに失敗したときの 1 行. 失敗していなければ null
  * @property updated 最後に更新した時刻の行
- * @property compactStatus 小さい大きさ ([WidgetSize.Small]) の 1 行に出す状態. 長い案内は短い言い方にする
+ * @property compactStatus 小さい表示 ([WidgetSize.Small]) の 1 行に出す状態. 長い案内は短くする
  */
 data class WidgetText(
     val problem: Message?,
@@ -177,23 +177,26 @@ data class WidgetText(
     val statusSpoken: Message,
     val notice: Message?,
     val updated: Message,
-    val compactStatus: Message = status,
+    val compactStatus: Message,
 )
 
-/** ウィジェットの出し方の大きさ. */
+/** ウィジェットを置く大きさの区分. */
 enum class WidgetSize {
-    /** 横 2 マス × 縦 1 マスほど. 状態の 1 行だけを出し, 更新のボタンは出さない. */
+    /** 小さい表示. 横 2 マス × 縦 1 マスほどで, 状態の 1 行だけを出し, 更新のボタンは出さない. */
     Small,
 
-    /** 横 3 マス × 縦 2 マス以上. 問題の名前, 状態, 更新の時刻, 更新のボタンを出す. */
+    /** 通常の表示. 横 3 マス × 縦 2 マス以上で, 問題の名前, 状態, 更新の時刻, 更新のボタンを出す. */
     Regular,
 }
 
-/** この高さより低いか, この幅より狭いウィジェットを [WidgetSize.Small] にする. 縦 2 マスが約 110dp, 横 3 マスが約 180dp なので, 縦 1 マスは確実に下回る. */
-private val REGULAR_MIN_HEIGHT = 90.dp
-private val REGULAR_MIN_WIDTH = 150.dp
+/**
+ * この幅か高さに届かないウィジェットを [WidgetSize.Small] にする.
+ * Responsive の `LocalSize` は, [TrainingWidget] が持つ 2 つの目安 (110 × 40dp と 180 × 100dp) のどちらかになる.
+ */
+private val REGULAR_MIN_HEIGHT = 100.dp
+private val REGULAR_MIN_WIDTH = 180.dp
 
-/** ホーム画面で割り当てられた大きさ [width] × [height] から, 出し方を決める. */
+/** ホーム画面で割り当てられた大きさ [width] × [height] から, 大きさの区分を決める. */
 fun widgetSizeOf(width: Dp, height: Dp): WidgetSize =
     if (width < REGULAR_MIN_WIDTH || height < REGULAR_MIN_HEIGHT) WidgetSize.Small else WidgetSize.Regular
 

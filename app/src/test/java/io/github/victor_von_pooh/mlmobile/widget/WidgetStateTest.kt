@@ -160,12 +160,9 @@ class WidgetStateTest {
 
     @Test
     fun sizeFollowsCells() {
-        // 横 2 マス × 縦 1 マス, 横 3 マス × 縦 1 マス, 横 2 マス × 縦 2 マスは小さい出し方
+        // LocalSize が取る値は 2 つの目安だけ (Responsive)
         assertEquals(WidgetSize.Small, widgetSizeOf(110.dp, 40.dp))
-        assertEquals(WidgetSize.Small, widgetSizeOf(250.dp, 70.dp))
-        assertEquals(WidgetSize.Small, widgetSizeOf(110.dp, 110.dp))
-        assertEquals(WidgetSize.Regular, widgetSizeOf(180.dp, 110.dp))
-        assertEquals(WidgetSize.Regular, widgetSizeOf(300.dp, 200.dp))
+        assertEquals(WidgetSize.Regular, widgetSizeOf(180.dp, 100.dp))
     }
 
     @Test
