@@ -6,12 +6,13 @@ import android.content.pm.ShortcutManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
-import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
-import org.junit.Assert.assertEquals
-import kotlinx.coroutines.runBlocking
 import io.github.victor_von_pooh.mlmobile.data.Connection
+import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,19 +72,19 @@ class ShortcutIntentTest {
         try {
             launch(ShortcutTarget.Photo).use { scenario ->
                 container.shortcutRequests.consume(ShortcutTarget.Photo)
-                // アプリを開いたまま, もう一度ショートカットを押すと, 開いている MainActivity の onNewIntent に Intent が届く.
-                // onNewIntent は protected なので, 反射で呼ぶ (別の Activity を重ねると, テストの後始末が止まるため)
+                // アプリを開いたまま, もう一度ショートカットを押すと, 開いている MainActivity の onNewIntent に Intent が届く
                 val intent = Intent(context, MainActivity::class.java).apply { action = ShortcutTarget.Training.action }
                 var startIntent: Intent? = null
                 scenario.onActivity { activity ->
                     startIntent = activity.intent
-                    MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java)
-                        .apply { isAccessible = true }
-                        .invoke(activity, intent)
+                    try {
+                        InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, intent)
+                    } finally {
+                        // onNewIntent は今の Intent を差し替える. ActivityScenario が後始末できるよう, 開いたときの Intent に戻す
+                        activity.intent = startIntent
+                    }
                 }
                 assertEquals(ShortcutTarget.Training, container.shortcutRequests.request.value)
-                // onNewIntent は今の Intent を差し替える. ActivityScenario が後始末できるよう, 開いたときの Intent に戻す
-                scenario.onActivity { it.intent = startIntent }
             }
         } finally {
             container.shortcutRequests.clear()
@@ -92,7 +93,7 @@ class ShortcutIntentTest {
 
     @Test
     fun forgettingConnectionDropsHeldShortcutRequest() {
-        // つなぐ先を消す (接続を削除する) と, 預けた頼みは捨てる. つなぎ直した後に前の頼みで開かない
+        // つなぐ先を消す (接続を削除する) と, 預けたリクエストは捨てる. 再接続した後に前のリクエストで開かない
         runBlocking {
             container.connectionStore.save(Connection("http://mac.example.ts.net:8765", "token-for-test"))
             try {

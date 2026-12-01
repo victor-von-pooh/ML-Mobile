@@ -586,17 +586,20 @@ Pixel のブラウザーで APK を入れるときは, ダウンロードした 
 1. すること: ホーム画面で ML-Mobile のアイコンを長押しする
    - [ ] こうなれば良い: 「学習」と「写真」の 2 つが, 色の丸の中に白の印で出る
 
-### 自動のテストで確認する
+### 自動テストで確認する
 
-次の確認は, 自動のテストで行います. 実機では見ません. ランチャーの長押しメニューの見た目は, 上の手順で見ます.
+次の項目は自動テストで確認するので, 実機では見ません. ランチャーの長押しメニューの見た目は, 上の手順で見ます.
 
 - 長押しメニューに「学習」と「写真」が登録され, 長い名前が「学習の様子を見る」「写真で推論する」になること (TalkBack が読む名前): `ShortcutIntentTest` の `manifestDeclaresShortcutForEachTarget`
 - 「学習」を押すと学習のタブが, 「写真」を押すと写真のタブが開くこと: `ShortcutIntentTest` の `postsTargetForEachShortcut`、`MainScreenTest` の `opensTabsForShortcutRequests`
-- 開いたタブに, 選んでいた問題の名前が「問題: 〈名前〉」で出ること: `MainScreenTest` の `shortcutTabsShowSelectedProblemName`
-- アプリを開いたまま押しても, 新しい画面を作らずに頼みが届き, 選んでいる問題は替わらないこと: `ShortcutIntentTest` の `shortcutWhileAppIsOpenPostsNewTarget`、`MainScreenTest` の `keepsSelectedProblemForShortcutEvenIfRemembered`
+- 開いたタブに, 選んでいた問題名が「問題: 〈名前〉」で出ること: `MainScreenTest` の `shortcutTabsShowSelectedProblemName`
+- アプリを開いたまま押しても, 新しい Intent が開いている画面に届くこと: `ShortcutIntentTest` の `shortcutWhileAppIsOpenPostsNewTarget`、`TrainingTileIntentTest` の `mainActivityIsSingleTopSoOpenAppReceivesNewIntent`
+- アプリを開いたまま押しても, 選んでいる問題は替わらないこと: `MainScreenTest` の `keepsSelectedProblemForShortcutEvenIfRemembered`
 - アプリを終了した後に押すと, 選んでいた問題が戻ること: `MainScreenTest` の `restoresRememberedProblemForShortcutWhenNoneSelected`、`ShortcutTargetTest` の `restoresRememberedProblemOfSameConnection`
-- 別の ML-Studio につなぎ替えた後は, 前の ML-Studio の問題が戻らず, 問題を選ぶ案内が出ること: `ShortcutTargetTest` の `doesNotRestoreProblemOfOtherConnectionOrWithoutConnection`、`MultipleStudiosTest` の `shortcutDoesNotRestoreAProblemOfThePreviousStudioAfterSwitching`、`ShortcutIntentTest` の `switchingStudioDropsHeldShortcutRequest`
-- 接続を削除すると, 預けていた頼みが捨てられること: `ShortcutIntentTest` の `forgettingConnectionDropsHeldShortcutRequest`。つなぎ直した後は, つながった後の画面ができてから頼みを受けてタブが開く: `MainScreenTest` の `opensTabsForShortcutRequests`
+- 別の ML-Studio に接続を替えた後は, 前の ML-Studio の問題が戻らないこと: `ShortcutTargetTest` の `doesNotRestoreProblemOfOtherConnectionOrWithoutConnection`、`MultipleStudiosTest` の `shortcutDoesNotRestoreAProblemOfThePreviousStudioAfterSwitching`
+- 接続を替えると, 保留中のリクエストが捨てられること: `ShortcutIntentTest` の `switchingStudioDropsHeldShortcutRequest`
+- 接続を削除すると, 保留中のリクエストが捨てられること: `ShortcutIntentTest` の `forgettingConnectionDropsHeldShortcutRequest`
+- 再接続した後は, つながった後の画面ができてからリクエストを受けてタブが開くこと: `MainScreenTest` の `opensTabsForShortcutRequests`
 - Intent の action だけを見て, 外から載せた問題の ID は読まないこと: `ShortcutIntentTest` の `shortcutDoesNotCarryProblemFromExtras`
 
 ## 12. 複数の ML-Studio
@@ -679,7 +682,9 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 
 ## 14. クイック設定のタイル
 
-つないだ状態から始めます. ホーム画面に 7 章のウィジェットがあれば外しておきます. 準備の「学習の用意」の通り, 動き続ける長い学習を 1 本動かし, その問題を選んでおきます. タイルは覚えた様子を 5 分より古いときだけ読み直すので, 学習の状態を変えた後は 5 分以上待ってから開きます.
+つないだ状態から始めます. ホーム画面に 7 章のウィジェットがあれば外します. 準備の「学習の用意」の通り, 動き続ける長い学習を 1 本動かし, その問題を選んでおきます.
+
+タイルは, 保存してある状態が 5 分より古いときだけ再取得します. 学習の状態を変えた後は, 5 分以上待ってからクイック設定を開きます.
 
 1. すること: 通知の帯を 2 回下ろしてクイック設定を開き, 編集 (鉛筆のアイコン) を押す. 「学習の進み」を探し, 並びの中へ動かして, 編集を終える
    - [ ] こうなれば良い: 「学習の進み」が上がる線のアイコンで並ぶ
@@ -688,25 +693,30 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 3. すること: 端末を暗い表示にして, 学習が動いている間のタイルを見る. 次に ML-Studio で学習を止め, 5 分以上待ってから, もう一度タイルを見る
    - [ ] こうなれば良い: タイルが明るく出るとき (学習が動いている間) と, そうでないとき (止めた後) のどちらでも, アイコンと 2 行目の文が読める. 確認したら暗い表示を戻す
 
-### 自動のテストで確認する
+### 自動テストで確認する
 
-次の確認は, 自動のテストで行います. 実機では見ません. タイルを並べる操作, ロック画面での解除, 暗い表示は, 上の手順で見ます.
-TileService はシステムが接続しないとタイルを取れないので, タイルに書く文字列を作る処理 (`tileDisplayOf`) と, 開いたときの流れ (`refreshTile`) を切り出して見ています.
+次の項目は自動テストで確認するので, 実機では見ません. タイルを並べる操作, ロック画面での解除, 暗い表示は, 上の手順で見ます.
 
-- 実行中の 2 行目が「実行中 3 / 10」の形になり, タイルが明るく出ること: `TileDisplayTest` の `runningShowsEpochAndIsActive`、`TileTextTest` の `runningShowsEpochAndSpeaksItInWords`
-- 5 分以上たって開き直すと, 前の文が先に出て, 読み直した後の文に替わること: `TileRefreshTest` の `staleSnapshotIsDrawnFirstThenReplacedByReloaded`
-- 5 分たつまでは読み直さず, 文が同じままであること: `TileRefreshTest` の `freshSnapshotIsNotReloaded`、`TileTextTest` の `reloadsOnlyWhenMissingOrOld`
-- タイルを押すと, 学習のタブを開く Intent (action だけで, 問題の名前は載せない) になること: `TrainingTileIntentTest` の `intentOpensTrainingWithoutBreakingOpenApp`、`intentPostsSameRequestAsShortcut`
-- アプリを終了した後に押すと, 選んでいた問題が戻ること: ショートカットと同じ流れなので, 11 章の「自動のテストで確認する」の `MainScreenTest` の `restoresRememberedProblemForShortcutWhenNoneSelected`
-- 2 行目と読み上げに, 問題の名前と ID が入らないこと (ロック画面でも, 「ほか N 件」のときも同じ): `TileDisplayTest` の `noTextOfAnyStateCarriesProblemNameOrId`、`TileTextTest` の `noTextCarriesProblemName`、`TileStringsTest` の `tileStringsTakeNoArguments`
-- 完了と失敗が 2 行目に出て, タイルが明るくないこと: `TileDisplayTest` の `endedJobsAreSpokenAsStateWords`、`TileTextTest` の `endedJobsUseStateWordsAndAreInactive`
-- ML-Studio が止まって読めないときは, 前の文に「(古い)」が付き, エラーの番号は出ないこと: `TileDisplayTest` の `staleSnapshotAddsOldMarkAndNoErrorNumber`、`staleAfterReconnectIsAsked`
+TileService は, システムがバインドするまで使えません. そのため, タイルに出す文字列を作る処理 (`tileDisplayOf`) と, 開いたときの流れ (`refreshTile`) を切り出してテストしています.
+
+- 実行中の 2 行目の文が「実行中 3 / 10」の形になり, タイルが明るく出ること: `TileDisplayTest` の `runningShowsEpochAndIsActive`、`TileTextTest` の `runningShowsEpochAndSpeaksItInWords`
+- 5 分以上たって開き直すと, 前の文が先に出て, 再取得した後の文に替わること: `TileRefreshTest` の `staleSnapshotIsDrawnFirstThenReplacedByReloaded`
+- 5 分たつまでは再取得せず, 文が同じままであること: `TileRefreshTest` の `freshSnapshotIsNotReloaded`、`TileTextTest` の `reloadsOnlyWhenMissingOrOld`
+- クイック設定を閉じて再取得を待つ側が取り消されたとき, 取り消しが外に出て, その後に表示を更新しないこと: `TileRefreshTest` の `cancellingDuringReloadStopsWithoutRenderingAgain`
+- タイルを押すと, 学習のタブを開く Intent (action だけで, 問題名は載せない) になること: `TrainingTileIntentTest` の `intentOpensTrainingWithoutBreakingOpenApp`、`intentPostsSameRequestAsShortcut`
+- アプリを開いたまま押しても, 画面が作り直されないこと (`singleTop`): `TrainingTileIntentTest` の `mainActivityIsSingleTopSoOpenAppReceivesNewIntent`
+- アプリを終了した後に押すと, 選んでいた問題が戻ること: ショートカットと同じ流れなので, 11 章の `MainScreenTest` の `restoresRememberedProblemForShortcutWhenNoneSelected`
+- 2 行目の文と読み上げに, 問題名と ID が入らないこと (ロック画面でも, 「ほか N 件」のときも同じ): `TileDisplayTest` の `noTextOfAnyStateCarriesProblemNameOrId`、`TileTextTest` の `noTextCarriesProblemName`、`TileStringsTest` の `tileStringsTakeNoArguments`
+- 完了と失敗が 2 行目の文に出て, タイルが明るくないこと: `TileDisplayTest` の `endedJobsAreSpokenAsStateWords`、`TileTextTest` の `endedJobsUseStateWordsAndAreInactive`
+- ML-Studio が止まって取得できないときは, 前の文に「(古い)」が付き, エラーの番号は出ないこと: `TileDisplayTest` の `staleSnapshotAddsOldMarkAndNoErrorNumber`、`staleAfterReconnectIsAsked`
 - 「未接続」「問題を選んでいません」「学習はまだありません」が, それぞれの状態で出ること: `TileDisplayTest` の `statesWithoutJob`、`TileTextTest` の `statesWithoutJob`
-- 接続を削除した後に「未接続」になり, つなぎ直すと「未接続」が残らず「問題を選んでいません」になること: `TileRefreshTest` の `notConnectedIsReplacedAfterReconnectEvenWhenFresh`、`TileTextTest` の `alwaysReloadsWhenNotConnected`
-- 学習が無い問題を選ぶと, 前の問題の様子が残らないこと: `TileRefreshTest` の `otherProblemWithoutTrainingDoesNotKeepPreviousState`
-- タイルとウィジェットが, 同じ様子から同じ文を作ること: `TileRefreshTest` の `tileAndWidgetUseSameWordsForRunningJob`
+- 接続を削除すると「未接続」になり, 再接続した後は「未接続」が残らず「問題を選んでいません」になること: `TileRefreshTest` の `notConnectedIsReplacedAfterReconnectEvenWhenFresh`、`TileTextTest` の `alwaysReloadsWhenNotConnected`
+- 学習が無い問題を選んで再取得すると, 前の問題の「実行中」が残らないこと: `TileRefreshTest` の `reloadedNoTrainingReplacesPreviousRunningText`
+- タイルとウィジェットが, 同じ状態から同じ文を作ること (実行中の 2 行目の文): `TileRefreshTest` の `tileAndWidgetUseSameWordsForRunningJob`
 - 読み上げが「学習の進み」に続けて「実行中 10 エポック中 3」や「完了」になり, 「スラッシュ」「オン」「オフ」と読まれないこと: `TileDisplayTest` の `runningIsSpokenWithoutSlash`、`endedJobsAreSpokenAsStateWords`
-- 「(ほか 1 件)」が付き, 1 本止めると消え, 全て止めると「問題を選んでいません」になること: `TileDisplayTest` の `othersAreCountedWithoutName`、`TileRefreshTest` の `runningElsewhereDisappearsWhenAllStopped`、`TileTextTest` の `runningOfAnotherProblemShowsOthersWithoutName`、`noOthersLeavesTextAsIs`
+- 「(ほか 1 件)」が付くこと: `TileDisplayTest` の `othersAreCountedWithoutName`、`TileTextTest` の `runningOfAnotherProblemShowsOthersWithoutName`
+- 1 本止めた後の再取得で「(ほか 1 件)」が消えること: `TileRefreshTest` の `othersMarkDisappearsAfterReload`、`TileTextTest` の `noOthersLeavesTextAsIs`
+- 全て止めた後の再取得で「問題を選んでいません」になること: `TileRefreshTest` の `noProblemAfterAllStoppedReplacesRunningText`
 
 ## 15. 全ての問題の実行中の学習
 

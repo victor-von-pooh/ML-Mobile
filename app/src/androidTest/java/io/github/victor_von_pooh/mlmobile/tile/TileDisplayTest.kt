@@ -13,8 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * タイルに書く文字列を, 本物の strings.xml で確かめる.
- * TileService は端末が接続しないと動かせないので, 書く値を作る [tileDisplayOf] を見る.
+ * タイルに出す文字列を, 本物の strings.xml で確かめる.
+ * TileService は, システムがバインドするまで動かせないので, タイルに出す値を作る [tileDisplayOf] を見る.
  */
 @RunWith(AndroidJUnit4::class)
 class TileDisplayTest {
@@ -87,7 +87,7 @@ class TileDisplayTest {
 
     @Test
     fun noTextOfAnyStateCarriesProblemNameOrId() {
-        // クイック設定はロック画面からも開けるので, 副題にも読み上げにも問題の名前と ID を出さない
+        // クイック設定はロック画面からも開けるので, 2 行目の文にも読み上げにも問題名と ID を出さない
         val states = listOf(
             job("running", 3, 10),
             job("running", 3, 10, others = 2),

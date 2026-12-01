@@ -9,12 +9,12 @@ import kotlinx.coroutines.Deferred
 /**
  * タイルに実際に出す文字列. [tileTextOf] で決めた文を, Context で文字列にした物.
  *
- * TileService は, システムが接続しないと `qsTile` が null になり, テストで動かせない.
- * そこで, タイルへ書く値をここまでで作り, [TrainingTileService] は書き写すだけにする.
- * 問題の名前はどこにも入らない (ロック画面からも見えるため).
+ * TileService は, システムがバインドするまで `qsTile` が null で, テストで動かせない.
+ * そこで, タイルに出す値はここまでで作り, [TrainingTileService] は受け取った値をタイルに反映するだけにする.
+ * 問題名はどこにも入らない (ロック画面からも見えるため).
  *
  * @property label 見出し
- * @property subtitle 2 行目の文. 前の様子を出しているときは「(古い)」が付く
+ * @property subtitle 2 行目の文 (API の名前は subtitle). 前の状態を出しているときは「(古い)」が付く
  * @property spoken 読み上げの状態. 失敗の 1 文があれば続く
  * @property active タイルを明るく出すか
  */
@@ -28,7 +28,7 @@ data class TileDisplay(
     val combinedDescription: String get() = "$label. $spoken"
 }
 
-/** 覚えた様子 [snapshot] から, タイルに書く文字列を作る. */
+/** 保存してある状態 [snapshot] から, タイルに出す文字列を作る. */
 fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     val text = tileTextOf(snapshot)
     val status = text.status.resolve(context)
@@ -45,12 +45,12 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
 }
 
 /**
- * タイルを開いたときの流れ. 覚えた様子をすぐ描き, 読み直しが要るときだけ読み直して描き直す.
+ * タイルを開いたときの流れ. 保存してある状態をすぐ表示し, 再取得が要るときだけ再取得して表示を更新する.
  *
- * @param readRemembered 覚えた様子を読む
- * @param reload 読み直す. 走っている読み直しがあれば使い回す
+ * @param readRemembered 保存してある状態を読む
+ * @param reload 再取得する. 走っている再取得があれば使い回す
  * @param nowMillis 今の時刻 (エポックミリ秒)
- * @param render タイルに描く
+ * @param render タイルに表示する
  */
 suspend fun refreshTile(
     readRemembered: suspend () -> WidgetSnapshot?,
@@ -58,9 +58,9 @@ suspend fun refreshTile(
     nowMillis: () -> Long,
     render: (WidgetSnapshot?) -> Unit,
 ) {
-    // まず覚えた様子をすぐ描く (開いた瞬間に古い文や空のタイルを見せないため)
+    // まず保存してある状態をすぐ表示する (開いた瞬間に古い文や空のタイルを見せないため)
     val remembered = readRemembered()
     render(remembered)
-    // 覚えた様子が無い, 5 分より古い, 未接続, のどれかのときだけ 1 回読み直す ([needsTileReload])
+    // 保存してある状態が無い, 5 分より古い, 未接続, のどれかのときだけ 1 回再取得する ([needsTileReload])
     if (needsTileReload(remembered, nowMillis())) render(reload().await())
 }

@@ -5,12 +5,18 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import io.github.victor_von_pooh.mlmobile.widget.WidgetState
 import io.github.victor_von_pooh.mlmobile.widget.widgetText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** タイルを開いたときの流れ (覚えた様子を先に描き, 古いときだけ読み直す) を, 偽の読み込みで確かめる. */
+/** タイルを開いたときの流れ (保存してある状態を先に表示し, 古いときだけ再取得する) を, フェイクの読み込みで確認する. */
 class TileRefreshTest {
     private val now = 10_000_000L
     private val running = WidgetState.Job("p1", "解約の引き止め", "running", 3, 10)
@@ -36,7 +42,7 @@ class TileRefreshTest {
         val run = Run(old, fresh, now)
         run.go()
 
-        // 開いてすぐ前の文が出て, 読み直した後で替わる
+        // 開いてすぐ前の文が出て, 再取得した後で替わる
         assertEquals(listOf(old, fresh), run.rendered)
         assertEquals(1, run.reloads)
         assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), tileTextOf(run.rendered[0]).status)
@@ -49,7 +55,7 @@ class TileRefreshTest {
         val run = Run(saved, snapshot(running), now)
         run.go()
 
-        // 5 分たつまで読み直さない. 文は前のまま
+        // 5 分たつまで再取得しない. 文は前のまま
         assertEquals(listOf(saved), run.rendered)
         assertEquals(0, run.reloads)
     }
@@ -67,7 +73,7 @@ class TileRefreshTest {
 
     @Test
     fun notConnectedIsReplacedAfterReconnectEvenWhenFresh() = runTest {
-        // つなぎ直した後は「未接続」を残さず, 問題を選んでいない文になる
+        // 再接続した後は「未接続」を残さず, 問題を選んでいない文になる
         val run = Run(snapshot(WidgetState.NotConnected), snapshot(WidgetState.NoProblem), now)
         run.go()
 
@@ -76,7 +82,7 @@ class TileRefreshTest {
     }
 
     @Test
-    fun otherProblemWithoutTrainingDoesNotKeepPreviousState() = runTest {
+    fun reloadedNoTrainingReplacesPreviousRunningText() = runTest {
         val run = Run(
             snapshot(running, updatedAt = now - TILE_STALE_MILLIS),
             snapshot(WidgetState.NoTraining("p2", "図形の仕分け")),
@@ -84,16 +90,63 @@ class TileRefreshTest {
         )
         run.go()
 
-        assertEquals(Message(R.string.tile_no_training), tileTextOf(run.rendered.last()).status)
+        // 別の問題を選んで再取得した後は, 前の問題の「実行中」が残らない
+        val last = tileTextOf(run.rendered.last())
+        assertEquals(Message(R.string.tile_no_training), last.status)
+        assertEquals(last.status, last.statusSpoken)
+        assertFalse(last.active)
+        assertNull(last.notice)
     }
 
     @Test
-    fun runningElsewhereDisappearsWhenAllStopped() {
-        val withOthers = tileTextOf(snapshot(WidgetState.Job("p1", "解約の引き止め", "running", 3, 10, jobId = "j1", others = 1)))
-        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_of, listOf(3, 10)), 1)), withOthers.status)
-        // 1 本止めると「(ほか 1 件)」が消え, 全て止めると問題を選んでいない文になる
-        assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), tileTextOf(snapshot(running)).status)
-        assertEquals(Message(R.string.tile_no_problem), tileTextOf(snapshot(WidgetState.NoProblem)).status)
+    fun othersMarkDisappearsAfterReload() = runTest {
+        val stale = now - TILE_STALE_MILLIS
+        val twoRunning = snapshot(WidgetState.Job("p1", "解約の引き止め", "running", 3, 10, jobId = "j1", others = 1), stale)
+        val oneRunning = snapshot(WidgetState.Job("p1", "解約の引き止め", "running", 3, 10, jobId = "j1", others = 0))
+        val run = Run(twoRunning, oneRunning, now)
+        run.go()
+
+        // 再取得の前は「(ほか 1 件)」が付き, 1 本止まった後の再取得で消える
+        val base = Message(R.string.widget_running_of, listOf(3, 10))
+        assertEquals(Message(R.string.widget_with_others, listOf(base, 1)), tileTextOf(run.rendered.first()).status)
+        assertEquals(base, tileTextOf(run.rendered.last()).status)
+    }
+
+    @Test
+    fun noProblemAfterAllStoppedReplacesRunningText() = runTest {
+        val run = Run(snapshot(running, updatedAt = now - TILE_STALE_MILLIS), snapshot(WidgetState.NoProblem), now)
+        run.go()
+
+        // 全て止まった後の再取得は「問題を選んでいません」になる
+        assertEquals(Message(R.string.tile_no_problem), tileTextOf(run.rendered.last()).status)
+        assertFalse(tileTextOf(run.rendered.last()).active)
+    }
+
+    @Test
+    fun cancellingDuringReloadStopsWithoutRenderingAgain() = runTest {
+        val old = snapshot(running, updatedAt = now - TILE_STALE_MILLIS)
+        val gate = CompletableDeferred<WidgetSnapshot?>()
+        val rendered = mutableListOf<WidgetSnapshot?>()
+        var thrown: Throwable? = null
+        val job = launch {
+            try {
+                refreshTile(readRemembered = { old }, reload = { gate }, nowMillis = { now }, render = { rendered += it })
+            } catch (e: CancellationException) {
+                thrown = e
+                throw e
+            }
+        }
+        runCurrent()
+        assertEquals(listOf(old), rendered)
+
+        // クイック設定を閉じると, 再取得を待っている側は取り消される. その後に再取得が終わっても表示しない
+        job.cancel()
+        job.join()
+        gate.complete(snapshot(WidgetState.NoProblem))
+        runCurrent()
+
+        assertTrue(thrown is CancellationException)
+        assertEquals(listOf(old), rendered)
     }
 
     @Test
