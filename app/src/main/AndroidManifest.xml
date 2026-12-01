@@ -38,6 +38,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- アイコンの長押しのショートカット. 押されたときの Intent は action だけを読む (MainActivity.postOpenRequest).
+                 action 用の intent-filter は作らない (ショートカットは宛先を直に指すので要らず, 作ると他のアプリの暗黙の Intent も受けるため) -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- 写真を撮るカメラのアプリに, 書き込み先の 1 ファイルだけを渡す窓口 (ui/photo/PhotoCapture.kt).

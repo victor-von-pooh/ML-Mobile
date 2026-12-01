@@ -57,6 +57,7 @@ import io.github.victor_von_pooh.mlmobile.navigation.ResultsRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TabRoute
 import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
@@ -105,6 +106,7 @@ enum class MainTab(
  * @param onOpenConnect 殻との接続の画面を開くとき (上の帯の「殻との接続」と, トークンが合わないときの案内)
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
  * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
+ * @param shortcutRequests アイコンの長押しのショートカットの頼みの置き場. 頼みが来たら, 選んでいる問題はそのままでそのタブを開く
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
  *   画面のテストでは決まった名前を返す物を渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
@@ -125,6 +127,7 @@ fun MainScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
+    shortcutRequests: ShortcutRequests = container.shortcutRequests,
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
@@ -147,6 +150,14 @@ fun MainScreen(
         mainViewModel.select(SelectedProblem(request.problemId, name))
         navController.openTab(MainTab.Training)
         openRequests.consume(request)
+    }
+
+    // ショートカットで開いたときは, 選んでいる問題を変えずにタブだけ開く (選んでいなければタブが選ぶ案内を出す)
+    val shortcutRequest by shortcutRequests.request.collectAsStateWithLifecycle()
+    LaunchedEffect(shortcutRequest) {
+        val target = shortcutRequest ?: return@LaunchedEffect
+        navController.openTab(target.toTab())
+        shortcutRequests.consume(target)
     }
 
     // 結果のタブを離れたとき, 承知の上で見た状態を空にする (ML-Provide が別の結果に移ると戻すのと合わせるため).
