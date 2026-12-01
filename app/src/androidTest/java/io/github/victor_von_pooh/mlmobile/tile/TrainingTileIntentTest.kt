@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
+import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import org.junit.Assert.assertEquals
@@ -53,7 +54,7 @@ class TrainingTileIntentTest {
         tile!!
         // System UI だけがつなげる
         assertEquals(Manifest.permission.BIND_QUICK_SETTINGS_TILE, tile.permission)
-        assertEquals("学習の進み", tile.loadLabel(context.packageManager).toString())
+        assertEquals(context.getString(R.string.tile_label), tile.loadLabel(context.packageManager).toString())
         assertFalse(tile.metaData.getBoolean("android.service.quicksettings.TOGGLEABLE_TILE", true))
     }
 }

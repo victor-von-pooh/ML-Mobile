@@ -24,11 +24,11 @@ import kotlinx.coroutines.launch
  *
  * Android は, 利用者が通知の帯を下ろしてクイック設定を開いたときに [onStartListening] を, 閉じたときに
  * [onStopListening] を呼ぶ. タイルを描けるのはこの間だけ.
- * 様子はホーム画面のウィジェットと同じ物 ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読み,
- * タイルのための通信の流れは持たない. 読み直すときもウィジェットの層 ([io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater]) に頼む.
+ * 様子はホーム画面のウィジェットと同じ物 ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読む.
+ * タイル専用の通信は持たない. 読み直すときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に頼む.
  */
 class TrainingTileService : TileService() {
-    /** タイルを描く処理の範囲. 描くのは主スレッドで行う決まりなので Main を使う. */
+    /** タイルを描く処理の CoroutineScope. 描くのは主スレッドで行う決まりなので Main を使う. */
     private val scope = MainScope()
 
     /** 開いている間の読み込み. 閉じたら取り消す. */
@@ -43,7 +43,8 @@ class TrainingTileService : TileService() {
                 // まず覚えた様子をすぐ描く (開いた瞬間に古い文や空のタイルを見せないため)
                 val remembered = container.widgetStore.snapshot()
                 render(remembered)
-                // 覚えた様子が無いか古いときだけ, 1 回読み直す. 読み直しはアプリの範囲で走るので, クイック設定を閉じても読んだ様子は覚える
+                // 覚えた様子が無い, 5 分より古い, 未接続, 問題を選んでいない, のどれかのときだけ 1 回読み直す ([needsTileReload]).
+                // 読み直しはアプリが動いている間続く処理として走るので, クイック設定を閉じても読んだ様子は覚える
                 if (needsTileReload(remembered, System.currentTimeMillis())) {
                     render(container.widgetUpdater.reloadForTile().await())
                 }
@@ -124,7 +125,7 @@ class TrainingTileService : TileService() {
 /**
  * タイルを押したときに開く Intent. アイコンのショートカットと同じく, action だけを載せる.
  *
- * [MainActivity] は action からショートカットの頼みを預け, 学習のタブへ移る. 問題の戻し方もショートカットと同じ.
+ * [MainActivity] は action からショートカットの頼みを預け, 学習のタブへ移る. 選んでいた問題を戻す動きも, ショートカットと同じ.
  * 問題の名前などの extra は載せない. アプリが開いていれば, `singleTop` の [MainActivity] を作り直さず (FLAG_ACTIVITY_CLEAR_TOP), 選んでいる問題を残す.
  */
 fun trainingTileIntent(context: Context): Intent =

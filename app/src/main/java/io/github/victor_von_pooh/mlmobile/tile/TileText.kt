@@ -92,6 +92,9 @@ const val TILE_STALE_MILLIS: Long = 5 * 60 * 1000L
  * この 2 つは問題が無いので読み直しても通信せず, つなぎ直した後や選んだ後の様子をすぐ出せるため
  * (ウィジェットが無いと, つなぎ直しても覚えた「未接続」が消えない).
  *
+ * 読めなかったときは覚えた時刻が進まないので, ML-Studio が止まっている間は, 5 分を過ぎた後は開くたびに読み直す.
+ * 走っている読み直しは使い回すので, 読み直しは重ならない ([io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater.reloadForTile]).
+ *
  * @param nowMillis 今の時刻 (エポックミリ秒)
  */
 fun needsTileReload(snapshot: WidgetSnapshot?, nowMillis: Long): Boolean {
