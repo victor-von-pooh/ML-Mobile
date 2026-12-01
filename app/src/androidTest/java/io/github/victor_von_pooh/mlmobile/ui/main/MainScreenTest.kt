@@ -275,7 +275,7 @@ class MainScreenTest {
         composeRule.onNode(problemCard).clickCardHeader()
     }
 
-    /** 赤の結論を隠している帯の「承知の上で結論を見る」を, 結果の一覧か詳細が出るまで待ってから押す. */
+    /** 結論を隠している帯のボタン「承知の上で結論を見る」を押す. 結果の一覧か詳細が出るまで待ってから押す. */
     private fun clickAcknowledge() {
         val button = hasText("承知の上で結論を見る")
         composeRule.waitUntilCount(button)

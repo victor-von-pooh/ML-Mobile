@@ -109,6 +109,7 @@ class PhotoHistoryTest {
         composeRule.onNodeWithText("丸 87.3%").performClick()
 
         // 詳細に縮小画像 (読み上げは結果の要約) と結果の全てが出る
+        // 詳細の窓が出るのを待つ
         composeRule.waitUntilCount(hasText("履歴の詳細"))
         composeRule.onNodeWithText("履歴の詳細").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 10_000) {
@@ -147,6 +148,7 @@ class PhotoHistoryTest {
         waitForRows(1)
 
         composeRule.onNodeWithText("丸 87.3%").performScrollTo().performClick()
+        // 詳細の窓のボタンが出るのを待つ
         composeRule.waitUntilCount(hasText("この履歴を消す"))
         composeRule.onNodeWithText("この履歴を消す").performClick()
 
@@ -162,11 +164,13 @@ class PhotoHistoryTest {
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
         // 確認の窓で取り消すと残る
+        // 確認の窓が出るのを待つ
         composeRule.waitUntilCount(hasText("やめる"))
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(1, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
+        // 確認の窓が出るのを待つ
         composeRule.waitUntilCount(hasText("全て消す"))
         composeRule.onNodeWithText("全て消す").performClick()
 
