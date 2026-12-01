@@ -41,7 +41,7 @@ private const val EXTRA_TRAVERSAL_AFTER = "android.view.accessibility.extra.EXTR
 fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
     waitForIdle()
     enableAccessibilityForTesting()
-    // Compose の semantics の id は, AccessibilityNodeProvider の仮想 ID と同じ
+    // Compose の semantics の ID は, AccessibilityNodeProvider の仮想 ID と同じ
     val semanticsNodes = names.map { name ->
         name to onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().first()
     }
@@ -52,8 +52,8 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
  * 画面にある, 文か contentDescription を持つ部品を全て集め, TalkBack が読み上げる順に並べた名前を返す.
  * 名前は, 部品の contentDescription (無ければ文) を " | " でつないだもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
  * 状態の説明 (stateDescription) があれば, 名前の最後に足す. スイッチなどの役割と, 状態の説明の無い状態 (オン, オフ) は含めない.
- * 同じ名前の部品があれば, 名前も同じ回数だけ返す. 名前の付いた部品を中に持つ部品 (グループの見出しなど) は, 中の最初の部品の直前に置く.
- * 画面の外にあっても, 木に出ている部品は含める. LazyColumn のように, 画面の外の部品が木に出ない場合は含まれない.
+ * 同じ名前の部品があれば, 名前も同じ回数だけ返す. 名前の付いた子の部品を持つ部品 (グループの見出しなど) は, 最初の子の部品の直前に置く.
+ * 画面の外にあっても, セマンティクスの木にある部品は含める. LazyColumn のように, 画面の外の部品がセマンティクスの木に出ない場合は含まれない.
  */
 fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
     waitForIdle()
@@ -103,10 +103,11 @@ private fun ComposeContentTestRule.talkBackOrderOf(
             val (name, node) = pair
             val id = node.id
             // 画面の外にある部品は, Compose が AccessibilityNodeInfo を作らないことがある (画面の大きさで変わる).
-            // 名前を指定する場合は見つからないので失敗にし, 全部を調べる場合は順番の指定を見ずに位置だけで並べる
+            // 名前を指定する場合は失敗にする.
+            // 全部を対象にする場合は, 順番の指定を無視して位置だけで並べる
             val info = provider.createAccessibilityNodeInfo(id)
             if (info == null) check(!requireTraversalExtras) { "「$name」の AccessibilityNodeInfo を作れなかった" }
-            // 画面の外に出た部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で見る
+            // 画面の外に出た部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で確認する
             val left = node.positionInRoot.x
             val top = node.positionInRoot.y
             bounds[index] = RectF(left, top, left + node.size.width, top + node.size.height)
@@ -119,12 +120,12 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         "順番の指定が 1 つも取れなかった. Compose の extra のキー名が変わった可能性がある"
     }
 
-    // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読まれる. 先にこの順に並べる.
-    // 名前の付いた部品を中に持つ部品は, 範囲が中の部品と重なって位置では並べられない. 先に外し, 後で中の最初の部品の前に置く
+    // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読み上げられる. 先にこの順に並べる.
+    // 名前の付いた子の部品を持つ部品は, 範囲が子の部品と重なって位置では並べられない. 先に外し, 後で最初の子の部品の前に置く
     fun descendantIndexes(node: SemanticsNode): List<Int> =
         node.children.flatMap { child -> listOfNotNull(indexById[child.id]) + descendantIndexes(child) }
     val containers = named.indices.filter { descendantIndexes(named[it].second).isNotEmpty() }
-    // 上から順に見て, 先頭の部品と縦に重なる部品を同じ行にまとめる
+    // 上から順に確認し, 先頭の部品と縦に重なる部品を同じ行にまとめる
     val ordered = mutableListOf<Int>()
     val remaining = (named.indices - containers.toSet()).sortedBy { bounds.getValue(it).top }.toMutableList()
     while (remaining.isNotEmpty()) {
@@ -135,14 +136,17 @@ private fun ComposeContentTestRule.talkBackOrderOf(
     }
     // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す
     for ((first, second) in next) {
-        if (first in containers || second in containers) continue
+        check(first !in containers && second !in containers) { "グループの部品に順番の指定がある: ${named[first].first} と ${named[second].first}" }
+        val position = ordered.indexOf(first)
+        check(position >= 0) { "順番の指定の相手が並びに無い: ${named[first].first}" }
         ordered.remove(second)
         ordered.add(ordered.indexOf(first) + 1, second)
     }
-    // 外側のグループから順に, 中の最初の部品の前に置く
+    // 外側のグループから順に, 最初の子の部品の前に置く
     for (container in containers.sortedByDescending { descendantIndexes(named[it].second).size }) {
-        val firstInside = descendantIndexes(named[container].second).minOf { ordered.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-        ordered.add(if (firstInside == Int.MAX_VALUE) ordered.size else firstInside, container)
+        val positions = descendantIndexes(named[container].second).map { ordered.indexOf(it) }.filter { it >= 0 }
+        check(positions.isNotEmpty()) { "グループの子の部品が並びに無い: ${named[container].first}" }
+        ordered.add(positions.min(), container)
     }
     return ordered.map { named[it].first }
 }
