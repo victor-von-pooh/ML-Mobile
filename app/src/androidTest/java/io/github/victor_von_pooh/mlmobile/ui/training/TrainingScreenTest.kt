@@ -754,7 +754,11 @@ class TrainingScreenTest {
         composeRule.waitUntilCount(hasText("j1 の train/loss"))
 
         // 別の問題へ替えて, 同じジョブを開き直す
-        composeRule.runOnIdle { current.value = second }
+        composeRule.runOnIdle {
+            // 画面が再開したときの読み込みは起きないので, 替える先の一覧を先に読む
+            second.refresh()
+            current.value = second
+        }
         composeRule.waitUntilCount(hasText("3 / 20"))
         composeRule.onNodeWithText("3 / 20").performClick()
 
