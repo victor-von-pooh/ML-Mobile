@@ -11,6 +11,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -70,5 +74,38 @@ class NavigationTest {
         // つながった後の画面から来たときは, つながってもすぐには戻さない
         assertEquals(ConnectRoute(autoOpen = false), entry.toRoute<ConnectRoute>())
         assertNull(navController.previousBackStackEntry)
+    }
+
+    @Test
+    fun switchingConnectionDropsResultsFilter() {
+        var mainViewModel: MainViewModel? = null
+        composeRule.setContent {
+            navController = TestNavHostController(LocalContext.current).apply {
+                navigatorProvider.addNavigator(ComposeNavigator())
+            }
+            NavHost(navController = navController, startDestination = MainRoute) {
+                composable<ConnectRoute> { Text("接続の画面") }
+                composable<MainRoute> {
+                    // 本物の画面と同じく, MainViewModel は MainRoute の履歴に結ぶ
+                    mainViewModel = viewModel(factory = MainViewModel.factory)
+                    Text("つながった後の画面")
+                }
+                composable<SettingsRoute> { Text("設定の画面") }
+            }
+        }
+        val before = composeRule.runOnIdle { mainViewModel!! }
+        composeRule.runOnIdle { before.setResultsFilter(ResultsFilter(levels = setOf(VerdictLevel.Bad))) }
+        composeRule.runOnIdle { navController.navigate(SettingsRoute) }
+
+        // 設定から切り替えると, つながった後の画面を外して接続の画面へ移る
+        composeRule.runOnIdle { navController.openConnectAndOpen() }
+        composeRule.onNodeWithText("接続の画面").assertIsDisplayed()
+        // つなぎ直してつながった後の画面を開き直す
+        composeRule.runOnIdle { navController.openMain() }
+
+        composeRule.onNodeWithText("つながった後の画面").assertIsDisplayed()
+        val after = composeRule.runOnIdle { mainViewModel!! }
+        assertTrue("MainViewModel が作り直されていない", before !== after)
+        assertEquals(ResultsFilter(), after.resultsFilter.value)
     }
 }
