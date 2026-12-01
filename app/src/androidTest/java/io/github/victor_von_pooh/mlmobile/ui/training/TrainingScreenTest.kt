@@ -1,11 +1,24 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -13,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -242,6 +256,149 @@ class TrainingScreenTest {
         }
 
         composeRule.onNodeWithText("曲線はまだありません", substring = true).assertIsDisplayed()
+    }
+
+    private val longCurve = Curve(
+        series = listOf(
+            CurveSeries("train/loss", (1..21).map { listOf(it.toDouble(), 1.0 / it) }),
+            CurveSeries("valid/loss", (1..21).map { listOf(it.toDouble(), 1.2 / it) }),
+        ),
+    )
+
+    private fun hasDescription(text: String) = hasContentDescription(text, substring = true)
+
+    @Test
+    fun togglesSeriesButLastOneCannotBeHidden() {
+        composeRule.setContent { MLMobileTheme { CurveChart(longCurve) } }
+
+        composeRule.onNode(hasDescription("valid/loss: 最新")).assertExists()
+        // 隠すと読み上げの要約から消え, ボタンは選ばれていない状態になる
+        composeRule.onNodeWithText("valid/loss").performClick()
+        composeRule.onNodeWithText("valid/loss").assertIsNotSelected()
+        composeRule.onNode(hasDescription("valid/loss: 最新")).assertDoesNotExist()
+        composeRule.onNode(hasDescription("train/loss: 最新")).assertExists()
+        // 最後の 1 つは押せず, 読み上げで理由が分かる
+        composeRule.onNodeWithText("train/loss").assertIsNotEnabled()
+        composeRule.onNodeWithText("train/loss").assertIsSelected()
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "表示中. 最後の 1 つは隠せません"),
+        ).assertExists()
+        // もう一度押すと戻る
+        composeRule.onNodeWithText("valid/loss").performClick()
+        composeRule.onNode(hasDescription("valid/loss: 最新")).assertExists()
+        composeRule.onNodeWithText("train/loss").assertIsEnabled()
+    }
+
+    @Test
+    fun zoomsWithButtonsAndResets() {
+        composeRule.setContent { MLMobileTheme { CurveChart(longCurve) } }
+
+        // 全体を見ているときも範囲の文を出す. 「全体を見る」は拡大するまで出ない
+        composeRule.onNodeWithText("エポック 1 から 21 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("全体を見る").assertDoesNotExist()
+        composeRule.onNodeWithText("縮小する").assertIsNotEnabled()
+        composeRule.onNodeWithText("拡大する").assertIsEnabled().assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithText("拡大する").performClick()
+        composeRule.onNodeWithText("エポック 6 から 16 を見ています").assertIsDisplayed()
+        composeRule.onNode(hasDescription("エポック 6 から 16 を見ています")).assertExists()
+        composeRule.onNodeWithText("後のエポックへ").performClick()
+        composeRule.onNodeWithText("エポック 11 から 21 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("前のエポックへ").assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithText("縮小する").performClick()
+        composeRule.onNodeWithText("エポック 1 から 21 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("拡大する").performClick()
+        composeRule.onNodeWithText("全体を見る").performClick()
+        composeRule.onNodeWithText("エポック 1 から 21 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("全体を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesZoomButtonsWhenCurveCannotBeZoomed() {
+        val short = Curve(series = listOf(CurveSeries("train/loss", listOf(listOf(1.0, 0.9), listOf(2.0, 0.6), listOf(3.0, 0.5)))))
+        composeRule.setContent { MLMobileTheme { CurveChart(short) } }
+
+        composeRule.onNodeWithText("拡大する").assertDoesNotExist()
+    }
+
+    @Test
+    fun keepsZoomAndHiddenSeriesAcrossRestoration() {
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent { MLMobileTheme { CurveChart(longCurve) } }
+        composeRule.onNodeWithText("拡大する").performClick()
+        composeRule.onNodeWithText("valid/loss").performClick()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("エポック 6 から 16 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("valid/loss").assertIsNotSelected()
+    }
+
+    @Test
+    fun keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape() {
+        val side = mutableStateOf(false)
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = listOf(running, completed)),
+                    problemName = "解約の引き止め",
+                    selectedJob = "j2",
+                    curve = Loadable(value = longCurve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    sideBySide = side.value,
+                )
+            }
+        }
+        composeRule.onNodeWithText("拡大する").performScrollTo().performClick()
+        composeRule.onNodeWithText("valid/loss").performScrollTo().performClick()
+
+        // 縦向きから横向きへ替わり, 曲線を置く場所が変わっても見え方は残る
+        composeRule.runOnIdle { side.value = true }
+
+        composeRule.onNodeWithText("エポック 6 から 16 を見ています").assertIsDisplayed()
+        composeRule.onNodeWithText("valid/loss").assertIsNotSelected()
+    }
+
+    @Test
+    fun longPressShowsValuesAndCanBeClosed() {
+        composeRule.setContent { MLMobileTheme { CurveChart(longCurve, modifier = Modifier.width(360.dp)) } }
+
+        composeRule.onNode(hasDescription("損失の曲線のグラフ")).performTouchInput { longClick(center) }
+
+        // 値の表示の見出し「エポック 10」の形 (案内の文は「エポック」を含むので, 形で絞る)
+        composeRule.onNode(
+            SemanticsMatcher("エポックの見出し") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("エポック \\d+").matches(it.text) } == true
+            },
+        ).assertExists()
+        composeRule.onAllNodesWithText("train/loss: ", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("valid/loss: ", substring = true).assertCountEquals(1)
+        composeRule.onNodeWithText("閉じる").assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithText("valid/loss").performClick()
+        composeRule.onAllNodesWithText("valid/loss: ", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("閉じる").performClick()
+        composeRule.onAllNodesWithText("train/loss: ", substring = true).assertCountEquals(0)
+    }
+
+    /** TalkBack の操作メニューと同じく, 付けた名前の操作を呼ぶ. */
+    private fun runCustomAction(node: androidx.compose.ui.test.SemanticsNodeInteraction, label: String) {
+        val action = node.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
+        composeRule.runOnUiThread { action.action() }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun customActionsMoveToNeighbouringEpochs() {
+        composeRule.setContent { MLMobileTheme { CurveChart(longCurve) } }
+        val chart = composeRule.onNode(hasDescription("損失の曲線のグラフ"))
+
+        runCustomAction(chart, "次のエポックの値を読む")
+        composeRule.onNodeWithText("エポック 1").assertExists()
+        runCustomAction(chart, "次のエポックの値を読む")
+        composeRule.onNodeWithText("エポック 2").assertExists()
+        runCustomAction(chart, "前のエポックの値を読む")
+        composeRule.onNodeWithText("エポック 1").assertExists()
     }
 
     // ここから: ViewModel を結んだ画面
