@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -259,26 +261,38 @@ fun MainScreen(
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
-                TopAppBar(
-                    windowInsets = if (useRail) {
-                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
-                    } else {
-                        TopAppBarDefaults.windowInsets
-                    },
-                    title = { Text(stringResource(R.string.app_name)) },
-                    actions = {
-                        TextButton(onClick = onOpenConnect) {
-                            Text(stringResource(R.string.main_open_connect))
+                // 文字を大きくした端末では, 接続を開くボタンが名前と並ぶ幅に収まらないので, 上の帯の下の行へ回す
+                val stacked = LocalDensity.current.fontScale >= STACKED_TOP_BAR_FONT_SCALE
+                val openConnect = @Composable {
+                    TextButton(onClick = onOpenConnect) {
+                        Text(stringResource(R.string.main_open_connect))
+                    }
+                }
+                Column {
+                    TopAppBar(
+                        windowInsets = if (useRail) {
+                            TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
+                        } else {
+                            TopAppBarDefaults.windowInsets
+                        },
+                        title = { Text(stringResource(R.string.app_name)) },
+                        actions = {
+                            if (!stacked) openConnect()
+                            // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    painterResource(R.drawable.ic_settings),
+                                    contentDescription = stringResource(R.string.main_open_settings),
+                                )
+                            }
+                        },
+                    )
+                    if (stacked) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            openConnect()
                         }
-                        // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                painterResource(R.drawable.ic_settings),
-                                contentDescription = stringResource(R.string.main_open_settings),
-                            )
-                        }
-                    },
-                )
+                    }
+                }
             },
             // 縦の帯を使う幅では下の帯は出さない
             bottomBar = { if (!useRail) MainTabBar(navController) },
@@ -517,6 +531,9 @@ internal const val TAB_RAIL_TAG = "tab_rail"
 
 /** 行き先の移り変わりの淡い切り替えの長さ. NavHost の既定の長さと同じ. */
 private const val NAV_FADE_MILLIS = 700
+
+/** 端末の文字の倍率がこの値以上のとき, 上の帯の「ML-Studio との接続を開く」を名前の下の行へ回す. */
+private const val STACKED_TOP_BAR_FONT_SCALE = 1.1f
 
 /** 下のタブの帯. 今のタブに印を付け, 押したタブへ移る. */
 @Composable
