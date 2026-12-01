@@ -8,7 +8,11 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
@@ -105,7 +109,9 @@ class StudioE2ETest {
 
         // 3. 問題のタブ: 見本の問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
-        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performClick()
+        // 札の上の余白を押す (段階の行は別に押せるので, 札の真ん中を押すと段階の行に当たる)
+        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction())
+            .performTouchInput { click(Offset(centerX, 8.dp.toPx())) }
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
         // 4. 学習のタブ: 選んだ問題の名前と, 学習がまだ無い案内
