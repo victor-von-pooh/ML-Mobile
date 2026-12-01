@@ -45,7 +45,6 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.data.needsConnect
 import androidx.compose.material3.CircularProgressIndicator
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
-import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
@@ -60,6 +59,7 @@ import kotlinx.coroutines.withContext
 internal fun BatchSummary(batch: PhotoBatch) {
     val stopped = batch.stoppedBy
     val head = when {
+        batch.running && batch.waitingRetry -> stringResource(R.string.photo_batch_retrying, batch.total, batch.currentNumber)
         batch.running -> stringResource(R.string.photo_batch_progress, batch.total, batch.currentNumber)
         // 止めた理由も知らせる (画面の色や一覧は読み上げに出ないため)
         stopped != null -> stringResource(
@@ -103,9 +103,12 @@ internal fun BatchResults(
             Text(stringResource(R.string.photo_batch_cancel))
         }
     }
-    // 止めた理由の文は止めた写真の行に出る. 接続の見直しが要るときだけ, 接続の画面を開くボタン付きの札を出す
-    batch.stoppedBy?.takeIf { it.needsConnect }?.let { problem ->
-        ProblemPanel(problem = problem, onRetry = null, onOpenConnect = onOpenConnect, message = batchProblemMessage(problem))
+    // 止めた理由の文は進みの 1 行と, 止めた写真の行に出る. 接続の見直しが要るときだけ, 接続の画面を開くボタンを足す
+    // (理由の文をもう一度出さないため, 札でなくボタンだけ)
+    if (batch.stoppedBy?.needsConnect == true) {
+        TextButton(onClick = onOpenConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.common_open_connect))
+        }
     }
     if (!batch.running && batch.remaining > 0) {
         Text(

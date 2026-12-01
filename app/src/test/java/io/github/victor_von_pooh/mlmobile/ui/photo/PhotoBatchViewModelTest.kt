@@ -5,10 +5,13 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -19,7 +22,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
 
 /** 複数枚を 1 枚ずつ順に送る流れの確かめ. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,16 +48,28 @@ class PhotoBatchViewModelTest {
     private fun photos(n: Int): List<suspend () -> PrepareResult> =
         (1..n).map { i -> suspend { PrepareResult.Ready(byteArrayOf(i.toByte())) } }
 
+    /** 送るときに渡された接続の記録. */
+    private val uploadedWith = mutableListOf<Connection?>()
+
     private fun create(
         connection: () -> Connection? = { null },
+        unreadable: () -> Boolean = { false },
+        history: PhotoHistoryStore? = null,
+        makeThumbnail: (ByteArray) -> ByteArray? = { it },
         upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction>,
     ): PhotoViewModel {
         val viewModel = PhotoViewModel(
             loadBundles = { ApiResult.Ok(bundles) },
-            upload = upload,
-            makeThumbnail = { it },
+            upload = { c, b, j ->
+                uploadedWith += c
+                upload(b, j)
+            },
+            problemId = "p1",
+            history = history,
+            makeThumbnail = makeThumbnail,
             workDispatcher = Dispatchers.Unconfined,
             currentConnection = { connection() },
+            isConnectionUnreadable = { unreadable() },
             busyRetryMillis = 0,
         )
         viewModel.refresh()
@@ -235,6 +254,125 @@ class PhotoBatchViewModelTest {
         assertEquals(PhotoSend.Failed(ApiProblem.NoConnection), viewModel.send.value)
     }
 
+    private val a = Connection("https://a.ts.net", "t1")
+    private val b = Connection("https://b.ts.net", "t2")
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun store() = PhotoHistoryStore(File(folder.root, "history"), ioDispatcher = Dispatchers.Unconfined)
+
+    @Test
+    fun sendsWithConnectionTakenAtStartEvenIfChangedWhilePreparing() = runTest {
+        var connection: Connection? = a
+        val viewModel = create(connection = { connection }) { _, _ -> ApiResult.Ok(prediction("丸")) }
+
+        // 1 枚目を縮めている間に, つなぐ先が替わる. 新しい ML-Studio へは何も届かない
+        viewModel.submitBatch(listOf(suspend { connection = b; PrepareResult.Ready(byteArrayOf(1)) }, suspend { PrepareResult.Ready(byteArrayOf(2)) }))
+
+        assertTrue(uploadedWith.none { it == b })
+        assertEquals(ApiProblem.NoConnection, viewModel.batch().stoppedBy)
+    }
+
+    @Test
+    fun singlePhotoChangedWhilePreparingIsNotSent() = runTest {
+        var connection: Connection? = a
+        val viewModel = create(connection = { connection }) { _, _ -> ApiResult.Ok(prediction("丸")) }
+
+        viewModel.submit { connection = b; PrepareResult.Ready(byteArrayOf(1)) }
+
+        assertTrue(uploadedWith.isEmpty())
+        assertEquals(PhotoSend.Failed(ApiProblem.NoConnection), viewModel.send.value)
+    }
+
+    @Test
+    fun doesNotRetryBusyWhenConnectionChangesWhileWaiting() = runTest {
+        var connection: Connection? = a
+        var tries = 0
+        val viewModel = create(connection = { connection }) { _, _ ->
+            tries++
+            // 429 を受けた後, 待っている間につなぐ先が替わる
+            connection = b
+            ApiResult.Failed(ApiProblem.TooManyFailures)
+        }
+
+        viewModel.submitBatch(photos(2))
+
+        assertEquals(1, tries)
+        assertEquals(listOf<Connection?>(a), uploadedWith)
+        assertEquals(ApiProblem.NoConnection, viewModel.batch().stoppedBy)
+    }
+
+    @Test
+    fun resendKeepsOriginalConnection() = runTest {
+        var tries = 0
+        val viewModel = create(connection = { a }) { _, _ ->
+            tries++
+            if (tries == 1) ApiResult.Failed(ApiProblem.Unreachable) else ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submit { PrepareResult.Ready(byteArrayOf(1)) }
+        viewModel.resend()
+
+        assertEquals(listOf<Connection?>(a, a), uploadedWith)
+        assertTrue(viewModel.send.value is PhotoSend.Done)
+    }
+
+    @Test
+    fun doesNotWriteHistoryOfOldConnectionAfterItChanged() = runTest {
+        var connection: Connection? = a
+        val history = store()
+        // 結果を受けた後, 履歴に書く直前 (縮小画像を作る間) につなぐ先が替わる
+        val viewModel = create(connection = { connection }, history = history, makeThumbnail = { connection = b; it }) { _, _ ->
+            ApiResult.Ok(prediction("丸"))
+        }
+
+        viewModel.submit { PrepareResult.Ready(byteArrayOf(1)) }
+
+        assertTrue(history.observe("p1").first().isEmpty())
+    }
+
+    @Test
+    fun writesHistoryWhenConnectionIsSame() = runTest {
+        val history = store()
+        val viewModel = create(connection = { a }, history = history) { _, _ -> ApiResult.Ok(prediction("丸")) }
+
+        viewModel.submitBatch(photos(2))
+
+        assertEquals(2, history.observe("p1").first().size)
+    }
+
+    @Test
+    fun storeAddIfSkipsWhenNotAllowedAndClearAllDropsOlder() = runTest {
+        val history = store()
+        val entry = PhotoHistoryEntry(id = "", problemId = "p1", problemName = "n", bundleId = "b1", savedAtMillis = 1)
+
+        assertNull(history.addIf(entry, null) { false })
+        assertTrue(history.observe("p1").first().isEmpty())
+        history.addIf(entry, null) { true }
+        history.clearAll()
+        // つなぐ先を替えた後の「全て消す」の後に, 前の結果を足せない (足す側が先に比べるため)
+        assertNull(history.addIf(entry, null) { false })
+        assertTrue(history.observe("p1").first().isEmpty())
+    }
+
+    @Test
+    fun unreadableOrFailingConnectionReadDoesNotStopSending() = runTest {
+        // 一時の失敗で読めないだけ (覚えてはいる) なら, 替わったとは見なさない
+        var reads = 0
+        val viewModel = create(connection = { if (reads++ == 0) a else null }, unreadable = { true }) { _, _ -> ApiResult.Ok(prediction("丸")) }
+        viewModel.submitBatch(photos(2))
+        assertNull(viewModel.batch().stoppedBy)
+        assertEquals(2, viewModel.batch().doneCount)
+
+        // 読み込みの例外でも落ちず, 止めない
+        var n = 0
+        val failing = create(connection = { if (n++ == 0) a else throw IOException("読めない") }) { _, _ -> ApiResult.Ok(prediction("丸")) }
+        failing.submitBatch(photos(2))
+        assertNull(failing.batch().stoppedBy)
+        assertEquals(2, failing.batch().doneCount)
+    }
+
     @Test
     fun rejectedPhotoResetsTroubleCount() = runTest {
         val viewModel = create { _, jpeg ->
@@ -312,7 +450,7 @@ class PhotoBatchViewModelTest {
         assertEquals(PhotoViewModel.MAX_PHOTOS, order.size)
 
         var prepared = false
-        val noBundle = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _ -> error("送らない") })
+        val noBundle = PhotoViewModel(loadBundles = { ApiResult.Ok(emptyList()) }, upload = { _, _, _ -> error("送らない") })
         noBundle.refresh()
         assertFalse(noBundle.submitBatch(listOf(suspend { prepared = true; PrepareResult.Ready(byteArrayOf(1)) })))
         assertFalse(prepared)

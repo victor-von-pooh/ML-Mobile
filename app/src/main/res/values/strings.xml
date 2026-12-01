@@ -150,6 +150,7 @@
     <string name="photo_preparing">写真を縮めています…</string>
     <string name="photo_sending">推論しています. 数十秒かかることがあります…</string>
     <string name="photo_batch_progress">%1$d 枚中 %2$d 枚目を推論しています…</string>
+    <string name="photo_batch_retrying">%1$d 枚中 %2$d 枚目: 少し待ってから送り直しています…</string>
     <string name="photo_batch_finished">%1$d 枚のうち %2$d 枚で結果が出ました</string>
     <string name="photo_batch_cancelled">途中でやめました. %1$d 枚のうち %2$d 枚で結果が出ています</string>
     <string name="photo_batch_stopped">続けられないため, 途中で止めました (%1$s). %2$d 枚のうち %3$d 枚で結果が出ています</string>

@@ -89,7 +89,18 @@ class PhotoHistoryStore(
      * @return 残した履歴. 書けなければ [IOException]
      */
     suspend fun add(entry: PhotoHistoryEntry, thumbnail: ByteArray?): PhotoHistoryEntry =
+        addIf(entry, thumbnail) { true }!!
+
+    /**
+     * [allow] が真のときだけ履歴を足す. [allow] は書き込みの順番待ちの中 (他の書き込みと同時に動かない所) で呼ぶ.
+     * つなぐ先が替わったかを調べるのに使う. つなぐ先を替えると履歴は全て消される ([clearAll]) が,
+     * その消す書き込みも同じ順番待ちを通るので, 消した後に前の結果が書かれることがない.
+     *
+     * @return 残した履歴. [allow] が偽で足さなかったら null
+     */
+    suspend fun addIf(entry: PhotoHistoryEntry, thumbnail: ByteArray?, allow: suspend () -> Boolean): PhotoHistoryEntry? =
         write {
+            if (!allow()) return@write null
             val saved = entry.copy(id = newId())
             if (thumbnail != null) thumbnailFile(saved.id).writeBytes(thumbnail)
             val next = current + saved
@@ -164,7 +175,7 @@ class PhotoHistoryStore(
         }
     }
 
-    private suspend fun <T> write(block: Scope.() -> T): T =
+    private suspend fun <T> write(block: suspend Scope.() -> T): T =
         withContext(ioDispatcher) {
             mutex.withLock {
                 // 読めなかった (一時の失敗) ときは, 索引を上書きしないよう書き込みも断る

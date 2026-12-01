@@ -101,3 +101,10 @@ fun photoParts(jpeg: ByteArray): List<PartData> =
             },
         )
     }
+
+/**
+ * JPEG の写真 [jpeg] を, 渡した接続 [connection] で一式 [bundle] に送る. 覚えたつなぐ先を読み直さない
+ * (送り始めたときの接続のまま送り, 途中でつなぐ先が替わっても別の ML-Studio へ届けないため).
+ */
+suspend fun StudioClient.uploadPhoto(connection: Connection, bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
+    postForm(connection, photoPath(bundle) ?: return ApiResult.Failed(ApiProblem.NotFound), photoParts(jpeg), PhotoPrediction.serializer(), PHOTO_TIMEOUT_MILLIS)
