@@ -211,7 +211,7 @@ fun TrainingContent(
                 if (!showingSnapshot && !sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
                         view = curveView,
-                        onViewChange = { curveView = it },
+                        onViewChange = { change -> curveView = change(curveView) },
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -242,7 +242,7 @@ fun TrainingContent(
                 if (selectedJob != null && jobs.any { it.job == selectedJob }) {
                     CurveSection(
                         view = curveView,
-                        onViewChange = { curveView = it },
+                        onViewChange = { change -> curveView = change(curveView) },
                         state = curve,
                         totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
                         onRefresh = onRefreshCurve,
@@ -376,7 +376,7 @@ private fun JobCard(
 @Composable
 private fun CurveSection(
     view: CurveView,
-    onViewChange: (CurveView) -> Unit,
+    onViewChange: ((CurveView) -> CurveView) -> Unit,
     state: Loadable<Curve>,
     totalEpochs: Double?,
     onRefresh: () -> Unit,

@@ -67,6 +67,8 @@ import kotlinx.serialization.json.put
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
+ * @param filter 一覧の絞り込み (持ち主は `MainViewModel`. タブを離れても回転しても保つため)
+ * @param onFilterChange 絞り込みを替えるとき
  * @param scrollState 一覧の流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
  * @param selectedId 詳細を並べて出しているときの, 右に出している結果の識別子 (一覧で強調する). 並べないときは null
  * @param skipInitialRefresh この画面を作った直後の 1 回目の読み直しを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
@@ -81,6 +83,8 @@ fun ResultsScreen(
     onAcknowledge: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
+    filter: ResultsFilter = ResultsFilter(),
+    onFilterChange: (ResultsFilter) -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     selectedId: String? = null,
     skipInitialRefresh: Boolean = false,
@@ -103,6 +107,8 @@ fun ResultsScreen(
         acknowledged = acknowledged,
         onAcknowledge = onAcknowledge,
         onOpenDetail = onOpenDetail,
+        filter = filter,
+        onFilterChange = onFilterChange,
         scrollState = scrollState,
         selectedId = selectedId,
     )
@@ -119,6 +125,8 @@ fun ResultsScreen(
  * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
  * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
+ * @param filter 一覧の絞り込み. 最後に読めた一覧を出している間も使える
+ * @param onFilterChange 絞り込みを替えるとき
  * @param scrollState 一覧の流した位置
  * @param selectedId 右に詳細を出している結果の識別子. その札に枠と「選択中」を付ける. 無ければ null
  */
@@ -132,6 +140,8 @@ fun ResultsContent(
     acknowledged: Set<String> = emptySet(),
     onAcknowledge: (String) -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
+    filter: ResultsFilter = ResultsFilter(),
+    onFilterChange: (ResultsFilter) -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     selectedId: String? = null,
 ) {
@@ -153,9 +163,16 @@ fun ResultsContent(
         if (results.isEmpty()) {
             Text(stringResource(R.string.results_empty))
         } else {
+            val shown = filterResults(results, filter)
+            ResultsFilterBar(
+                results = results,
+                shownCount = shown.size,
+                filter = filter,
+                onFilterChange = onFilterChange,
+            )
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
             // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
-            results.forEach { result ->
+            shown.forEach { result ->
                 ResultCard(
                     result = result,
                     acknowledged = result.id in acknowledged,

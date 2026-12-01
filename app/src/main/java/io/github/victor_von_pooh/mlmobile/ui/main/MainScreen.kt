@@ -91,6 +91,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
@@ -216,6 +217,7 @@ fun MainScreen(
     // 承知の記憶は MainViewModel が 1 か所に持つので, 問題ごとの結果の ViewModel がどれだけ残っていても全て消える.
     // 問題を替えたときは MainViewModel.select が消す
     val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
+    val resultsFilter by mainViewModel.resultsFilter.collectAsStateWithLifecycle()
     // 結果のタブの内から外へ移ったときだけ消す (画面を作り直した直後の最初の「外」では, 回転で残した記憶を消さない)
     var wasOnResults by remember { mutableStateOf(false) }
     // 結果のタブの中で結果を選んだ直後か. 次に作る結果の行き先が一覧を読み直すかどうかを決める
@@ -347,7 +349,10 @@ fun MainScreen(
                                     detailId = null,
                                     acknowledged = acknowledged,
                                     onAcknowledge = mainViewModel::acknowledge,
+                                    filter = resultsFilter,
+                                    onFilterChange = mainViewModel::setResultsFilter,
                                     onOpenDetail = openDetail,
+                                    onDetailHidden = {},
                                     onOpenConnect = onOpenConnect,
                                     listScroll = resultsListScroll,
                                     skipInitialRefresh = skipInitialRefresh,
@@ -359,6 +364,8 @@ fun MainScreen(
                                     onOpenConnect = onOpenConnect,
                                     acknowledged = acknowledged,
                                     onAcknowledge = mainViewModel::acknowledge,
+                                    filter = resultsFilter,
+                                    onFilterChange = mainViewModel::setResultsFilter,
                                     onOpenDetail = openDetail,
                                     scrollState = resultsListScroll,
                                 )
@@ -400,9 +407,15 @@ fun MainScreen(
                                         detailId = route.id,
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
+                                        filter = resultsFilter,
+                                        onFilterChange = mainViewModel::setResultsFilter,
                                         onOpenDetail = {
                                             selectionSwitch.armed = true
                                             navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                                        },
+                                        onDetailHidden = {
+                                            selectionSwitch.armed = true
+                                            navController.popBackStack(ResultsRoute, inclusive = false)
                                         },
                                         onOpenConnect = onOpenConnect,
                                         listScroll = resultsListScroll,
@@ -554,11 +567,24 @@ private fun ResultsPanes(
     detailId: String?,
     acknowledged: Set<String>,
     onAcknowledge: (String) -> Unit,
+    filter: ResultsFilter,
+    onFilterChange: (ResultsFilter) -> Unit,
     onOpenDetail: (String) -> Unit,
+    onDetailHidden: () -> Unit,
     onOpenConnect: () -> Unit,
     listScroll: ScrollState,
     skipInitialRefresh: Boolean,
 ) {
+    // 絞り込みで右に出している結果が一覧から隠れたら, 右は案内に戻す (一覧に無い結果の詳細を出し続けないため).
+    // 一覧がまだ読めていないあいだは, 詳細が自分で読むので隠さない
+    val listState by viewModel.state.collectAsStateWithLifecycle()
+    val shownDetailId = detailId?.takeUnless { id ->
+        val loaded = listState.value ?: listState.snapshot?.value
+        val result = loaded?.firstOrNull { it.id == id }
+        result != null && !filter.matches(result)
+    }
+    // 履歴も一覧へ戻す (戻る操作を押しても見た目が変わらない状態を作らないため)
+    LaunchedEffect(detailId, shownDetailId) { if (detailId != null && shownDetailId == null) onDetailHidden() }
     Row(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
             ResultsScreen(
@@ -569,7 +595,9 @@ private fun ResultsPanes(
                 onAcknowledge = onAcknowledge,
                 onOpenDetail = onOpenDetail,
                 scrollState = listScroll,
-                selectedId = detailId,
+                selectedId = shownDetailId,
+                filter = filter,
+                onFilterChange = onFilterChange,
                 // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. 結果のタブの中の移り変わりでは読み直さず,
                 // 他のタブから入ったときは (詳細を選んだまま戻ったときも) 読み直す
                 skipInitialRefresh = skipInitialRefresh,
@@ -577,12 +605,12 @@ private fun ResultsPanes(
         }
         VerticalDivider()
         Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 1f }) {
-            if (detailId == null) {
+            if (shownDetailId == null) {
                 ResultDetailPlaceholder()
             } else {
                 ResultDetailScreen(
                     viewModel = viewModel,
-                    resultId = detailId,
+                    resultId = shownDetailId,
                     problemName = problemName,
                     problemId = problemId,
                     acknowledged = acknowledged,
