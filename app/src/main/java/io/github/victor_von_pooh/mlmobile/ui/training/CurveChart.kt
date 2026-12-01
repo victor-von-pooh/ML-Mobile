@@ -89,6 +89,7 @@ import kotlinx.coroutines.delay
  * @param view 曲線の見え方
  * @param onViewChange 見え方を変えるとき. 今の見え方を受け取って新しい見え方を返す関数を渡す (操作が続けて来ても, 後の操作が前の結果を上書きしないため)
  * @param totalEpochs 学習全体のエポックの数 (読み上げで「エポック 12 / 20」と伝えるため). 分からなければ null
+ * @param compare 重ねて比べる別のジョブの曲線. 無ければ [curve] だけを描く
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -98,8 +99,16 @@ fun CurveChart(
     onViewChange: ((CurveView) -> CurveView) -> Unit,
     modifier: Modifier = Modifier,
     totalEpochs: Double? = null,
+    compare: CurveCompare? = null,
 ) {
-    val drawn = remember(curve) { curve.series.filter { it.pairs.isNotEmpty() } }
+    val resources = LocalContext.current.resources
+    // 比べているときは, 系列の名前にジョブの名前を付けて 2 つのジョブの系列を 1 つの並びにする
+    val styled = remember(curve, compare, resources) {
+        overlayLines(curve, compare) { job, name -> resources.getString(R.string.curve_compare_series, job, name) }
+    }
+    val drawn = remember(styled) { styled.map { it.series } }
+    val styles = remember(styled) { styled.associate { it.series.name to LineStyle(it.color, it.dash) } }
+    val otherNames = remember(styled) { styled.filter { it.other }.map { it.series.name }.toSet() }
     if (drawn.isEmpty()) {
         Text(stringResource(R.string.curve_empty), modifier = modifier)
         return
@@ -120,12 +129,12 @@ fun CurveChart(
         MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary,
     )
-    val resources = LocalContext.current.resources
     val windowText = stringResource(R.string.curve_window, formatEpoch(window.first), formatEpoch(window.second))
     // 系列の要約は点が変わったときだけ作り直す (描き直しのたびに文を作らないため)
     val summary = remember(shown, totalEpochs, resources) {
         shown.mapNotNull { series ->
-            curveSeriesMessage(series, totalEpochs)?.let { resources.getString(it.id, *it.args.toTypedArray()) }
+            // 学習全体のエポックの数が分かるのは選んだジョブだけ. 比べる相手の系列には付けない
+            curveSeriesMessage(series, totalEpochs.takeIf { series.name !in otherNames })?.let { resources.getString(it.id, *it.args.toTypedArray()) }
         }
     }
     val intro = stringResource(R.string.curve_description)
@@ -179,7 +188,7 @@ fun CurveChart(
         Box {
             LineChart(
                 series = shown,
-                allSeries = drawn,
+                styles = styles,
                 colors = colors,
                 window = window,
                 selected = selected,
@@ -265,12 +274,13 @@ fun CurveChart(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val shownCount = names.count { it !in current.hidden }
-            drawn.forEachIndexed { index, series ->
+            drawn.forEach { series ->
+                val style = styles.getValue(series.name)
                 val isShown = series.name !in current.hidden
                 SeriesButton(
                     name = series.name,
-                    color = colors[index % colors.size],
-                    index = index,
+                    color = colors[style.color % colors.size],
+                    index = style.dash,
                     shown = isShown,
                     // 最後の 1 つは押せない (何も無い絵では何を見ているのか分からないため)
                     last = isShown && shownCount == 1,
@@ -295,9 +305,9 @@ internal const val EDGE_NOTICE_GAP_MS = 150L
 
 /** 見え方を自分で覚える版. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
 @Composable
-fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null) {
+fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null, compare: CurveCompare? = null) {
     var view by rememberSaveable(stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
-    CurveChart(curve, view = view, onViewChange = { change -> view = change(view) }, modifier = modifier, totalEpochs = totalEpochs)
+    CurveChart(curve, view = view, onViewChange = { change -> view = change(view) }, modifier = modifier, totalEpochs = totalEpochs, compare = compare)
 }
 
 /** TalkBack のように, 触れた所を読み上げる補助機能が使われているか. 使われているときは操作の案内を替える. */
@@ -456,7 +466,7 @@ private val PLOT_RIGHT = 8.dp
  * 指の操作もここで受ける. 受け取るのは横の動き (二本の指の開閉と横のドラッグ) だけで, 縦の動きは親の縦スクロールに任せる.
  *
  * @param series 描く (表示中の) 系列
- * @param allSeries 隠した系列も含む全ての系列 (色と線の形を番号で決めるため)
+ * @param styles 系列の名前ごとの色と線の形の番号 (隠した系列があっても他の系列の見た目が変わらないように, 全体の中で決めた物)
  * @param window 見せるエポックの範囲
  * @param selected 値を表示しているエポック. null なら出さない
  * @param onZoom 拡大の操作. 幅を 1 / 倍率にし, 指定したエポックを画面の同じ位置に保つ
@@ -467,7 +477,7 @@ private val PLOT_RIGHT = 8.dp
 @Composable
 private fun LineChart(
     series: List<CurveSeries>,
-    allSeries: List<CurveSeries>,
+    styles: Map<String, LineStyle>,
     colors: List<Color>,
     window: Pair<Double, Double>,
     selected: Double?,
@@ -482,10 +492,8 @@ private fun LineChart(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val markerColor = MaterialTheme.colorScheme.outline
     // 点の並びは系列が替わったときだけ作る (`pairs` は呼ぶたびに並べ替えるため)
-    val lines = remember(series, allSeries) {
-        series.map { line ->
-            Triple(line.pairs, allSeries.indexOfFirst { it.name == line.name }.coerceAtLeast(0), line.name)
-        }
+    val lines = remember(series, styles) {
+        series.map { line -> Triple(line.pairs, styles[line.name] ?: LineStyle(0, 0), line.name) }
     }
     // 縦の範囲は見えている範囲の値に合わせる
     val yRange = remember(series, window) { valueRange(series, window) }
@@ -563,8 +571,8 @@ private fun LineChart(
                     drawLine(markerColor, Offset(x(epoch), top), Offset(x(epoch), top + plotHeight), strokeWidth = 1.dp.toPx())
                 }
             }
-            lines.forEach { (points, index, _) ->
-                val color = colors[index % colors.size]
+            lines.forEach { (points, style, _) ->
+                val color = colors[style.color % colors.size]
                 // 範囲の外の点は, 線が続く前後 1 点ずつだけ使う
                 val near = sliceForWindow(points, window) { it.epoch }
                 if (near.size > 1) {
@@ -576,7 +584,7 @@ private fun LineChart(
                     drawPath(
                         path,
                         color = color,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashFor(index, x(near[0].epoch), left)),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashFor(style.dash, x(near[0].epoch), left)),
                     )
                 }
                 // 点が少ないときは点も描く (点が 1 つだけの系列は線が引けないので, 点が唯一の目印になる).

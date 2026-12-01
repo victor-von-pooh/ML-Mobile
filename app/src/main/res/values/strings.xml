@@ -124,6 +124,14 @@
     <string name="running_truncated">新しい 50 件だけを出しています</string>
     <string name="running_open_curve">この問題を選んで, 損失の曲線を開く</string>
     <string name="running_snapshot_note">つながるまで曲線は開けません</string>
+    <string name="curve_compare_start">ほかの学習と比べる</string>
+    <string name="curve_compare_pick_title">比べる学習を選ぶ</string>
+    <string name="curve_compare_option">%1$s (%2$s)</string>
+    <string name="curve_compare_now">比べている学習: %1$s</string>
+    <string name="curve_compare_stop">比べるのをやめる</string>
+    <string name="curve_compare_loading">比べる学習の曲線を読んでいます</string>
+    <string name="curve_compare_failed">比べる学習の曲線を読めませんでした. 元の曲線だけを出しています</string>
+    <string name="curve_compare_series">%1$s の %2$s</string>
     <string name="curve_title">損失の曲線</string>
     <string name="curve_empty">曲線はまだありません. 学習が進むと出ます</string>
     <string name="curve_description">損失の曲線のグラフ. 横はエポック, 縦は損失</string>
