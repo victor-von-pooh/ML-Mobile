@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +45,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private fun hasStateDescription(text: String): SemanticsMatcher =
+    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
+
 /** 学習の進み具合の画面のテスト. 通信はせず, 決まった一覧と曲線を渡す. */
 @RunWith(AndroidJUnit4::class)
 class TrainingScreenTest {
@@ -54,7 +58,10 @@ class TrainingScreenTest {
         job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null,
     )
-    private val completed = TrainingJob(job = "j1", state = "completed", epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0)
+    private val completed = TrainingJob(
+        job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
+        epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
+    )
     private val curve = Curve(
         monitor = "valid/loss",
         series = listOf(
@@ -158,10 +165,44 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        composeRule.onNodeWithText("2 分 5 秒").assertIsDisplayed()
+        // 動いているジョブの経過時間は分の単位, 終わったジョブの掛かった時間は秒まで
+        composeRule.onNodeWithText("2 分").assertIsDisplayed()
+        composeRule.onNodeWithText("10 分 0 秒").assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
         // 値の無い欄 (実行中の残り時間, 完了の開始) は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun showsFinishedTimeTakenAndProgressBar() {
+        showContent()
+
+        // 終わったジョブは終わった時刻と掛かった時間を出し, 動いているジョブは経過時間を出す
+        composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
+        composeRule.onAllNodesWithText("掛かった時間").assertCountEquals(1)
+        composeRule.onAllNodesWithText("経過時間").assertCountEquals(1)
+        // 進みの棒は札ごとに 1 つで, 読み上げは「全体のエポック中 今のエポック」
+        composeRule.onAllNodes(hasStateDescription("20 エポック中 3")).assertCountEquals(1)
+        composeRule.onAllNodes(hasStateDescription("10 エポック中 10")).assertCountEquals(1)
+    }
+
+    @Test
+    fun omitsProgressBarWithoutTotalEpochs() {
+        showContent(jobs = listOf(running.copy(epoch = EpochProgress(3.0, null))))
+
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).assertCountEquals(0)
+        composeRule.onNodeWithText("3").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsDashForMissingTimes() {
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "failed")))
+
+        composeRule.onNodeWithText("失敗").assertIsDisplayed()
+        // 開始, 終了, 掛かった時間は「-」, 読み上げでは「なし」
+        composeRule.onNodeWithContentDescription("開始 なし").assertExists()
+        composeRule.onNodeWithContentDescription("終了 なし").assertExists()
+        composeRule.onNodeWithContentDescription("掛かった時間 なし").assertExists()
     }
 
     @Test

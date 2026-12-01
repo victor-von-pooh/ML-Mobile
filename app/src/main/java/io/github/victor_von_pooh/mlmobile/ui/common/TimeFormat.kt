@@ -39,3 +39,28 @@ fun formatTime(
         }
     }
 }
+
+/**
+ * 2 つの時刻の文字 [startIso] から [endIso] までの秒. どちらかが無いか読めなければ null.
+ *
+ * 時差の無い時刻は [zone] の時刻とみなす (2 つとも同じ書き方なら, 差は時刻帯によらない).
+ * 終わりが始めより前なら 0 秒にする (時計のずれで負の時間を出さないため).
+ */
+fun secondsBetween(startIso: String?, endIso: String?, zone: ZoneId = ZoneId.systemDefault()): Double? {
+    val start = parseInstant(startIso, zone) ?: return null
+    val end = parseInstant(endIso, zone) ?: return null
+    return (end.toEpochMilli() - start.toEpochMilli()).coerceAtLeast(0L) / 1000.0
+}
+
+private fun parseInstant(iso: String?, zone: ZoneId): java.time.Instant? {
+    if (iso.isNullOrBlank()) return null
+    return try {
+        OffsetDateTime.parse(iso).toInstant()
+    } catch (_: DateTimeParseException) {
+        try {
+            LocalDateTime.parse(iso).atZone(zone).toInstant()
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+}

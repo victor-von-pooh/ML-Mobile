@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +36,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -54,6 +58,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -280,7 +285,8 @@ fun TrainingContent(
 }
 
 /**
- * ジョブ 1 つの札. 状態, エポック, 経過時間, 残り時間, 開始の時刻を出す. 札の上の部分を押すと曲線を見せる.
+ * ジョブ 1 つの札. 状態, エポックと進みの棒, 開始の時刻を出し, 動いているジョブには経過時間と残り時間を,
+ * 終わったジョブには終わった時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
  * 実行中のジョブには「学習を止める」を出す.
  *
  * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分だけを押せる物 (`selectable`) にする.
@@ -330,13 +336,42 @@ private fun JobCard(
                     }
                 }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
-                InfoRow(R.string.training_elapsed, durationMessage(job.elapsedSec))
-                InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
+                // 進みの棒. 全体のエポック数が分かるときだけ出す. 数は上の行が読むので, 棒は進みの文だけを読む
+                val fraction = epochFraction(job.epoch)
+                val progressText = epochProgressMessage(job.epoch)
+                if (fraction != null && progressText != null) {
+                    val described = stringResource(progressText.id, *progressText.args.toTypedArray())
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().semantics { stateDescription = described },
+                    )
+                }
                 val started = formatTime(job.startedAt)
                 InfoRow(
                     R.string.training_started,
                     if (started != null) Message(R.string.training_time, listOf(started)) else Message(R.string.value_none),
                 )
+                if (job.isFinished) {
+                    val finished = formatTime(job.finishedAt)
+                    InfoRow(
+                        R.string.training_finished,
+                        if (finished != null) Message(R.string.training_time, listOf(finished)) else Message(R.string.value_none),
+                    )
+                    InfoRow(R.string.training_taken, durationMessage(takenSec(job)))
+                } else {
+                    // 経過時間は 1 分ごとに進める. 最後に読めた一覧を出している間は, 読めた時点の値のまま止める
+                    val loadedAt = remember(job.elapsedSec, showingSnapshot) { System.currentTimeMillis() }
+                    val now by produceState(loadedAt, showingSnapshot, loadedAt) {
+                        value = System.currentTimeMillis()
+                        while (!showingSnapshot) {
+                            delay(ELAPSED_TICK_MS)
+                            value = System.currentTimeMillis()
+                        }
+                    }
+                    val elapsed = if (showingSnapshot) job.elapsedSec else liveElapsedSec(job.elapsedSec, loadedAt, now)
+                    InfoRow(R.string.training_elapsed, elapsedMessage(elapsed))
+                    InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
+                }
             }
             if (job.canStop && !showingSnapshot) {
                 Column(
@@ -399,6 +434,9 @@ private fun CurveSection(
         }
     }
 }
+
+/** 動いているジョブの経過時間を進める間隔 (ミリ秒). 経過時間は分の単位で出すので 1 分. */
+private const val ELAPSED_TICK_MS = 60_000L
 
 /** 曲線を見せるジョブを選んでいないときに, 曲線の様子として読む空の流れ. */
 private val EMPTY_CURVE = MutableStateFlow(Loadable<Curve>())
