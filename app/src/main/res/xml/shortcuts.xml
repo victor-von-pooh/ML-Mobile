@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- アイコンの長押しで出る静的なショートカット. 押すと MainActivity が action だけを載せた Intent で開き,
+     学習か写真のタブへ移る (通知やウィジェットと同じ流れ. 問題は今選んでいる物のまま).
+     targetPackage と targetClass はアプリの ID (applicationId) を直に書いている. build.gradle.kts に
+     applicationIdSuffix を足すと宛先が合わなくなりショートカットが開かないので, 足すときはここも直す.
+     Intent に問題の名前やトークンは載せない. 新しく足すときは shortcut/ShortcutTarget.kt に行き先を足す -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_training"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_training"
+        android:shortcutShortLabel="@string/shortcut_training_short"
+        android:shortcutLongLabel="@string/shortcut_training_long">
+        <intent
+            android:action="io.github.victor_von_pooh.mlmobile.action.OPEN_TRAINING"
+            android:targetPackage="io.github.victor_von_pooh.mlmobile"
+            android:targetClass="io.github.victor_von_pooh.mlmobile.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_photo"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_photo"
+        android:shortcutShortLabel="@string/shortcut_photo_short"
+        android:shortcutLongLabel="@string/shortcut_photo_long">
+        <intent
+            android:action="io.github.victor_von_pooh.mlmobile.action.OPEN_PHOTO"
+            android:targetPackage="io.github.victor_von_pooh.mlmobile"
+            android:targetClass="io.github.victor_von_pooh.mlmobile.MainActivity" />
+    </shortcut>
+</shortcuts>
