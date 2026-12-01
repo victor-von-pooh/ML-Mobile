@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
@@ -23,6 +24,8 @@ import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater
 import io.github.victor_von_pooh.mlmobile.widget.WidgetStore
 import io.github.victor_von_pooh.mlmobile.widget.widgetDataStore
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CancellationException
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,8 +55,29 @@ class AppContainer(context: Context) {
         },
     )
 
-    /** つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く. */
-    val connectionStore = ConnectionStore(context.connectionDataStore, KeystoreTokenCipher())
+    /**
+     * 写真の推論の履歴 (結果と縮小画像). アプリの内部の保存場所 (`filesDir`) に置き, 他のアプリからは読めない.
+     * つなぐ先を消したときと替えたときは [connectionStore] が消す.
+     */
+    val photoHistory = PhotoHistoryStore(File(context.filesDir, "photo-history"))
+
+    /**
+     * つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
+     * つなぐ先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴も消す.
+     */
+    val connectionStore = ConnectionStore(
+        context.connectionDataStore,
+        KeystoreTokenCipher(),
+        onForget = {
+            try {
+                photoHistory.clearAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 履歴を消せなくても, つなぐ先を消す流れは止めない
+            }
+        },
+    )
 
     /** 接続コードの交換で伝えるスマホの名前を読む物. */
     val deviceNameReader = DeviceNameReader.create(context.contentResolver)

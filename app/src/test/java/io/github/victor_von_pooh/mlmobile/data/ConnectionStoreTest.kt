@@ -208,9 +208,11 @@ class ConnectionStoreTest {
             assertFalse(store.wasDiscarded())
         }
 
-        // 3 回目の起動で消して, 読み直しを案内する
-        val third = ConnectionStore(dataStore, cipher)
+        // 3 回目の起動で消して, 読み直しを案内する (履歴を消す知らせも出す)
+        var forgotten = 0
+        val third = ConnectionStore(dataStore, cipher, onForget = { forgotten++ })
         assertNull(third.connection.first())
+        assertEquals(1, forgotten)
         assertTrue(third.wasDiscarded())
         assertNull(raw(dataStore)[stringPreferencesKey("token")])
         assertNull(raw(dataStore)[stringPreferencesKey("url")])
@@ -347,5 +349,24 @@ class ConnectionStoreTest {
         store.saveEventsSince(connection, null)
 
         assertNull(store.eventsSince())
+    }
+
+    @Test
+    fun callsOnForgetWhenClearedOrWhenHostChanges() = runTest {
+        var forgotten = 0
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("forget.preferences_pb") }
+        val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { forgotten++ })
+
+        // 初めて覚えるときと, 同じ宛先で覚え直すときは呼ばない
+        store.save(Connection(url, "token-a"))
+        store.save(Connection(url, "token-b"))
+        assertEquals(0, forgotten)
+
+        // 別の宛先 (別の ML-Studio) に替えたら呼ぶ
+        store.save(Connection("http://other.example.ts.net:8000", "token-c"))
+        assertEquals(1, forgotten)
+
+        store.clear()
+        assertEquals(2, forgotten)
     }
 }

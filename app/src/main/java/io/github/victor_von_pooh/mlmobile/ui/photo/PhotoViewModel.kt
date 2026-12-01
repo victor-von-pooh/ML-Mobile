@@ -9,16 +9,25 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.data.fetchPhotoBundles
 import io.github.victor_von_pooh.mlmobile.data.uploadPhoto
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 写真を縮めて送り, 推論の結果を読むまでの様子.
@@ -62,6 +71,11 @@ val PhotoSend.busy: Boolean get() = this is PhotoSend.Preparing || this is Photo
 class PhotoViewModel(
     loadBundles: suspend () -> ApiResult<List<PhotoBundle>>,
     private val upload: suspend (bundle: String, jpeg: ByteArray) -> ApiResult<PhotoPrediction>,
+    private val problemId: String = "",
+    private val history: PhotoHistoryStore? = null,
+    private val makeThumbnail: (ByteArray) -> ByteArray? = PhotoThumbnail::make,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, loadBundles)
 
@@ -78,10 +92,86 @@ class PhotoViewModel(
     /** 写真を送る流れの様子. */
     val send: StateFlow<PhotoSend> = _send.asStateFlow()
 
+    /**
+     * この問題の履歴. 新しい順. 履歴の保存先を渡していなければ常に空.
+     * 画面が見えなくなって 5 秒たつと読むのをやめる (見ていない間は保存場所の変更を追わないため).
+     */
+    val historyEntries: StateFlow<List<PhotoHistoryEntry>> =
+        (history?.observe(problemId) ?: emptyFlow())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** 履歴に残す問題の名前. 画面が問題の名前を知っているので, 画面から [updateProblemName] で受け取る. */
+    private var problemName: String = ""
+
     /** 送り直すための, 縮めた写真と一式. 送り終えたら捨てる (大きな値を持ち続けないため). */
     private var pending: Pending? = null
 
     private class Pending(val bundle: String, val jpeg: ByteArray)
+
+    /** 履歴に残す問題の名前を替える. */
+    fun updateProblemName(name: String) {
+        problemName = name
+    }
+
+    /** 履歴の縮小画像の中身. 無ければ null. */
+    suspend fun thumbnail(id: String): ByteArray? = history?.thumbnail(id)
+
+    /** 履歴 [id] を 1 件消す. */
+    fun deleteHistory(id: String) {
+        viewModelScope.launch { runHistory { it.remove(id) } }
+    }
+
+    /** この問題の履歴を全て消す. */
+    fun clearHistory() {
+        viewModelScope.launch { runHistory { it.clearProblem(problemId) } }
+    }
+
+    /** 履歴の読み書きで失敗しても, アプリを落とさず推論の結果の表示を妨げない (履歴は付け足しの機能のため). */
+    private suspend fun runHistory(action: suspend (PhotoHistoryStore) -> Unit) {
+        val store = history ?: return
+        try {
+            action(store)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 残せなかった, または消せなかった. 画面の一覧は保存場所の実際の中身のまま
+        }
+    }
+
+    /**
+     * 推論に成功した結果と縮小画像を履歴に残す. 画面を離れて ViewModel が捨てられても書き終えるよう,
+     * 途中で止められない形で動かす (縮小画像だけ残って索引に載らない中途半端を避けるため).
+     */
+    private suspend fun record(bundle: String, jpeg: ByteArray, prediction: PhotoPrediction) {
+        val store = history ?: return
+        withContext(NonCancellable) {
+            runHistory {
+                val thumbnail = try {
+                    // 画像の復号と書き出しは重いので, メインスレッドから外す
+                    withContext(workDispatcher) { makeThumbnail(jpeg) }
+                } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                val bundleName = prediction.bundle?.takeUnless { it.isBlank() }
+                    ?: bundles.value.value?.firstOrNull { it.id == bundle }?.name
+                it.add(
+                    PhotoHistoryEntry(
+                        id = "",
+                        problemId = problemId,
+                        problemName = problemName,
+                        bundleId = bundle,
+                        bundleName = bundleName,
+                        savedAtMillis = now(),
+                        classes = prediction.classes.take(HISTORY_CLASSES),
+                        conclusion = prediction.conclusion?.takeUnless { c -> c.isBlank() },
+                    ),
+                    thumbnail,
+                )
+            }
+        }
+    }
 
     /** 一式の一覧を読み直す. */
     fun refresh() = loader.refresh()
@@ -156,6 +246,7 @@ class PhotoViewModel(
             is ApiResult.Ok -> {
                 pending = null
                 _send.value = PhotoSend.Done(result.value)
+                record(bundle, jpeg, result.value)
             }
             is ApiResult.Failed -> {
                 // 送り直せない理由なら, 持っていても使えないので捨てる
@@ -166,6 +257,9 @@ class PhotoViewModel(
     }
 
     companion object {
+        /** 履歴に残す種類の数. ML-Studio が返す上位の数 (5) と同じ. */
+        const val HISTORY_CLASSES = 5
+
         /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
             viewModelFactory {
@@ -173,6 +267,8 @@ class PhotoViewModel(
                     PhotoViewModel(
                         loadBundles = { container.studioClient.fetchPhotoBundles(problem) },
                         upload = { bundle, jpeg -> container.studioClient.uploadPhoto(bundle, jpeg) },
+                        problemId = problem,
+                        history = container.photoHistory,
                     )
                 }
             }
