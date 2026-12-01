@@ -17,11 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # 署名の鍵の置き場. 実行の中だけの一時ファイルで, 最後の step で消す.
-      # job の env では runner の文脈を使えないので, step で環境変数に入れる
-      - name: 署名の鍵の置き場を決める
-        run: echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-
       # 鍵が無いまま組み立てると署名の無い APK が出来てしまうので, 先に止める
       - name: 署名の鍵が登録されているか確認する
         env:
@@ -69,14 +64,17 @@ jobs:
           echo "name=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
           echo "code=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
 
+      # 署名に使う鍵の保存先は $RUNNER_TEMP/release.keystore. 実行の間だけある一時ファイルで, 最後の step で消す.
+      # ANDROID_KEYSTORE_PATH を全ての step に入れると, テストの step の Gradle も署名の設定を求めて止まるため,
+      # 組み立ての step にだけ渡す
       - name: 署名の鍵を一時ファイルに戻す
         if: github.ref_type == 'tag'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          chmod 600 "$ANDROID_KEYSTORE_PATH"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          chmod 600 "$RUNNER_TEMP/release.keystore"
 
       - name: 単体テストを回す
         if: github.ref_type == 'tag'
@@ -85,6 +83,7 @@ jobs:
       - name: release の APK を組み立てる
         if: github.ref_type == 'tag'
         env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -118,4 +117,4 @@ jobs:
       # 成功しても失敗しても鍵を残さない
       - name: 署名の鍵を消す
         if: always() && github.ref_type == 'tag'
-        run: rm -f "$ANDROID_KEYSTORE_PATH"
+        run: rm -f "$RUNNER_TEMP/release.keystore"
