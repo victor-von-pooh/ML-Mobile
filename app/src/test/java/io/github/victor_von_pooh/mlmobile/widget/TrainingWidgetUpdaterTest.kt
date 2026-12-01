@@ -129,6 +129,38 @@ class TrainingWidgetUpdaterTest {
         assertNull(f.widgetStore.problem())
     }
 
+    private val runningJson = """
+        {"items": [
+          {"problem": "p1", "problem_name": "古い", "job": "j-old", "state": "running", "started_at": "2026-12-01T09:00:00+09:00", "epoch": null},
+          {"problem": "p2", "problem_name": "新しい", "job": "j-new", "state": "running", "started_at": "2026-12-01T10:00:00+09:00", "epoch": {"current": 3, "total": 10}}
+        ], "truncated": false}
+    """.trimIndent()
+
+    @Test
+    fun noProblemReadsRunningJobsAndKeepsNewest() = runTest {
+        val f = Fixture(runningJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+
+        val snapshot = updater.load()
+
+        assertEquals(WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j-new", others = 1), snapshot?.state)
+        assertEquals(snapshot, f.widgetStore.snapshot())
+        assertEquals(listOf("/api/mobile/v1/training/running"), f.requested)
+    }
+
+    @Test
+    fun selectedProblemDoesNotReadRunningJobs() = runTest {
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        updater.load()
+
+        assertTrue(f.requested.none { it.endsWith("/training/running") })
+    }
+
     @Test
     fun forgetsOldProblemWhenConnectedToAnotherStudio() = runTest {
         val f = Fixture(trainingJson)

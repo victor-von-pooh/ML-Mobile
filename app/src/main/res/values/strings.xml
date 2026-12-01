@@ -350,7 +350,7 @@
 
     <!-- ホーム画面のウィジェット (widget/) -->
     <string name="widget_label">学習の進み</string>
-    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します</string>
+    <string name="widget_description">選んでいる問題の学習の状態とエポックを出します. 問題を選んでいないときは, 実行中の学習を出します</string>
     <string name="widget_problem">問題: %1$s</string>
     <string name="widget_not_connected">ML-Studio につないでいません. アプリでつないでください</string>
     <string name="widget_no_problem">アプリで問題を選んでください</string>
@@ -366,6 +366,7 @@
     <string name="widget_running_current">実行中 %1$d</string>
     <string name="widget_running_of">実行中 %1$d / %2$d</string>
     <string name="widget_running_spoken">実行中 %2$d エポック中 %1$d</string>
+    <string name="widget_with_others">%1$s (ほか %2$d 件)</string>
     <string name="widget_notice_unreadable">最新の様子は読めませんでした</string>
     <string name="widget_updated">更新 %1$s</string>
     <string name="widget_never_updated">まだ更新していません</string>

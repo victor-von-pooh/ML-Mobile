@@ -127,11 +127,15 @@ fun openTrainingIntent(context: Context, state: WidgetState?): Intent {
     if (problem != null) {
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, problem.first)
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, problem.second)
+        // 問題を選んでいないときの実行中の学習は, 通知と同じく曲線まで開く
+        (state as? WidgetState.Job)?.jobId?.let { intent.putExtra(TrainingNotifier.EXTRA_JOB, it) }
     }
     return intent
 }
 
-private fun Message.resolve(context: Context): String = context.getString(id, *args.toTypedArray())
+/** 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). */
+private fun Message.resolve(context: Context): String =
+    context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())
 
 @Composable
 private fun WidgetContent(context: Context, text: WidgetText, state: WidgetState?) {

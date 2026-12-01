@@ -4,6 +4,8 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import androidx.compose.ui.unit.dp
@@ -19,6 +21,57 @@ class WidgetStateTest {
 
     private fun job(state: String?, current: Double? = null, total: Double? = null) =
         TrainingJob(job = "j1", state = state, epoch = EpochProgress(current, total))
+
+    private fun runningJob(problemId: String, name: String, jobId: String, startedAt: String?, state: String = "running") =
+        RunningJob(problemId, name, TrainingJob(job = jobId, state = state, startedAt = startedAt, epoch = EpochProgress(3.0, 10.0)))
+
+    @Test
+    fun noProblemShowsNewestRunningWithOthers() {
+        val running = ApiResult.Ok(
+            RunningJobs(
+                listOf(
+                    runningJob("p1", "古い", "j1", "2026-12-01T09:00:00+09:00"),
+                    runningJob("p2", "新しい", "j2", "2026-12-01T10:00:00+09:00"),
+                    runningJob("p3", "時刻なし", "j3", null),
+                ),
+            ),
+        )
+        assertEquals(
+            WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j2", others = 2),
+            widgetStateOf(true, null, null, running),
+        )
+    }
+
+    @Test
+    fun noProblemWithSingleRunningHasNoOthers() {
+        val running = ApiResult.Ok(RunningJobs(listOf(runningJob("p1", "A", "j1", null))))
+        assertEquals(0, (runningWidgetState(running) as WidgetState.Job).others)
+    }
+
+    @Test
+    fun noProblemWithoutRunningStaysNoProblem() {
+        assertEquals(WidgetState.NoProblem, runningWidgetState(ApiResult.Ok(RunningJobs(emptyList()))))
+        assertEquals(WidgetState.NoProblem, runningWidgetState(ApiResult.Failed(ApiProblem.Unreachable)))
+        assertEquals(WidgetState.NoProblem, runningWidgetState(null))
+        assertEquals(WidgetState.NotConnected, runningWidgetState(ApiResult.Failed(ApiProblem.NoConnection)))
+    }
+
+    @Test
+    fun selectedProblemIgnoresRunningList() {
+        val running = ApiResult.Ok(RunningJobs(listOf(runningJob("p9", "別", "j9", null))))
+        assertEquals(
+            WidgetState.NoTraining(problem.id, problem.name),
+            widgetStateOf(true, problem, ApiResult.Ok(emptyList()), running),
+        )
+    }
+
+    @Test
+    fun othersAreAddedToStatusAndSpoken() {
+        val state = WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j2", others = 1)
+        val text = widgetText(WidgetSnapshot(state, 0L), utc)
+        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_of, listOf(3, 10)), 1)), text.status)
+        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_spoken, listOf(3, 10)), 1)), text.statusSpoken)
+    }
 
     @Test
     fun notConnectedComesFirst() {

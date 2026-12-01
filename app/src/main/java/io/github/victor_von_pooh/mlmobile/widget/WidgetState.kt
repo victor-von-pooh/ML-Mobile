@@ -7,6 +7,8 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
+import io.github.victor_von_pooh.mlmobile.data.sortRunning
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import java.time.Instant
@@ -28,7 +30,7 @@ sealed interface WidgetState {
     @Serializable
     data object NotConnected : WidgetState
 
-    /** つないでいるが, アプリで問題を選んでいない. */
+    /** つないでいるが, アプリで問題を選んでいない. 全ての問題にも実行中の学習が無い. */
     @Serializable
     data object NoProblem : WidgetState
 
@@ -37,11 +39,13 @@ sealed interface WidgetState {
     data class NoTraining(val problemId: String, val problemName: String) : WidgetState
 
     /**
-     * 選んだ問題の学習のジョブ 1 つ.
+     * 学習のジョブ 1 つ. 選んだ問題のジョブか, 問題を選んでいないときの実行中の学習 ([runningWidgetState]).
      *
      * @property state ジョブの状態の値 (`running` など. [JobState.of] で型にする)
      * @property epoch 今のエポック. 分からなければ null
      * @property epochTotal エポックの全体. 分からなければ null
+     * @property jobId ジョブの識別子. 問題を選んでいないときの実行中の学習だけ持つ (押したときにその曲線まで開くため). 選んだ問題のジョブでは null
+     * @property others 出したジョブのほかに実行中の学習が何件あるか. 問題を選んでいないときだけ 1 以上になる
      */
     @Serializable
     data class Job(
@@ -50,6 +54,8 @@ sealed interface WidgetState {
         val state: String?,
         val epoch: Int?,
         val epochTotal: Int?,
+        val jobId: String? = null,
+        val others: Int = 0,
     ) : WidgetState
 
     /** 学習の様子を読めなかった (前に読めた様子が無いとき). [needsReconnect] は 401 で, つなぎ直すと直る. */
@@ -101,14 +107,16 @@ fun connectionKeyOf(url: String): Int = url.hashCode()
  * @param connected つなぐ先を覚えているか
  * @param problem アプリで選んでいる問題. 無ければ null
  * @param result 問題の学習のジョブの一覧 (新しい順) を読んだ結果. 読んでいなければ null
+ * @param running 問題を選んでいないときに読む, 全ての問題の実行中の学習. 読んでいなければ null
  */
 fun widgetStateOf(
     connected: Boolean,
     problem: WidgetProblem?,
     result: ApiResult<List<TrainingJob>>?,
+    running: ApiResult<RunningJobs>? = null,
 ): WidgetState {
     if (!connected) return WidgetState.NotConnected
-    if (problem == null) return WidgetState.NoProblem
+    if (problem == null) return runningWidgetState(running)
     return when (result) {
         null -> WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
         is ApiResult.Failed -> when (result.problem) {
@@ -130,6 +138,32 @@ fun widgetStateOf(
         }
     }
 }
+
+/**
+ * 問題を選んでいないときの様子を, 全ての問題の実行中の学習 [running] から決める.
+ *
+ * 開始時刻が最も新しい 1 件を出し, 残りの件数を [WidgetState.Job.others] に入れる.
+ * 実行中の学習が無いか, 読めなかった (読んでいない) ときは [WidgetState.NoProblem] にする
+ * (問題を選ぶ案内を出し続け, 読めない失敗は出さないため). つなぐ先が無い失敗だけは [WidgetState.NotConnected].
+ */
+fun runningWidgetState(running: ApiResult<RunningJobs>?): WidgetState =
+    when (running) {
+        null -> WidgetState.NoProblem
+        is ApiResult.Failed -> when (running.problem) {
+            is ApiProblem.BadConnection, ApiProblem.NoConnection -> WidgetState.NotConnected
+            else -> WidgetState.NoProblem
+        }
+        is ApiResult.Ok -> {
+            val items = sortRunning(running.value.items)
+            val first = items.firstOrNull()
+            if (first == null) {
+                WidgetState.NoProblem
+            } else {
+                val (current, total) = epochOf(first.job.epoch)
+                WidgetState.Job(first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1)
+            }
+        }
+    }
 
 /**
  * 新しく読んだ様子 [fresh] を, 前の様子 [previous] と合わせて覚える形にする.
@@ -263,14 +297,18 @@ fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault())
             compact = Message(if (state.needsReconnect) R.string.widget_reconnect_compact else R.string.widget_unreadable_compact)
         }
         is WidgetState.Job -> {
-            status = jobMessage(state)
+            status = withOthers(jobMessage(state), state.others)
             if (JobState.of(state.state) == JobState.Running && state.epoch != null && state.epochTotal != null) {
-                spoken = Message(R.string.widget_running_spoken, listOf(state.epoch, state.epochTotal))
+                spoken = withOthers(Message(R.string.widget_running_spoken, listOf(state.epoch, state.epochTotal)), state.others)
             }
         }
     }
     return WidgetText(problem, status, spoken ?: status, notice, updated, compact ?: status)
 }
+
+/** 状態の文 [message] に「(ほか N 件)」を添える. [others] が 0 のときは [message] のまま. */
+fun withOthers(message: Message, others: Int): Message =
+    if (others > 0) Message(R.string.widget_with_others, listOf(message, others)) else message
 
 /** ジョブの状態の行. 動いている間は「実行中 12 / 20」, 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
 private fun jobMessage(job: WidgetState.Job): Message =

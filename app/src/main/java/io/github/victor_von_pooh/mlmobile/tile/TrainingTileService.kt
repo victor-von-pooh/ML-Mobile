@@ -134,4 +134,6 @@ fun trainingTileIntent(context: Context): Intent =
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
 
-private fun Message.resolve(context: Context): String = context.getString(id, *args.toTypedArray())
+/** 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). */
+private fun Message.resolve(context: Context): String =
+    context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())

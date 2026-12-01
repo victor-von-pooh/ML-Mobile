@@ -4,6 +4,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import kotlinx.coroutines.CancellationException
@@ -135,7 +136,9 @@ class TrainingWidgetUpdater(
         forgetStale()
         val problem = store.problem()
         val result: ApiResult<List<TrainingJob>>? = problem?.let { client.fetchTraining(it.id) }
-        val fresh = widgetStateOf(connection != null, problem, result)
+        // 問題を選んでいないときだけ, 全ての問題の実行中の学習を読む (選んでいれば不要な通信は増やさない)
+        val running = if (connection != null && problem == null) client.fetchRunningJobs() else null
+        val fresh = widgetStateOf(connection != null, problem, result, running)
         val snapshot = mergeSnapshot(store.snapshot(), fresh, now())
         // 問題が選び替わっていたら書かれない. そのときは新しい問題の読み直しが走っているので, 覚えてある様子を返す
         return if (store.saveSnapshot(snapshot, problem)) snapshot else store.snapshot()
