@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -73,6 +75,7 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
 import io.github.victor_von_pooh.mlmobile.navigation.PhotoRoute
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
@@ -83,6 +86,7 @@ import io.github.victor_von_pooh.mlmobile.navigation.TrainingRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.rememberedProblemOf
+import io.github.victor_von_pooh.mlmobile.ui.common.RefreshableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
@@ -95,6 +99,8 @@ import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
+import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsSection
+import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlin.coroutines.cancellation.CancellationException
@@ -150,6 +156,8 @@ enum class MainTab(
  * @param problemsViewModelFactory 問題のタブの ViewModel の作り方. 既定は [container] の通信の層で読む物.
  *   画面のテストでは決まった一覧を返す物を渡せる
  * @param trainingViewModelFactory 学習のタブの ViewModel の作り方. 引数は選んだ問題の識別子
+ * @param runningJobsViewModelFactory 学習のタブの上の「実行中の学習」の ViewModel の作り方. 全ての問題の実行中の学習を読む.
+ *   画面のテストでは決まった一覧を返す物を渡せる
  * @param curveViewModelFactory 損失の曲線の ViewModel の作り方. 引数はジョブの識別子
  * @param resultsViewModelFactory 結果のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param photoViewModelFactory 写真のタブの ViewModel の作り方. 引数は選んだ問題の識別子
@@ -170,6 +178,7 @@ fun MainScreen(
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
     trainingViewModelFactory: (String) -> ViewModelProvider.Factory = { TrainingViewModel.factory(container, it) },
+    runningJobsViewModelFactory: ViewModelProvider.Factory = RunningJobsViewModel.factory(container),
     curveViewModelFactory: (String) -> ViewModelProvider.Factory = { CurveViewModel.factory(container, it) },
     resultsViewModelFactory: (String) -> ViewModelProvider.Factory = { ResultsViewModel.factory(container, it) },
     photoViewModelFactory: (String) -> ViewModelProvider.Factory = { PhotoViewModel.factory(container, it) },
@@ -293,6 +302,13 @@ fun MainScreen(
                     )
                 }
                 composable<TrainingRoute> {
+                    // 全ての問題の実行中の学習. 問題を選び替えても同じ物を使う (タブの行き先に結ぶ)
+                    val runningJobs: RunningJobsViewModel = viewModel(factory = runningJobsViewModelFactory)
+                    // 「実行中の学習」の 1 件を押したら, その問題を選び, 学習のタブでそのジョブの曲線を開く
+                    val openRunning: (RunningJob) -> Unit = { running ->
+                        mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
+                    }
+                    val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
                     // 学習のタブの上に通知の許可の部品を置く. 許されていれば何も出ない
                     Column {
                         NotificationPermissionGate()
@@ -301,7 +317,7 @@ fun MainScreen(
                             val problem = selected
                             if (problem == null) {
                                 // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
-                                TabPlaceholder(MainTab.Training, null)
+                                TrainingPlaceholder(runningJobs, openRunning, onOpenConnect)
                             } else {
                                 // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
                                 // 替えても (すでに RESUMED なので) 読み直しの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
@@ -311,8 +327,17 @@ fun MainScreen(
                                         key = "training-${problem.id}",
                                         factory = trainingViewModelFactory(problem.id),
                                     )
+                                    // 開く要求のジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま要求が来たとき)
+                                    LaunchedEffect(requestedJob) {
+                                        requestedJob?.let { job ->
+                                            trainingViewModel.select(job)
+                                            mainViewModel.consumeRequestedJob(job)
+                                        }
+                                    }
                                     TrainingScreen(
                                         viewModel = trainingViewModel,
+                                        runningJobs = runningJobs,
+                                        onOpenRunning = openRunning,
                                         problemName = problem.name,
                                         curveViewModelFactory = curveViewModelFactory,
                                         onOpenConnect = onOpenConnect,
@@ -660,6 +685,29 @@ internal fun NavHostController.openTab(tab: MainTab) {
         // 今のタブをもう一度押しても, 同じ画面を重ねない
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/**
+ * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に出す.
+ * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても出す. 見えるたびと引いたときに読み直す.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrainingPlaceholder(
+    runningJobs: RunningJobsViewModel,
+    onOpen: (RunningJob) -> Unit,
+    onOpenConnect: () -> Unit,
+) {
+    val state by runningJobs.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runningJobs.refresh() }
+    RefreshableColumn(
+        refreshing = state.loading && (state.value != null || state.snapshot != null),
+        onRefresh = runningJobs::refresh,
+    ) {
+        ScreenHeading(stringResource(MainTab.Training.title))
+        RunningJobsSection(viewModel = runningJobs, onOpen = onOpen, onOpenConnect = onOpenConnect)
+        Text(text = stringResource(R.string.main_no_problem), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

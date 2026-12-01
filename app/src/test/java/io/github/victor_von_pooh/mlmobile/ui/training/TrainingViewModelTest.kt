@@ -3,6 +3,8 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
@@ -35,6 +37,16 @@ class TrainingViewModelTest {
 
     private val running = TrainingJob(job = "j2", state = "running")
     private val stopped = TrainingJob(job = "j2", state = "stopped")
+
+    @Test
+    fun selectKeepsJobSelectedUnlikeToggle() = runTest {
+        val viewModel = TrainingViewModel(clock = { 0L }, loadJobs = { ApiResult.Ok(listOf(running)) }, stopJob = { ApiResult.Ok(running) })
+
+        viewModel.select("j2")
+        viewModel.select("j2")
+
+        assertEquals("j2", viewModel.selectedJob.value)
+    }
 
     @Test
     fun showsSnapshotOfJobsWhenCannotReachStudio() = runTest {
@@ -196,5 +208,58 @@ class TrainingViewModelTest {
         assertEquals(Loadable(value = curve), viewModel.state.value)
         viewModel.refresh()
         assertEquals(Loadable(value = curve, problem = ApiProblem.NotFound), viewModel.state.value)
+    }
+}
+
+/** 全ての問題の実行中の学習の ViewModel を確かめる. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RunningJobsViewModelTest {
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val item = RunningJob("p1", "解約の引き止め", TrainingJob(job = "j1", state = "running"))
+
+    @Test
+    fun loadsItemsAndFailedCount() = runTest {
+        val viewModel = RunningJobsViewModel({ ApiResult.Ok(RunningJobs(listOf(item), failed = 2)) }, clock = { 7L })
+
+        viewModel.refresh()
+
+        assertEquals(Loadable(value = listOf(item), loadedAtMs = 7L), viewModel.state.value)
+        assertEquals(2, viewModel.failed.value)
+    }
+
+    @Test
+    fun resetsFailedCountWhenReloadFails() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<RunningJobs>>(ApiResult.Ok(RunningJobs(listOf(item), failed = 2)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        val viewModel = RunningJobsViewModel({ answers.removeFirst() }, clock = { 0L })
+
+        viewModel.refresh()
+        viewModel.refresh()
+
+        assertEquals(0, viewModel.failed.value)
+    }
+
+    @Test
+    fun showsSnapshotWhenCannotReachStudio() = runTest {
+        val saved = Snapshot(listOf(item), "2026-12-01T10:00:00+09:00")
+        val viewModel = RunningJobsViewModel(
+            { ApiResult.Failed(ApiProblem.Unreachable) },
+            clock = { 0L },
+            openSnapshot = { FakeSnapshotSlot(saved) },
+        )
+
+        viewModel.refresh()
+
+        assertEquals(Loadable(problem = ApiProblem.Unreachable, snapshot = saved), viewModel.state.value)
     }
 }

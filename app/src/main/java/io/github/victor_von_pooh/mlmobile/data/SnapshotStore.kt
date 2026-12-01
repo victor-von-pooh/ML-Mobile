@@ -197,6 +197,9 @@ class SnapshotStore(
         /** 問題の一覧の控えの名前. */
         const val PROBLEMS = "problems"
 
+        /** 全ての問題の実行中の学習の控えの名前. */
+        const val RUNNING_JOBS = "running-jobs"
+
         /** 問題 [problem] のジョブの一覧の控えの名前. 識別子の形が合わなければ null (ファイルの名前に使わない). */
         fun training(problem: String): String? = if (isIdentifier(problem)) "training-$problem" else null
 

@@ -45,6 +45,11 @@
 - 終わりの条件: GitHub の Releases に署名した APK と SHA-256 が上がり, Pixel に入って開ける
 - つながり: 無し
 
+### 全ての問題の実行中のジョブを返す API を ML-Studio に頼む
+- 何を: ML-Studio のスマホ用の API に, 全ての問題で実行中のジョブを返す経路を足してもらう
+- なぜ: 今は問題の数だけ `GET /problems/{problem}/training` を呼んで集めている. 問題が多いと呼ぶ数が増える
+- 終わりの条件: 経路が ML-Studio にあり, `collectRunningJobs` の代わりにその経路を 1 回呼ぶだけで「実行中の学習」の欄が出る
+
 ## 条件待ち
 
 無し
