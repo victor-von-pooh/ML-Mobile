@@ -452,7 +452,7 @@ class SettingsScreenTest {
         val fields = hasSetTextAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(fields, count = 2)
 
-        // 窓の 1 つ目の欄が時, 2 つ目の欄が分
+        // ダイアログの 1 つ目の入力欄が時, 2 つ目が分
         composeRule.onAllNodes(fields)[0].performTextReplacement("22")
         composeRule.onAllNodes(fields)[1].performTextReplacement("30")
         val decide = hasText("決める") and hasClickAction() and hasAnyAncestor(isDialog())
@@ -467,12 +467,13 @@ class SettingsScreenTest {
     fun turningOffQuietHoursHidesTimeRows() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
         composeRule.onNode(quietSwitch).performScrollTo().assertIsOn()
+        // オンのときは見つかることを先に確かめる (でないと, 下の「0 件」が何も確認していないことになる)
+        composeRule.onAllNodes(hasContentDescription("始まりの時刻", substring = true)).assertCountEquals(1)
         composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します")).performScrollTo().assertIsDisplayed()
 
         composeRule.onNode(quietSwitch).performClick()
 
         composeRule.onNode(quietSwitch).assertIsOff()
-        composeRule.onAllNodesWithText("始まりの時刻").assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("始まりの時刻", substring = true)).assertCountEquals(0)
         composeRule.onAllNodesWithText("までは知らせません", substring = true).assertCountEquals(0)
     }

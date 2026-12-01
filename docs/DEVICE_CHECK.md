@@ -386,8 +386,12 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 通知が出ない
 9. すること: Tailscale を戻す
     - [ ] こうなれば良い: 戻してから 30 分以内に, 切っている間に終わった学習の通知が出る
-10. すること: 「確認の間隔」を「15 分」にしておく. 「知らせを出さない時間帯を使う」をオンにし, 始まりを今の時刻の 5 分前, 終わりを 20 分後にする. 学習を 1 本完了させ, 時間帯の間に確認が 1 回以上動くまで待つ. 終わったら「知らせを出さない時間帯を使う」をオフに戻す
-    - [ ] こうなれば良い: 通知が出ない. ウィジェットとタイルは更新される
+10. すること: 時間帯の間に WorkManager の確認が動くのを待つ
+    - 「確認の間隔」を「15 分」にしておく
+    - 「知らせを出さない時間帯を使う」をオンにし, 始まりを今の時刻の 5 分前, 終わりを 20 分後にする
+    - 学習を 1 本完了させ, 時間帯の間に WorkManager の確認が 1 回以上動くまで待つ
+    - 待った後で, 「知らせを出さない時間帯を使う」をオフに戻す
+    - [ ] こうなれば良い: 時間帯の間は通知が出ず, ウィジェットとタイルは更新される (オフに戻した後に, 時間帯の間に終わった学習の通知が出ても良い)
 
 ### 自動のテストで確認する
 
@@ -412,17 +416,18 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 警告が出たときに 1 回だけ通知し、同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`、`notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
 - 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
 - 「知らせを出さない時間帯」の間は通知せず、終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
-- 「知らせを出さない時間帯」の設定の表示は次のとおりです.
-  - 初めはオフで、始まりと終わりの時刻の行が出ないこと: `SettingsScreenTest` の `quietHoursAreOffByDefaultAndHideTimes`
+- 「知らせを出さない時間帯」の設定の画面で確認すること:
+  - 初期状態ではオフで、始まりと終わりの時刻の行が出ないこと: `SettingsScreenTest` の `quietHoursAreOffByDefaultAndHideTimes`
   - オンにすると「23:00」「7:00」の行と「23:00 から 7:00 までは知らせません」の文が出ること: `SettingsScreenTest` の `turningOnQuietHoursShowsTimesAndReadsThemAloud`
   - 行をタップすると時刻のダイアログが開き、数字の入力に切り替えられること: `SettingsScreenTest` の `pickingStartTimeOpensTimePickerAndSavesChoice`、`timePickerCanSwitchToNumberInputAndBack`
-  - ダイアログで選んだ時刻が、行と「から…までは知らせません」の文に反映されること: `SettingsScreenTest` の `pickedTimeChangesRowAndRangeText`
-  - 画面を回しても、ダイアログと入力途中の時刻が残ること: `SettingsScreenTest` の `openTimePickerAndPartialInputSurviveRecreation`
-  - 始まりと終わりが同じ時刻のときは、使わない旨の文が出ること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
+  - ダイアログで選んだ時刻が、行と「22:30 から 7:00 までは知らせません」のような文に反映されること: `SettingsScreenTest` の `pickedTimeChangesRowAndRangeText`
+  - 画面を回転したときと同じ、状態の保存と復元をしても、ダイアログと入力途中の時刻が残ること: `SettingsScreenTest` の `openTimePickerAndPartialInputSurviveRecreation`
+  - 始まりと終わりが同じ時刻のときは、時間帯を使わないことを伝える文が出ること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
   - オフに戻すと時刻の行が消えること: `SettingsScreenTest` の `turningOffQuietHoursHidesTimeRows`
-- 時間帯の間 (23:00 から 7:00) は何回確認しても通知が出ず、7:00 になると間に終わった学習の通知がそろって出ること。時刻は固定の値を渡して確認します: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
-- 時間帯の間に 12 件終わると、10 件は 1 件ずつ、残りは「ほか 2 件の学習が終わりました」の 1 つで通知が出ること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
-- 始まりと終わりが同じ時刻のときは、時間帯を使わずに通知が出ること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`。時刻の境目 (始まりを含み、終わりを含まない) は `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
+- 時間帯 (23:00 から 7:00) の間は何回確認しても通知が出ず、7:00 になると、時間帯の間に終わった学習の通知がまとめて出ること: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
+- 時間帯の間に 12 件終わると、10 件は 1 件ずつ通知され、残りの 2 件は「ほか 2 件の学習が終わりました」の 1 件にまとまること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
+- 始まりと終わりが同じ時刻のときは、時間帯を使わずに通知が出ること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`
+- 始まりの時刻は時間帯に含まれ、終わりの時刻は含まれないこと: `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
 - 一覧の一部しか読めなかった回に、保存した警告を削除しないこと: `TrainingEventsPollerTest` の `truncatedListKeepsNotifiedWarningsOfJobsNotInTheList`、`partialListWithFailedProblemsKeepsNotifiedWarnings`
 - 警告の処理で例外が出ても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `warningFailureDoesNotStopFinishedCheck`
 - 古い ML-Studio (`warning` が無い) では何も出ないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`

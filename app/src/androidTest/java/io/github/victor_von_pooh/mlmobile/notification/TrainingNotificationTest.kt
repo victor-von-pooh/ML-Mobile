@@ -270,7 +270,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Quiet, poll(LocalTime.of(6, 59)))
         assertEquals(0, manager.activeNotifications.size)
 
-        // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がそろって出る
+        // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて出る
         assertEquals(PollResult.Checked(2), poll(LocalTime.of(7, 0)))
         val byJob = awaitShown(2).associateBy { it.tag }
         assertEquals("学習が終わりました", byJob.getValue("job-a").title())
@@ -298,8 +298,13 @@ class TrainingNotificationTest {
         useQuietHours(23 * 60, 23 * 60)
         events = listOf(Event("job-a", "completed"))
 
+        // 始まりの 23:00 でも, 深夜の 3:00 でも通知が出る
         assertEquals(PollResult.Checked(1), poll(LocalTime.of(23, 0)))
         assertEquals(1, awaitShown(1).size)
+        manager.cancelAll()
+        events = listOf(Event("job-b", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
+        assertEquals(PollResult.Checked(1), poll(LocalTime.of(3, 0)))
+        assertEquals("job-b", awaitShown(1).single().tag)
     }
 
     @Test
