@@ -3,6 +3,8 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,5 +55,23 @@ class ResultsViewModelTest {
         viewModel.refresh()
 
         assertEquals(Loadable(value = emptyList<InferenceResult>()), viewModel.state.value)
+    }
+
+    @Test
+    fun showsSnapshotWhenCannotReachStudio() = runTest {
+        val slot = FakeSnapshotSlot<List<InferenceResult>>()
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<InferenceResult>>>(ApiResult.Ok(listOf(first)), ApiResult.Failed(ApiProblem.Unreachable)),
+        )
+        // 前に読めたときに控えた一覧を, 開き直したアプリ (新しい ViewModel) で読めなかったときに出す
+        ResultsViewModel(openSnapshot = { slot }) { answers.removeFirst() }.refresh()
+        val reopened = ResultsViewModel(openSnapshot = { slot }) { answers.removeFirst() }
+
+        reopened.refresh()
+
+        val state = reopened.state.value
+        assertEquals(ApiProblem.Unreachable, state.problem)
+        assertEquals(null, state.value)
+        assertEquals(Snapshot(listOf(first), slot.saved!!.savedAt), state.snapshot)
     }
 }

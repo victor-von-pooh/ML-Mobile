@@ -75,6 +75,19 @@ val ApiProblem.needsConnect: Boolean
     }
 
 /**
+ * 読めなかったときに, 最後に読めた一覧の控え ([SnapshotStore]) を出してよい理由か.
+ *
+ * ML-Studio に届かない (Tailscale が切れている, Mac が眠っている), 答えが遅い, ML-Studio か段階のアプリが答えられない,
+ * の 3 つだけ. つなぐ先を読み直すべき理由 ([needsConnect]) や, 読む物が無い (404), 読めない答えのときは,
+ * 控えが今の ML-Studio の中身と合わないかもしれないので出さない.
+ */
+val ApiProblem.canShowSnapshot: Boolean
+    get() = when (this) {
+        ApiProblem.Unreachable, ApiProblem.TimedOut, is ApiProblem.ServerError -> true
+        else -> false
+    }
+
+/**
  * 殻との接続の画面の理由 [ConnectProblem] に読み替える. `GET /info` の結果を出すときに使う.
  *
  * 殻との接続の画面では, 404 は「スマホ用の API が無い」と読む (`/info` は必ずある経路のため).

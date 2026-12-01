@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
+import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
 import io.github.victor_von_pooh.mlmobile.data.fetchResults
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
@@ -19,11 +21,16 @@ import kotlinx.coroutines.flow.StateFlow
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
  * 読む仕組み (読んでいる間の印, 失敗しても前の一覧を残すこと) は [Loader] が持つ.
  *
+ * @param openSnapshot 最後に読めた一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
+ *   `load` を最後の引数にしてあるのは, `ResultsViewModel { ... }` と後ろの波括弧で渡せるようにするため
  * @param load 結果の一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
  *   単体テストでは決めた答えを返す処理を渡す
  */
-class ResultsViewModel(load: suspend () -> ApiResult<List<InferenceResult>>) : ViewModel() {
-    private val loader = Loader(viewModelScope, load)
+class ResultsViewModel(
+    openSnapshot: (suspend () -> SnapshotSlot<List<InferenceResult>>?)? = null,
+    load: suspend () -> ApiResult<List<InferenceResult>>,
+) : ViewModel() {
+    private val loader = Loader(viewModelScope, openSnapshot, load)
 
     /** 結果の一覧を読む様子. 読めた物は新しい順の結果の並び. */
     val state: StateFlow<Loadable<List<InferenceResult>>> = loader.state
@@ -35,7 +42,13 @@ class ResultsViewModel(load: suspend () -> ApiResult<List<InferenceResult>>) : V
         /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { ResultsViewModel { container.studioClient.fetchResults(problem) } }
+                initializer {
+                    ResultsViewModel(
+                        openSnapshot = SnapshotStore.results(problem)
+                            ?.let { container.snapshotAccess(it, InferenceResult.serializer()) },
+                        load = { container.studioClient.fetchResults(problem) },
+                    )
+                }
             }
     }
 }
