@@ -1,0 +1,134 @@
+package io.github.victor_von_pooh.mlmobile.tile
+
+import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.widget.WidgetFailure
+import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
+import io.github.victor_von_pooh.mlmobile.widget.WidgetState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** クイック設定のタイルの文の振り分けと, 読み直すかの決め方を確かめる. */
+class TileTextTest {
+    private val id = "a1b2c3d4e5f6"
+    private val name = "解約の引き止め"
+
+    private fun snapshot(state: WidgetState, failure: WidgetFailure? = null) =
+        WidgetSnapshot(state, updatedAtMillis = 1_000L, failure = failure)
+
+    private fun job(state: String?, epoch: Int? = null, total: Int? = null) =
+        snapshot(WidgetState.Job(id, name, state, epoch, total))
+
+    @Test
+    fun neverUpdated() {
+        val text = tileTextOf(null)
+        assertEquals(Message(R.string.widget_never_updated), text.status)
+        assertNull(text.notice)
+        assertFalse(text.active)
+    }
+
+    @Test
+    fun runningShowsEpochAndSpeaksItInWords() {
+        val text = tileTextOf(job("running", 3, 10))
+        assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), text.status)
+        // 「3 / 10」の「/」を読ませない
+        assertEquals(Message(R.string.widget_running_spoken, listOf(3, 10)), text.statusSpoken)
+        assertTrue(text.active)
+    }
+
+    @Test
+    fun runningWithoutTotalOrEpoch() {
+        assertEquals(Message(R.string.widget_running_current, listOf(3)), tileTextOf(job("running", 3)).status)
+        val bare = tileTextOf(job("running"))
+        assertEquals(Message(R.string.job_state_running), bare.status)
+        assertEquals(bare.status, bare.statusSpoken)
+        assertTrue(bare.active)
+    }
+
+    @Test
+    fun finishingIsStillActive() {
+        val text = tileTextOf(job("finishing"))
+        assertEquals(Message(R.string.job_state_finishing), text.status)
+        assertTrue(text.active)
+    }
+
+    @Test
+    fun endedJobsUseStateWordsAndAreInactive() {
+        val cases = mapOf(
+            "completed" to R.string.job_state_completed,
+            "stopped" to R.string.job_state_stopped,
+            "failed" to R.string.job_state_failed,
+            "something-new" to R.string.job_state_unknown,
+        )
+        for ((state, expected) in cases) {
+            val text = tileTextOf(job(state, 10, 10))
+            assertEquals(state, Message(expected), text.status)
+            assertEquals(state, text.status, text.statusSpoken)
+            assertFalse(state, text.active)
+        }
+    }
+
+    @Test
+    fun statesWithoutJob() {
+        val notConnected = tileTextOf(snapshot(WidgetState.NotConnected))
+        assertEquals(Message(R.string.tile_not_connected), notConnected.status)
+        // 読み上げでは「未接続」でなく, 何につないでいないかを言う
+        assertEquals(Message(R.string.widget_not_connected_compact), notConnected.statusSpoken)
+        assertFalse(notConnected.active)
+
+        assertEquals(Message(R.string.tile_no_problem), tileTextOf(snapshot(WidgetState.NoProblem)).status)
+        assertEquals(Message(R.string.tile_no_training), tileTextOf(snapshot(WidgetState.NoTraining(id, name))).status)
+    }
+
+    @Test
+    fun unreadableAndReconnect() {
+        val unreadable = tileTextOf(snapshot(WidgetState.Unreadable(id, name, needsReconnect = false)))
+        assertEquals(Message(R.string.tile_unreadable), unreadable.status)
+        assertEquals(Message(R.string.widget_unreadable_compact), unreadable.statusSpoken)
+
+        val reconnect = tileTextOf(snapshot(WidgetState.Unreadable(id, name, needsReconnect = true)))
+        assertEquals(Message(R.string.tile_reconnect), reconnect.status)
+        assertEquals(Message(R.string.widget_reconnect_compact), reconnect.statusSpoken)
+    }
+
+    @Test
+    fun staleSnapshotKeepsStateAndAddsNotice() {
+        val stale = tileTextOf(
+            snapshot(WidgetState.Job(id, name, "running", 3, 10), failure = WidgetFailure.Unreadable),
+        )
+        assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), stale.status)
+        assertEquals(Message(R.string.widget_notice_unreadable), stale.notice)
+        assertTrue(stale.active)
+
+        val reconnect = tileTextOf(snapshot(WidgetState.NoTraining(id, name), failure = WidgetFailure.Reconnect))
+        assertEquals(Message(R.string.widget_reconnect_compact), reconnect.notice)
+    }
+
+    @Test
+    fun noTextCarriesProblemName() {
+        // クイック設定はロックの上からも開けるので, 問題の名前を文に入れない
+        val texts = listOf(
+            tileTextOf(job("running", 3, 10)),
+            tileTextOf(snapshot(WidgetState.NoTraining(id, name))),
+            tileTextOf(snapshot(WidgetState.Unreadable(id, name, needsReconnect = false))),
+        )
+        for (text in texts) {
+            val args = listOfNotNull(text.status, text.statusSpoken, text.notice).flatMap { it.args }
+            assertFalse(args.contains(name))
+        }
+    }
+
+    @Test
+    fun reloadsOnlyWhenMissingOrOld() {
+        assertTrue(needsTileReload(null, nowMillis = 0L))
+        val saved = snapshot(WidgetState.NoProblem)
+        assertFalse(needsTileReload(saved, nowMillis = 1_000L))
+        assertFalse(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS - 1))
+        assertTrue(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS))
+        // 端末の時計を戻したときは古さを測れないので読み直す
+        assertTrue(needsTileReload(saved, nowMillis = 0L))
+    }
+}

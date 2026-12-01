@@ -71,6 +71,23 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/training_widget_info" />
         </receiver>
+
+        <!-- クイック設定の「学習の進み」のタイル (tile/TrainingTileService.kt). Android の画面の側 (System UI) が
+             つなぐので exported は true にし, BIND_QUICK_SETTINGS_TILE を持つ System UI だけがつなげるようにする.
+             押しても何かを切り替える物ではないので, TOGGLEABLE_TILE は false (読み上げでスイッチとして扱わせないため) -->
+        <service
+            android:name=".tile.TrainingTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_training"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
     </application>
 
 </manifest>

@@ -357,6 +357,14 @@
     <string name="widget_refresh">更新</string>
     <string name="widget_refresh_spoken">学習の様子を更新する</string>
     <string name="widget_open_spoken">学習のタブを開く</string>
+
+    <!-- クイック設定のタイル. 副題は狭い所に出るので短い語にする. 問題の名前は出さない -->
+    <string name="tile_label">学習の進み</string>
+    <string name="tile_not_connected">未接続</string>
+    <string name="tile_no_problem">問題を選んでいません</string>
+    <string name="tile_no_training">学習はまだありません</string>
+    <string name="tile_unreadable">読めませんでした</string>
+    <string name="tile_reconnect">つなぎ直してください</string>
     <!-- 設定の画面 -->
     <string name="settings_title">設定</string>
     <string name="settings_back">戻る</string>

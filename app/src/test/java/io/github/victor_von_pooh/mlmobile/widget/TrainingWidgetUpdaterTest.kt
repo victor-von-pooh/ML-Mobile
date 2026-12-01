@@ -34,15 +34,44 @@ class TrainingWidgetUpdaterTest {
             requested += request.url.encodedPath
             respond(trainingJson, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        fun updater(scope: kotlinx.coroutines.CoroutineScope) = TrainingWidgetUpdater(
+        fun updater(scope: kotlinx.coroutines.CoroutineScope, placed: Boolean = true) = TrainingWidgetUpdater(
             client = StudioClient(connectionStore, StudioApi(engine)),
             connectionStore = connectionStore,
             store = widgetStore,
             scope = scope,
-            isPlaced = { true },
+            isPlaced = { placed },
             redraw = { redraws++ },
             now = { 5_000L },
         )
+    }
+
+    @Test
+    fun tileReloadReadsEvenWithoutWidget() = runTest {
+        // クイック設定のタイルは, ウィジェットが無くても読み直して覚える. 描き直すウィジェットは無い
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope, placed = false)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        val snapshot = updater.reloadForTile().await()
+
+        assertEquals(WidgetState.Job("p1", "解約の引き止め", "running", 3, 10), snapshot?.state)
+        assertEquals(snapshot, f.widgetStore.snapshot())
+        assertEquals(1, f.requested.size)
+        assertEquals(0, f.redraws)
+    }
+
+    @Test
+    fun tileReloadRedrawsPlacedWidget() = runTest {
+        // ウィジェットが置かれていれば, タイルと同じ様子に描き直す
+        val f = Fixture(trainingJson)
+        val updater = f.updater(backgroundScope)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(WidgetProblem("p1", "解約の引き止め", connectionKeyOf(connection.url)))
+
+        updater.reloadForTile().await()
+
+        assertEquals(1, f.redraws)
     }
 
     @Test

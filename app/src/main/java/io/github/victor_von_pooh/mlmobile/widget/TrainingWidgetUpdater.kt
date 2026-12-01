@@ -8,6 +8,8 @@ import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -19,7 +21,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * ウィジェットの学習の様子を読んで覚え, 描き直させる.
  *
- * 呼ぶのは 4 か所. ウィジェット専用の定期の仕事 ([TrainingWidgetWorker]), 更新のボタン,
+ * 呼ぶのは 5 か所. ウィジェット専用の定期の仕事 ([TrainingWidgetWorker]), 更新のボタン, クイック設定のタイル ([reloadForTile]),
  * アプリで問題を選んだとき ([onProblemSelected]), つなぐ先が変わったとき ([watchConnection]).
  * どの呼び出しも例外でアプリを落とさない (キャンセル以外の失敗は捨てて, 次の機会を待つ).
  *
@@ -82,6 +84,23 @@ class TrainingWidgetUpdater(
             throw e
         } catch (_: Exception) {
             store.snapshot()
+        }
+
+    /**
+     * クイック設定のタイルから頼まれた読み直し. 学習の様子を読んで覚え, ウィジェットが置かれていれば描き直す
+     * (タイルとウィジェットで違う様子を出さないため). ウィジェットが無くても読む点が [refresh] と違う.
+     *
+     * 読み直しはアプリの範囲 [scope] で走らせ, 呼ぶ側は待つだけにする. クイック設定をすぐ閉じて
+     * 待つ側が取り消されても, 読んだ様子は最後まで覚えるため (次に開いたときに使える).
+     *
+     * @return 覚えた様子. 失敗したときは覚えてある様子 (まだ無ければ null)
+     */
+    fun reloadForTile(): Deferred<WidgetSnapshot?> =
+        scope.async {
+            // load はキャンセル以外の例外を捨てる. 描き直しの失敗も捨て, 範囲に例外を残さない
+            val snapshot = load()
+            safely { if (isPlaced()) redraw() }
+            snapshot
         }
 
     /**
