@@ -195,6 +195,7 @@ fun CurveChart(
         }
     }
 
+    val readoutBelow = labelScale() > READOUT_OVERLAY_MAX_FONT_SCALE
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             LineChart(
@@ -246,12 +247,25 @@ fun CurveChart(
                     if (edgeNotice.isNotEmpty()) contentDescription = edgeNotice
                 },
             )
+            // 文字が大きいときは曲線に重ねず, 曲線の下に出す (曲線の高さに収まらず切れるため)
+            if (!readoutBelow) {
+                selected?.let { epoch ->
+                    ValueReadout(
+                        epoch = epoch,
+                        values = valuesAt(shown, epoch, labels),
+                        onClose = { update { it.copy(selected = null) } },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
+                    )
+                }
+            }
+        }
+        if (readoutBelow) {
             selected?.let { epoch ->
                 ValueReadout(
                     epoch = epoch,
                     values = valuesAt(shown, epoch, labels),
                     onClose = { update { it.copy(selected = null) } },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -425,7 +439,9 @@ private fun ValueReadout(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
             // 文の部分だけを 1 まとまりにして読ませる (閉じるボタンは別に操作できるように)
             Column(
-                modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             ) {
                 Text(
                     stringResource(R.string.curve_readout_epoch, formatEpoch(epoch)),
@@ -488,6 +504,9 @@ internal fun chartHeightFor(fontScale: Float): Dp = BASE_CHART_HEIGHT + PLOT_BOT
 internal fun plotHeightFor(fontScale: Float): Dp = chartHeightFor(fontScale) - PLOT_TOP - plotBottomFor(fontScale)
 
 private val BASE_CHART_HEIGHT = 220.dp
+
+/** 値の表示を曲線に重ねられる, 文字の倍率の上限. これより大きいときは曲線の下に出す. */
+internal const val READOUT_OVERLAY_MAX_FONT_SCALE = 1.3f
 
 /**
  * 折れ線のグラフの絵. 縦と横の目盛りの文字, 薄い横線, 系列ごとの折れ線と点を描く.

@@ -19,11 +19,14 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.fail
 
-/** 端末の文字の大きさを最大 (fontScale 2.0) にした状態で [content] を描く. 画面の密度 (dp と px の比) は今の端末のまま. */
+/**
+ * 端末の文字の大きさを [scale] (既定は最大の fontScale 2.0) にした状態で [content] を描く.
+ * 画面の密度 (dp と px の比) は今の端末のまま.
+ */
 @Composable
-fun LargeFont(content: @Composable () -> Unit) {
+fun LargeFont(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) {
     val base = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = LARGE_FONT_SCALE), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = scale), content = content)
 }
 
 const val LARGE_FONT_SCALE = 2f
