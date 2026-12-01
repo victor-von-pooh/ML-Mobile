@@ -131,6 +131,9 @@ dependencies {
     // 画面のテスト (端末かエミュレータの上で動く)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    // 通知のテストで, ML-Studio の代わりに答えを返す
+    androidTestImplementation(libs.ktor.client.mock)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     // 行き先の履歴を確かめる navController (TestNavHostController)
