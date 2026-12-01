@@ -144,6 +144,8 @@
     <string name="curve_pan_left">前のエポックへ</string>
     <string name="curve_pan_right">後のエポックへ</string>
     <string name="curve_window">エポック %1$s から %2$s を見ています</string>
+    <string name="series_name_train_loss">学習の損失</string>
+    <string name="series_name_valid_loss">検証の損失</string>
     <string name="curve_series_shown">表示中</string>
     <string name="curve_series_hidden">非表示</string>
     <string name="curve_readout_epoch">エポック %1$s</string>

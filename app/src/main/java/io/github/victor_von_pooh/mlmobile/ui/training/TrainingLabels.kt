@@ -1,12 +1,15 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.data.VALID_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
 import io.github.victor_von_pooh.mlmobile.ui.common.secondsBetween
@@ -164,16 +167,17 @@ fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
 /**
- * 系列 [series] を読み上げる文. 「train/loss: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
- * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「train/loss: エポック 1 の値は 0.900」.
+ * 系列 [series] を読み上げる文. 「学習の損失: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
+ * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「学習の損失: エポック 1 の値は 0.900」.
  * 点が 1 つも無ければ null (グラフにも描かれないため).
  *
  * グラフの絵は読み上げでは見えないので, 系列ごとに最新の値を先に, 最初の値を後に文で伝える
  * (今どうなっているかを先に知りたいため).
  *
  * @param totalEpochs 学習全体のエポックの数. 分からなければ null
+ * @param label 読み上げる系列の名前. 省略すると系列の名前をそのまま読む
  */
-fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Message? {
+fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null, label: String = series.name): Message? {
     val points = series.pairs
     val first = points.firstOrNull() ?: return null
     val last = points.last()
@@ -181,11 +185,11 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Messag
     if (points.size == 1) {
         return Message(
             R.string.curve_series_single,
-            listOf(series.name, formatEpoch(first.epoch), formatValue(first.value)),
+            listOf(label, formatEpoch(first.epoch), formatValue(first.value)),
         )
     }
     val args = listOf(
-        series.name,
+        label,
         formatEpoch(first.epoch), formatEpoch(last.epoch),
         formatValue(first.value), formatValue(last.value),
     )
@@ -195,3 +199,19 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null): Messag
     }
     return Message(R.string.curve_series_description_of, args + formatEpoch(totalEpochs))
 }
+
+/**
+ * 系列の名前 [name] の日本語の呼び名の strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
+ * 知らない名前は null (呼ぶ側が値のまま出す. ML-Studio が系列を足しても空にならないようにするため).
+ */
+@StringRes
+fun curveSeriesLabelRes(name: String): Int? =
+    when (name) {
+        TRAIN_LOSS_SERIES -> R.string.series_name_train_loss
+        VALID_LOSS_SERIES -> R.string.series_name_valid_loss
+        else -> null
+    }
+
+/** 系列の名前 [name] を画面に出す名前にする. 知らない名前は値のまま返す. */
+fun curveSeriesLabel(resources: Resources, name: String): String =
+    curveSeriesLabelRes(name)?.let { resources.getString(it) } ?: name

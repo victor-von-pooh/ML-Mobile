@@ -192,4 +192,22 @@ class TrainingLabelsTest {
         // 境目の直前でも, 最低 1 秒は待つ
         assertEquals(1_000L, millisUntilNextMinute(listOf(a), 0L, 19_000L))
     }
+
+    @Test
+    fun seriesLabelKnowsOnlyTheTwoLossSeries() {
+        assertEquals(R.string.series_name_train_loss, curveSeriesLabelRes("train/loss"))
+        assertEquals(R.string.series_name_valid_loss, curveSeriesLabelRes("valid/loss"))
+        // 知らない名前は null (呼ぶ側が値のまま出す)
+        assertNull(curveSeriesLabelRes("test/loss"))
+        assertNull(curveSeriesLabelRes(""))
+    }
+
+    @Test
+    fun seriesMessageUsesGivenLabel() {
+        val series = CurveSeries("train/loss", listOf(listOf(1.0, 0.9)))
+        assertEquals(
+            Message(R.string.curve_series_single, listOf("学習の損失", "1", "0.900")),
+            curveSeriesMessage(series, label = "学習の損失"),
+        )
+    }
 }

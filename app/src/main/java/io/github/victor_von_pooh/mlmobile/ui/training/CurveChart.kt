@@ -104,9 +104,16 @@ fun CurveChart(
     val resources = LocalContext.current.resources
     // 比べているときは, 系列の名前にジョブの名前を付けて 2 つのジョブの系列を 1 つの並びにする
     val styled = remember(curve, compare, resources) {
-        overlayLines(curve, compare) { job, name -> resources.getString(R.string.curve_compare_series, job, name) }
+        overlayLines(
+            curve,
+            compare,
+            named = { job, name -> resources.getString(R.string.curve_compare_series, job, name) },
+            label = { curveSeriesLabel(resources, it) },
+        )
     }
     val drawn = remember(styled) { styled.map { it.series } }
+    // 画面に出す名前. 系列を区別する名前 (隠す状態の key) とは別に持つ
+    val labels = remember(styled) { styled.associate { it.series.name to it.label } }
     val styles = remember(styled) { styled.associate { it.series.name to LineStyle(it.color, it.dash) } }
     val otherNames = remember(styled) { styled.filter { it.other }.map { it.series.name }.toSet() }
     if (drawn.isEmpty()) {
@@ -131,10 +138,10 @@ fun CurveChart(
     )
     val windowText = stringResource(R.string.curve_window, formatEpoch(window.first), formatEpoch(window.second))
     // 系列の要約は点が変わったときだけ作り直す (描き直しのたびに文を作らないため)
-    val summary = remember(shown, totalEpochs, resources) {
+    val summary = remember(shown, totalEpochs, resources, labels) {
         shown.mapNotNull { series ->
             // 学習全体のエポックの数が分かるのは選んだジョブだけ. 比べる相手の系列には付けない
-            curveSeriesMessage(series, totalEpochs.takeIf { series.name !in otherNames })?.let { resources.getString(it.id, *it.args.toTypedArray()) }
+            curveSeriesMessage(series, totalEpochs.takeIf { series.name !in otherNames }, labels.getValue(series.name))?.let { resources.getString(it.id, *it.args.toTypedArray()) }
         }
     }
     val intro = stringResource(R.string.curve_description)
@@ -241,7 +248,7 @@ fun CurveChart(
             selected?.let { epoch ->
                 ValueReadout(
                     epoch = epoch,
-                    values = valuesAt(shown, epoch),
+                    values = valuesAt(shown, epoch, labels),
                     onClose = { update { it.copy(selected = null) } },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
                 )
@@ -281,7 +288,7 @@ fun CurveChart(
                 val style = styles.getValue(series.name)
                 val isShown = series.name !in current.hidden
                 SeriesButton(
-                    name = series.name,
+                    name = labels.getValue(series.name),
                     color = colors[style.color % colors.size],
                     index = style.dash,
                     shown = isShown,

@@ -73,4 +73,17 @@ class CurveCompareTest {
         )
         assertEquals(mapOf("j1" to "j1", "j2" to "j2", "j3" to "11/30 22:00", "j4" to "j4"), jobLabels(jobs))
     }
+
+    @Test
+    fun labelsChangeButSeriesNamesStayRaw() {
+        val label = { name: String -> if (name == "train/loss") "学習の損失" else name }
+        val alone = overlayLines(mine, null, named, label)
+        assertEquals(listOf("train/loss", "valid/loss"), alone.map { it.series.name })
+        assertEquals(listOf("学習の損失", "valid/loss"), alone.map { it.label })
+        val both = overlayLines(mine, CurveCompare("A", "B", theirs), named, label)
+        assertEquals("A の train/loss", both[0].series.name)
+        assertEquals("A の 学習の損失", both[0].label)
+        assertEquals("B の 学習の損失", both[3].label)
+        assertEquals("A の 学習の損失" to 0.5, valuesAt(both.map { it.series }, 2.0, both.associate { it.series.name to it.label })[0])
+    }
 }
