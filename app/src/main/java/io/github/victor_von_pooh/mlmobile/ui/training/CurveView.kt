@@ -184,11 +184,12 @@ internal fun valueAt(points: List<CurvePoint>, epoch: Double): Double? {
 }
 
 /**
- * [epoch] に一番近い点のエポック. 表示している系列の全ての点から選び, 同じ近さなら小さい方. 点が 1 つも無ければ null.
- * 指を置いた位置は点の上に載らないので, 一番近い点に寄せる.
+ * [epoch] に一番近い点のエポック. 範囲 [window] の中にある, 表示している系列の点から選び, 同じ近さなら小さい方.
+ * 範囲の中に点が 1 つも無ければ null. 指を置いた位置は点の上に載らないので, 一番近い点に寄せる.
+ * 範囲の外の点は見えていないので選ばない (選ぶと値の表示がすぐに閉じて, 何も出ないように見えるため).
  */
-internal fun nearestEpoch(series: List<CurveSeries>, epoch: Double): Double? =
-    series.flatMap { it.pairs }.map { it.epoch }.distinct().minWithOrNull(
+internal fun nearestEpoch(series: List<CurveSeries>, epoch: Double, window: Pair<Double, Double>): Double? =
+    series.flatMap { it.pairs }.map { it.epoch }.filter { it in window.first..window.second }.distinct().minWithOrNull(
         compareBy<Double> { abs(it - epoch) }.thenBy { it },
     )
 
@@ -221,6 +222,13 @@ internal fun adjacentEpoch(series: List<CurveSeries>, window: Pair<Double, Doubl
     if (current == null) return if (step > 0) epochs.first() else epochs.last()
     return if (step > 0) epochs.firstOrNull { it > current } ?: epochs.last() else epochs.lastOrNull { it < current } ?: epochs.first()
 }
+
+/**
+ * 前後のエポックを読む操作で, 端に着いて動けないか. [current] が範囲 [window] の端のエポックで, [step] の向きにもう点が無いとき true.
+ * 動けないときは「最初のエポックです」のように知らせるために使う.
+ */
+internal fun isAtEdge(series: List<CurveSeries>, window: Pair<Double, Double>, current: Double?, step: Int): Boolean =
+    current != null && adjacentEpoch(series, window, current, step) == current
 
 /**
  * 点の並び [points] (エポックの小さい順) のうち, 描くのに要る点だけ. 範囲 [window] の中の点に, 線が範囲の外へ続くための

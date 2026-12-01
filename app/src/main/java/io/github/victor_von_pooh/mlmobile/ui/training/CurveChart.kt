@@ -8,6 +8,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -81,7 +83,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  *
  * @param curve ML-Studio から読んだ曲線
  * @param view 曲線の見え方
- * @param onViewChange 見え方を変えるとき
+ * @param onViewChange 見え方を変えるとき. 今の見え方を受け取って新しい見え方を返す関数を渡す (操作が続けて来ても, 後の操作が前の結果を上書きしないため)
  * @param totalEpochs 学習全体のエポックの数 (読み上げで「エポック 12 / 20」と伝えるため). 分からなければ null
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,7 +91,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 fun CurveChart(
     curve: Curve,
     view: CurveView,
-    onViewChange: (CurveView) -> Unit,
+    onViewChange: ((CurveView) -> CurveView) -> Unit,
     modifier: Modifier = Modifier,
     totalEpochs: Double? = null,
 ) {
@@ -132,7 +134,18 @@ fun CurveChart(
     }
     val previousLabel = stringResource(R.string.curve_read_previous)
     val nextLabel = stringResource(R.string.curve_read_next)
-    fun setView(next: CurveView) = onViewChange(next)
+    val firstNotice = stringResource(R.string.curve_first_epoch)
+    val lastNotice = stringResource(R.string.curve_last_epoch)
+    val hostView = LocalView.current
+    val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
+    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を通す
+    fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
+    fun moveSelection(step: Int) {
+        if (isAtEdge(shown, window, selected, step)) {
+            hostView.announceForAccessibility(if (step < 0) firstNotice else lastNotice)
+        }
+        update { it.copy(selected = adjacentEpoch(shown, window, it.selectedIn(window), step)) }
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
@@ -142,29 +155,35 @@ fun CurveChart(
                 colors = colors,
                 window = window,
                 selected = selected,
-                onZoom = { factor, focus -> setView(current.zoomed(factor, focus, full)) },
-                onPan = { delta -> setView(current.panned(delta, full)) },
-                onReset = { setView(current.reset()) },
+                onZoom = { factor, focus -> update { it.zoomed(factor, focus, full) } },
+                onPan = { delta -> update { it.panned(delta, full) } },
+                onReset = { update { it.reset() } },
                 onSelect = { epoch ->
-                    val nearest = nearestEpoch(shown, epoch)
+                    val nearest = nearestEpoch(shown, epoch, window)
                     // 同じエポックをもう一度置くと閉じる
-                    setView(current.copy(selected = if (nearest == selected) null else nearest))
+                    update { it.copy(selected = if (nearest == it.selectedIn(window)) null else nearest) }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    // 横向きの右の列では, 右の縁から始めた横のドラッグが「戻る」の操作と取り違えられないようにする
-                    .systemGestureExclusion()
+                    // 横向きの右の列では, 右の縁から始めた横のドラッグが「戻る」の操作と取り違えられないようにする.
+                    // システムが除外できるのは 1 つの縁につき縦 200dp までなので, 高さの真ん中の 200dp だけにする
+                    .systemGestureExclusion { coordinates ->
+                        val limit = exclusionLimitPx
+                        val height = minOf(coordinates.size.height.toFloat(), limit)
+                        val top = (coordinates.size.height - height) / 2f
+                        androidx.compose.ui.geometry.Rect(0f, top, coordinates.size.width.toFloat(), top + height)
+                    }
                     // semantics で絵に読み上げの説明と, TalkBack のための操作を付ける
                     .semantics {
                         contentDescription = description
                         customActions = listOf(
                             CustomAccessibilityAction(previousLabel) {
-                                setView(current.copy(selected = adjacentEpoch(shown, window, selected, -1)))
+                                moveSelection(-1)
                                 true
                             },
                             CustomAccessibilityAction(nextLabel) {
-                                setView(current.copy(selected = adjacentEpoch(shown, window, selected, 1)))
+                                moveSelection(1)
                                 true
                             },
                         )
@@ -174,7 +193,7 @@ fun CurveChart(
                 ValueReadout(
                     epoch = epoch,
                     values = valuesAt(shown, epoch),
-                    onClose = { setView(current.copy(selected = null)) },
+                    onClose = { update { it.copy(selected = null) } },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
                 )
             }
@@ -189,11 +208,11 @@ fun CurveChart(
             ZoomButtons(
                 zoomedIn = zoomedIn,
                 canZoomIn = current.canZoomIn(full),
-                onZoomIn = { setView(current.zoomed(2.0, (window.first + window.second) / 2, full)) },
-                onZoomOut = { setView(current.zoomed(0.5, (window.first + window.second) / 2, full)) },
-                onReset = { setView(current.reset()) },
-                onPanLeft = { setView(current.panned(-(window.second - window.first) / 2, full)) },
-                onPanRight = { setView(current.panned((window.second - window.first) / 2, full)) },
+                onZoomIn = { update { it.zoomed(2.0, (window.first + window.second) / 2, full) } },
+                onZoomOut = { update { it.zoomed(0.5, (window.first + window.second) / 2, full) } },
+                onReset = { update { it.reset() } },
+                onPanLeft = { update { it.panned(-(window.second - window.first) / 2, full) } },
+                onPanRight = { update { it.panned((window.second - window.first) / 2, full) } },
             )
             Text(
                 text = stringResource(
@@ -218,7 +237,7 @@ fun CurveChart(
                     shown = isShown,
                     // 最後の 1 つは押せない (何も無い絵では何を見ているのか分からないため)
                     last = isShown && shownCount == 1,
-                    onClick = { setView(current.toggled(series.name, names)) },
+                    onClick = { update { it.toggled(series.name, names) } },
                 )
             }
         }
@@ -229,7 +248,7 @@ fun CurveChart(
 @Composable
 fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null) {
     var view by rememberSaveable(stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
-    CurveChart(curve, view = view, onViewChange = { view = it }, modifier = modifier, totalEpochs = totalEpochs)
+    CurveChart(curve, view = view, onViewChange = { change -> view = change(view) }, modifier = modifier, totalEpochs = totalEpochs)
 }
 
 /** TalkBack のように, 触れた所を読み上げる補助機能が使われているか. 使われているときは操作の案内を替える. */
@@ -364,12 +383,16 @@ private fun ValueReadout(
  * 系列の番号 [index] に当たる線の形. 0 番は実線, 1 番は破線, 2 番は点線, 3 番からは繰り返す.
  * `PathEffect` は線の描き方 (切れ目の入れ方) を決める物で, null は実線.
  */
-private fun DrawScope.dashFor(index: Int): PathEffect? =
-    when (index % 3) {
-        1 -> PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()))
-        2 -> PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))
-        else -> null
+private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0f): PathEffect? {
+    val intervals = when (index % 3) {
+        1 -> floatArrayOf(10.dp.toPx(), 6.dp.toPx())
+        2 -> floatArrayOf(2.dp.toPx(), 6.dp.toPx())
+        else -> return null
     }
+    // 線の始点は間引いた最初の点で, 動かすたびに変わる. 切れ目の位置が揺れないよう,
+    // 見ている範囲の左端 [anchorX] から数えた位置に揃える (横の距離で近似する)
+    return PathEffect.dashPathEffect(intervals, dashPhase(startX - anchorX, intervals.sum()))
+}
 
 // 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける
 private val PLOT_LEFT = 52.dp
@@ -504,7 +527,7 @@ private fun LineChart(
                     drawPath(
                         path,
                         color = color,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashFor(index)),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashFor(index, x(near[0].epoch), left)),
                     )
                 }
                 // 点が少ないときは点も描く (点が 1 つだけの系列は線が引けないので, 点が唯一の目印になる).
@@ -612,6 +635,19 @@ private fun DrawScope.drawLabel(
     val x = left ?: ((right ?: 0f) - layout.size.width)
     val y = top ?: ((centerY ?: 0f) - layout.size.height / 2f)
     drawText(layout, topLeft = Offset(x.coerceAtLeast(0f), y))
+}
+
+/** システムの戻る操作の除外に使える, 1 つの縁あたりの縦の長さの上限. */
+private val GESTURE_EXCLUSION_MAX_HEIGHT = 200.dp
+
+/**
+ * 破線の位相. 線の始点が基準の位置から [offset] だけ離れているとき, 基準の位置で切れ目の並びが 0 から始まるようにする値.
+ * [period] は切れ目の並びの 1 周の長さ.
+ */
+internal fun dashPhase(offset: Float, period: Float): Float {
+    if (period <= 0f) return 0f
+    val rest = offset % period
+    return if (rest < 0f) rest + period else rest
 }
 
 /** 点に丸い印を描く上限. これを超えるほど点が多い曲線は線だけにする (印で線が潰れないように). */

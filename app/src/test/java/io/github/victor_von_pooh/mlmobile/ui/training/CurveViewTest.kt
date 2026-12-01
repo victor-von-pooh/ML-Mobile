@@ -113,13 +113,45 @@ class CurveViewTest {
     fun readsNearestEpochOfShownSeries() {
         val a = series("a", 1.0, 2.0, 3.0)
         val b = CurveSeries("b", listOf(listOf(2.0, 5.0), listOf(3.0, 6.0)))
-        assertEquals(2.0, nearestEpoch(listOf(a, b), 2.2))
-        assertEquals(1.0, nearestEpoch(listOf(a, b), -4.0))
+        val all = 0.0 to 10.0
+        assertEquals(2.0, nearestEpoch(listOf(a, b), 2.2, all))
+        assertEquals(1.0, nearestEpoch(listOf(a, b), -4.0, all))
         // 同じ近さなら小さい方
-        assertEquals(1.0, nearestEpoch(listOf(a), 1.5))
-        assertNull(nearestEpoch(emptyList(), 1.0))
+        assertEquals(1.0, nearestEpoch(listOf(a), 1.5, all))
+        assertNull(nearestEpoch(emptyList(), 1.0, all))
         assertEquals(listOf("a" to 1.0, "b" to null), valuesAt(listOf(a, b), 1.0))
         assertEquals(listOf("a" to 2.0, "b" to 5.0), valuesAt(listOf(a, b), 2.0))
+    }
+
+    @Test
+    fun nearestEpochIgnoresPointsOutsideWindow() {
+        // 点のエポックは 1 から 4
+        val a = series("a", 1.0, 2.0, 3.0, 8.0)
+        // 範囲の外のエポック 4 は, 指に近くても選ばない
+        assertEquals(3.0, nearestEpoch(listOf(a), 7.0, 2.5 to 3.5))
+        // 範囲の中に点が無ければ null
+        assertNull(nearestEpoch(listOf(a), 5.0, 4.5 to 7.0))
+    }
+
+    @Test
+    fun detectsEdgeWhenCannotMove() {
+        val a = series("a", 1.0, 2.0, 3.0)
+        val window = 1.0 to 3.0
+        assertTrue(isAtEdge(listOf(a), window, 1.0, -1))
+        assertTrue(isAtEdge(listOf(a), window, 3.0, 1))
+        assertFalse(isAtEdge(listOf(a), window, 2.0, -1))
+        assertFalse(isAtEdge(listOf(a), window, 1.0, 1))
+        // 何も選んでいないときは端ではない
+        assertFalse(isAtEdge(listOf(a), window, null, -1))
+    }
+
+    @Test
+    fun dashPhaseAlignsToAnchor() {
+        assertEquals(0f, dashPhase(0f, 16f), 1e-6f)
+        assertEquals(4f, dashPhase(20f, 16f), 1e-6f)
+        // 始点が基準より左にあるときも, 基準で並びが 0 から始まる
+        assertEquals(12f, dashPhase(-4f, 16f), 1e-6f)
+        assertEquals(0f, dashPhase(5f, 0f), 1e-6f)
     }
 
     @Test
