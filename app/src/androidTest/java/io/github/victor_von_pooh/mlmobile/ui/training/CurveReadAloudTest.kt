@@ -103,8 +103,11 @@ class CurveReadAloudTest {
     /** 値の表示 (TalkBack が 1 まとまりで読む部分) の文の並び. 出ていなければ null. */
     private fun readoutTexts(): List<String>? =
         composeRule.onAllNodes(
-            SemanticsMatcher("値の表示") { it.liveRegionOf() == LiveRegionMode.Polite && it.texts().any { t -> t.startsWith("エポック ") } },
+            SemanticsMatcher("値の表示") { it.liveRegionOf() == LiveRegionMode.Polite && it.texts().any { t -> epochTitle.matches(t) } },
         ).fetchSemanticsNodes().singleOrNull()?.texts()
+
+    /** 値の表示の 1 行目「エポック 12」. 範囲の文「エポック 1 から 12 を見ています」とは区別する. */
+    private val epochTitle = Regex("エポック [0-9.]+")
 
     private fun SemanticsNode.texts(): List<String> =
         config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()
