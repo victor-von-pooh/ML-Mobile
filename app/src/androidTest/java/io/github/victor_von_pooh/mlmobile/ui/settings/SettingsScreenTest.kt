@@ -303,13 +303,13 @@ class SettingsScreenTest {
     fun kindSwitchesAreIndentedMoreThanMasterSwitch() {
         show()
 
-        // 行は幅いっぱいなので, 字の左端 (行の中の余白を含む位置) で比べる
+        // 行の左端ではなく文字の左端で比べる
         val master = composeRule.onNodeWithText("学習の終わりを通知で知らせる", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
         for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
             val kind = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
-            assertTrue("$label は全体のスイッチより右に寄る", kind > master)
+            assertTrue("$label は全体のスイッチより右にずれている", kind > master)
         }
-        // 3 つのスイッチが 1 つでもオンなら, 電池の補足は出ない
+        // 3 つのうち 1 つでもオンなら, 電池の補足は出ない
         composeRule.onAllNodesWithText("3 つとも切ると通知は出ませんが", substring = true).assertCountEquals(0)
     }
 
@@ -320,7 +320,7 @@ class SettingsScreenTest {
         for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsNotEnabled()
         }
-        // 全体を切っても, 覚えた値は変わらない
+        // 全体を切っても, 保存した値は変わらない
         composeRule.onNode(hasText("完了した学習を知らせる") and hasClickAction()).assertIsOff()
         composeRule.onNode(hasText("中断した学習を知らせる") and hasClickAction()).assertIsOn()
     }

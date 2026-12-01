@@ -53,7 +53,7 @@ class TrainingNotificationTest {
     private var events = listOf<Event>()
     private lateinit var container: AppContainer
 
-    private data class Event(val job: String, val state: String, val problem: String = "p1", val curve: String? = null)
+    private data class Event(val job: String, val state: String, val problem: String = "p1", val curve: String? = null, val finishedAt: String = FINISHED_AT)
 
     @Before
     fun setUp() {
@@ -61,7 +61,12 @@ class TrainingNotificationTest {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath.removePrefix("/api/mobile/v1")
             val body = when {
-                path == "/events" -> """{"now":"2026-12-01T10:00:00+09:00","items":[${events.joinToString(",") { it.toJson() }}]}"""
+                path == "/events" -> {
+                    // 本物の ML-Studio と同じに, since より後に終わった学習だけを返す (時刻は同じ +09:00 なので文字列で比べられる)
+                    val since = request.url.parameters["since"].orEmpty()
+                    val items = events.filter { it.finishedAt > since }
+                    """{"now":"2026-12-01T10:00:00+09:00","items":[${items.joinToString(",") { it.toJson() }}]}"""
+                }
                 path == "/info" -> """{"name":"mac","now":"2026-12-01T10:00:00+09:00"}"""
                 path == "/problems" -> """{"items":[{"id":"p1","name":"解約の引き止め"},{"id":"p2","name":"図形の仕分け"}]}"""
                 path.startsWith("/jobs/") && path.endsWith("/curve") -> {
@@ -157,11 +162,13 @@ class TrainingNotificationTest {
             container.connectionStore.clear()
             container.connectionStore.save(connection)
         }
-        events = listOf(Event("job-a", "completed"))
+        events = listOf(Event("job-old", "completed"))
 
         assertEquals(PollResult.Started, poll())
         assertEquals(0, awaitShown(0).size)
 
+        // 最初の確認より前に終わった job-old は知らせず, 後に終わった job-a だけを知らせる
+        events = listOf(Event("job-old", "completed"), Event("job-a", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(1, awaitShown(1).size)
     }
@@ -174,10 +181,10 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
 
-        // オンに戻しても, オフの間に終わった完了の通知は後から出ない
+        // オンに戻しても, オフの間に終わった完了の通知は後から出ない.
+        // モックは job-a を返し続けるが, 1 回目の確認で since が進んだので, since より後の分には含まれない
         runBlocking { container.settingsStore.setNotifyCompleted(true) }
-        events = emptyList()
-        poll()
+        assertEquals(PollResult.Checked(0), poll())
         assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
     }
 
@@ -207,10 +214,10 @@ class TrainingNotificationTest {
     }
 
     @Test
-    fun kindSwitchesSurviveOpeningTheAppAgain() {
+    fun kindSwitchesCanBeReadBackFromStorage() {
         runBlocking {
             container.settingsStore.setNotifyStopped(false)
-            // 作り直した箱 (アプリを閉じて開き直したのと同じ) でも, 覚えた値が読める
+            // AppContainer を作り直しても, 保存した値が読める (同じプロセスなので, アプリを開き直したことまでは確認しない)
             val kinds = AppContainer(context).settingsStore.notificationKinds.first()
             assertEquals(false, kinds.stopped)
             assertEquals(true, kinds.completed)
@@ -283,10 +290,11 @@ class TrainingNotificationTest {
     }
 
     private fun Event.toJson(): String =
-        """{"job":"$job","problem":"$problem","state":"$state","finished_at":"2026-12-01T09:00:00+09:00"}"""
+        """{"job":"$job","problem":"$problem","state":"$state","finished_at":"$finishedAt"}"""
 
     private companion object {
         const val SINCE = "2026-12-01T08:00:00+09:00"
+        const val FINISHED_AT = "2026-12-01T09:00:00+09:00"
         val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
         const val VALID_CURVE =
             """{"series":[{"name":"train/loss","points":[[1,0.9],[10,0.31]]},{"name":"valid/loss","points":[[1,0.8],[10,0.123]]}]}"""

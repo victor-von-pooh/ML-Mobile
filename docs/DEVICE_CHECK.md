@@ -411,14 +411,15 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 完了、中断、失敗の 3 つの通知が出て、タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
 - 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
 - 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
-- 全体のスイッチをオフにすると確認の仕事を取り消し、オンに戻すと入れ直すこと: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
-- オンに戻した後の最初の確認は基準の時刻を覚えるだけで、次の確認から通知が出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
-- 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに入れ直すこと: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
-- 完了、中断、失敗の 3 つのスイッチが全てオンで、全体のスイッチより右に並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
+- 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
+- オンに戻した後の最初の確認は時刻を覚えるだけで、通知は次の確認から出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
+- 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
+- 完了、中断、失敗の 初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
 - 切った種類の通知は出ず、オンに戻しても後から出ないこと: `TrainingNotificationTest` (エミュレータ) の `offKindIsNotShownAndNotShownLaterEither`
-- 3 つとも切ると通知が出ず、電池の補足が出ること。1 つオンにすると補足が消えること: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`、`onlyFailedOnShowsOnlyFailed`、`SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
+- 3 つとも切ると通知が出ないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが出ること: `onlyFailedOnShowsOnlyFailed`
+- 3 つとも切ると電池の補足が出て、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
 - 全体のスイッチをオフにすると 3 つのスイッチが押せなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
-- アプリを開き直しても 3 つのスイッチの状態が同じこと: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesSurviveOpeningTheAppAgain`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
+- 保存した 3 つのスイッチの状態を読み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
 - 完了の通知に検証の損失の行が出て、広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
 - 検証の損失が無いときは学習の損失の行が出ること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
 - 中断の通知には損失の行が出ないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
