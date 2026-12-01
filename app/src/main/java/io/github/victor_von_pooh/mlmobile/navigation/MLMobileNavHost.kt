@@ -17,7 +17,7 @@ import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
 /**
  * 外の行き先 (ML-Studio との接続, つながった後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
  *
- * 殻との接続とつながった後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
+ * ML-Studio との接続の画面と, つながった後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
  * もう片方を履歴から外す (つなぐ先を消した後に「戻る」で古いつなぐ先の画面に戻らないため).
  * どちらの画面でも「戻る」はアプリを閉じる.
  *
@@ -63,7 +63,7 @@ fun MLMobileNavHost(container: AppContainer) {
     }
 }
 
-/** つながった後の画面へ移り, 殻との接続の画面を履歴から外す. */
+/** つながった後の画面へ移り, ML-Studio との接続の画面を履歴から外す. */
 internal fun NavController.openMain() {
     navigate(MainRoute) {
         // popUpTo<型> は, その型の行き先まで履歴を戻す. inclusive = true でその行き先も外す
@@ -72,7 +72,7 @@ internal fun NavController.openMain() {
 }
 
 /**
- * 殻との接続の画面へ移り, つながった後の画面を履歴から外す.
+ * ML-Studio との接続の画面へ移り, つながった後の画面を履歴から外す.
  *
  * 移った先では, 覚えたつなぐ先につながってもすぐには戻さない (つなぐ先を見直したり消したりしに来たため).
  * 新しい ViewModel が覚えたつなぐ先を問い合わせ直すので, トークンが合わない (401) ときはその理由が出る.

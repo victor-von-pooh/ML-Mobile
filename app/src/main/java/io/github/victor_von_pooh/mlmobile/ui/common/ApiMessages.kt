@@ -13,10 +13,10 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
 
 /**
- * 殻への問い合わせが失敗した理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.
+ * ML-Studio への問い合わせが失敗した理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.
  *
  * つながった後の全ての画面がこの 1 つを使う (同じ失敗を画面ごとに違う言い方で出さないため).
- * 殻との接続の画面と同じ失敗は, 同じ文を使う.
+ * ML-Studio との接続の画面と同じ失敗は, 同じ文を使う.
  */
 fun apiProblemMessage(problem: ApiProblem): Message =
     when (problem) {

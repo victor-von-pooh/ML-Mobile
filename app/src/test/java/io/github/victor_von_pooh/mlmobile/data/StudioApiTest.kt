@@ -23,7 +23,7 @@ import java.net.ConnectException
 import java.net.UnknownHostException
 
 /**
- * 殻への問い合わせと, 答えから理由への振り分けを確かめる.
+ * ML-Studio への問い合わせと, 答えから理由への振り分けを確かめる.
  *
  * Ktor の MockEngine は網に出ず, テストが決めた答えを返す. 送った要求も中で確かめられる.
  * runTest は suspend の関数をテストの中で呼ぶための道具.
@@ -31,7 +31,7 @@ import java.net.UnknownHostException
 class StudioApiTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "secret-token")
 
-    /** 殻の `GET /info` の答えの見本. */
+    /** ML-Studio の `GET /info` の答えの見本. */
     private val infoJson = """
         {"name": "ML-Studio", "version": "0.4.0", "api_version": 1, "versions": [1],
          "machine": "mac", "now": "2026-11-30T21:00:00+09:00"}
@@ -59,7 +59,7 @@ class StudioApiTest {
 
     @Test
     fun skipsUnknownFieldsAndAcceptsNull() = runTest {
-        // 殻は v1 の中で項目を足してよく, 分からない値は null にする
+        // ML-Studio は v1 の中で項目を足してよく, 分からない値は null にする
         val api = api {
             json("""{"name": "ML-Studio", "version": null, "api_version": 1, "versions": [1, 2],
                 "machine": null, "now": null, "added": {"x": 1}}""")
@@ -119,7 +119,7 @@ class StudioApiTest {
 
     @Test
     fun doesNotFollowRedirects() = runTest {
-        // 殻を名乗る相手が別の宛先へ移れと答えても, 付いて行かない (トークンを他所へ送らない)
+        // ML-Studio を名乗る相手が別の宛先へ移れと答えても, 付いて行かない (トークンを他所へ送らない)
         val engine = MockEngine { request ->
             if (request.url.host == "mac.example.ts.net") {
                 respond(
@@ -135,7 +135,7 @@ class StudioApiTest {
         val result = StudioApi(engine).fetchInfo(connection)
 
         assertEquals(InfoResult.Failed(ConnectProblem.UnexpectedStatus(302)), result)
-        // 送ったのは殻の宛先への 1 つだけ
+        // 送ったのは ML-Studio の宛先への 1 つだけ
         assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
     }
 
@@ -313,7 +313,7 @@ class StudioApiTest {
     fun getReadsItemsWithQuery() = runTest {
         val engine = MockEngine { request ->
             assertEquals("/api/mobile/v1/events", request.url.encodedPath)
-            // 値は URL の形に符号化して送られ, 殻の側で元の値に戻る
+            // 値は URL の形に符号化して送られ, ML-Studio の側で元の値に戻る
             assertEquals("2026-11-30T21:00:00+09:00", request.url.parameters["since"])
             assertEquals("secret-token", request.headers["x-studio-token"])
             json("""{"items": [{"id": "a", "added": 1}, {"id": "b"}], "now": "x"}""")
@@ -394,7 +394,7 @@ class StudioApiTest {
 
     @Test
     fun getDoesNotSendBadPath() = runTest {
-        // 識別子に `/` や `..` や `?` や `%` を混ぜて別の経路を呼ばせない. 殻と同じく 404 とし, 送らない
+        // 識別子に `/` や `..` や `?` や `%` を混ぜて別の経路を呼ばせない. ML-Studio と同じく 404 とし, 送らない
         val engine = MockEngine { json("""{"id": "x"}""") }
         val api = StudioApi(engine)
         for (path in listOf("", "problems", "/", "/problems/../info", "/problems/a?b", "/problems/a%2Fb", "/problems//a", "/" + "a".repeat(129))) {

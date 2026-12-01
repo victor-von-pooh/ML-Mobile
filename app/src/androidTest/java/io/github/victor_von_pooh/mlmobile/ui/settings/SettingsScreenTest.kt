@@ -277,7 +277,7 @@ class SettingsScreenTest {
     fun kindSwitchesToggleIndependentlyAndReadState() {
         show()
         for (label in listOf("完了した学習を知らせる", "中断した学習を知らせる", "失敗した学習を知らせる")) {
-            // 既定は全て入り. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
+            // 既定は全てオン. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
             composeRule.onNode(hasText(label) and hasClickAction()).assertIsOn().assertHeightIsAtLeast(48.dp)
         }
 

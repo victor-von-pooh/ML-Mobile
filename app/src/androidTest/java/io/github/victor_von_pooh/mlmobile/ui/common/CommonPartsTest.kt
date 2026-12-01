@@ -20,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 殻から読む画面に共通の部品 (読めなかったときの札, 引いて読み直す入れ物) のテスト. */
+/** ML-Studio から読む画面に共通の部品 (読めなかったときの札, 引いて読み直す入れ物) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class CommonPartsTest {
     @get:Rule
@@ -91,7 +91,7 @@ class CommonPartsTest {
         show(Loadable(problem = ApiProblem.Unauthorized))
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
-        // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, 殻との接続へ案内する
+        // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, ML-Studio との接続へ案内する
         composeRule.onNodeWithText("もう一度読む").assertDoesNotExist()
         composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
 
