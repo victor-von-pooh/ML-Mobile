@@ -246,8 +246,8 @@ class CurveGestureTest {
         // 横の真ん中を押すと, エポック 11 の値が出る. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
         // 横の真ん中は, 目盛りの文字の分を除いた曲線の幅の真ん中
         tapChart {
-            val left = 52.dp.toPx()
-            Offset(left + (width - left - 8.dp.toPx()) / 2, centerY)
+            val left = plotLeftFor(1f).toPx()
+            Offset(left + (width - left - PLOT_RIGHT.toPx()) / 2, centerY)
         }
         composeRule.onNodeWithText("エポック 11").assertExistsNow()
         composeRule.onNodeWithText("学習の損失: 0.091").assertExistsNow()
