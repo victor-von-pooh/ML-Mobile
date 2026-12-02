@@ -84,6 +84,15 @@ android {
     }
 }
 
+// lint が持ち込む古い依存には脆弱性がある. APK には入らないが, バージョンの下限を指定して脆弱性を避ける (AGP への指定はルートの build.gradle.kts に書いた)
+dependencies {
+    constraints {
+        libs.bundles.lint.tool.constraints.get().forEach {
+            add("androidLintTool", it) { because("ビルドツールが持ち込む古い依存の脆弱性を避けるため") }
+        }
+    }
+}
+
 dependencies {
     // Android と Compose の土台
     implementation(libs.androidx.core.ktx)
@@ -126,6 +135,13 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.mlkit.barcode.scanning)
+
+    // CameraX (camera-video) と media3 が持ち込む古い Guava には脆弱性があるため, バージョンの下限だけを指定する (ほかの依存がより新しいバージョンを求めるときは, そちらが使われる)
+    constraints {
+        implementation(libs.guava) {
+            because("33.7.1 以前の Guava にある脆弱性を避けるため")
+        }
+    }
 
     // 写真の向きの印 (EXIF) を読む道具. 画像を縮める部分は Android に付いている Bitmap で足りるので足さない
     implementation(libs.androidx.exifinterface)

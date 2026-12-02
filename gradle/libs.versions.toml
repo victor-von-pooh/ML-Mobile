@@ -34,6 +34,18 @@ glance = "1.2.0"
 # 写真の向きの印 (EXIF) を読む道具
 exifinterface = "1.4.1"
 
+# 脆弱性のある古いバージョンを避けるため, バージョンの下限だけを指定するライブラリ (CameraX (camera-video) と media3 が古いバージョンを推移的に持ち込むため. 持ち込まれるバージョンの方が新しければ, そちらが使われる)
+guava = "33.7.2-android"
+
+# 脆弱性のある古いバージョンを避けるため, バージョンの下限だけを指定するライブラリ (ビルドツール (AGP と lint) が古いバージョンを推移的に持ち込むため). constraints はルートの build.gradle.kts と app/build.gradle.kts に書いた
+# AGP と lint が持ち込むバージョンの方が新しければ, そちらが使われる
+bouncycastle = "1.86"
+jose4j = "0.9.6"
+jdom2 = "2.0.6.1"
+httpclient = "4.5.14"
+commonsLang3 = "3.18.0"
+guavaJre = "33.7.2-jre"
+
 # テスト
 junit = "4.13.2"
 androidxTestExtJunit = "1.3.0"
@@ -95,6 +107,20 @@ androidx-glance-appwidget-testing = { group = "androidx.glance", name = "glance-
 # 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末の版に縛られるので, 版を自分で選べるこちらを使う
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
+# CameraX (camera-video) と media3 が持ち込む, 脆弱性のある古い Guava を避けるための下限. constraints は app/build.gradle.kts に書いた
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
+
+# AGP と lint が持ち込む, 脆弱性のある古い依存を避けるための下限. constraints はルートの build.gradle.kts と app/build.gradle.kts に書いた
+bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
+# bcpkix は bcutil と bcprov に同じバージョンで依存するので, 3 つのバージョンをそろえる
+bouncycastle-bcutil = { group = "org.bouncycastle", name = "bcutil-jdk18on", version.ref = "bouncycastle" }
+jose4j = { group = "org.bitbucket.b_c", name = "jose4j", version.ref = "jose4j" }
+jdom2 = { group = "org.jdom", name = "jdom2", version.ref = "jdom2" }
+httpclient = { group = "org.apache.httpcomponents", name = "httpclient", version.ref = "httpclient" }
+commons-lang3 = { group = "org.apache.commons", name = "commons-lang3", version.ref = "commonsLang3" }
+guava-jre = { group = "com.google.guava", name = "guava", version.ref = "guavaJre" }
+
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
@@ -104,6 +130,12 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+
+[bundles]
+# AGP の classpath (buildscript) に指定する下限
+build-tool-constraints = ["bouncycastle-bcprov", "bouncycastle-bcpkix", "bouncycastle-bcutil", "jose4j", "jdom2", "httpclient", "commons-lang3", "guava-jre"]
+# lint (androidLintTool) に指定する下限. jose4j と jdom2 は lint の依存に含まれない (AGP を上げて含まれるようになったら, ここに追加する)
+lint-tool-constraints = ["bouncycastle-bcprov", "bouncycastle-bcpkix", "bouncycastle-bcutil", "httpclient", "commons-lang3", "guava-jre"]
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

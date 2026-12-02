@@ -38,6 +38,17 @@ updates:
         patterns:
           - "androidx.camera*"
           - "com.google.mlkit*"
+      # ビルドツール (AGP と lint) が持ち込む古い依存に, 脆弱性を避けるために指定した下限 (libs.versions.toml の build-tool-constraints と lint-tool-constraints).
+      # 1 つずつ別々の PR にせず, まとめて上げる. どれも androidx.* ではないので, 他のグループとは重ならない
+      # com.google.guava:guava のパターンには, APK 側の Guava (libs.versions.toml の guava) の下限も入る. どちらも Guava の脆弱性を避ける下限なので, まとめて更新してよい. 更新の PR では 33.7.2-android (APK 用) と 33.7.2-jre (ビルドツール用) の 2 行とも確認し, -android と -jre を取り違えないようにする
+      build-tool-security-floors:
+        patterns:
+          - "org.bouncycastle:*"
+          - "org.bitbucket.b_c:jose4j"
+          - "org.jdom:jdom2"
+          - "org.apache.httpcomponents:httpclient"
+          - "org.apache.commons:commons-lang3"
+          - "com.google.guava:guava"
       # 残りの AndroidX (Activity, Lifecycle, Navigation, DataStore, WorkManager など)
       androidx:
         patterns:
