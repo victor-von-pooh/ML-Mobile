@@ -56,7 +56,7 @@ internal fun fetchCode(dns: Dns, host: String, control: String): String {
 internal fun controlStudio(dns: Dns, host: String, control: String, action: String): String {
     val client = OkHttpClient.Builder()
         .dns(dns)
-        // 起動し直すと, 接続コードが出るまでに最大 3 分かかる
+        // 起動し直すと, 接続コードが表示されるまでに最大 3 分かかる
         .readTimeout(5, TimeUnit.MINUTES)
         .build()
     val request = Request.Builder()

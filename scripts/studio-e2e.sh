@@ -66,13 +66,13 @@ stop_long_job() {
 
 cleanup() {
   local id log
-  # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する
+  # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する (サーバーも, 停止の前に SIGCONT を送る)
   curl -s --max-time 10 -X POST "$CONTROL_URL/resume" >/dev/null 2>&1 || true
   for id in $LONG_IDS; do stop_long_job "$id"; done
-  # サーバーに SIGTERM を送ると, サーバーが ML-Studio の木ごと止める (数秒で終わらなければ SIGKILL を送る)
+  # サーバーに SIGTERM を送ると, サーバーが ML-Studio のプロセスグループ全体を止める (数秒で終わらなければ SIGKILL を送る)
   if [ -n "$CONTROL_PID" ]; then
     kill "$CONTROL_PID" 2>/dev/null || true
-    # 終了の待ちには上限を付ける (最大 15 秒. 残っていれば SIGKILL を送る)
+    # 終了を待つ時間に上限を付ける (最大 15 秒. 残っていれば SIGKILL を送る)
     for _ in $(seq 1 15); do kill -0 "$CONTROL_PID" 2>/dev/null || break; sleep 1; done
     kill -9 "$CONTROL_PID" 2>/dev/null || true
   fi
@@ -101,7 +101,7 @@ api() {
   cat "$out"
 }
 
-# ログの接続コードをマスクして出す (失敗の道の表示でも, 接続コードを残さない)
+# ログの接続コードをマスクして出す (失敗したときの表示でも, 接続コードを残さない)
 mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 
 # 接続コードは 5 分で切れるので, ML-Studio を起動する前にアプリとテストの APK を組み立てておく
@@ -110,7 +110,7 @@ mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 # 学習はエミュレータと CPU を取り合わないよう 1 スレッドで動かす
 export OMP_NUM_THREADS=1
 
-# ML-Studio を, 疑似端末の下で動かすサーバー (studio-e2e-server.py) の下で起動し, 接続コードが出てポートが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
+# ML-Studio を, 疑似端末の下で動かすサーバー (studio-e2e-server.py) の下で起動し, 接続コードが表示されてポートが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
 # 5 つの段階のデータのディレクトリを, 作業用の一時ディレクトリにする
 # ユーザーの手元のディレクトリと, 環境変数で指定するユーザー独自のモジュール (モデルの部品と推論の手順) は使わない
 # 起動し直してもディレクトリは同じなので, 問題と学習は残る
@@ -130,14 +130,14 @@ start_studio() {
   CODE=""
   for _ in $(seq 1 180); do
     if ! kill -0 "$CONTROL_PID" 2>/dev/null; then echo "ML-Studio が起動できませんでした" >&2; mask_log >&2; cat "$LOG_DIR/control.log" >&2; return 1; fi
-    # 接続コードが出ていて, サーバーが応答すれば (トークン無しなので 401 でよい) 始める
+    # 接続コードが表示されていて, サーバーが応答すれば (トークン無しなので 401 でよい) 始める
     if curl -s -o /dev/null "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
       CODE="$(curl -s -f --max-time 5 "$CONTROL_URL/code" || true)"
       if [ -n "$CODE" ]; then return 0; fi
     fi
     sleep 1
   done
-  echo "ML-Studio の接続コードが出ませんでした" >&2
+  echo "ML-Studio の接続コードが表示されませんでした" >&2
   mask_log >&2
   return 1
 }
