@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -50,6 +51,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 /** つながった後の画面 (上の帯と下のタブ) のテスト. */
 @RunWith(AndroidJUnit4::class)
@@ -384,13 +386,14 @@ class MainScreenTest {
 
     @Test
     fun reloadsResultsEveryTimeTabIsOpened() {
-        var loads = 0
+        // 読む処理は ViewModel のコルーチンで, 数を比べるのはテストの糸なので, 糸をまたいで見える AtomicInteger で数える
+        val loads = AtomicInteger(0)
         // 決まった結果を返す結果のタブの ViewModel の作り方. 読んだ回数を数える
         val fakeResults: (String) -> ViewModelProvider.Factory = {
             viewModelFactory {
                 initializer {
                     ResultsViewModel {
-                        loads++
+                        loads.incrementAndGet()
                         ApiResult.Ok(listOf(InferenceResult(id = "r1", bundle = "解約の予測")))
                     }
                 }
@@ -412,16 +415,17 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
 
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil(5_000) { loads == 1 }
+        // 負荷のある環境では, タブを開いてから読むまでに 5 秒を超えることがあるので, 30 秒まで待つ
+        waitOrReport("結果のタブを開いても, 1 回目を読みませんでした") { loads.get() == 1 }
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 読み直す
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil(5_000) { loads == 2 }
+        waitOrReport("結果のタブを開き直しても, 2 回目を読みませんでした") { loads.get() == 2 }
         // 余計な読み直しが無いことも確かめる
         composeRule.waitForIdle()
-        assertEquals(2, loads)
+        assertEquals(2, loads.get())
     }
 
     @Test
@@ -760,5 +764,20 @@ class MainScreenTest {
     private companion object {
         /** 画面のテストで今のつなぐ先とする印. */
         const val CONNECTION_KEY = 111
+    }
+
+    /**
+     * [condition] が満たされるまで [timeoutMillis] 待つ. 時間切れのときは, [message] と画面のテキストを出力してテストを失敗させる
+     * (負荷で遅れたのか, 画面が違うのかを見分けられるようにするため).
+     */
+    private fun waitOrReport(message: String, timeoutMillis: Long = 30_000, condition: () -> Boolean) {
+        try {
+            composeRule.waitUntil(timeoutMillis, condition)
+        } catch (e: ComposeTimeoutException) {
+            val texts = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+                .fetchSemanticsNodes()
+                .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+            throw AssertionError("$message. 画面のテキスト: $texts", e)
+        }
     }
 }

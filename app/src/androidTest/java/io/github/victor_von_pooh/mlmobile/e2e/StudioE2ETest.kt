@@ -389,7 +389,11 @@ class StudioE2ETest {
                     writePhoto("mid.png", 64, 64, 160),
                 ),
             )
-            waitForText("3 枚中 1 枚目を推論しています", substring = true)
+            // 負荷のある環境では, 選んだ後に画面が描かれるまで数秒から数十秒かかることがある (1 フレームが 5 秒かかった例がある).
+            // そのため, 写真の推論の待ちと同じく長めに待つ. 時間切れのときは, 画面のテキストを出して落とす
+            waitOrReport("3 枚の一括の進みが表示されませんでした", BATCH_START_TIMEOUT_MILLIS) {
+                exists("3 枚中 1 枚目を推論しています", substring = true)
+            }
             // 送っている間は, 「写真を撮る」と「ギャラリーから選ぶ」が無効になる
             listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
                 scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
@@ -678,7 +682,7 @@ class StudioE2ETest {
             "削除した後に再接続できませんでした: $reconnectedAfterRemoval"
         }
         showApp()
-        waitForProblemList()
+        waitForProblemListAfterReconnect()
 
         // 30. 再接続した後, まだ開いていない学習と結果のタブを, ML-Studio が応答しない状態で初めて開く. エラーだけが表示され, 帯と一覧は表示されない
         // 削除するときに, 保存した一覧も全て削除されているため
@@ -875,6 +879,27 @@ class StudioE2ETest {
     /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. */
     private fun waitForProblemList() {
         waitOrReport("エラーの無い問題の一覧が表示されませんでした") {
+            exists(PROBLEM_NAME, substring = true) &&
+                !exists(UNREACHABLE_MESSAGE, substring = true) &&
+                !exists(UNAUTHORIZED_MESSAGE, substring = true)
+        }
+    }
+
+    /**
+     * ML-Studio を起動し直して再接続した後に, エラーの無い問題の一覧が表示されるのを待つ.
+     * 画面を開いた時機によっては, 起動し直す前の「ML-Studio につながりません」が残ることがある (ML-Studio は 200 を返している).
+     * そのため, エラーが表示されている間は 5 秒ごとに読み直し, 負荷のある環境を見込んで 60 秒まで待つ.
+     * 時間切れのときは, 画面のテキストを出力してテストを失敗させる.
+     */
+    private fun waitForProblemListAfterReconnect() {
+        var lastRefresh = SystemClock.elapsedRealtime()
+        waitOrReport("再接続した後に, エラーの無い問題の一覧が表示されませんでした", 60_000) {
+            val now = SystemClock.elapsedRealtime()
+            if (exists(UNREACHABLE_MESSAGE, substring = true) && now - lastRefresh >= 5_000) {
+                lastRefresh = now
+                // 読み直しの操作がまだ無い (読み込み中) ときは, 次の回に試す
+                runCatching { refresh() }
+            }
             exists(PROBLEM_NAME, substring = true) &&
                 !exists(UNREACHABLE_MESSAGE, substring = true) &&
                 !exists(UNAUTHORIZED_MESSAGE, substring = true)
@@ -1283,6 +1308,9 @@ class StudioE2ETest {
     }
 
     private companion object {
+        /** 3 枚の一括を選んでから, 1 枚目の進みが表示されるまで待つ長さ. 負荷のある環境で, 画面の描画が遅れることを見込む. */
+        const val BATCH_START_TIMEOUT_MILLIS = 120_000L
+
         /** [STUDIO_HOST] だけを [EMULATOR_HOST_ADDRESS] に解決する名前解決. 他のホスト名は通常どおり解決する. */
         val emulatorDns = EmulatorDns(listOf(STUDIO_HOST))
 
