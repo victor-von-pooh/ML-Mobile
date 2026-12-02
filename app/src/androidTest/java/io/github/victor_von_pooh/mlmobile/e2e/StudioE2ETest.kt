@@ -23,6 +23,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
@@ -86,6 +88,9 @@ import java.util.concurrent.TimeUnit
  * 一時停止と再開では, トークンを残したまま, ML-Studio が応答しない状態を作る (Tailscale を切ったときと同じ).
  * テストのプロセスは終了できないので, アプリの終了の代わりに [AppContainer] と画面を作り直す.
  * DataStore はプロセスに 1 つなので, ディスクから読み直すことまでは確認しない (実機で確認する).
+ *
+ * 接続が切れた後には, 最後に読めた一覧と帯も確認する. 一時停止の間に初めて開いた学習と結果のタブに, 帯と控えの札が出ることと,
+ * 「学習を止める」と「詳細を見る」が出ないことを確認し, 再開すると帯が消えることを確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -403,6 +408,96 @@ class StudioE2ETest {
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
         waitForText("損失の曲線")
+
+        // 23 から 27 は, 接続できないときに出す最後に読めた一覧と帯 (DEVICE_CHECK.md の 13 章の「自動テストで確認する」)
+        // 最後に読めた一覧は, 一覧をまだ読めていない画面にだけ出る. 画面を作り直したときに ML-Studio が応答しないと, 接続の画面に戻る.
+        // そのため, ML-Studio に接続できる間に画面を作り直して問題のタブを開き, 一時停止してから, まだ開いていない学習と結果のタブを初めて開く
+        // 23. 接続できているときは, 結果の詳細を開く操作と「学習を止める」が出ていて, 帯は出ていない. 開いたときに一覧が控えられる
+        selectProblem(PROBLEM_NAME)
+        openTab("結果", "結果の要約")
+        waitOrReport("結果の札が出ませんでした") { exists("詳細を見る") }
+        assertNoSnapshotBanner()
+        selectProblem(otherProblem)
+        openTab("学習", "学習の進み具合")
+        waitForText("問題: $otherProblem")
+        waitUntilJobCard("実行中")
+        waitForText("学習を止める")
+        assertNoSnapshotBanner()
+
+        // 24. 画面を作り直して問題のタブを開き, ML-Studio を一時停止する. 問題のタブを再取得すると, 接続できないエラーが出る
+        showApp()
+        waitForProblemList()
+        selectProblem(otherProblem)
+        controlStudio("pause")
+        refresh()
+        waitOrReport("エラーが出ませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
+        // 1 度読めた問題のタブは, 前の一覧を残してエラーを足すだけで, 帯は付かない
+        check(exists(PROBLEM_NAME, substring = true)) { "前に読めた問題の一覧が残っていません" }
+        assertNoSnapshotBanner()
+
+        // 25. 学習のタブには, エラーの下に帯と案内, 実行中のジョブの札が出る. 「学習を止める」と損失の曲線は出ず, 札をタップしても何も起きない
+        openTab("学習", "学習の進み具合")
+        waitOrReport("学習のタブにエラーと帯が出ませんでした", 60_000) {
+            exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
+        }
+        waitForText("つながるまで「学習を止める」は使えません")
+        // 実行中の学習の欄も, 控えの札と「つながるまで曲線は開けません」の案内を出す
+        waitForText("つながるまで曲線は開けません")
+        val snapshotJobCard = hasText("実行中") and hasText("/ 100000", substring = true) and hasText(PROBLEM_NAME).not()
+        waitOrReport("実行中のジョブの札が出ませんでした") {
+            composeRule.onAllNodes(snapshotJobCard).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodes(snapshotJobCard)[0].performScrollTo().performTouchInput { click() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("学習を止める").assertDoesNotExist()
+        composeRule.onNodeWithText("損失の曲線").assertDoesNotExist()
+        composeRule.onNodeWithText("選択中").assertDoesNotExist()
+
+        // 26. 結果のタブには, エラーの下に帯と案内, 結果の札が出る. 「詳細を見る」は出ない
+        // 結果は 1 つ目の問題にしか無いので, 問題のタブで 1 つ目の問題に切り替える
+        selectProblem(PROBLEM_NAME)
+        openTab("結果", "結果の要約")
+        waitOrReport("結果のタブにエラーと帯が出ませんでした", 60_000) {
+            exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
+        }
+        waitOrReport("結果の札と案内が出ませんでした") {
+            exists("つながるまで結果の詳細は開けません") && exists(photoBundle)
+        }
+        composeRule.onNodeWithText("詳細を見る").assertDoesNotExist()
+
+        // 27. ML-Studio を再開して「もう一度読む」の操作を呼ぶと, 帯が消えて新しい結果が出る. 学習のタブには「学習を止める」が戻る
+        controlStudio("resume")
+        waitWithRefresh(60_000) { exists("詳細を見る") && !exists(SNAPSHOT_BANNER, substring = true) }
+        selectProblem(otherProblem)
+        openTab("学習", "学習の進み具合")
+        waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER, substring = true) }
+        assertNoSnapshotBanner()
+        // 実行中の学習の欄も, 帯が消えてカードをタップできる
+        composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
+    }
+
+    /** 問題のタブで問題 [name] を選ぶ. 選んだ後は, どのタブを開いても [name] の問題が使われる. */
+    private fun selectProblem(name: String) {
+        openTab("問題", "問題の一覧と進み")
+        waitForText(name, substring = true)
+        // 選んだ問題のカードにだけ「選択中」が付く. 前に選んでいた問題の「選択中」を拾わないよう, 問題の名前と合わせて見る
+        val selected = hasText(name, substring = true) and hasText("選択中", substring = true)
+        var lastClick = 0L
+        waitOrReport("問題 $name を選べませんでした") {
+            val now = SystemClock.elapsedRealtime()
+            // 一覧の再取得と重なるとタップが効かないことがあるので, 選ばれるまで 3 秒おきにタップする
+            if (!composeRule.onAllNodes(selected).fetchSemanticsNodes().isNotEmpty() && now - lastClick >= 3_000) {
+                lastClick = now
+                // 問題が 5 つあるので, 札が画面の外にあることがある. 先にスクロールして表示する
+                composeRule.onNode(hasText(name, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
+            }
+            composeRule.onAllNodes(selected).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** 最後に読めた一覧の帯が出ていないことを確認する (読めた一覧がある画面や, 接続できている画面). */
+    private fun assertNoSnapshotBanner() {
+        check(!exists(SNAPSHOT_BANNER, substring = true)) { "最後に読めた一覧の帯が出ています" }
     }
 
     /** 接続コード [code] の QR コードの中身. */
@@ -785,6 +880,9 @@ class StudioE2ETest {
 
         /** ML-Studio に届かないときのエラー (メッセージの先頭). */
         const val UNREACHABLE_MESSAGE = "ML-Studio につながりません"
+
+        /** 最後に読めた一覧の帯の文の一部 (「<時刻> の時点の一覧です. …」). */
+        const val SNAPSHOT_BANNER = "の時点の一覧です"
 
         /** トークンが使えないときのエラー (メッセージの先頭). */
         const val UNAUTHORIZED_MESSAGE = "ML-Studio との接続が切れました"
