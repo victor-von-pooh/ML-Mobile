@@ -64,7 +64,7 @@ stop_long_job() {
   kill "$pid" 2>/dev/null || true
 }
 
-# ML-Studio のプロセス (uv run と, その下の Python) に合図を送る. 使い方: signal_studio 合図の名前
+# ML-Studio のプロセス (uv run と, その下の Python) にシグナルを送る. 使い方: signal_studio シグナルの名前
 signal_studio() {
   if [ -z "$PID" ]; then return 0; fi
   pkill "-$1" -P "$PID" 2>/dev/null || true
@@ -73,7 +73,7 @@ signal_studio() {
 
 cleanup() {
   local id log
-  # テストが途中で失敗したときは, テストのプロセスと停止を受け付けるサーバーが残るので止める
+  # テストが途中で失敗したときは, テストのプロセスと, 停止を受け付けるサーバーが残るので, 両方を止める
   if [ -n "$GRADLE_PID" ]; then kill "$GRADLE_PID" 2>/dev/null || true; fi
   if [ -n "$CONTROL_PID" ]; then kill "$CONTROL_PID" 2>/dev/null || true; fi
   # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する
@@ -146,18 +146,26 @@ start_studio() {
   return 1
 }
 
-# ML-Studio を止め, 待ち受けが閉じるまで待つ (最大 30 秒)
+# ML-Studio を止め, プロセスが終わって待ち受けが閉じるまで待つ (最大 30 秒)
+# 30 秒で終わらなければ, KILL のシグナルで止める
 stop_studio() {
   signal_studio TERM
   for _ in $(seq 1 30); do
-    if ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
+    if ! kill -0 "$PID" 2>/dev/null \
+      && ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
       PID=""
       return 0
     fi
     sleep 1
   done
-  echo "ML-Studio が 30 秒で止まりませんでした" >&2
-  return 1
+  echo "ML-Studio が 30 秒で止まらなかったので, KILL のシグナルを送ります" >&2
+  signal_studio KILL
+  sleep 2
+  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
+    echo "ML-Studio の待ち受けが閉じませんでした" >&2
+    return 1
+  fi
+  PID=""
 }
 
 # テストの要求 (scripts/studio-e2e-control.py が書く) を 1 つ処理し, 応答を書く

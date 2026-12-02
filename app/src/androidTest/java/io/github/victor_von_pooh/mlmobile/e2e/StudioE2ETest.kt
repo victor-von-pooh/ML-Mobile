@@ -83,7 +83,7 @@ import java.util.concurrent.TimeUnit
  * (`scripts/studio-e2e-control.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
  * 停止して起動し直すと, スマホのトークンが使えなくなり, 新しい接続コードが返る.
  * 一時停止と再開では, トークンを残したまま, ML-Studio から応答が無い状態を作る (Tailscale を切ったときと同じ).
- * アプリの終了はテストのプロセスを止めることになるので, 通信と保存の箱 ([AppContainer]) と画面を作り直して代える.
+ * アプリの終了はテストのプロセスを止めることになるので, [AppContainer] と画面を作り直して代える.
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -114,7 +114,7 @@ class StudioE2ETest {
     }
 
     /**
-     * 通信と保存の箱を作る. 名前の引き方だけを替え, [STUDIO_HOST] を [EMULATOR_HOST_ADDRESS] に引く.
+     * [AppContainer] を作る. 名前の引き方だけを替え, [STUDIO_HOST] を [EMULATOR_HOST_ADDRESS] に引く.
      * 保存 (DataStore) はプロセスに 1 つなので, 作り直しても同じつなぐ先を読む.
      */
     private fun newContainer(): AppContainer {
@@ -223,7 +223,9 @@ class StudioE2ETest {
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
         waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("止める").performClick()
-        waitForText("止めるように頼みました", substring = true)
+        // 文はジョブが止められる間だけ出る. 停止の要求が通った後の再取得が速いと, 文はすぐ消えて「中断」のカードに替わる.
+        // 負荷のある環境では文を確認する前に消えることがあるので, 「中断」のカードが出ていれば, 要求は通ったとみなす
+        composeRule.waitUntil(30_000) { exists("止めるように頼みました", substring = true) || hasJobCard("中断") }
         waitWithRefresh(60_000) { hasJobCard("中断") }
 
         // 9b. 止めた学習は実行中の学習の欄から消え, 動かしている 2 つ目の問題の学習は残る
@@ -329,7 +331,7 @@ class StudioE2ETest {
         waitForProblemList()
 
         // 19. アプリを開き直しても, つないだままで一覧が出る
-        // 箱を作り直すので, 保存したトークンを Android Keystore の鍵で復号し直す
+        // AppContainer を作り直すので, 保存したトークンを Android Keystore の鍵で復号し直す
         container = newContainer()
         showApp()
         waitForProblemList()
@@ -341,10 +343,15 @@ class StudioE2ETest {
     /** QR コードの中身 [link] を読んだときと同じ流れでつなぎ, 終わった後の状態を返す (つながったか, 失敗したか). */
     private fun scan(link: String): ConnectStatus {
         lateinit var viewModel: ConnectViewModel
-        composeRule.runOnUiThread {
-            viewModel = ConnectViewModel(container.connectionStore, container.studioApi)
-            viewModel.onScanned(link)
+        composeRule.runOnUiThread { viewModel = ConnectViewModel(container.connectionStore, container.studioApi) }
+        // ViewModel は作られるとすぐ, 覚えたつなぐ先につなぎに行く. その確認が終わる前に読むと, 確認の側が交換を取り消すことがある.
+        // 確認が終わるのを待ってから読む
+        composeRule.waitUntil(30_000) {
+            val status = viewModel.state.value.status
+            status !is ConnectStatus.Loading && status !is ConnectStatus.Checking
         }
+        // onScanned は同じスレッドで状態を「確認中」にするので, 次の待ちが前の結果を拾うことはない
+        composeRule.runOnUiThread { viewModel.onScanned(link) }
         composeRule.waitUntil(30_000) {
             val status = viewModel.state.value.status
             status is ConnectStatus.Connected || status is ConnectStatus.Failed
