@@ -33,7 +33,7 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先の ML-Studio の [path] を体なしの POST で呼ぶ (学習を止める, やり直すなど). 覚えていなければ送らずに
+     * 保存した接続先の ML-Studio の [path] を, リクエストボディなしの POST で呼ぶ (学習を止める, やり直すなど). 保存していなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.post] と同じ.
      */
     suspend fun <T> post(

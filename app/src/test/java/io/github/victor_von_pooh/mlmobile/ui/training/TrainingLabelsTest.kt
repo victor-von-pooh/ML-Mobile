@@ -111,12 +111,13 @@ class TrainingLabelsTest {
         assertEquals(Message(R.string.training_rerun_conflict), rerunProblemMessage(ApiProblem.UnexpectedStatus(409)))
         assertEquals(Message(R.string.training_rerun_refused), rerunProblemMessage(ApiProblem.UnexpectedStatus(400)))
         assertEquals(Message(R.string.training_stop_not_found), rerunProblemMessage(ApiProblem.NotFound))
-        // 届いたか分からない失敗は, 開始したか分からないことを伝える (送った後に接続が切れた場合も Unreachable になる)
+        // 届いた後の失敗は, 開始したか分からないことを伝える
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.ServerError(502)))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.TimedOut))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.UnreadableBody))
-        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.Unreachable))
-        // 他は読む操作と同じ文
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.LostAfterSending))
+        // 送る前の接続の失敗と, 他は読む操作と同じ文
+        assertEquals(apiProblemMessage(ApiProblem.Unreachable), rerunProblemMessage(ApiProblem.Unreachable))
         assertEquals(apiProblemMessage(ApiProblem.Unauthorized), rerunProblemMessage(ApiProblem.Unauthorized))
         assertEquals(apiProblemMessage(ApiProblem.NoConnection), rerunProblemMessage(ApiProblem.NoConnection))
     }

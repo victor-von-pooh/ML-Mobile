@@ -311,7 +311,7 @@ class TrainingScreenTest {
             ),
         )
 
-        // 完了, 中断, 失敗の 3 つだけ. 状態が分からないジョブには, 終わった時刻があっても出さない
+        // 完了, 中断, 失敗の 3 つだけ. 状態が分からないジョブには, 終わった時刻があっても表示しない
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(3)
     }
 
@@ -321,7 +321,7 @@ class TrainingScreenTest {
 
         composeRule.onNodeWithText("同じ設定でやり直す").performScrollTo().performClick()
         composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
-        composeRule.onNodeWithText("config ファイルを使う学習は", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("config ファイルを使う学習では", substring = true).assertIsDisplayed()
         // 「やめる」では開始しない
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(emptyList<String>(), reran)
@@ -402,7 +402,7 @@ class TrainingScreenTest {
             snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
         )
 
-        // やり直しの確認ダイアログを開いたまま, 最後に読めた一覧に替わると, ダイアログが閉じて送らない
+        // やり直しの確認ダイアログを開いたまま, 最後に読めた一覧に替わると, ダイアログを閉じて, 要求を送らない
         composeRule.onNodeWithText("同じ設定でやり直す").performScrollTo().performClick()
         composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
         state.value = snapshot

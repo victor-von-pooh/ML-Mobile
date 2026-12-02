@@ -146,9 +146,10 @@ class TrainingViewModel(
     /**
      * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 応答を受け取ったら一覧を読み直す.
      *
-     * 失敗しても (動いている学習がある 409 など) 一覧を読み直す. 時間切れでも Mac では学習が開始していることがあるため.
+     * 失敗しても (ジョブが終わっていない, 学習の環境の準備中, やり直しの処理中の 409 など) 一覧を読み直す.
+     * 時間切れでも Mac では学習が開始していることがあるため.
      * 要求を送っている間は, どのジョブの次の要求も受けない (学習を二重に開始しないため. 応答は 150 秒まで待つ).
-     * 送っている状態は ViewModel の中だけに持つ. プロセスが終了して復元されると消えるので, そのときは 2 本目を開始できる.
+     * 送っている状態は ViewModel の中だけに持つ. プロセスが終了して復元されると消えるので, そのときは 2 本目を開始できてしまう.
      */
     fun rerun(job: String) {
         if (_rerun.value.rerunning != null) return
@@ -159,7 +160,8 @@ class TrainingViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                ApiResult.Failed(ApiProblem.Unreachable)
+                // 想定外の例外は, 送ったかどうかが分からないので, 送った後に切れたときと同じに扱う
+                ApiResult.Failed(ApiProblem.LostAfterSending)
             }
             _rerun.value = when (result) {
                 is ApiResult.Ok -> RerunState(startedFrom = job)

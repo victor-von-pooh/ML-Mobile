@@ -107,8 +107,8 @@ data class TrainingJob(
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
 
     /**
-     * 同じ設定でやり直す操作を出すジョブか. 完了, 中断, 失敗のジョブだけ.
-     * 状態が分からないジョブは, 終わった時刻があっても出さない (ML-Studio が動いているジョブとして断るため).
+     * 同じ設定でやり直す操作を表示するジョブか. 完了, 中断, 失敗のジョブだけ.
+     * 状態が分からないジョブには, 終わった時刻があっても表示しない (ML-Studio が動いているジョブとして断るため).
      */
     val canRerun: Boolean
         get() = jobState == JobState.Completed || jobState == JobState.Stopped || jobState == JobState.Failed
@@ -184,7 +184,7 @@ fun stopPath(job: String): String? = identifiedPath(job) { "/jobs/$job/stop" }
 fun rerunPath(job: String): String? = identifiedPath(job) { "/jobs/$job/rerun" }
 
 /**
- * やり直しの応答を待つ長さ (150 秒). ML-Studio は学習・評価の段階の応答を 120 秒まで待つ
+ * やり直しの応答を待つ時間 (150 秒). ML-Studio は学習・評価の段階の応答を 120 秒まで待つ
  * (開始の前に config を確認するため). それに余裕の 30 秒を加える. 写真の推論と同じ長さで, 他の経路は 10 秒.
  */
 const val RERUN_TIMEOUT_MILLIS = 150_000L

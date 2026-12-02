@@ -304,7 +304,8 @@ class TrainingViewModelTest {
 
         viewModel.rerun("j2")
 
-        assertEquals(RerunState(problem = ApiProblem.Unreachable), viewModel.rerun.value)
+        // 送ったかどうかが分からないので, 送った後に切れたときと同じに扱う
+        assertEquals(RerunState(problem = ApiProblem.LostAfterSending), viewModel.rerun.value)
     }
 }
 

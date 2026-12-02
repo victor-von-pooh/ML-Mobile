@@ -147,12 +147,12 @@ fun stopProblemMessage(problem: ApiProblem): Message =
 
 /**
  * 同じ設定でやり直す操作が失敗した理由 [problem] の文. やり直しに固有のエラー (409, 400, 404, 届いたか分からない失敗) を分け,
- * 他は [apiProblemMessage] と同じ.
+ * 他は [apiProblemMessage] と同じ (送る前の接続の失敗は, 読む操作と同じ接続の文).
  *
- * 409 は 2 つの場合 (ジョブがまだ終わっていないか学習の環境を準備中, 同じジョブのやり直しを処理中) をまとめて 1 つの文にする.
- * 5xx (ML-Studio は学習・評価の段階が応答しないと 502), 時間切れ, 読めない本文のときは, Mac で学習が開始している場合がある.
- * ML-Studio に届かない失敗 (送った後に接続が切れた場合を含む) と想定外の例外も, 送ったかどうかを見分けないので同じ文にする.
- * そのため, 一覧を読み直して, 新しい学習が無いときだけやり直すよう伝える (学習を二重に開始しないため).
+ * 409 は 3 つの場合 (ジョブがまだ終わっていない, 学習の環境の準備中, 同じジョブのやり直しの処理中) をまとめて 1 つの文にする.
+ * 5xx (ML-Studio は学習・評価の段階が応答しないと 502), 送った後の時間切れ, 送った後に接続が切れた場合, 読めない本文のときは,
+ * Mac で学習が開始している場合がある. 開始したかを区別できないので, 一覧を読み直して, 新しい学習が無いときだけやり直すよう伝える
+ * (学習を二重に開始しないため).
  */
 fun rerunProblemMessage(problem: ApiProblem): Message =
     when {
@@ -160,7 +160,7 @@ fun rerunProblemMessage(problem: ApiProblem): Message =
         problem is ApiProblem.UnexpectedStatus && problem.status == 400 -> Message(R.string.training_rerun_refused)
         problem == ApiProblem.NotFound -> Message(R.string.training_stop_not_found)
         problem is ApiProblem.ServerError -> Message(R.string.training_rerun_no_answer)
-        problem == ApiProblem.TimedOut || problem == ApiProblem.Unreachable -> Message(R.string.training_rerun_no_answer)
+        problem == ApiProblem.TimedOut || problem == ApiProblem.LostAfterSending -> Message(R.string.training_rerun_no_answer)
         // 本文が読めないのは 2xx の応答が来たときだけなので, 学習は開始している
         problem == ApiProblem.UnreadableBody -> Message(R.string.training_rerun_no_answer)
         else -> apiProblemMessage(problem)

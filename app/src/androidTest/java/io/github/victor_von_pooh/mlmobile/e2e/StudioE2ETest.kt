@@ -84,7 +84,7 @@ import java.time.LocalTime
  *
  * スクリプトは 2 つの問題に学習のプロジェクト (ML-Dashboard の demo) を結び付ける. 1 つ目の問題では数エポックで終わる学習と
  * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
- * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」,
+ * 学習のタブはこれらに加えて, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」,
  * 「同じ設定でやり直す」を確認する.
  * 結果のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する.
  *
@@ -1150,12 +1150,12 @@ class StudioE2ETest {
     private fun hasRunningCard(problem: String): Boolean =
         composeRule.onAllNodes(runningCardMatcher(problem)).fetchSemanticsNodes().isNotEmpty()
 
-    /** 選んでいる問題のジョブのカードの数 (どの状態でも数える). 実行中の学習の欄のカードは数えない. */
+    /** 選択中の問題にあるジョブのカードの数 (どの状態でも数える). 実行中の学習の欄のカードは数えない. */
     private fun jobCardCount(): Int =
         JOB_STATE_NAMES.sumOf { composeRule.onAllNodes(jobCardMatcher(it)).fetchSemanticsNodes().size }
 
     /**
-     * 状態が [state] の最初のジョブのカードの「同じ設定でやり直す」. ボタンはカードのタップできる領域の外にあるので,
+     * 状態が [state] である最初のジョブのカードに付いた「同じ設定でやり直す」ボタン. ボタンはカードのタップできる領域の外にあるので,
      * カードより下にあるボタンのうち, 一番上のものを選ぶ (中断のカードのボタンを取り違えないため).
      */
     private fun rerunButtonOf(state: String): SemanticsNodeInteraction {
@@ -1301,7 +1301,7 @@ class StudioE2ETest {
         /** `scripts/studio-e2e.sh` が作るサンプルの問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"
 
-        /** ジョブのカードの状態の名前 (strings.xml の job_state_ の文字列). */
+        /** ジョブのカードに表示する状態名 (strings.xml の job_state_ の文字列). */
         val JOB_STATE_NAMES = listOf("実行中", "後の処理中", "完了", "中断", "失敗", "未完了")
 
         /** ML-Studio の API が返す段階の状態と, アプリが出す状態の名前. */

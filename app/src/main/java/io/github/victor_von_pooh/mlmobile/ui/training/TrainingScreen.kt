@@ -105,8 +105,8 @@ fun TrainingScreen(
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
     val stop by viewModel.stop.collectAsStateWithLifecycle()
     val rerun by viewModel.rerun.collectAsStateWithLifecycle()
-    // 止める要求ややり直しの応答を受け取ったら, 実行中の学習の欄も読み直す (ジョブの一覧は ViewModel が読み直す).
-    // 欄のカードの増減を, 次に読み直すまで待たせないため
+    // 止める要求とやり直しの要求の応答を受け取ったら, 実行中の学習の欄も読み直す (ジョブの一覧は ViewModel が読み直す).
+    // 欄のカードの増減を, 次の読み直しを待たずに反映するため
     LaunchedEffect(stop.requestedJob, stop.problem, rerun.startedFrom, rerun.problem) {
         if (stop.requestedJob != null || stop.problem != null || rerun.startedFrom != null || rerun.problem != null) {
             runningJobs?.refresh()
@@ -179,12 +179,12 @@ fun TrainingScreen(
 /**
  * 学習の進み具合の画面の中身. 見出し, 問題の名前, 読めなかったときの札, ジョブの札, 選んだジョブの曲線の順に並べる.
  *
- * 学習を止める操作は, 「学習を止める」を押すと確認の窓を出し, 窓の「止める」を押したときだけ [onStop] を呼ぶ
- * (押し間違いを戻せるようにするため). 同じ設定でやり直す操作も同じく, 確認ダイアログの「やり直す」をタップしたときだけ
- * [onRerun] を呼ぶ.
+ * 学習を止める操作は, 「学習を止める」をタップすると確認ダイアログを表示し, ダイアログの「止める」をタップしたときだけ
+ * [onStop] を呼ぶ (タップの間違いを戻せるようにするため). 同じ設定でやり直す操作も同じく, 確認ダイアログの「やり直す」を
+ * タップしたときだけ [onRerun] を呼ぶ.
  *
- * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 「学習を止める」を出さず (今の様子が分からないまま
- * 止める要求を送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
+ * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 「学習を止める」と「同じ設定でやり直す」を表示せず
+ * (今の状態が分からないまま要求を送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
  *
  * @param state ジョブの一覧を読む様子
  * @param problemName 選んだ問題の名前
@@ -239,7 +239,8 @@ fun TrainingContent(
     // やり直しの確認ダイアログを表示しているジョブの識別子. 止める確認ダイアログと同じく, 画面を回転しても残す
     var confirmRerunJob by rememberSaveable { mutableStateOf<String?>(null) }
     // 確認ダイアログを開いている間に, 最後に読めた一覧に替わるか, 対象のジョブが操作できなくなったら, ダイアログを閉じる
-    // (今の状態が分からないまま要求を送らないため). 読めた一覧が無い間 (控えか読み込み中) は, どちらのダイアログも閉じる
+    // (今の状態が分からないまま要求を送らないため). 読めた一覧が無い間 (最後に読めた一覧の表示中か読み込み中) は,
+    // どちらのダイアログも閉じる. 表示するかは描画の中でも決め, 替わった後に 1 フレームも残さない
     val liveJobs = state.value
     LaunchedEffect(liveJobs, confirmJob, confirmRerunJob) {
         if (confirmJob != null && liveJobs?.any { it.job == confirmJob && it.canStop } != true) confirmJob = null
@@ -389,7 +390,7 @@ fun TrainingContent(
         jobsColumn(modifier)
     }
 
-    confirmJob?.let { job ->
+    confirmJob?.takeIf { job -> liveJobs?.any { it.job == job && it.canStop } == true }?.let { job ->
         // AlertDialog は確認の窓. 窓の外を押したり「戻る」を押したりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmJob = null },
@@ -414,7 +415,7 @@ fun TrainingContent(
         )
     }
 
-    confirmRerunJob?.let { job ->
+    confirmRerunJob?.takeIf { job -> liveJobs?.any { it.job == job && it.canRerun } == true }?.let { job ->
         AlertDialog(
             onDismissRequest = { confirmRerunJob = null },
             title = { Text(stringResource(R.string.training_rerun_confirm_title)) },
@@ -442,7 +443,7 @@ fun TrainingContent(
 /**
  * ジョブ 1 つの札. 状態, エポックと進みの棒, 開始時刻を出し, 動いているジョブには経過時間と残り時間を,
  * 終わったジョブには終了時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
- * 実行中のジョブには「学習を止める」を出し, 完了, 中断, 失敗のジョブには「同じ設定でやり直す」を出す.
+ * 実行中のジョブには「学習を止める」を表示し, 完了, 中断, 失敗のジョブには「同じ設定でやり直す」を表示する.
  *
  * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
  * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.

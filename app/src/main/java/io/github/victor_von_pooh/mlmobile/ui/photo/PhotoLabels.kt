@@ -41,7 +41,7 @@ fun photoProblemMessage(problem: ApiProblem): Message =
     when (problem) {
         ApiProblem.TooManyFailures -> Message(R.string.photo_problem_busy)
         ApiProblem.NotFound -> Message(R.string.photo_problem_not_found)
-        ApiProblem.Unreachable -> Message(R.string.photo_problem_unreachable)
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending -> Message(R.string.photo_problem_unreachable)
         ApiProblem.TimedOut -> Message(R.string.photo_problem_timed_out)
         is ApiProblem.ServerError -> Message(R.string.photo_problem_server_error)
         is ApiProblem.UnexpectedStatus ->
@@ -61,7 +61,7 @@ fun photoProblemMessage(problem: ApiProblem): Message =
  */
 fun canResend(problem: ApiProblem): Boolean =
     when (problem) {
-        ApiProblem.Unreachable, ApiProblem.TimedOut, ApiProblem.TooManyFailures, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> true
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut, ApiProblem.TooManyFailures, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> true
         is ApiProblem.UnexpectedStatus -> problem.status !in setOf(400, 413, 415)
         else -> false
     }
@@ -94,7 +94,8 @@ fun batchFailureKind(problem: ApiProblem): BatchFailureKind =
     when (problem) {
         ApiProblem.TooManyFailures, ApiProblem.NoConnection, is ApiProblem.BadConnection,
         ApiProblem.Unauthorized, ApiProblem.NotFound -> BatchFailureKind.Stop
-        ApiProblem.Unreachable, ApiProblem.TimedOut, is ApiProblem.ServerError, ApiProblem.UnreadableBody -> BatchFailureKind.Trouble
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut, is ApiProblem.ServerError, ApiProblem.UnreadableBody ->
+            BatchFailureKind.Trouble
         is ApiProblem.UnexpectedStatus ->
             if (problem.status in setOf(400, 413, 415)) BatchFailureKind.PerPhoto else BatchFailureKind.Trouble
     }
@@ -107,7 +108,7 @@ fun batchProblemMessage(problem: ApiProblem): Message =
     when (problem) {
         ApiProblem.TooManyFailures -> Message(R.string.photo_batch_problem_busy)
         ApiProblem.NoConnection -> Message(R.string.photo_batch_problem_connection_changed)
-        ApiProblem.Unreachable -> Message(R.string.photo_batch_problem_unreachable)
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending -> Message(R.string.photo_batch_problem_unreachable)
         ApiProblem.TimedOut -> Message(R.string.photo_batch_problem_timed_out)
         is ApiProblem.ServerError -> Message(R.string.photo_batch_problem_server_error)
         else -> photoProblemMessage(problem)

@@ -181,6 +181,21 @@ class TrainingTest {
     }
 
     @Test
+    fun separatesFailuresBeforeAndAfterSending() = runTest {
+        suspend fun rerunWith(error: java.io.IOException): ApiResult<TrainingJob> {
+            val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+            store.save(Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
+            return StudioClient(store, StudioApi(MockEngine { throw error })).rerunJob("j2")
+        }
+
+        // 送る前の失敗 (つながらない) は, 学習を開始していない
+        assertEquals(ApiResult.Failed(ApiProblem.Unreachable), rerunWith(java.net.ConnectException("つながらない")))
+        // 送った後に切れた場合と時間切れは, ML-Studio に届いている場合がある
+        assertEquals(ApiResult.Failed(ApiProblem.LostAfterSending), rerunWith(java.io.IOException("途中で切れた")))
+        assertEquals(ApiResult.Failed(ApiProblem.TimedOut), rerunWith(java.net.SocketTimeoutException("応答が来ない")))
+    }
+
+    @Test
     fun canRerunOnlyEndedJobs() {
         assertTrue(TrainingJob(job = "j", state = "completed").canRerun)
         assertTrue(TrainingJob(job = "j", state = "stopped").canRerun)
