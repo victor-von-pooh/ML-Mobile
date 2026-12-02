@@ -4,8 +4,11 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -52,6 +56,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,11 +81,14 @@ import java.io.File
  * スクリプトは 1 つ目の問題に, 写真を受け付けるパッケージ (画像の分類) も結び付ける.
  * 写真のタブでは, テストが端末に書いた写真のファイルを「ギャラリーから選ぶ」の結果として渡す.
  * システムのファイル選択のダイアログは開かない. 選んだ後の流れ (縮小, 送信, 結果, 履歴) は本物と同じに動く.
- * 送る写真は 1 枚, 大きな写真, 3 枚の一括 (EXIF の向きを持つ写真を含む) の順にする.
+ * 送る写真は 1 枚, 大きな写真, 縦の写真 (EXIF の向きを持つ), 3 枚の一括 (EXIF の向きを持つ写真を含む) の順にする.
  * それぞれで ML-Studio の結果が画面に出ることと, 履歴が増えることを確認する.
+ * 1 枚目と縦の写真は, 制御サーバーの `POST /predict` で ML-Studio の API (推論の段階) でも推論し, 画面の結果と同じことを確認する.
+ * 1 枚目は結果が出るまでが 150 秒以内なことも確認する. 3 枚の一括は ML-Studio を一時停止して送り始め, 1 枚目の表示と, ボタンが無効になることを確認してから再開する.
  * 写真を受け付けるパッケージが無い問題では, 案内が出ることも確認する.
  *
- * 最後に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
+ * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
+ * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
  * (`scripts/studio-e2e-server.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
  * 停止して起動し直すと, スマホのトークンが使えなくなり, 新しい接続コードが返る.
  * 一時停止と再開では, トークンを残したまま, ML-Studio が応答しない状態を作る (Tailscale を切ったときと同じ).
@@ -275,11 +283,18 @@ class StudioE2ETest {
         waitForText("問題: $PROBLEM_NAME")
         waitForText(photoBundle)
         clearPhotoHistory()
-        pickPhotos(listOf(writePhoto("bright.png", 64, 48, 220)))
+        val brightPhoto = writePhoto("bright.jpg", 64, 48, 220)
+        val sentAt = SystemClock.elapsedRealtime()
+        pickPhotos(listOf(brightPhoto))
         waitForPhotoResult()
+        // 写真を送ってから結果が出るまでが, アプリの待ち時間 (150 秒) に収まる
+        val elapsedMillis = SystemClock.elapsedRealtime() - sentAt
+        check(elapsedMillis <= PHOTO_LIMIT_MILLIS) { "写真の推論に ${elapsedMillis / 1000} 秒かかりました (上限は 150 秒)" }
         composeRule.onNodeWithText("確からしさの高い種類").assertExists()
         assertTrue(photoClassNames().isNotEmpty())
         waitForText("結論")
+        // 5 章の手順 6. 同じ写真を ML-Studio の API (推論の段階) で推論した結果と, 種類とパーセントが同じ
+        assertSameAsStudio(brightPhoto)
         // 結果が出ると履歴に 1 件残る
         waitForHistoryRows(1)
 
@@ -288,22 +303,49 @@ class StudioE2ETest {
         waitForPhotoResult()
         waitForHistoryRows(2)
 
-        // 11c. 縦に撮った写真 (EXIF の向きを持つ) を含む 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が出る
-        pickPhotos(
-            listOf(
-                writePhoto("dark.png", 48, 64, 30),
-                writePhoto("portrait.jpg", 80, 40, 120, exifOrientation = ExifInterface.ORIENTATION_ROTATE_90),
-                writePhoto("mid.png", 64, 64, 160),
-            ),
-        )
+        // 11c. 縦に撮った写真 (EXIF の向きを持つ) をギャラリーから選ぶ (5 章の手順 8)
+        // 向きが正しく送られたかは, ピクセルを回転して EXIF を持たない写真を ML-Studio の API (推論の段階) で推論した結果と比べる.
+        // 向きで結果が変わる写真なので, 回転していない写真の結果とは大きく違うことも確認する (比べる意味があるため)
+        val portrait = writePatternPhoto("portrait.jpg", exifOrientation = ExifInterface.ORIENTATION_ROTATE_90)
+        val upright = writeRotatedPatternPhoto("upright.jpg")
+        pickPhotos(listOf(portrait))
+        waitForPhotoResult()
+        assertSameAsStudio(upright)
+        val unrotated = studioClasses(File(writePatternPhoto("unrotated.jpg", exifOrientation = null).path!!))
+        val rotated = studioClasses(File(upright.path!!))
+        val gap = maxPercentGap(unrotated, rotated)
+        Log.i("StudioE2ETest", "向きの確認: 回転していない写真 $unrotated, 回転した写真 $rotated, 差 $gap")
+        check(gap >= MIN_ORIENTATION_GAP) { "回転していない写真と回転した写真の結果の差が小さく ($gap), 向きの確認になりません: $unrotated と $rotated" }
+        waitForHistoryRows(3)
+
+        // 11d. 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が出る (EXIF の向きを持つ写真を含む)
+        // ML-Studio を一時停止して送り始め, 1 枚目の途中で表示 (5 章の手順 22 の進みと, 送信中のボタンが無効になること) を確認してから再開する
+        // 一時停止の間は 1 枚目の結果が来ないので, 進みの表示とボタンが無効な状態が確実に残る
+        controlStudio("pause")
+        try {
+            pickPhotos(
+                listOf(
+                    writePhoto("dark.png", 48, 64, 30),
+                    writePhoto("portrait2.jpg", 80, 40, 120, exifOrientation = ExifInterface.ORIENTATION_ROTATE_90),
+                    writePhoto("mid.png", 64, 64, 160),
+                ),
+            )
+            waitForText("3 枚中 1 枚目を推論しています", substring = true)
+            // 送っている間は, 「写真を撮る」と「ギャラリーから選ぶ」が無効になる
+            listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
+                scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
+            }
+        } finally {
+            controlStudio("resume")
+        }
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
         waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
-        waitForHistoryRows(5)
+        waitForHistoryRows(6)
 
-        // 11d. 写真を受け付けるパッケージが無い問題では, 案内が出る
+        // 11e. 写真を受け付けるパッケージが無い問題では, 案内が出る
         openTab("問題", "問題の一覧と進み")
         waitForText(otherProblem, substring = true)
         composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
@@ -311,7 +353,7 @@ class StudioE2ETest {
         waitForText("この問題に写真を受け付ける推論パッケージがありません", substring = true)
         waitForText("問題: $otherProblem")
 
-        // 11e. 1 つ目の問題へ戻すと, パッケージが出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
+        // 11f. 1 つ目の問題へ戻すと, パッケージが出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
         openTab("問題", "問題の一覧と進み")
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
@@ -332,7 +374,22 @@ class StudioE2ETest {
         refresh()
         waitForProblemList()
 
+        // 写真のタブで 3 枚を選ぶ前に ML-Studio を停止すると, エラーが 2 回続いたところで一括の送信が止まる
+        // 1 枚目と 2 枚目は届かず, 3 枚目は送らない (履歴は増えない)
+        openTab("写真", "写真で推論")
+        waitForText(photoBundle)
+        controlStudio("stop")
+        pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
+        waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
+        waitForText("3 枚のうち 0 枚で結果が出ています", substring = true)
+        waitForText("写真を選び直してください", substring = true)
+        waitForText("3 枚目: 送っていません")
+        waitForText("1 枚目: ", substring = true)
+        waitForText("2 枚目: ", substring = true)
+        openTab("問題", "問題の一覧と進み")
+
         // 14. ML-Studio を停止して問題のタブを再取得すると, 接続できないエラーが出る
+        // (写真のタブの確認で停止済み. 停止済みの ML-Studio を停止しても何も起きない)
         controlStudio("stop")
         refresh()
         waitForText(UNREACHABLE_MESSAGE, substring = true)
@@ -711,20 +768,107 @@ class StudioE2ETest {
     }
 
     /** 結果カードの種類の行の名前. 行は「light 55.1%」の形で読み上げられる. 明るい写真は light, 暗い写真は dark. */
-    private fun photoClassNames(): List<String> {
+    private fun photoClassNames(): List<String> = screenClasses().keys.toList()
+
+    /** 結果カードの種類の行を, 名前とパーセントのペアにする. */
+    private fun screenClasses(): Map<String, Double> {
         val nodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
             .fetchSemanticsNodes()
         return nodes.flatMap { it.config[SemanticsProperties.ContentDescription] }
-            .mapNotNull { CLASS_PATTERN.matchEntire(it)?.groupValues?.get(1) }
+            .mapNotNull { CLASS_PATTERN.matchEntire(it) }
+            .associate { it.groupValues[1] to it.groupValues[2].toDouble() }
     }
+
+    /** 写真のファイル [file] を ML-Studio の API (推論の段階) で推論した結果の, 種類ごとのパーセント (制御サーバーが API を呼ぶ). */
+    private fun studioClasses(file: File): Map<String, Double> {
+        val json = JSONObject(predictViaStudio(emulatorDns, STUDIO_HOST, controlPort, photoBundle, file.readBytes()))
+        val classes = json.getJSONArray("top_classes")
+        return (0 until classes.length()).associate {
+            classes.getJSONObject(it).getString("name") to classes.getJSONObject(it).getDouble("probability") * 100
+        }
+    }
+
+    /** 2 つの結果の種類が同じで, パーセントの差がどれも [PERCENT_TOLERANCE] 以内か. */
+    private fun sameClasses(left: Map<String, Double>, right: Map<String, Double>): Boolean =
+        left.keys == right.keys && left.all { (name, percent) -> kotlin.math.abs(percent - right.getValue(name)) <= PERCENT_TOLERANCE }
+
+    /** 2 つの結果で, 同じ種類のパーセントの差の最大. */
+    private fun maxPercentGap(left: Map<String, Double>, right: Map<String, Double>): Double =
+        left.maxOf { (name, percent) -> kotlin.math.abs(percent - right.getValue(name)) }
+
+    /**
+     * 画面の結果カードが, 写真 [uri] を ML-Studio の API (推論の段階) で推論した結果と同じか確認する.
+     * アプリは写真を縮小して JPEG にして送るので, パーセントは [PERCENT_TOLERANCE] の差まで同じとみなす.
+     */
+    private fun assertSameAsStudio(uri: Uri) {
+        val expected = studioClasses(File(uri.path!!))
+        val actual = screenClasses()
+        if (actual.keys == expected.keys) Log.i("StudioE2ETest", "アプリと ML-Studio の API (推論の段階) の差: ${maxPercentGap(actual, expected)}")
+        check(sameClasses(actual, expected)) { "アプリの結果 $actual が ML-Studio の API (推論の段階) の結果 $expected と違います" }
+    }
+
+    /**
+     * 8x8 の白と黒のマスを敷き詰めた画像. 平均の明るさが同じでも, 90 度回転すると結果が大きく変わる配置にしてある.
+     * 画像の分類のパッケージの入力が 8x8 なので, 縮小した後もマスの配置が残る. 配置は, ML-Studio が作る乱数の重みに対して,
+     * 回転した場合と回転していない場合の結果の差が, 正規化の前提を変えても大きくなる物を選んだ.
+     */
+    private fun patternBitmap(width: Int, height: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.BLACK)
+        val paint = Paint().apply { color = Color.WHITE }
+        PATTERN_CELLS.forEachIndexed { row, cells ->
+            cells.forEachIndexed { column, cell ->
+                if (cell == '1') {
+                    canvas.drawRect(width * column / 8f, height * row / 8f, width * (column + 1) / 8f, height * (row + 1) / 8f, paint)
+                }
+            }
+        }
+        return bitmap
+    }
+
+    /** 横長の [patternBitmap] を JPEG で書き, 向きのタグ [exifOrientation] を付ける (ピクセルは回転しない. null ならタグを付けない). */
+    private fun writePatternPhoto(name: String, exifOrientation: Int?): Uri {
+        val file = File(photoDirectory(), name)
+        val bitmap = patternBitmap(80, 40)
+        try {
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)) { "写真のファイル $name を書けませんでした" } }
+        } finally {
+            bitmap.recycle()
+        }
+        if (exifOrientation != null) {
+            ExifInterface(file.absolutePath).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, exifOrientation.toString())
+                saveAttributes()
+            }
+        }
+        return Uri.fromFile(file)
+    }
+
+    /** [writePatternPhoto] の写真を, 向きのタグどおりに (時計回りに 90 度) 回転したピクセルの JPEG. 向きのタグは付けない.
+     * 端末で書いた PNG は ML-Studio の API (推論の段階) で読めなかったので (アプリは JPEG で送る), JPEG にする. */
+    private fun writeRotatedPatternPhoto(name: String): Uri {
+        val file = File(photoDirectory(), name)
+        val source = patternBitmap(80, 40)
+        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, Matrix().apply { postRotate(90f) }, true)
+        try {
+            file.outputStream().use { check(rotated.compress(Bitmap.CompressFormat.JPEG, 95, it)) { "写真のファイル $name を書けませんでした" } }
+        } finally {
+            source.recycle()
+            rotated.recycle()
+        }
+        return Uri.fromFile(file)
+    }
+
+    private fun photoDirectory(): File =
+        File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "e2e-photos").apply { mkdirs() }
 
     /**
      * 端末に写真のファイルを書き, その URI を返す. [shade] (0 が黒, 255 が白) の 1 色で塗りつぶした画像にする.
      * [exifOrientation] があれば JPEG の向きのタグを付ける (画素は回さない).
      */
     private fun writePhoto(name: String, width: Int, height: Int, shade: Int, exifOrientation: Int? = null): Uri {
-        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "e2e-photos").apply { mkdirs() }
-        val file = File(dir, name)
+        val file = File(photoDirectory(), name)
         // 大きな写真でもメモリを使い切らないよう, 1 画素 2 バイトの形式にする
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
         try {
@@ -958,6 +1102,14 @@ class StudioE2ETest {
         val EPOCH_PATTERN = Regex("""(\d+) / 100000""")
 
         /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
-        val CLASS_PATTERN = Regex("""(light|dark) \d+(\.\d+)?%""")
+        val CLASS_PATTERN = Regex("""(light|dark) (\d+(\.\d+)?)%""")
+        /** 写真を送ってから結果が出るまでの上限 (アプリの待ち時間と同じ 150 秒). */
+        const val PHOTO_LIMIT_MILLIS = 150_000L
+        /** アプリの結果と ML-Studio の API (推論の段階) の結果の, パーセントの差の許容 (アプリは写真を縮小して JPEG にして送る). */
+        const val PERCENT_TOLERANCE = 3.0
+        /** [patternBitmap] のマス. 1 が白. */
+        val PATTERN_CELLS = listOf("10110010", "01110101", "01110100", "00000001", "10001111", "00000101", "11100001", "00100101")
+        /** 向きの確認で, 回転した写真と回転していない写真の結果に必要な, パーセントの差の下限 (許容の 3 倍以上). */
+        const val MIN_ORIENTATION_GAP = 10.0
     }
 }
