@@ -482,10 +482,13 @@ private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0
 
 // 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける.
 // 文字を大きくしたときは目盛りの文字も大きくなるので, 左と下の余白を文字の倍率に合わせて広げる (1 倍未満では縮めない)
-private val PLOT_LEFT = 52.dp
+private val PLOT_LEFT = 56.dp
 private val PLOT_BOTTOM = 24.dp
 private val PLOT_TOP = 8.dp
-private val PLOT_RIGHT = 8.dp
+internal val PLOT_RIGHT = 8.dp
+
+/** 目盛りの文字と, 横線の左端や線を描く長方形の下端との隙間. */
+internal val TICK_LABEL_GAP = 4.dp
 
 /** 目盛りの文字の倍率. 端末の文字の大きさに合わせ, 1 倍より小さくはしない. */
 @Composable
@@ -606,13 +609,13 @@ private fun LineChart(
             val value = yRange.first + (yRange.second - yRange.first) * step / 2
             val lineY = y(value)
             drawLine(gridColor, Offset(left, lineY), Offset(left + plotWidth, lineY), strokeWidth = 1.dp.toPx())
-            drawLabel(measurer, formatValue(value), labelStyle, right = left - 4.dp.toPx(), centerY = lineY)
+            drawLabel(measurer, formatValue(value), labelStyle, right = left - TICK_LABEL_GAP.toPx(), centerY = lineY)
         }
         // 横の目盛りの文字 (見えている範囲の最初と最後のエポック)
-        drawLabel(measurer, formatEpoch(window.first), labelStyle, left = left, top = top + plotHeight + 4.dp.toPx())
+        drawLabel(measurer, formatEpoch(window.first), labelStyle, left = left, top = top + plotHeight + TICK_LABEL_GAP.toPx())
         drawLabel(
             measurer, formatEpoch(window.second), labelStyle,
-            right = left + plotWidth, top = top + plotHeight + 4.dp.toPx(),
+            right = left + plotWidth, top = top + plotHeight + TICK_LABEL_GAP.toPx(),
         )
 
         // 線と点は描く長方形で切る (拡大ではみ出した分を目盛りの文字に重ねないため)
