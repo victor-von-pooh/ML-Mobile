@@ -520,7 +520,7 @@ class StudioE2ETest {
         selectProblem(otherProblem)
         controlStudio("pause")
         openTab("学習", "学習の進み具合")
-        // 実行中の学習の欄のエラーで先に通らないよう, 学習のジョブの欄 (タブ本体) のエラーを待つ
+        // 実行中の学習の欄のエラーで先に成功しないよう, 学習のジョブの欄 (タブ本体) のエラーを待つ
         waitOrReport("学習のタブ本体にエラーが表示されませんでした", 60_000) { hasErrorBelowJobsTop() }
         assertStaysAbsent("学習を止める", "実行中")
         // 遅れて付く帯も検出するため, 3 秒待った後に確認する
