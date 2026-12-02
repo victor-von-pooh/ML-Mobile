@@ -119,7 +119,7 @@ class StudioE2ETest {
         // 3. 問題のタブ: サンプルの問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
-        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+        waitUntilDisplayed("選択中", substring = true)
 
         // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
         val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
@@ -131,7 +131,9 @@ class StudioE2ETest {
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
-        composeRule.onNodeWithText("問題: $PROBLEM_NAME").assertIsDisplayed()
+        // 実行中の学習の欄が上にあり, 問題の名前は画面の下になることがあるので, スクロールして表示する
+        waitForText("問題: $PROBLEM_NAME")
+        composeRule.onNodeWithText("問題: $PROBLEM_NAME").performScrollTo().assertIsDisplayed()
         waitUntilJobCard("完了")
         waitUntilJobCard("実行中")
 
@@ -170,15 +172,19 @@ class StudioE2ETest {
         waitForText("損失の曲線")
 
         // 8. 「学習を止める」をタップすると確認のダイアログが出て, 「やめる」では何も起きず学習は動き続ける
+        // 曲線を開いた後は一覧が再描画されるので, 「学習を止める」が出るのを待ってからタップする
+        waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
-        composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
+        waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("やめる").performClick()
         composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
         jobCard("実行中").assertExists()
 
         // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるように頼みました」が出て,
         // 再取得するとジョブが「中断」になる
+        waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
+        waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("止める").performClick()
         waitForText("止めるように頼みました", substring = true)
         waitWithRefresh(60_000) { hasJobCard("中断") }
@@ -199,7 +205,7 @@ class StudioE2ETest {
 
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
         openTab("問題", "問題の一覧と進み")
-        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+        waitUntilDisplayed("選択中", substring = true)
     }
 
     private fun exists(text: String, substring: Boolean = false): Boolean =
@@ -208,6 +214,21 @@ class StudioE2ETest {
     /** [text] が出るのを待つ. 出なければ待ちの上限で落ちる (画面の読み込みは本物の通信なので長めに待つ). */
     private fun waitForText(text: String, substring: Boolean = false) {
         composeRule.waitUntil(30_000) { exists(text, substring) }
+    }
+
+    /**
+     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログは, ノードができてから表示されるまでに間がある
+     * (CI のエミュレータは遅いので, 作られた直後の確認では表示されていないことがある).
+     */
+    private fun waitUntilDisplayed(text: String, substring: Boolean = false) {
+        composeRule.waitUntil(30_000) {
+            try {
+                composeRule.onNode(hasText(text, substring = substring)).assertIsDisplayed()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
     }
 
     /** 下のタブ [tab] を押し, 画面の見出し [title] が出て, タブに印が付くのを確かめる. */
