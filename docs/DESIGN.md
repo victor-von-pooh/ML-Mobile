@@ -170,6 +170,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
         - 画面のテスト (`LargeFontTest`, `LargeFontLandscapeAndDialogTest`, `LargeFontCurveBatchBannerTest`) が, fontScale 2.0 で各画面と部品を描き, 文が切れること, 横にはみ出すこと, 親に切られること, 重なること, 押せる大きさが 48dp 未満のことを調べる. 調べる関数が崩れを見つけることは `LargeFontCheckTest` が確かめる
     - 状態バーとナビゲーションバーは `enableEdgeToEdge()` に任せ, 中身は `Scaffold` の余白で避ける (端末の明暗の設定に合わせて状態バーとナビゲーションバーの文字の色が替わるため)
 - 色は Android 12 以上で端末の壁紙から作る色 (dynamic color) を使い, 端末の暗い表示の設定に合わせる
+- 色のコントラストの単体テスト (`ThemeColorContrastTest`) は, `appColorScheme` に `dynamicColor = false` を渡して, Material 3 の既定の色を確認する. Android 12 以上の実機は dynamic color を使うので, その色の比はテストで確認していない (DEVICE_CHECK の手順の目視に頼る)
 - 1 つの文だけなら終わりの「.」は付けない. 文が 2 つ以上なら間を「. 」で区切り, 最後の文の後にも「.」を付けない (ML-Studio の画面の文と同じ形にするため)
 - 誤りの文は「何が起きたか + 何をするか」にする. 答えの番号 (401 など) は画面の文に出さない (一般のアプリは番号を出さないため. 番号と文の対応はこの節と ML-Studio との接続の節の表に置く). ML-Studio が返す `detail` は出さず, 答えの番号ごとにアプリの文を出す (ML-Studio の文が変わってもアプリの画面の言い方をそろえるため)
 
