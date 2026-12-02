@@ -44,8 +44,9 @@ sealed interface ApiProblem {
     data object Unreachable : ApiProblem
 
     /**
-     * 要求を送った後, 応答を受け取る前に接続が切れた (時間切れ以外). ML-Studio には届いていて, 処理が続いている場合がある.
-     * 読む経路では [Unreachable] と同じに扱う. 学習のやり直しでは, 開始したか分からないことを伝える.
+     * 要求を送った後に接続が切れたか, 送る前か後か見分けられないネットワークのエラー (時間切れ以外). 本文を読む途中で切れたエラーも含む.
+     * ML-Studio には届いていて, 処理が続いている場合がある.
+     * 学習のやり直し以外では [Unreachable] と同じに扱う. やり直しでは, 開始したか分からないことを伝える.
      */
     data object LostAfterSending : ApiProblem
 
