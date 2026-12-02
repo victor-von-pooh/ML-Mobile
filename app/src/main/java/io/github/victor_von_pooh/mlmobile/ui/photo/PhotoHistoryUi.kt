@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -420,15 +421,15 @@ internal fun PhotoHistoryFilterBar(
     }
 }
 
-/** 選んだチップの先頭に出すチェック. 選んだ状態は `selected` で読み上げられるので, アイコンには読み上げの文を付けない. */
+/** 選択中のチップの先頭に出すチェックアイコン. 選択状態は `selected` として TalkBack が伝えるので, contentDescription は付けない. */
 @Composable
 private fun SelectedChipIcon() {
     Icon(
         painter = painterResource(R.drawable.ic_check),
         contentDescription = null,
-        modifier = Modifier.size(18.dp).testTag(SELECTED_CHIP_ICON_TAG),
+        modifier = Modifier.size(FilterChipDefaults.IconSize).testTag(SELECTED_CHIP_ICON_TAG),
     )
 }
 
-/** 選んだチップのアイコンをテストで探すための名前. */
+/** テストでアイコンを探すための testTag. */
 internal const val SELECTED_CHIP_ICON_TAG = "selectedChipIcon"

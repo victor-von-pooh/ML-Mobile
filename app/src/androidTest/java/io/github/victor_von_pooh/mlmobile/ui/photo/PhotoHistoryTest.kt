@@ -259,7 +259,7 @@ class PhotoHistoryTest {
 
     private fun rowCount(text: String) = composeRule.onAllNodesWithTextCount(text)
 
-    /** 選んだチップのアイコンの数. アイコンはチップの中に入っているので, 結合前の木で数える. */
+    /** 選択中のチップのアイコンの数. アイコンはチップの中に入っているので, マージ前のセマンティクスツリー (useUnmergedTree) で数える. */
     private fun selectedIconCount() =
         composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
 

@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * 写真のタブの画面を, 明るい表示と暗い表示で撮影するテスト (DEVICE_CHECK から外した, 4 つのタブの暗い表示の確認のうち, 写真のタブの分).
- * 結果が出た後の画面を撮る. 履歴の時刻は端末のタイムゾーンで変わるため, 履歴は空のままにする.
+ * 結果が出た後の画面を撮る. 履歴の時刻は端末のタイムゾーンで変わるため, 履歴は空のままにする. 時刻を描かない絞り込みだけは, 履歴を渡して撮る.
  *
  * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `PhotoScreenTest` と同じダミーを渡す.
  */
@@ -69,7 +69,7 @@ class PhotoScreenshotTest {
         savedAtMillis = 1_000L, classes = listOf(PhotoClass(top, 0.873)), conclusion = null,
     )
 
-    /** 履歴の絞り込みで, 一式と種類を 1 つずつ選んだ状態を撮る. 選んだチップにチェックのアイコンが付く. */
+    /** 履歴の絞り込みで, 一式と種類を 1 つずつ選択中にした状態のスクリーンショットを撮る. 選択中のチップにチェックアイコンが付く. */
     private fun captureHistoryFilter(name: String, darkTheme: Boolean) =
         Screenshots.capture(composeRule, name, darkTheme) {
             PhotoHistoryFilterBar(
