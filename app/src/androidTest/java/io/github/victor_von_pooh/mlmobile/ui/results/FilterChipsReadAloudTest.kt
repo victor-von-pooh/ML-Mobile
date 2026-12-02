@@ -1,0 +1,112 @@
+package io.github.victor_von_pooh.mlmobile.ui.results
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 結果のタブの絞り込みのチップを, TalkBack が読む情報 (セマンティクス) で確認するテスト.
+ * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
+ * チップの押せる大きさ (48dp) は `ResultsScreenTest` の `filterChipsHave48dpTouchTarget` で確認している.
+ */
+@RunWith(AndroidJUnit4::class)
+class FilterChipsReadAloudTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun result(id: String, kind: String, level: String) = InferenceResult(
+        id = id, bundle = "一式 $id", kind = kind,
+        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
+        experimentVerdictJson = buildJsonObject { put("level", level) },
+    )
+
+    private val results = listOf(
+        result("g", "image", "good"),
+        result("y", "ready", "unclear"),
+        result("r", "image", "bad"),
+    )
+
+    private fun show() {
+        composeRule.setContent {
+            MLMobileTheme {
+                var filter by remember { mutableStateOf(ResultsFilter()) }
+                ResultsContent(
+                    state = Loadable(value = results),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    filter = filter,
+                    onFilterChange = { filter = it },
+                )
+            }
+        }
+    }
+
+    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+
+    /** 件数の文を読み上げる部品の, 文の一覧. 絞り込んでいないときは空. */
+    private fun countSentences(): List<String> =
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
+            .filter { "件" in it && "出しています" in it }
+
+    @Test
+    fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
+        show()
+
+        listOf("元の実験の判定", "推論の一式の種類").forEach { group ->
+            composeRule.onNode(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        }
+        // チップは, 名前と選んだ状態を読む
+        chip("上回る").assertIsNotSelected().performClick()
+        chip("上回る").assertIsSelected()
+        chip("画像").assertIsNotSelected()
+    }
+
+    @Test
+    fun tappingChipAnnouncesTheCountAsOneSentenceAndClearingAnnouncesNothing() {
+        show()
+        assertEquals(emptyList<String>(), countSentences())
+
+        chip("下回る").performClick()
+
+        // 件数の文は, 割り込まない読み上げ (Polite) の部品の中に, 1 つの文として出る
+        val live = composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasText("3 件のうち 1 件を出しています"),
+        ).fetchSemanticsNodes().single()
+        assertEquals(LiveRegionMode.Polite, live.config.getOrNull(SemanticsProperties.LiveRegion))
+        assertEquals(listOf("3 件のうち 1 件を出しています"), countSentences())
+
+        // 全て外すと, 件数の文は消え, 何も読まない
+        chip("下回る").performClick()
+        assertEquals(emptyList<String>(), countSentences())
+        composeRule.onAllNodesWithText("出しています", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("下回る").assertExists()
+    }
+}

@@ -175,21 +175,9 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
     - [ ] こうなれば良い: 今度は決めたこと, 確かさ, 次の手が文に入り, 省いたことの文は付かない
 15. すること: Pixel 8 を横向きにして 4 つのタブを順に見て, 結果のタブで札の「詳細を見る」を押し, 学習のタブで曲線のあるジョブを選ぶ
     - [ ] こうなれば良い: 下の帯が左端の縦の帯に替わり, 結果のタブは左に一覧, 右に選んだ結果の詳細 (赤の結論は隠れたまま) が並び, 学習のタブは左にジョブの札, 右に曲線が並ぶ. 縦に戻すと下の帯に戻り, 選んだ問題と開いた結果が残る
-16. すること: TalkBack を入れて, チップを 1 つずつ読ませる
-    - [ ] こうなれば良い: 組の名前 (「元の実験の判定」など) を見出しとして読み, チップの名前と選んだ状態を読む. 押せる大きさは 48dp 以上
-17. すること: チップを押す
-    - [ ] こうなれば良い: 件数の文を読み上げる. 全て外したときは何も読まなくてよい
-18. すること: Pixel 8 を横向きにして学習のタブを開く
+16. すること: Pixel 8 を横向きにして学習のタブを開く
     - [ ] こうなれば良い: 札が左の欄に収まり, 文字が切れず, 進みの棒が欄の幅に収まる
-19. すること: TalkBack をオンにして, 札を 1 つずつ読ませる
-    - [ ] こうなれば良い: 状態の名前を含む押せる欄を 1 まとまりで読み, 経過時間と残り時間は別に 1 行ずつ読む. 値が無い欄は「なし」と読む. 札の押せる範囲は 48dp 以上
-20. すること: TalkBack をオンにしたまま, 進みの棒に移る
-    - [ ] こうなれば良い: 「60%」のように割合だけを読む. エポックの数は数の行が読む
-21. すること: TalkBack をオンにしたまま, 実行中の札で 1 分以上待つ
-    - [ ] こうなれば良い: 経過時間が変わっても, 札全体の読み上げが割り込まない. 状態が「実行中」から「完了」などに変わったときだけ, 状態の名前を読む
-22. すること: TalkBack で段階の行に触れ, 二度押しする
-    - [ ] こうなれば良い: 「データの分析, 古い, 〈理由の 1 行〉, ボタン, 閉じています」のように読まれ, 二度押しで詳細が開き「開いています」と読まれる. 行の高さは 48dp 以上
-23. すること: 比べているとき, 暗い表示で曲線を見る. TalkBack で曲線に触れて, 読み上げを聞く
+17. すること: 比べているとき, 暗い表示で曲線を見る. TalkBack で曲線に触れて, 読み上げを聞く
     - [ ] こうなれば良い: 暗い表示でも, 色が分からなくても実線と破線で見分けられる
     - [ ] こうなれば良い: 読み上げが長すぎず, 聞き取れる速さで読まれる
 
@@ -197,7 +185,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 次の確認は, エミュレータの画面テストとスクリーンショットのテストで行います. 実機では確認しません.
 スクリーンショットのテストは, 保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
-画面を横向きにしたときの並び (手順 15) と TalkBack の読み上げは, この章の手順で確認します.
+画面を横向きにしたときの並び (手順 15) と, 曲線の聞こえ方 (手順 17) は, この章の手順で確認します.
+TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, 役割, liveRegion) を確認する読み上げのテストは, 次の項目に挙げます. 読み上げの文は固定の文字列と比べます.
 タッチ操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに依存しません.
 曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
@@ -216,6 +205,13 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 「戻る段階」は, ML-Studio が返しているときだけ出ること: `ProblemsScreenTest` の `showsBackStageOnlyWhenResponseHasIt`
 - 回転しても, 再取得で一覧が新しくなっても, 開いた行は開いたまま, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
 - 最後に読めた一覧でも段階の行が開くこと. 再取得で新しい一覧になっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
+- 絞り込みの組の名前が見出しで, チップの選んだ状態が読まれること: `FilterChipsReadAloudTest` の `groupNamesAreHeadingsAndChipsReadTheirSelectedState`
+- チップをタップすると件数の文が割り込まない読み上げ (Polite) の 1 つの文で出て, 全て外すと何も読まないこと: `FilterChipsReadAloudTest` の `tappingChipAnnouncesTheCountAsOneSentenceAndClearingAnnouncesNothing`
+- ジョブのカードが 1 つのボタンとして, 状態の名前, エポック, 開始時刻を読み, 48dp 以上であること: `JobCardReadAloudTest` の `cardIsOneButtonThatReadsStateEpochAndStartTime`
+- 経過時間と残り時間が, カードと別に 1 行ずつ読まれること. 値が無い欄は「なし」と読まれること: `JobCardReadAloudTest` の `elapsedAndRemainingAreReadAsSeparateLinesOutsideTheCard`, `missingValuesAreReadAsNone`
+- 進みの棒が「60%」のように割合だけを読むこと: `JobCardReadAloudTest` の `progressBarReadsOnlyThePercentage`
+- 経過時間が変わっても読み上げが割り込まないこと. 状態の名前は, 状態が変わったときだけ読まれること: `JobCardReadAloudTest` の `elapsedTimeChangingDoesNotInterrupt`, `announcesStateNameOnlyWhenTheStateChanges`
+- 段階の行が, 名前, 状態, 理由の 1 行を 1 つのボタンとして読み, 「閉じています」の状態が付き, 48dp 以上であること. 開くと「開いています」になること: `ProblemsScreenTest` の `stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp`, `opensAndClosesStageDetail`
 - 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
 - 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
 - 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
@@ -698,15 +694,13 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
    - [ ] こうなれば良い: 要約は隠れたまま「承知の上で結論を見る」が出る
 9. すること: 値が無い欄があるときは, その欄を見る
    - [ ] こうなれば良い: 値が無い欄は「-」で出る
-10. すること: TalkBack をオンにして, 学習のタブで「もう一度読む」を実行する
-    - [ ] こうなれば良い: 誤りの文に続いて, 帯の文が読み上げられる
-11. すること: Tailscale をつなぎ直し, 「もう一度読む」を押す
+10. すること: Tailscale をつなぎ直し, 「もう一度読む」を押す
     - [ ] こうなれば良い: 帯が消え, 新しい一覧に替わる. 学習のタブに「学習を止める」が戻る
-12. すること: もう一度 Tailscale を切り, 問題のタブを読み直す
+11. すること: もう一度 Tailscale を切り, 問題のタブを読み直す
     - [ ] こうなれば良い: 手順 4 と同じく帯が出る (つながって読めた後は, 切るとまた出る)
-13. すること: Tailscale をつなぎ直す. 設定から「つなぐ先を消す」を行い, 同じ ML-Studio の QR コードを読んで, つなぎ直す
+12. すること: Tailscale をつなぎ直す. 設定から「つなぐ先を消す」を行い, 同じ ML-Studio の QR コードを読んで, つなぎ直す
     - [ ] こうなれば良い: つながる
-14. すること: 続けて Tailscale を切り, 問題のタブを読み直す (まだ一覧を読めていない)
+13. すること: 続けて Tailscale を切り, 問題のタブを読み直す (まだ一覧を読めていない)
     - [ ] こうなれば良い: 誤りの文だけが出て, 帯と一覧は出ない (つなぐ先を消したときに保存した一覧も消えたため)
 
 ### 自動テストで確認する
@@ -715,6 +709,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 スクリーンショットのテストは, 保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
 
 - 最後に読めた一覧の帯の文字が暗い表示でも読め, 誤りのカード (赤系) と見分けられること: `ProblemsStatesScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest` の `snapshotDark` (明るい表示は `snapshotLight`)
+- 最後に読めた一覧の学習のタブで, 誤りの文に続いて帯の文と案内が, 割り込まない読み上げで 1 度ずつ出ること: `JobCardReadAloudTest` の `snapshotBannerIsReadAfterTheErrorMessage`
 - 学習のタブで最後に読めた一覧を出し, 回転しても一覧と帯が残ること: `ResultsFilterNavigationTest` の `trainingSnapshotAndBannerStayAfterRecreate`
 
 ## 14. クイック設定のタイル
@@ -775,7 +770,11 @@ TileService は, システムがバインドするまで使えません. その�
    - [ ] こうなれば良い: 「読んでいます…」の後に札が出る. 読み込みが長く止まらない
 8. すること: 手順 1 のように札が出た後で, Pixel 8 の Tailscale を切り, 学習のタブを下に引く
    - [ ] こうなれば良い: 欄にエラーの文と「<時刻> の時点の一覧です. …」の帯と, 前の札が出る. 帯に「つながるまで曲線は開けません」が付き, 札を押しても何も起きない
-9. すること: TalkBack をオンにして, 欄の札に触れる
-   - [ ] こうなれば良い: 「<問題の名前> 実行中 エポック 3 / 20」の順に 1 つのボタンとして読まれる. 経過時間は別に読まれる
-10. すること: Tailscale をつなぎ直し, 学習のタブを下に引く
+9. すること: Tailscale をつなぎ直し, 学習のタブを下に引く
     - [ ] こうなれば良い: 帯が消え, 札が押せる
+
+### 自動テストで確認する
+
+次の確認は, エミュレータの画面テストで行います. 実機では確認しません.
+
+- 実行中の学習のカードが, 問題の名前, 状態, エポックを 1 つのボタンとして読み, 48dp 以上であること. 経過時間は別に読まれること: `RunningJobCardReadAloudTest` の `cardReadsProblemNameStateAndEpochAsOneButton`
