@@ -264,8 +264,12 @@ fun SettingsContent(
         )
         // selectableGroup は, 中の選び肢をひとまとまりの選択肢として読み上げさせる
         // 見出しが上にあるので, グループには名前を付けない (付けると「確認の間隔」が 2 回読み上げられる)
+        val intervalGroup = stringResource(R.string.settings_section_interval)
         Column(modifier = Modifier.selectableGroup()) {
             CheckInterval.entries.forEach { interval ->
+                val label = stringResource(intervalLabel(interval))
+                // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
+                val spoken = stringResource(R.string.common_choice_spoken, label, intervalGroup)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -275,13 +279,14 @@ fun SettingsContent(
                             role = Role.RadioButton,
                             onClick = { onIntervalSelect(interval) },
                         )
+                        .semantics { contentDescription = spoken }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // 行の全体で押すので, ラジオボタン自体は見た目だけ (onClick を null にする)
                     RadioButton(selected = state.checkInterval == interval, onClick = null)
-                    Text(stringResource(intervalLabel(interval)), style = MaterialTheme.typography.bodyLarge)
+                    Text(label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

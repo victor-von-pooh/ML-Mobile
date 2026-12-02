@@ -14,8 +14,10 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.largefont.talkBackOrderOfAll
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,5 +59,45 @@ class RunningJobCardReadAloudTest {
         composeRule.onNode(hasContentDescription("経過時間 2 分")).assertExists()
         // カードには liveRegion を付けない (付けると, 経過時間が変わるたびにカードが読み上げ直される)
         assertEquals(0, composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard() {
+        composeRule.setContent {
+            MLMobileTheme {
+                RunningJobsContent(
+                    state = Loadable(
+                        value = listOf(
+                            RunningJob("p1", "解約の引き止め", job.copy(warning = "loss_not_finite")),
+                            RunningJob("p2", "図形の仕分け", job.copy(job = "job-b", warning = "loss_stalled")),
+                            RunningJob("p3", "需要の予測", job.copy(job = "job-c")),
+                        ),
+                        loadedAtMs = 0L,
+                    ),
+                    failed = 0,
+                    nowMs = 0L,
+                    onOpen = {}, onRetry = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        val cards = composeRule.onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.y }
+        // 問題名と状態名の次に「警告: …」を読み上げ, その後にエポックを読み上げる. 警告の無いカードは警告を読み上げない
+        assertEquals(
+            listOf(
+                listOf("解約の引き止め", "実行中", "警告: 損失が NaN になりました", "エポック 3 / 20"),
+                listOf("図形の仕分け", "実行中", "警告: 損失が下がっていません", "エポック 3 / 20"),
+                listOf("需要の予測", "実行中", "エポック 3 / 20"),
+            ),
+            cards.map { it.config.getOrNull(SemanticsProperties.ContentDescription) },
+        )
+        // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
+        assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "損失が NaN になりました" })
+        // カードの外に, 警告を読み上げる要素が別に無い
+        val order = composeRule.talkBackOrderOfAll()
+        assertEquals(1, order.count { it.contains("損失が NaN になりました") })
+        assertEquals(1, order.count { it.contains("損失が下がっていません") })
     }
 }

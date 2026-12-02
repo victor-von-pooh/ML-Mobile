@@ -5,6 +5,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
@@ -41,6 +48,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -239,7 +247,7 @@ class ReadingOrderTest {
                 "問題: 図形の仕分け",
                 "一式を選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
                 "推論の一式",
-                "図形の分類 | 種類: 画像",
+                "図形の分類, 種類: 画像, 推論の一式",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "推論の結果",
@@ -289,10 +297,10 @@ class ReadingOrderTest {
                 "新しい結果を知らせる",
                 "確認の間隔",
                 "ML-Studio に学習の終わりを確認する間隔です. 短いほど早く知らせますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります",
-                "15 分",
-                "30 分",
-                "1 時間",
-                "3 時間",
+                "15 分, 確認の間隔",
+                "30 分, 確認の間隔",
+                "1 時間, 確認の間隔",
+                "3 時間, 確認の間隔",
                 "知らせを出さない時間帯",
                 "決めた時間帯の間は, 学習が終わっても知らせません. 時間帯が終わった後の最初の確認で, その間に終わった学習を知らせます. 多いときは, 「ほか N 件の学習が終わりました」の 1 つにまとまります. ウィジェットとタイルは, 時間帯の間も更新します",
                 "知らせを出さない時間帯を使う",
@@ -309,6 +317,62 @@ class ReadingOrderTest {
                 "版 0.1.0",
             ),
         )
+    }
+
+    // ---- 選択肢の読み上げ ----
+
+    /**
+     * 選択肢の読み上げに, 何の選択肢か ([group]) が入っていることを確認する.
+     * タッチで探索するときは見出しに触れないので, 選択肢だけで何の選択肢か分かる必要がある.
+     * 見出しの文だけのノードは, 読み上げの順番に 1 回だけ出ることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
+     */
+    private fun assertChoicesNameTheirGroup(group: String, choiceCount: Int) {
+        val radios = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .fetchSemanticsNodes()
+        assertEquals(choiceCount, radios.size)
+        radios.forEach { node ->
+            val spoken = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
+            assertTrue("選択肢の読み上げ「$spoken」に「$group」が無い", spoken.endsWith(", $group"))
+        }
+        assertEquals(1, composeRule.talkBackOrderOfAll().count { it == group })
+    }
+
+    @Test
+    fun intervalChoicesNameTheirGroup() {
+        show {
+            SettingsContent(
+                state = SettingsState(loaded = true, notificationsEnabled = true, checkInterval = CheckInterval.Default),
+                versionName = "0.1.0",
+                onNotificationsChange = {}, onKindsChange = { _, _ -> }, onIntervalSelect = {},
+                onSwitch = {}, onRemove = {}, onAddStudio = {},
+            )
+        }
+
+        assertChoicesNameTheirGroup("確認の間隔", choiceCount = CheckInterval.entries.size)
+        // 選択状態も伝わり続ける. 既定の間隔だけが選択済みになる
+        composeRule.onNode(hasContentDescription("15 分, 確認の間隔")).assertIsSelected()
+        listOf("30 分", "1 時間", "3 時間").forEach {
+            composeRule.onNode(hasContentDescription("$it, 確認の間隔")).assertIsNotSelected()
+        }
+    }
+
+    @Test
+    fun bundleChoicesNameTheirGroup() {
+        show {
+            PhotoContent(
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "既製の分類", "ready"))),
+                selectedBundle = "b1",
+                send = PhotoSend.Idle,
+                problemName = "図形の仕分け",
+                onRefresh = {}, onOpenConnect = {}, onSelectBundle = {}, onTakePhoto = {}, onPickPhoto = {}, onResend = {},
+            )
+        }
+
+        assertChoicesNameTheirGroup("推論の一式", choiceCount = 2)
+        // 名前と種類の後に, 何の選択肢かが続く
+        // 選択状態も伝わり続ける. 選んでいる b1 だけが選択済みになる
+        composeRule.onNode(hasContentDescription("図形の分類, 種類: 画像, 推論の一式")).assertIsSelected()
+        composeRule.onNode(hasContentDescription("既製の分類, 種類: 既製のモデル, 推論の一式")).assertIsNotSelected()
     }
 
     // ---- 曲線の値の表示 ----
@@ -377,7 +441,7 @@ class ReadingOrderTest {
                 "問題: 図形の仕分け",
                 "一式を選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
                 "推論の一式",
-                "図形の分類 | 種類: 画像",
+                "図形の分類, 種類: 画像, 推論の一式",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "3 枚のうち 1 枚で結果が出ました. 推論できなかったのは 2 枚です",
