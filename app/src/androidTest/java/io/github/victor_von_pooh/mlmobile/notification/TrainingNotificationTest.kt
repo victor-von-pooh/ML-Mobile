@@ -38,7 +38,8 @@ import org.junit.runner.RunWith
  *
  * ML-Studio は [MockEngine] のモックに替える.
  * [trainingEventsPollerOf] はワーカーと同じ作り方の Poller で, これをそのまま動かす.
- * 表示された通知は NotificationManager の `activeNotifications` から読む. Android が自動で足すグループのサマリーは数えない ([shown]).
+ * 表示された通知は NotificationManager の `activeNotifications` から取得する.
+ * Android が自動で追加するグループのサマリーは数えない ([shown]).
  * 通知を出さない時間帯の判定に使う時刻は, `now` として渡せる.
  * 通知の権限ダイアログ, ロック画面での見え方, WorkManager の実行間隔は実機で確認する (docs/DEVICE_CHECK.md).
  */
@@ -148,13 +149,14 @@ class TrainingNotificationTest {
     }
 
     /**
-     * アプリが出した通知を返す.
+     * アプリが送った通知を返す.
      *
-     * グループを指定しない通知がいくつか並ぶと, Android はそれらを自動でグループにまとめる.
-     * そのとき, システムがグループのサマリーの通知 (tag は `ranker_group`) を 1 件足す.
-     * API 35 のエミュレータでは 3 件の通知で起き, サマリーは 200 ms ほど後に `activeNotifications` に加わる.
-     * このアプリはサマリーを出さないので, `FLAG_GROUP_SUMMARY` の付いた通知を除いて数える.
-     * 除かないと, サマリーより先に読めたかどうかで件数が 1 つずれる.
+     * グループを指定しない通知が複数あると, Android はそれらを自動でグループにまとめる.
+     * そのとき, システムがグループのサマリー通知 (tag は `ranker_group`) を 1 件追加する.
+     * API 35 のエミュレータでは, 3 件の通知を送ったときに発生することを確認した.
+     * サマリーは 200 ms ほど後に `activeNotifications` に追加される.
+     * このアプリはサマリー通知を送らないので, `FLAG_GROUP_SUMMARY` の付いた通知を除外して数える.
+     * 除外しないと, サマリーが追加される前に取得したかどうかで, 件数が 1 件ずれる.
      */
     private fun shown(): List<StatusBarNotification> =
         manager.activeNotifications.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
