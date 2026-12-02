@@ -164,7 +164,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "AVD を温めた"
-      - name: 本物の ML-Studio で 4 つのタブを通す
+      - name: 実際の ML-Studio で 4 つのタブと接続先の切り替えを確認する
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
           STUDIO_DIR: ${{ github.workspace }}/studio
@@ -175,7 +175,10 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./scripts/studio-e2e.sh
+          # 2 台の ML-Studio を使った接続先の切り替えは, 別のスクリプトで確認する (1 行目のスクリプトが終わり, ML-Studio が止まってから動く)
+          script: |
+            ./scripts/studio-e2e.sh
+            ./scripts/studio-e2e-multi.sh
       # 落ちたときに原因を見られるよう, ML-Studio のログとテストの報告を残す
       - name: ログと報告を上げる
         if: failure()
