@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
+import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
@@ -70,7 +71,7 @@ class ResultsScreenshotTest {
         problem = ApiProblem.Unreachable,
         snapshot = Snapshot(results, "2026-11-30T21:05:00"),
     )
-    private val levelSelected = ResultsFilter(levels = setOf(VerdictLevel.Bad, VerdictLevel.Good))
+    private val levelSelected = ResultsFilter(levels = setOf(VerdictLevel.Bad, VerdictLevel.Good), kinds = setOf(BundleKind.Image))
 
     @Test
     fun light() = capture("results_light", darkTheme = false, state = live)

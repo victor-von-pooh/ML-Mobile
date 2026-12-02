@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -113,5 +115,29 @@ class FilterChipsReadAloudTest {
         assertEquals(emptyList<String>(), countSentences())
         composeRule.onAllNodesWithText("出しています", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("下回る").assertExists()
+    }
+
+    /** 選択中のチップのアイコンの数. アイコンはチップの中に入っているので, マージ前のセマンティクスツリー (useUnmergedTree) で数える. */
+    private fun selectedIconCount() =
+        composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
+    fun selectedChipsShowCheckIconAndUnselectedChipsDoNot() {
+        show()
+        assertEquals(0, selectedIconCount())
+
+        // 判定のチップ. 先頭のアイコンは判定の意味を持つので, チェックは末尾に出る
+        chip("上回る").performClick()
+        assertEquals(1, selectedIconCount())
+
+        // 種類のチップ
+        chip("画像").performClick()
+        assertEquals(2, selectedIconCount())
+
+        // 選択を外すとアイコンも消える
+        chip("上回る").performClick()
+        assertEquals(1, selectedIconCount())
+        chip("画像").performClick()
+        assertEquals(0, selectedIconCount())
     }
 }

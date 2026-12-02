@@ -18,8 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -39,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -54,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
+import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.results.FilterGroupLabel
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
@@ -420,16 +417,3 @@ internal fun PhotoHistoryFilterBar(
         }
     }
 }
-
-/** 選択中のチップの先頭に出すチェックアイコン. 選択状態は `selected` として TalkBack が伝えるので, contentDescription は付けない. */
-@Composable
-private fun SelectedChipIcon() {
-    Icon(
-        painter = painterResource(R.drawable.ic_check),
-        contentDescription = null,
-        modifier = Modifier.size(FilterChipDefaults.IconSize).testTag(SELECTED_CHIP_ICON_TAG),
-    )
-}
-
-/** テストでアイコンを探すための testTag. */
-internal const val SELECTED_CHIP_ICON_TAG = "selectedChipIcon"
