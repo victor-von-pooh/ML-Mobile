@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -212,7 +213,7 @@ internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
  *
  * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
  * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
- * 段階の名前の直後に値を置くので, 読めない段階も「データの分析, -」のように欄の名前とつないで読む.
+ * 段階の名前の直後に値を置くので, 状態が無い段階も「データの分析 なし」のように段階の名前とつないで読み上げる. 画面の表示は「-」のまま.
  */
 @Composable
 private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onToggle: () -> Unit) {
@@ -232,14 +233,18 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                     Text(
                         text = stringResource(stageName(stage)),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = modifier,
+                        modifier = if (progress == null) modifier.clearAndSetSemantics {} else modifier,
                     )
                 }
+                // 状態が無いときだけ, 段階の名前と「なし」を 1 つにつなげて読み上げる (InfoRow と同じ). 「-」は記号として読み上げられるため
+                // 値だけが contentDescription を持つと, 段階の名前の文字が読み上げから外れるため
+                val noneSpoken = stringResource(R.string.value_spoken_none, stringResource(stageName(stage)))
                 val value: @Composable () -> Unit = {
                     Text(
                         text = stringResource(progressValue(progress)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { if (progress == null) contentDescription = noneSpoken },
                     )
                 }
                 // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
@@ -288,10 +293,13 @@ private fun StageDetailView(detail: StageDetail) {
             .padding(bottom = 8.dp)
             .semantics(mergeDescendants = true) {},
     ) {
+        val noneSpoken = stringResource(R.string.value_none_spoken)
         Text(
             text = stringResource(detail.state),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
+            // 状態が無いときの「-」は「なし」と読み上げさせる
+            modifier = Modifier.semantics { if (detail.state == R.string.value_none) contentDescription = noneSpoken },
         )
         Text(
             text = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason),
