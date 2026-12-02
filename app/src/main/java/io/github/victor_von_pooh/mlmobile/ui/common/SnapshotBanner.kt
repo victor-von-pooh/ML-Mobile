@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.common
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,9 +33,8 @@ val LocalShowingSnapshot = compositionLocalOf { false }
  * 控えを出していることを知らせる帯. 「11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります」.
  *
  * 読み上げでは, 出たときに 1 度読む (読めなかったことのエラーのカードと同じ).
- * 色は, エラーのカード (赤系) と区別できる落ち着いた色 (テーマの surfaceVariant と onSurfaceVariant) にする.
+ * 色は, エラーのカード (赤系) と区別できる落ち着いた色 (テーマの secondaryContainer と onSecondaryContainer) にする.
  * 読めない理由はカードが伝え, 帯は「古いかもしれない」ことだけを伝えるため.
- * 一覧のカードも灰色系なので, 縁に outline の線を付けて帯だと分かるようにする.
  *
  * @param savedAt 控えを作った時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
  * @param note 帯に添える 1 文 (控えの中で使えない操作の案内など). 無ければ出さない
@@ -47,10 +45,9 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String?
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         // 2 つの文を 1 つにまとめて, 出たときに続けて読み上げる
         Column(
