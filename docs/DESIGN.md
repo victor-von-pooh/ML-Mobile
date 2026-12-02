@@ -671,6 +671,7 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 | 画面のテスト (Compose の UI テスト) | `app/src/androidTest` | `./gradlew connectedDebugAndroidTest` | つないだ端末かエミュレータ |
 
 - CI (GitHub Actions) は 3 つのジョブを回す (他に Release の workflow). `android` は JDK を入れ, `./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest` を回す. `android-ui` は KVM を有効にした Linux のランナーで Android のエミュレータ (API 35, x86_64) を起動し, `./gradlew connectedDebugAndroidTest` で画面のテストを回す. 落ちたときはテストの報告 (`app/build/reports/androidTests`) を artifact に残す
+- `dependency-submission` の workflow は main への push と手動で動き, Gradle の依存を GitHub の依存のグラフに送る. GitHub は Gradle の依存を自動では読めないので, 送って Dependabot の脆弱性のアラートと照合するため. 権限は `contents: write` だけで, PR では動かさない
 - `studio-e2e` は本物の ML-Studio を起動し, エミュレータの ML-Mobile (`StudioE2ETest`) から接続コードを交換してつなぎ, 4 つのタブ (問題, 学習, 結果, 写真) を通す. `android-ui` は偽の API で動くので, ML-Studio の API との約束 (4 つのタブが呼ぶ API の経路と答えの形) が合っているかを, ここで本物を相手に確認する
 - 手順は次のとおり. ML-Studio は `studio` に checkout する (submodule を含む). `scripts/studio-e2e.sh` が先にアプリとテストの APK をビルドし, 次に ML-Studio を起動して接続コードを取得し, サンプルの問題「解約の引き止め」と「総菜を作る量」を作る
 - 続けて, スクリプトが学習を用意する. ML-Dashboard の demo (外のデータも重いライブラリも要らない 2 本の渦巻きの分類) を学習のプロジェクトとして登録し, 2 つの問題のそれぞれに, demo のコピーを結び付ける. `problem.yaml` の `project` に書いて結び付ける. ML-Dashboard の API (`POST /projects/{id}/jobs`) で, 1 つ目の問題には数エポックで終わる学習と, エポックが 10 万の動き続ける学習を開始する. 2 つ目の問題には, 動き続ける学習を開始する. 学習は `OMP_NUM_THREADS=1` で動かし, エミュレータと CPU を取り合わないようにする. 5 つの段階の状態は, 段階ごとの API から取得してテストに渡す
