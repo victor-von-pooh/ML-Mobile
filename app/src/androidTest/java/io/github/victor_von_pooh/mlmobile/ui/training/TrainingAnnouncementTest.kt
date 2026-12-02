@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 
 /**
  * 学習のタブで, 何がいつ読み上げられるかのテスト.
- * 読み上げられる文は, liveRegion が付いた部品の文で確認する. 期待する文は固定の文字列で書く.
+ * 読み上げられる文は, liveRegion が付いた要素の文で確認する. 期待する文は固定の文字列で書く.
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingAnnouncementTest {
@@ -81,7 +81,7 @@ class TrainingAnnouncementTest {
         show()
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 
-        // 更新してエポックが進んでも, 読み上げる部品には入らない
+        // 更新してエポックが進んでも, liveRegion の読み上げには入らない
         state.value = Loadable(value = listOf(running.copy(epoch = EpochProgress(4.0, 20.0))), loadedAtMs = 1_000L)
         composeRule.waitForIdle()
 
@@ -103,7 +103,7 @@ class TrainingAnnouncementTest {
     @Test
     fun stopRequestIsAnnouncedOnceFromAlwaysPresentContainer() {
         show()
-        // 頼む前は, 読み上げる文が無い. ボタン自体は読み上げの知らせではない
+        // 停止を要求する前は, liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
         composeRule.onNodeWithText("学習を止める").assert(!hasLiveRegionSelfOrAncestor)
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 

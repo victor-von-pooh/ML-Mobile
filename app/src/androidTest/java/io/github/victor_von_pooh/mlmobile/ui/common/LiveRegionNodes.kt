@@ -7,8 +7,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 
 /**
- * [SemanticsNode] と, その下の全ての部品が読み上げる文. 空の文は除く.
- * 部品に contentDescription があれば, TalkBack は文字を読まずにそちらを読むので, 文字は入れない.
+ * [SemanticsNode] とその子孫の全ての要素が読み上げる文. 空の文は除く.
+ * contentDescription がある要素は, TalkBack が text でなくそちらを読み上げる. そのため text は集めない.
  */
 internal fun SemanticsNode.spokenTexts(): List<String> {
     val description = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
@@ -17,8 +17,8 @@ internal fun SemanticsNode.spokenTexts(): List<String> {
 }
 
 /**
- * liveRegion が付いた部品ごとに, 変わったときに読み上げられる文を集める.
- * 文が空の部品は含めない. 「読み上げない」は, この一覧に文が出ないことで確認する.
+ * liveRegion が付いた要素ごとに, 変わったときに読み上げられる文を集める.
+ * 文が空の要素は含めない. 「読み上げない」は, この一覧に文が出ないことで確認する.
  */
 internal fun ComposeContentTestRule.liveRegionAnnouncements(): List<String> =
     onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
@@ -26,8 +26,8 @@ internal fun ComposeContentTestRule.liveRegionAnnouncements(): List<String> =
         .map { it.spokenTexts().joinToString(" ") }
         .filter { it.isNotBlank() }
 
-/** 自分か, 上のどれかの部品に liveRegion が付いている. 変わったときに読み上げられる部品かを確認するための条件. */
+/** 自分または親のどれかに liveRegion が付いている. 変わったときに読み上げられる要素かを確認するための条件. */
 internal val hasLiveRegionSelfOrAncestor: SemanticsMatcher =
-    SemanticsMatcher("自分か上の部品に liveRegion が付いている") { node ->
+    SemanticsMatcher("自分または親のどれかに liveRegion が付いている") { node ->
         generateSequence(node) { it.parent }.any { it.config.contains(SemanticsProperties.LiveRegion) }
     }

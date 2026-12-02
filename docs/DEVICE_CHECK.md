@@ -492,7 +492,7 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
 
 1. すること: 問題のタブで, 状態 (済み, 古い, 実行中など) の札を見る
    - [ ] こうなれば良い: 状態ごとの色の違いが分かる
-2. すること: 設定の画面とホーム画面のウィジェットを見る. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る
+2. すること: 設定の画面とホーム画面のウィジェットを見る. 上の「学習の終わりを通知で知らせる」をオフにした状態でも見る. Android 12 以上の端末なので, 壁紙から作る色 (dynamic color) で見ることになる
    - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 上をオフにすると, 下の 5 つの項目が薄く表示されても文字が読める
 3. すること: 系列の要約の「エポック 12 / 20」の「/」の読みを聞く
    - [ ] こうなれば良い: 「スラッシュ」などと読まれず, 自然に読まれる
@@ -504,8 +504,8 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
     - [ ] こうなれば良い: 問題の名前から読まれ, 状態と「学習のタブを開く」が続く
 7. すること: 「学習を止める」をタップする
    - [ ] こうなれば良い: 学習が止まり, 「止めるように頼みました」と表示される
-8. すること: 暗い表示で, 写真のタブの履歴の絞り込みのチップを見て, 1 つタップする
-    - [ ] こうなれば良い: チップの文字が読め, 選んだチップが選んでいないチップと見分けられる
+8. すること: 暗い表示で, 写真のタブを開き, 履歴の絞り込みのチップを 1 つタップする
+    - [ ] こうなれば良い: チップの文字が読める. 選んだチップは, 選んでいないチップと見分けにくいことが分かっているので, どのくらい見分けにくいかを控える
 9. すること: TalkBack をオンにしたまま, 問題, 学習, 結果, 写真の 4 つのタブと設定の画面で, 右にスワイプして 1 つずつ聞き進める. 学習のタブでは曲線の値の表示を出した状態でも行う. 写真のタブでは写真を 3 枚以上まとめて送った後の一覧でも行う
     - [ ] こうなれば良い: 上から下へ, 見出し, 説明, 操作の順に読み上げられる. 先に読み上げられるべき文が後に回ったり, 同じ文が続けて読み上げられたりしない. 画面ごとの順は, 次の「自動テストで確認する」に挙げたテストの期待値と同じ
 10. すること: TalkBack をオフにし, ダークテーマをオフにする
@@ -532,22 +532,31 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 問題, 学習, 結果, 写真の 4 つのタブの中身が, 暗い表示でも文字と背景の差が十分で, 白い背景のままの部品が無いこと: `ProblemsScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest`, `PhotoScreenshotTest` の `dark` (明るい表示は `light`). 画面の下のタブの並びは撮っていない
 - ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 後の処理中, 完了) と `endedDark` (中断, 失敗)
 - 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンの取り消し線と, 薄くなった線の見本が見えること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
-
-実際の TalkBack での聞こえ方は, 上の手順 9 で確認します.
-
-- 設定のスイッチで, 「学習の終わりを通知で知らせる」と終わり方ごとの 5 つと時間帯の 1 つが, 全てスイッチとして読まれ, オンかオフの状態が付くこと. 全体をオフにすると, 終わり方ごとのスイッチが操作できなくなること. 行の高さが 48dp 以上で, 行のどこをタップしても切り替わること: `SettingsReadAloudTest` の `everySwitchRowIsReadAsSwitchWithItsState`, `SettingsScreenTest` の `switchTogglesFromWholeRowAndReadsState`, `switchRowIsAtLeast48dpTall`, `kindSwitchesToggleIndependentlyAndReadState`, `kindSwitchesAreDisabledWhileNotificationsAreOff`
-- スイッチのオンとオフが, 明るい表示と暗い表示のどちらでも色で見分けられること. 絞り込みのチップの文字が, 選んだときと選ばないときのどちらでも読めること: `ThemeColorContrastTest` (端末の壁紙から作る色でなく, Material 3 の既定の色で確認する)
-- 学習のタブの読み込み中と読み込みに失敗したときの文が, 状態が変わったときに 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
-- 更新してエポックが進んでも, 読み上げられないこと. 状態の名前が変わったときだけ, 名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`, `stateChangeIsAnnouncedOnceWithStateNameOnly`
-- 学習を止めるように頼んだ後に「止めるように頼みました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
-- 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれ, 詳細の見出しが見出しとして読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`, `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
+- 設定のスイッチ 7 つ (「学習の終わりを通知で知らせる」, 終わり方ごとの 5 つ, 時間帯の 1 つ) が, 全てスイッチとして読まれ, オンかオフの状態が付くこと: `SettingsReadAloudTest` の `everySwitchRowIsReadAsSwitchWithItsState`, `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`
+- 「学習の終わりを通知で知らせる」をオフにすると, 終わり方ごとのスイッチが操作できなくなること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
+- スイッチの行の高さが 48dp 以上で, 行のどこをタップしても切り替わること: `SettingsScreenTest` の `switchRowIsAtLeast48dpTall`, `switchTogglesFromWholeRowAndReadsState`
+- スイッチのオンとオフの部品どうしのコントラストが, 明るい表示と暗い表示のどちらでも 3 対 1 以上であること. 絞り込みのチップの文字と背景のコントラストが, 選んだチップと選ばないチップのどちらでも 4.5 対 1 以上であること: `ThemeColorContrastTest`. Android 12 以上の実機は dynamic color (壁紙から作る色) を使う. その色のコントラストはテストで確認していないので, 手順の目視で確認する
+- 選んだチップと選ばないチップの背景の差は, テストで確認していない. 写真の履歴のチップは, 差が 3 対 1 に届かない (TODO.md の「写真の履歴のチップで選んだ状態を見分けられるようにする」)
+- 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
+- 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
+- 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
+- 学習を止めるように要求した後に「止めるように頼みました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
+- 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
+- 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
 - 赤の判定で隠した結論のボタンが「承知の上で結論を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `readsHeldBriefAndButtonForScreenReader`, `ResultDetailScreenTest` の `hidesBriefForRedUntilAcknowledged`
 - 設定の「確認の間隔」の選択肢が 1 つのグループとして読まれ, 選んでいる選択肢だけが選択済みになること: `SettingsReadAloudTest` の `intervalChoicesAreReadAsOneGroupWithSelectedChoice`
-- 時間帯の始まりと終わりの行が「始まりの時刻, 23 時 0 分. 押して選び直します」のように 1 つのボタンとして読まれ, 「数字で入力する」に切り替えられること: `SettingsReadAloudTest` の `quietHoursSwitchAndTimeRowsAreReadWithRoles`, `SettingsScreenTest` の `timePickerCanSwitchToNumberInputAndBack`
+- 時間帯の始まりと終わりの行が「始まりの時刻, 23 時 0 分. 押して選び直します」のように 1 つのボタンとして読まれること: `SettingsReadAloudTest` の `quietHoursSwitchAndTimeRowsAreReadWithRoles`
+- 時刻を選ぶ窓で「数字で入力する」に切り替えられること: `SettingsScreenTest` の `timePickerCanSwitchToNumberInputAndBack`
 - 写真のタブの推論の結果で, 種類と百分率が「丸 87.3%」の 1 つの文で 1 回だけ読まれること: `PhotoReadAloudTest` の `predictionReadsEachClassAndPercentOnce`
-- 写真の履歴の行が 1 つのボタンとして「時刻, 一式の名前」と読まれ, 一覧の縮小画像は読まれないこと. 詳細の縮小画像が「推論した写真. 最も確からしい種類は 〈名前〉」と読まれること: `PhotoReadAloudTest` の `historyRowIsOneButtonAndThumbnailIsNotReadInList`, `historyDetailReadsThumbnailAsPredictionSummary`
-- 写真の一括送信で, 進みが 1 枚ごとに 1 回だけ読み上げられ, 終わると結果の枚数が 1 回読み上げられること. 一覧は読み上げの知らせに入らず, 「やめる」と各行がボタンとして読まれること: `PhotoReadAloudTest` の `batchProgressIsAnnouncedOncePerPhotoAndListIsNotAnnounced`, `batchRowsAndCancelAreOperableButtons`
-- 履歴の絞り込みの見出しが「履歴の絞り込み: 推論の一式」のように, 一式を選ぶ部品の見出しと見分けられること. チップが選択中か未選択で読まれ, タップすると「N 件のうち M 件を出しています」が 1 回だけ読み上げられること: `PhotoReadAloudTest` の `filterGroupLabelsAreHeadingsDistinctFromBundleChoice`, `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
+- 写真の履歴の行が 1 つのボタンとして「時刻, 推論の一式の名前」と読まれ, 一覧の縮小画像は読まれないこと: `PhotoReadAloudTest` の `historyRowIsOneButtonAndThumbnailIsNotReadInList`
+- 履歴の詳細の縮小画像が「推論した写真. 最も確からしい種類は 〈名前〉」と読まれること: `PhotoReadAloudTest` の `historyDetailReadsThumbnailAsPredictionSummary`
+- 写真の一括送信で, 進みが 1 枚ごとに 1 回だけ読み上げられ, 終わると結果の枚数が 1 回読み上げられること. 一覧は liveRegion に含まれないこと: `PhotoReadAloudTest` の `batchProgressIsAnnouncedOncePerPhotoAndListIsNotAnnounced`
+- 一括送信の「やめる」と各行がボタンとして読まれること: `PhotoReadAloudTest` の `batchRowsAndCancelAreOperableButtons`
+- 履歴の絞り込みの見出しが「履歴の絞り込み: 推論の一式」のように, 一式を選ぶ部品の見出しと見分けられること: `PhotoReadAloudTest` の `filterGroupLabelsAreHeadingsDistinctFromBundleChoice`
+- 履歴の絞り込みのチップが「選択中」か「未選択」で読まれること: `PhotoReadAloudTest` の `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
+- チップをタップすると「N 件のうち M 件を出しています」が 1 回だけ読み上げられること: 同じ `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
+
+実際の TalkBack での聞こえ方は, 上の手順 9 で確認します.
 
 - 画面の文を読み上げる順に並べると, 期待どおりの並びになること (期待する並びは固定の文字列で書いてある). 対象は文と contentDescription と状態の説明で, スイッチのオン・オフと役割は含めない
   - 問題のタブ: `ReadingOrderTest` の `problemsTab`

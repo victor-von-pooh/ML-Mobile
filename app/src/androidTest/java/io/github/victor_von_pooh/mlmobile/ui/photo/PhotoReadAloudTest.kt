@@ -80,13 +80,13 @@ class PhotoReadAloudTest {
         send = PhotoSend.Done(prediction)
         showPhoto()
 
-        // 種類と百分率は 1 つの文「丸 87.3%」として読まれる. 文字は読まれず, この文だけが読まれる
+        // 種類と百分率は 1 つの文「丸 87.3%」として読まれる. text は読まれず, この文だけが読まれる
         val row = composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().fetchSemanticsNode()
         assertEquals(listOf("丸 87.3%"), row.config.getOrNull(SemanticsProperties.ContentDescription))
         composeRule.onNode(hasContentDescription("四角 12.7%")).assertExists()
         composeRule.onAllNodes(hasContentDescription("丸 87.3%")).assertCountEquals(1)
 
-        // 結果が出たことは, 読み上げの知らせの中で 1 回だけ読まれる
+        // 結果が出たことは, liveRegion の読み上げの中で 1 回だけ読まれる
         val announced = composeRule.liveRegionAnnouncements().joinToString("\n")
         assertEquals(1, Regex("87\\.3%").findAll(announced).count())
         assertEquals(1, Regex("12\\.7%").findAll(announced).count())
@@ -113,7 +113,7 @@ class PhotoReadAloudTest {
         composeRule.waitForIdle()
         assertEquals(listOf("3 枚中 3 枚目を推論しています…"), composeRule.liveRegionAnnouncements())
 
-        // 終わると, 結果の枚数が 1 回だけ読まれる. 一覧と「やめる」は読み上げの知らせに入らない
+        // 終わると, 結果の枚数が 1 回だけ読まれる. 一覧と「やめる」は liveRegion に含まれない
         send = PhotoSend.Batch(PhotoBatch(total = 3, items = listOf(done(1), done(2), done(3)), running = false))
         composeRule.waitForIdle()
         assertEquals(listOf("3 枚のうち 3 枚で結果が出ました"), composeRule.liveRegionAnnouncements())
@@ -170,7 +170,7 @@ class PhotoReadAloudTest {
     fun historyRowIsOneButtonAndThumbnailIsNotReadInList() {
         showHistory()
 
-        // 行の文は「時刻, 一式の名前」と読まれる (時刻は端末の時間帯で変わるので, 後ろだけを固定で比べる)
+        // 行の文は「時刻, 推論の一式の名前」と読まれる (時刻は端末の時間帯で変わるので, 後ろだけを固定で比べる)
         val rows = composeRule.onAllNodes(hasText("丸 87.3%") and hasClickAction())
         rows.assertCountEquals(2)
         val row = rows.fetchSemanticsNodes()[0]
@@ -179,7 +179,9 @@ class PhotoReadAloudTest {
         val spoken = row.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         assertEquals(1, spoken.size)
         assertEquals(true, spoken[0].endsWith(", 図形の分類"))
-        // 縮小画像は隣の文と同じ内容なので, 一覧では読まれない
+        // 時刻の部分が空でない
+        assertEquals(true, spoken[0].removeSuffix(", 図形の分類").isNotBlank())
+        // 縮小画像は同じ行のテキストと内容が同じなので, 一覧では読まれない
         composeRule.onAllNodes(hasContentDescription("推論した写真", substring = true)).assertCountEquals(0)
     }
 
@@ -218,7 +220,7 @@ class PhotoReadAloudTest {
         chip("図形の分類").assertIsNotSelected()
         assertEquals(listOf("3 件のうち 1 件を出しています"), composeRule.liveRegionAnnouncements())
 
-        // 選びを戻すと, 件数の文は空になる
+        // 選択を解除すると, 件数の文は空になる
         chip("文字").performClick()
         chip("文字").assertIsNotSelected()
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
