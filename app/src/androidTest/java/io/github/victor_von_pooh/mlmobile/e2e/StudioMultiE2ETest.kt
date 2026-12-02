@@ -1,5 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.service.notification.StatusBarNotification
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
@@ -18,13 +22,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
+import io.github.victor_von_pooh.mlmobile.notification.trainingEventsPollerOf
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
+import io.github.victor_von_pooh.mlmobile.widget.WidgetProblem
+import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
+import io.github.victor_von_pooh.mlmobile.widget.widgetText
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectStatus
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
@@ -37,6 +51,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -73,7 +88,8 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 上の流れの途中で, 切り替えた後の写真の履歴の消去と, ショートカットで開く学習のタブも確認する.
  * 写真の履歴は, 推論の代わりに履歴の保存先へ直接 1 件追加し, 切り替えた後に保存先が空になることを確認する (推論は StudioE2ETest で確認する).
  *
- * 別のテストで, 次の 2 つを確認する.
+ * 別のテストで, 次の 3 つを確認する.
+ * - 切り替えた後のウィジェットと通知: 下の [widgetAndNotificationsFollowTheActiveStudioAfterSwitching] の KDoc に書く
  * - 5 件の上限: 同じ ML-Studio を別の名前 (studio-e2e-c.ts.net など) で追加して 5 件にし, 6 件目は上限のエラーになる. 切り替えた直後の Activity の再作成も確認する
  * - 接続の画面の「つなぐ先を削除」: 今使っている ML-Studio に接続できないとき (名前解決を失敗させる), もう一方に切り替わる. 接続の画面を開いたままショートカットを使った場合も確認する
  */
@@ -81,6 +97,10 @@ import java.util.concurrent.CopyOnWriteArraySet
 class StudioMultiE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    /** 通知の許可のダイアログを出さずに許可する (API 33 以降のエミュレータは既定で未許可のため). */
+    @get:Rule
+    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
 
     private val args = InstrumentationRegistry.getArguments()
     private val portA: String? = args.getString("studioMultiPortA")
@@ -361,6 +381,173 @@ class StudioMultiE2ETest {
         scrollToAndWaitDisplayed(hasText(urlA))
         assertEquals(listOf(urlA), rowUrls())
         assertTrue(isActiveRow(urlA))
+    }
+
+    /**
+     * 切り替えた後に, ウィジェットの中身と通知が新しい ML-Studio のものになることを確認する.
+     *
+     * ホーム画面にウィジェットを置く操作と, 通知シェードでの見え方は使わない. 代わりに次の処理を直接呼ぶ.
+     * - ウィジェットの中身: [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] が実際の ML-Studio から様子を読み, [widgetText] が文にする
+     * - 通知: 実際のワーカーと同じ作りの Poller ([trainingEventsPollerOf]) が, 実際の ML-Studio の終わった学習から通知を出す.
+     *   表示された通知は NotificationManager の `activeNotifications` から読む
+     *
+     * A の学習の終わりは, `studio-e2e-server.py` の `/train` で, 好きなときに作る (数エポックの学習が終わるまで待つ).
+     * 流れは次のとおり.
+     * 1. B を今使う状態にする. B を確認した後に A の学習が終わっても, 通知は出ない
+     * 2. A に切り替える. 切り替える前に終わった学習は通知されない. A の問題を選ぶと, ウィジェットは A の問題の名前になる
+     * 3. A の学習が終わり, A の通知が表示される
+     * 4. B に切り替える. 通知は残る. ウィジェットは A の問題を出さず, B の問題を選ぶと B の問題の名前になる
+     * 5. A の通知をタップすると, 開く要求は A の接続先のキーを持つ. B に接続した画面は, 問題を選び替えず学習のタブも開かない
+     */
+    @Test
+    fun widgetAndNotificationsFollowTheActiveStudioAfterSwitching() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        notifications.cancelAll()
+        val app = context.applicationContext as MLMobileApplication
+        app.container.trainingOpenRequests.clear()
+        val keyA = connectionKeyOf(urlA)
+        val keyB = connectionKeyOf(urlB)
+        try {
+            // 1. A, B の順に追加し, B を今使う状態にする
+            pair(HOST_A, portA!!, controlA)
+            pair(HOST_B, portB, controlB)
+            val poller = trainingEventsPollerOf(context, container)
+            // 最初の確認は基準の時刻を保存するだけ
+            assertEquals(PollResult.Started, runBlocking { poller.poll() })
+
+            // 使っていない A の学習が終わっても, B を使っている間は通知が出ない
+            val firstJob = trainOnA()
+            assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
+            assertEquals(0, awaitShown(notifications, 0).size)
+
+            // 2. A に切り替える. 切り替える前に終わった学習 (firstJob) は通知されない
+            switchTo(urlA)
+            assertEquals(PollResult.Started, runBlocking { poller.poll() })
+            assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
+            assertEquals(0, awaitShown(notifications, 0).size)
+            // A の問題を選ぶと, ウィジェットは A の問題の名前になる
+            val problemOfA = selectInWidget(problemA, keyA)
+            assertTrue("ウィジェットに A の問題が表示されません", widgetProblemLine().contains(problemOfA.name))
+
+            // 3. A の学習が終わると, A の通知が表示される
+            val secondJob = trainOnA()
+            assertTrue(firstJob != secondJob)
+            assertEquals(PollResult.Checked(1), runBlocking { poller.poll() })
+            val note = awaitShown(notifications, 1).single()
+            assertEquals(secondJob, note.tag)
+            assertEquals("学習が終わりました", note.notification.extras.getString(Notification.EXTRA_TITLE))
+            assertTrue(note.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains(problemA))
+
+            // 4. B に切り替える. A の通知は残る
+            switchTo(urlB)
+            assertEquals(1, awaitShown(notifications, 1).size)
+            // 切り替えると, A の問題はウィジェットから消える (問題を選び直すまで問題の無い状態になる)
+            runBlocking { container.widgetUpdater.refresh() }
+            assertEquals(null, runBlocking { container.widgetStore.problem() })
+            runBlocking { container.widgetUpdater.load() }
+            assertFalse("切り替えた後のウィジェットに A の問題が残っています", widgetProblemLine().contains(problemA))
+            // B の問題を選ぶと, ウィジェットは B の問題の名前になる
+            val problemOfB = selectInWidget(problemB, keyB)
+            val line = widgetProblemLine()
+            assertTrue("ウィジェットに B の問題が表示されません: $line", line.contains(problemOfB.name))
+            assertFalse(line.contains(problemA))
+            // B の確認では, A の通知は増えない
+            assertEquals(PollResult.Started, runBlocking { poller.poll() })
+            assertEquals(1, awaitShown(notifications, 1).size)
+
+            // 5. A の通知をタップする. 開く要求は A の接続先のキーを持ち, B では開かない
+            val request = tapAndReadOpenRequest(app, note)
+            assertEquals(keyA, request.connection)
+            assertEquals(secondJob, request.jobId)
+            assertFalse("A の通知の要求が B で開く要求になっています", request.isFor(keyB))
+            // B に接続した画面に要求を渡すと, 要求は使われずに削除される. 問題は選び替わらず, 学習のタブも開かない
+            container.trainingOpenRequests.post(request)
+            showApp()
+            waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+            waitForText(problemB, substring = true, timeoutMillis = LONG_WAIT)
+            composeRule.waitUntil(LONG_WAIT) { container.trainingOpenRequests.request.value == null }
+            composeRule.waitForIdle()
+            assertTrue("A の通知で学習のタブが開きました", !exists("学習の進み具合"))
+            assertTrue("A の通知で問題が選ばれました", !exists("選択中", substring = true))
+        } finally {
+            app.container.trainingOpenRequests.clear()
+            notifications.cancelAll()
+            finishOpenedActivities()
+            runBlocking { container.widgetStore.clear() }
+        }
+    }
+
+    /** A で数エポックの学習を実行し, 完了したジョブの ID を返す. */
+    private fun trainOnA(): String {
+        val client = OkHttpClient.Builder().dns(dns).readTimeout(java.time.Duration.ofSeconds(170)).build()
+        val request = Request.Builder().url("http://$HOST_A:$controlA/train").build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body.string().trim()
+            check(response.isSuccessful) { "A の学習を実行できませんでした (${response.code}): $body" }
+            return body
+        }
+    }
+
+    /** 保存済みの接続先から [url] に切り替え, 切り替えられたことを確認する. 画面のダイアログを使う切り替えは, 別のテストで確認する. */
+    private fun switchTo(url: String) {
+        val result = runBlocking { container.connectionStore.switchTo(url) }
+        assertEquals(io.github.victor_von_pooh.mlmobile.data.SwitchResult.Switched, result)
+    }
+
+    /** 今使っている ML-Studio の問題 [name] を, アプリで選んだときと同じにウィジェットへ保存し, 様子を読む. 保存した問題を返す. */
+    private fun selectInWidget(name: String, connectionKey: Int): WidgetProblem {
+        val found = (runBlocking { container.studioClient.fetchProblems() } as ApiResult.Ok).value
+            .first { it.name?.contains(name) == true }
+        val problem = WidgetProblem(found.id, found.name.orEmpty(), connectionKey)
+        runBlocking {
+            container.widgetStore.saveProblem(problem)
+            container.widgetUpdater.load()
+        }
+        return problem
+    }
+
+    /** ウィジェットに表示される「問題: 〈名前〉」の行. 問題の名前が出ない様子では空の文字列. */
+    private fun widgetProblemLine(): String {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val snapshot = runBlocking { container.widgetStore.snapshot() }
+        return widgetText(snapshot).problem?.resolve(context).orEmpty()
+    }
+
+    /** アプリが送った通知が [count] 件になるまで最大 10 秒待ち, そのときの通知を返す. Android が自動で追加するグループのサマリーは数えない. */
+    private fun awaitShown(manager: NotificationManager, count: Int): List<StatusBarNotification> {
+        fun shown() = manager.activeNotifications.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
+        val deadline = System.currentTimeMillis() + 10_000
+        var notes = shown()
+        while (notes.size != count && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+            notes = shown()
+        }
+        return notes
+    }
+
+    /** 通知をタップしたときと同じに PendingIntent を送り, アプリが預けた開く要求を読む. 開いた Activity は閉じる. */
+    private fun tapAndReadOpenRequest(app: MLMobileApplication, note: StatusBarNotification): io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest {
+        note.notification.contentIntent.send()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (app.container.trainingOpenRequests.request.value == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+        }
+        val request = app.container.trainingOpenRequests.request.value
+        app.container.trainingOpenRequests.clear()
+        finishOpenedActivities()
+        return checkNotNull(request) { "通知をタップしても開く要求が届きません" }
+    }
+
+    /** 通知のタップで開いた MainActivity を閉じる (テストの画面に戻す). テスト自身の Activity は閉じない. */
+    private fun finishOpenedActivities() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for (stage in Stage.values()) {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage)
+                    .filter { it is io.github.victor_von_pooh.mlmobile.MainActivity }
+                    .forEach { it.finish() }
+            }
+        }
     }
 
     /**
