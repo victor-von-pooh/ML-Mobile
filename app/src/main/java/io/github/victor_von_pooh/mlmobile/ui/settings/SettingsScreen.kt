@@ -268,7 +268,7 @@ fun SettingsContent(
         Column(modifier = Modifier.selectableGroup()) {
             CheckInterval.entries.forEach { interval ->
                 val label = stringResource(intervalLabel(interval))
-                // 画面を触って探すときは見出しを通らないので, 選択肢の読み上げに何の選択肢かを足す
+                // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
                 val spoken = stringResource(R.string.common_choice_spoken, label, intervalGroup)
                 Row(
                     modifier = Modifier

@@ -321,18 +321,14 @@ private fun BundleChoice(
         modifier = Modifier.semantics { heading() },
     )
     // selectableGroup は, 中の選べる行を 1 つの選び分けの組として読み上げに伝える
-    // 見出しが上にあるので, グループには名前を付けない (付けると「推論の一式」が 2 回読み上げられる)
+    // 見出しが上にあるので, グループには名前を付けない (付けると, 見出しと重ねて読み上げられるおそれがある)
     Column(modifier = Modifier.selectableGroup()) {
         bundles.forEach { bundle ->
             val name = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
             val kind = bundleKindMessage(bundle.bundleKind)
             val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
-            // 画面を触って探すときは見出しを通らないので, 選択肢の読み上げに何の選択肢かを足す
-            val spoken = stringResource(
-                R.string.common_choice_spoken,
-                stringResource(R.string.common_choice_spoken, name, kindText),
-                group,
-            )
+            // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
+            val spoken = stringResource(R.string.photo_bundle_spoken, name, kindText, group)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

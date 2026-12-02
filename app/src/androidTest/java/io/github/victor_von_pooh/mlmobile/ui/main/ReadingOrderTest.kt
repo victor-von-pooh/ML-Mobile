@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -321,8 +323,8 @@ class ReadingOrderTest {
 
     /**
      * 選択肢の読み上げに, 何の選択肢か ([group]) が入っていることを確認する.
-     * 画面を触って探すときは見出しを通らないので, 選択肢だけで何の選択肢か分かる必要がある.
-     * 見出しの文だけのノードは, 読み上げの並びに 1 回だけ出ることも確認する (グループに名前を付けて 2 回読ませないため).
+     * タッチで探索するときは見出しに触れないので, 選択肢だけで何の選択肢か分かる必要がある.
+     * 見出しの文だけのノードは, 読み上げの順番に 1 回だけ出ることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
      */
     private fun assertChoicesNameTheirGroup(group: String, choiceCount: Int) {
         val radios = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
@@ -346,7 +348,12 @@ class ReadingOrderTest {
             )
         }
 
-        assertChoicesNameTheirGroup("確認の間隔", choiceCount = 4)
+        assertChoicesNameTheirGroup("確認の間隔", choiceCount = CheckInterval.entries.size)
+        // 選択状態も伝わり続ける. 既定の間隔だけが選択済みになる
+        composeRule.onNode(hasContentDescription("15 分, 確認の間隔")).assertIsSelected()
+        listOf("30 分", "1 時間", "3 時間").forEach {
+            composeRule.onNode(hasContentDescription("$it, 確認の間隔")).assertIsNotSelected()
+        }
     }
 
     @Test
@@ -363,7 +370,9 @@ class ReadingOrderTest {
 
         assertChoicesNameTheirGroup("推論の一式", choiceCount = 2)
         // 名前と種類の後に, 何の選択肢かが続く
-        composeRule.onNode(hasContentDescription("既製の分類, 種類: 既製のモデル, 推論の一式")).assertExists()
+        // 選択状態も伝わり続ける. 選んでいる b1 だけが選択済みになる
+        composeRule.onNode(hasContentDescription("図形の分類, 種類: 画像, 推論の一式")).assertIsSelected()
+        composeRule.onNode(hasContentDescription("既製の分類, 種類: 既製のモデル, 推論の一式")).assertIsNotSelected()
     }
 
     // ---- 曲線の値の表示 ----

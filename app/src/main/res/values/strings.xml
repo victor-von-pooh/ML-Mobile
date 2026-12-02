@@ -262,6 +262,8 @@
     <string name="photo_problem_busy">ML-Studio がいま写真を受け付けられません. 他の写真を処理中です. 数秒から数十秒待ってから, もう一度送ってください</string>
     <string name="photo_problem_not_found">選んだ一式が ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください</string>
     <string name="photo_bundle_kind">種類: %1$s</string>
+    <!-- 一式の選択肢の読み上げ. 名前, 種類の後に, 何の選択肢か (上の見出しの文) を続ける -->
+    <string name="photo_bundle_spoken">%1$s, %2$s, %3$s</string>
     <string name="photo_problem_timed_out">推論が時間内に終わりませんでした. Mac で ML-Studio を動かしているターミナルの表示を確認してから, もう一度送ってください</string>
     <string name="photo_problem_unreachable">ML-Studio から応答がありません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確認してから, もう一度送ってください</string>
     <string name="photo_problem_server_error">ML-Studio が推論の結果を受け取れませんでした. 少し待ってから, もう一度送ってください. 続くときは Mac で ML-Studio を動かしているターミナルの表示を確認してください</string>
