@@ -161,7 +161,7 @@ class JobCardReadAloudTest {
         show(Loadable(value = listOf(TrainingJob(job = "j3", state = "failed"))))
 
         assertEquals(
-            listOf("失敗", "エポック なし", "開始時刻 なし", "終了時刻 なし", "掛かった時間 なし"),
+            listOf("失敗", "エポック なし", "開始時刻 なし", "終了時刻 なし", "所要時間 なし"),
             composeRule.onNode(card).fetchSemanticsNode().descriptions(),
         )
     }
@@ -255,9 +255,9 @@ class JobCardReadAloudTest {
         // 誤りの文に続けて, 帯の文と, 使えない操作の案内を, 1 回ずつ読み上げる
         assertEquals(
             listOf(
-                "ML-Studio につながりません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確かめてください",
-                "11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります",
-                "つながるまで「学習を止める」は使えません",
+                "ML-Studio に接続できません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale で接続されているかを確認してください",
+                "11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます",
+                "接続するまで「学習を止める」は使えません",
             ),
             liveRegionSentences(),
         )

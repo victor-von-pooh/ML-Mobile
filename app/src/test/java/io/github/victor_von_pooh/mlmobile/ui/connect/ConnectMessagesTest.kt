@@ -74,7 +74,7 @@ class ConnectMessagesTest {
         assertTrue(canRetry(ConnectProblem.Unreachable))
         assertFalse(canRetry(ConnectProblem.Unauthorized))
         assertTrue(canRetry(ConnectProblem.TooManyFailures))
-        // 覚えた物は消えているので QR コードを読み直す. 覚えられなかったときは同じトークンで試し直せる
+        // 覚えた物は消えているので QR コードを読み取り直す. 覚えられなかったときは同じトークンで試し直せる
         assertFalse(canRetry(ConnectProblem.SavedTokenUnreadable))
         assertFalse(canRetry(ConnectProblem.SavedTokenTemporarilyUnreadable))
         assertTrue(canRetry(ConnectProblem.CannotSaveToken))

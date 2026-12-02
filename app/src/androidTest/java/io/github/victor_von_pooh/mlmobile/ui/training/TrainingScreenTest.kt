@@ -23,6 +23,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -52,7 +54,7 @@ import org.junit.runner.RunWith
 private fun hasStateDescription(text: String): SemanticsMatcher =
     SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 
-/** 学習の進み具合の画面のテスト. 通信はせず, 決まった一覧と曲線を渡す. */
+/** 学習の進捗の画面のテスト. 通信はせず, 決まった一覧と曲線を渡す. */
 @RunWith(AndroidJUnit4::class)
 class TrainingScreenTest {
     @get:Rule
@@ -123,7 +125,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
         val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
         val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
-        assertTrue("曲線が札の右にあること", curveTitle.left > jobs.right)
+        assertTrue("曲線がカードの右にあること", curveTitle.left > jobs.right)
     }
 
     @Test
@@ -147,10 +149,10 @@ class TrainingScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("ジョブのカードを選ぶと, 右の欄に損失の曲線を表示します.").assertIsDisplayed()
         val jobs = composeRule.onNodeWithText("3 / 20").getUnclippedBoundsInRoot()
-        val hint = composeRule.onNodeWithText("ジョブの札を選ぶと, 右の欄に損失の曲線を出します.").getUnclippedBoundsInRoot()
-        assertTrue("札が左の欄にあること", hint.left > jobs.right)
+        val hint = composeRule.onNodeWithText("ジョブのカードを選ぶと, 右の欄に損失の曲線を表示します.").getUnclippedBoundsInRoot()
+        assertTrue("カードが左の欄にあること", hint.left > jobs.right)
     }
 
     @Test
@@ -159,20 +161,20 @@ class TrainingScreenTest {
 
         val jobs = composeRule.onNodeWithText("10 / 10").getUnclippedBoundsInRoot()
         val curveTitle = composeRule.onNodeWithText("損失の曲線").getUnclippedBoundsInRoot()
-        assertTrue("曲線が札の下にあること", curveTitle.top > jobs.bottom)
+        assertTrue("曲線がカードの下にあること", curveTitle.top > jobs.bottom)
     }
 
     @Test
     fun showsJobsWithStateEpochAndTimes() {
         showContent()
 
-        composeRule.onNodeWithText("学習の進み具合")
+        composeRule.onNodeWithText("学習の進捗")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        // 経過時間も掛かった時間も分の単位
+        // 経過時間も所要時間も分の単位
         composeRule.onNodeWithText("2 分").assertIsDisplayed()
         composeRule.onNodeWithText("10 分").assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
@@ -184,10 +186,10 @@ class TrainingScreenTest {
     fun showsFinishedTimeTakenAndProgressBar() {
         showContent()
 
-        // 終わったジョブは終わった時刻と掛かった時間を出し, 動いているジョブは経過時間を出す
+        // 終わったジョブは終わった時刻と所要時間を出し, 動いているジョブは経過時間を出す
         composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
         // 項目の名前は値と 1 つにつなげて読むので, 読み上げの文で確かめる
-        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻 11/30 21:35")).assertCountEquals(1)
         // 進みの棒は札ごとに 1 つで, 読み上げは割合だけ
@@ -247,10 +249,10 @@ class TrainingScreenTest {
         showContent(jobs = listOf(TrainingJob(job = "j3", state = "failed")))
 
         composeRule.onNodeWithText("失敗").assertIsDisplayed()
-        // 開始, 終了, 掛かった時間は「-」, 読み上げでは「なし」
+        // 開始, 終了, 所要時間は「-」, 読み上げでは「なし」
         composeRule.onNodeWithContentDescription("開始時刻 なし").assertExists()
         composeRule.onNodeWithContentDescription("終了時刻 なし").assertExists()
-        composeRule.onNodeWithContentDescription("掛かった時間 なし").assertExists()
+        composeRule.onNodeWithContentDescription("所要時間 なし").assertExists()
     }
 
     @Test
@@ -279,7 +281,7 @@ class TrainingScreenTest {
         assertEquals(emptyList<String>(), stopped)
 
         composeRule.onNodeWithText("学習を止める").performClick()
-        composeRule.onNodeWithText("止める").performClick()
+        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
         assertEquals(listOf("j2"), stopped)
     }
 
@@ -507,7 +509,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("学習の損失").assertIsNotEnabled()
         composeRule.onNodeWithText("学習の損失").assertIsSelected()
         composeRule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "表示中. 最後の 1 つは隠せません"),
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "表示中. 最後の 1 つは非表示にできません"),
         ).assertExists()
         // もう一度押すと戻る
         composeRule.onNodeWithText("検証の損失").performClick()
@@ -695,7 +697,7 @@ class TrainingScreenTest {
         composeRule.waitUntilCount(hasText("実行中"))
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("学習を止める").performClick()
-        composeRule.onNodeWithText("止める").performClick()
+        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
 
         // 止めた後に一覧を読み直し, 状態が中断になる
         composeRule.waitUntil(5_000) {
@@ -726,8 +728,8 @@ class TrainingScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます").assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
         composeRule.onNodeWithText("2 分").assertIsDisplayed()
@@ -736,9 +738,9 @@ class TrainingScreenTest {
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
         // 帯に使えない操作を 1 文で案内し, 「選択中」は隠す
-        composeRule.onNodeWithText("つながるまで「学習を止める」は使えません").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで「学習を止める」は使えません").assertIsDisplayed()
         composeRule.onAllNodesWithText("選択中").assertCountEquals(0)
-        composeRule.onAllNodesWithText("ジョブを押すと", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("ジョブをタップすると", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("実行中").performClick()
         assertTrue(selected.isEmpty())
     }
@@ -766,8 +768,8 @@ class TrainingScreenTest {
         }
 
         // 2 列でも, 帯と案内が出て, 止める操作と曲線は出ない
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
-        composeRule.onNodeWithText("つながるまで「学習を止める」は使えません").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで「学習を止める」は使えません").assertIsDisplayed()
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
@@ -908,7 +910,7 @@ class TrainingScreenTest {
         showCompareScreen(ApiResult.Failed(ApiProblem.Unreachable))
         startComparing()
 
-        composeRule.waitUntilCount(hasText("比べる学習の曲線を読めませんでした. 元の曲線だけを出しています"))
+        composeRule.waitUntilCount(hasText("比べる学習の曲線を読み込めませんでした. 元の曲線だけを表示しています"))
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("j1 の 学習の損失").assertCountEquals(0)
     }
@@ -1025,9 +1027,9 @@ class TrainingScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("比べる学習の曲線を読み直せませんでした. 前に読めた曲線を出しています")
+        composeRule.onNodeWithText("比べる学習の曲線を再読み込みできませんでした. 前に読めた曲線を表示しています")
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").performScrollTo().performClick()
+        composeRule.onNodeWithText("再読み込み").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(1, retries) }
     }
 
@@ -1049,9 +1051,9 @@ class TrainingScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("もう一度読む").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithText("比べる学習の曲線を読んでいます").assertIsDisplayed()
-        composeRule.onAllNodesWithText("比べる学習の曲線を読み直せませんでした. 前に読めた曲線を出しています").assertCountEquals(0)
+        composeRule.onNodeWithText("再読み込み").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("比べる学習の曲線を読み込んでいます").assertIsDisplayed()
+        composeRule.onAllNodesWithText("比べる学習の曲線を再読み込みできませんでした. 前に読めた曲線を表示しています").assertCountEquals(0)
     }
 
     @Test

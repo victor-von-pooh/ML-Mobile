@@ -496,6 +496,6 @@ if [ -z "$REPORT" ]; then echo "テストの報告がありません"; exit 1; f
 grep -o '<testsuite [^>]*' "$REPORT"
 if ! grep -q '<testsuite name="io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" tests="1" failures="0" errors="0" skipped="0"' "$REPORT" \
   || grep -q '<failure' "$REPORT"; then
-  echo "StudioE2ETest が 1 件通っていません (スキップされたか, 失敗したか, 数が違います)"
+  echo "StudioE2ETest の 1 件が成功していません (スキップされたか, 失敗したか, 数が違います)"
   exit 1
 fi

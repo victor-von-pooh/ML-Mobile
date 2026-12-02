@@ -36,7 +36,7 @@ private const val MIN_TOUCH_DP = 48
 
 private val hasTextLayout = SemanticsMatcher("テキストの配置結果を持つ") { it.config.contains(SemanticsActions.GetTextLayoutResult) }
 
-/** 調べた結果. [problems] は崩れている所の文, [skipped] は押せる物を取り直せず調べられなかった数. */
+/** 調べた結果. [problems] は崩れている所の文, [skipped] はタップできるものを取り直せず調べられなかった数. */
 data class LargeFontReport(val problems: List<String>, val skipped: Int)
 
 /**
@@ -126,7 +126,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
             failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
         }
     }
-    if (skipped > 0) Log.w("LargeFont", "押せる物を取り直せず, 調べなかった数: $skipped")
+    if (skipped > 0) Log.w("LargeFont", "タップできるものを取り直せず, 調べなかった数: $skipped")
     return LargeFontReport(failures.distinct(), skipped)
 }
 
@@ -134,7 +134,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
 fun ComposeContentTestRule.assertFitsLargeFont() {
     val report = largeFontReport()
     if (report.problems.isNotEmpty() || report.skipped > 0) {
-        fail("fontScale 2.0 で崩れている所:\n" + report.problems.joinToString("\n") + "\n(調べられなかった押せる物: ${report.skipped})")
+        fail("fontScale 2.0 で崩れている所:\n" + report.problems.joinToString("\n") + "\n(調べられなかったタップできるもの: ${report.skipped})")
     }
 }
 

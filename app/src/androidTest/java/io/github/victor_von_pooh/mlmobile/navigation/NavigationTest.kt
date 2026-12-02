@@ -48,7 +48,7 @@ class NavigationTest {
             }
             NavHost(navController = navController, startDestination = ConnectRoute()) {
                 composable<ConnectRoute> { Text("接続の画面") }
-                composable<MainRoute> { Text("つながった後の画面") }
+                composable<MainRoute> { Text("接続した後の画面") }
             }
         }
     }
@@ -59,7 +59,7 @@ class NavigationTest {
 
         composeRule.runOnIdle { navController.openMain() }
 
-        composeRule.onNodeWithText("つながった後の画面").assertIsDisplayed()
+        composeRule.onNodeWithText("接続した後の画面").assertIsDisplayed()
         assertTrue(navController.currentDestination!!.hasRoute<MainRoute>())
         // 戻る先が無い. 「戻る」でアプリが閉じ, ML-Studio との接続の画面には戻らない
         assertNull(navController.previousBackStackEntry)
@@ -101,7 +101,7 @@ class NavigationTest {
                 composable<MainRoute> {
                     // 本物の画面と同じく, MainViewModel は MainRoute の履歴に結ぶ
                     mainViewModel = viewModel(factory = MainViewModel.factory)
-                    Text("つながった後の画面")
+                    Text("接続した後の画面")
                 }
                 composable<SettingsRoute> { Text("設定の画面") }
             }
@@ -116,7 +116,7 @@ class NavigationTest {
         // つなぎ直してつながった後の画面を開き直す
         composeRule.runOnIdle { navController.openMain() }
 
-        composeRule.onNodeWithText("つながった後の画面").assertIsDisplayed()
+        composeRule.onNodeWithText("接続した後の画面").assertIsDisplayed()
         val after = composeRule.runOnIdle { mainViewModel!! }
         assertTrue("MainViewModel が作り直されていない", before !== after)
         assertEquals(ResultsFilter(), after.resultsFilter.value)

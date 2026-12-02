@@ -186,7 +186,7 @@ class StudioE2ETest {
         // 1. QR コードを読んだのと同じ道 (中身を解く, 接続コードを交換する, 情報を読む, 覚える)
         val link = connectLink(checkNotNull(code))
         val status = scan(link)
-        check(status is ConnectStatus.Connected) { "本物の ML-Studio につながりませんでした: $status" }
+        check(status is ConnectStatus.Connected) { "本物の ML-Studio に接続できませんでした: $status" }
 
         // 2. 覚えたつなぐ先で, つながった後の画面が開く
         showApp()
@@ -216,7 +216,7 @@ class StudioE2ETest {
         }
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         // 問題が 5 つあっても, 実行中の学習の欄は下にスワイプして更新しなくても読み込まれ, 2 つの問題のカードが表示される
         // 読み込みが長く止まらないことを確認する
         composeRule.waitUntil(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
@@ -249,9 +249,9 @@ class StudioE2ETest {
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
         // 7c. 問題のタブで 2 つ目の問題を選んでから学習のタブを開いても, 欄には全ての問題の学習が出る
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
         composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitForText("問題: $otherProblem")
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
@@ -284,12 +284,12 @@ class StudioE2ETest {
         composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
         waitUntilJobCard("実行中")
 
-        // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるよう要求しました」が出て,
+        // 9. もう一度「学習を止める」をタップしてダイアログの「学習を止める」をタップすると「止めるよう要求しました」が出て,
         // 再取得するとジョブが「中断」になる
         waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
         waitUntilDisplayed("この学習を止めますか")
-        composeRule.onNodeWithText("止める").performClick()
+        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
         // このメッセージはジョブを止められる間だけ表示される. 停止の要求が通った後の再取得が速いと, すぐ「中断」のカードに置き換わる.
         // 負荷のある環境ではメッセージを確認する前に消えることがあるので, 「中断」のカードが出ていれば, 要求は通ったとみなす
         composeRule.waitUntil(30_000) { exists("止めるよう要求しました", substring = true) || hasJobCard("中断") }
@@ -398,14 +398,14 @@ class StudioE2ETest {
             controlStudio("resume")
         }
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
-        waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
+        waitForText("3 枚のうち 3 枚の推論が成功しました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
         waitForHistoryRows(6)
 
         // 11e. 写真を受け付けるパッケージが無い問題では, 案内が出る
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
         waitForText(otherProblem, substring = true)
         composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
@@ -413,21 +413,21 @@ class StudioE2ETest {
         waitForText("問題: $otherProblem")
 
         // 11f. 1 つ目の問題へ戻すと, パッケージが出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
 
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
         waitUntilDisplayed("選択中", substring = true)
 
         // 12b から 12d は, 学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (DEVICE_CHECK.md の 4 章の「自動テストで確認する」)
         // 12b. 警告の学習を持つ問題を選ぶ. 学習のタブで, 2 つのジョブのカードに警告が表示される
         // 1 つは損失が NaN になった学習, もう 1 つは損失が下がらない学習
         selectProblem(warningProblem)
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitForText("問題: $warningProblem")
         waitWithRefresh(60_000) {
             hasJobCardWith("損失が NaN になりました") && hasJobCardWith("損失が下がっていません")
@@ -480,12 +480,12 @@ class StudioE2ETest {
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
         waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
-        waitForText("3 枚のうち 0 枚で結果が出ています", substring = true)
+        waitForText("3 枚のうち 0 枚の推論が成功しています", substring = true)
         waitForText("写真を選び直してください", substring = true)
         waitForText("3 枚目: 送っていません")
         waitForText("1 枚目: ", substring = true)
         waitForText("2 枚目: ", substring = true)
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
 
         // 14. ML-Studio を停止して問題のタブを再取得すると, 接続できないエラーが出る
         // (写真のタブの確認で停止済み. 停止済みの ML-Studio を停止しても何も起きない)
@@ -501,7 +501,7 @@ class StudioE2ETest {
 
         // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読み取ると, 再接続して一覧が出る
         composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
-        waitForText("ML-Studio との接続が切れました. Mac の端末に出た QR コードを読み直してください")
+        waitForText("ML-Studio との接続が切れました. Mac のターミナルに表示された QR コードをもう一度読み取ってください")
         val reconnected = scan(connectLink(newCode))
         check(reconnected is ConnectStatus.Connected) { "起動し直した ML-Studio に接続できませんでした: $reconnected" }
         // カメラの代わりにテストが読み取ったので, 接続の画面には結果が届かない. 代わりに画面を作り直して一覧を開く
@@ -531,7 +531,7 @@ class StudioE2ETest {
         // 20 から 22 は, 実行中の学習の欄 (全ての問題の学習が並ぶ). DEVICE_CHECK.md の 15 章の「自動テストで確認する」に対応する
         // 20. 画面を作り直した後, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
         // 1 つ目の問題の学習は手順 9 で停止したので, 欄には 2 つ目の問題の学習だけが残っている
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitForText("問題のタブで問題を選んでください")
         waitForText("実行中の学習")
         waitWithRefresh(30_000) { hasRunningCard(otherProblem) }
@@ -581,7 +581,7 @@ class StudioE2ETest {
         openTab("結果", "結果の要約")
         waitOrReport("赤の判定のカードが表示されませんでした") { exists(badBundle) && exists("詳細を見る") }
         selectProblem(otherProblem)
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitForText("問題: $otherProblem")
         waitUntilJobCard("実行中")
         waitForText("学習を止める")
@@ -599,13 +599,13 @@ class StudioE2ETest {
 
         // 25. 学習のタブを初めて開くと, エラーの下に帯と案内, 保存した実行中のジョブのカードが表示される
         // 「学習を止める」と損失の曲線は表示されず, カードをタップしても何も起きない
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitOrReport("学習のタブにエラーと帯が表示されませんでした", 60_000) {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
-        waitForText("つながるまで「学習を止める」は使えません")
+        waitForText("接続するまで「学習を止める」は使えません")
         // 実行中の学習の欄にも, 保存したカードと「つながるまで曲線は開けません」の案内が表示される
-        waitForText("つながるまで曲線は開けません")
+        waitForText("接続するまで曲線は開けません")
         // タップするのは, 学習のタブのジョブのカード (エポックの文を持つ). 実行中の学習の欄のカードは, 問題の名前を持つので除く
         val snapshotJobCard = hasText("実行中") and hasText("/ 100000", substring = true) and notRunningSectionCard()
         waitOrReport("実行中のジョブのカードが表示されませんでした") {
@@ -622,7 +622,7 @@ class StudioE2ETest {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
         waitOrReport("結果のカードと案内が表示されませんでした") {
-            exists("つながるまで結果の詳細は開けません") && exists(photoBundle)
+            exists("接続するまで結果の詳細は開けません") && exists(photoBundle)
         }
         assertStaysAbsent("詳細を見る")
         // 26b. 赤の判定の結果を持つ問題に切り替えて結果のタブを開くと, 保存した赤の判定のカードが表示される
@@ -643,7 +643,7 @@ class StudioE2ETest {
         controlStudio("resume")
         waitWithRefresh(60_000) { exists("詳細を見る") && !exists(SNAPSHOT_BANNER, substring = true) }
         selectProblem(otherProblem)
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER, substring = true) }
         // 実行中の学習の欄も, 帯が消えてカードをタップできる
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
@@ -670,7 +670,7 @@ class StudioE2ETest {
         composeRule.onAllNodes(hasText("削除") and hasClickAction())[0].performScrollTo().performClick()
         waitUntilDisplayed("この ML-Studio を削除しますか")
         composeRule.onNode(hasText("削除する") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        waitForText("QR コードを読む")
+        waitForText("QR コードを読み取る")
         controlStudio("stop")
         val codeAfterRemoval = controlStudio("start")
         val reconnectedAfterRemoval = scan(connectLink(codeAfterRemoval))
@@ -685,7 +685,7 @@ class StudioE2ETest {
         // 再接続した後は問題のタブの一覧を読めているので, そのタブを更新しても帯は付かない
         selectProblem(otherProblem)
         controlStudio("pause")
-        openTab("学習", "学習の進み具合")
+        openTab("学習", "学習の進捗")
         // 実行中の学習の欄のエラーで先に成功しないよう, 学習のジョブの欄 (タブ本体) のエラーを待つ
         waitOrReport("学習のタブ本体にエラーが表示されませんでした", 60_000) { hasErrorBelowJobsTop() }
         assertStaysAbsent("学習を止める", "実行中")
@@ -774,7 +774,7 @@ class StudioE2ETest {
 
     /** 問題のタブで問題 [name] を選ぶ. 選んだ後は, どのタブを開いても [name] の問題が使われる. */
     private fun selectProblem(name: String) {
-        openTab("問題", "問題の一覧と進み")
+        openTab("問題", "問題の一覧と進捗")
         waitForText(name, substring = true)
         // 選んだ問題のカードにだけ「選択中」が付く. 前に選んでいた問題の「選択中」を誤って確認しないよう, 問題の名前と合わせて確認する
         val selected = hasText(name, substring = true) and hasText("選択中", substring = true)
@@ -845,7 +845,7 @@ class StudioE2ETest {
                 }
             }
         }
-        waitOrReport("問題のタブが開きませんでした") { exists("問題の一覧と進み") }
+        waitOrReport("問題のタブが開きませんでした") { exists("問題の一覧と進捗") }
     }
 
     /** [condition] が true になるのを待つ. 待ちの上限を超えたら, 画面のテキストを付けて失敗させる (CI のレポートで原因を追うため). */
@@ -874,7 +874,7 @@ class StudioE2ETest {
 
     /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. */
     private fun waitForProblemList() {
-        waitOrReport("エラーの無い問題の一覧が出ませんでした") {
+        waitOrReport("エラーの無い問題の一覧が表示されませんでした") {
             exists(PROBLEM_NAME, substring = true) &&
                 !exists(UNREACHABLE_MESSAGE, substring = true) &&
                 !exists(UNAUTHORIZED_MESSAGE, substring = true)
@@ -883,7 +883,7 @@ class StudioE2ETest {
 
     /** エラーのカードの「もう一度読む」をタップする. */
     private fun clickRetry() {
-        val button = hasText("もう一度読む") and hasClickAction()
+        val button = hasText("再読み込み") and hasClickAction()
         composeRule.waitUntil(30_000) { composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onAllNodes(button)[0].performScrollTo().performClick()
     }
@@ -903,7 +903,7 @@ class StudioE2ETest {
     /** 失敗のメッセージ (アプリが表示する文の一部). 表示されたら推論が成功していないので, すぐテストを失敗させる. */
     private val photoFailureTexts = listOf(
         "推論が時間内に終わりませんでした", "ML-Studio から応答がありません", "ML-Studio が推論の結果を受け取れませんでした",
-        "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮めても大きすぎて",
+        "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮小しても大きすぎて",
         "この写真を読めませんでした", "選んだ推論パッケージが ML-Studio に見つかりません", "ML-Studio がいま写真を受け付けられません",
         "続けられないため", "推論できなかったのは",
     )
@@ -914,7 +914,7 @@ class StudioE2ETest {
             exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
         }
         val failure = photoFailureTexts.firstOrNull { exists(it, substring = true) }
-        check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が出ています" }
+        check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が表示されています" }
     }
 
     /**
@@ -1117,7 +1117,7 @@ class StudioE2ETest {
      * 「もう一度読む」を実行する. 下にスワイプして更新する操作は, 実機の手順 (13 章の手順 4 など) で確認する.
      */
     private fun refresh() {
-        val label = "もう一度読む"
+        val label = "再読み込み"
         val nodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
             .fetchSemanticsNodes()
         val action = nodes.firstNotNullOfOrNull { node ->
@@ -1203,7 +1203,7 @@ class StudioE2ETest {
 
     /** 欄の「もう一度読む」をタップする. 学習のジョブの欄にも同じボタンがあるので, 欄の中のボタンを選ぶ. */
     private fun clickRunningSectionRetry() {
-        val button = hasText("もう一度読む") and hasClickAction()
+        val button = hasText("再読み込み") and hasClickAction()
         val top = topOf(hasText("実行中の学習")) ?: return
         val bottom = jobsTop() ?: return
         val index = composeRule.onAllNodes(button).fetchSemanticsNodes()
@@ -1287,7 +1287,7 @@ class StudioE2ETest {
         val emulatorDns = EmulatorDns(listOf(STUDIO_HOST))
 
         /** ML-Studio に届かないときのエラー (メッセージの先頭). */
-        const val UNREACHABLE_MESSAGE = "ML-Studio につながりません"
+        const val UNREACHABLE_MESSAGE = "ML-Studio に接続できません"
 
         /** 帯に表示される文の一部 (「<時刻> の時点の一覧です. …」). */
         const val SNAPSHOT_BANNER = "の時点の一覧です"

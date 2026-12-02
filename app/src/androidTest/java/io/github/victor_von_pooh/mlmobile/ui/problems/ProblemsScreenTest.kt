@@ -42,7 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 問題の一覧と進みの画面のテスト. */
+/** 問題の一覧と進捗の画面のテスト. */
 @RunWith(AndroidJUnit4::class)
 class ProblemsScreenTest {
     @get:Rule
@@ -140,7 +140,7 @@ class ProblemsScreenTest {
 
         stageRow("学習・評価").performClick()
         // 詳細の読み上げは「なし」で終わらず, 理由の行も含む
-        composeRule.onNodeWithContentDescription("なし. この段階の進みを読めませんでした").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("なし. この段階の進捗を読み込めませんでした").assertIsDisplayed()
     }
 
     @Test
@@ -233,7 +233,7 @@ class ProblemsScreenTest {
         stageRow("モデルの作成・選定").performClick()
         composeRule.onNodeWithText("理由は ML-Studio から返っていません").assertIsDisplayed()
         stageRow("学習・評価").performClick()
-        composeRule.onNodeWithText("この段階の進みを読めませんでした").assertIsDisplayed()
+        composeRule.onNodeWithText("この段階の進捗を読み込めませんでした").assertIsDisplayed()
         // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は, 理由が無いときの 1 つだけ
         composeRule.onAllNodesWithText("ML-Studio", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("手順", substring = true).assertCountEquals(0)
@@ -244,7 +244,7 @@ class ProblemsScreenTest {
         val stale = Problem(
             id = "ffffeeeedddd",
             name = "古い問題",
-            progress = mapOf("model" to StageProgress("blocked", "データの分析の物がありません", "data")),
+            progress = mapOf("model" to StageProgress("blocked", "データの分析のデータがありません", "data")),
         )
         show(Loadable(value = listOf(stale)))
 
@@ -273,7 +273,7 @@ class ProblemsScreenTest {
         show(Loadable(value = emptyList()))
 
         composeRule.onNodeWithText("問題がありません", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("問題を押して選ぶと", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("問題をタップして選ぶと", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -293,9 +293,9 @@ class ProblemsScreenTest {
         // 読み直しが失敗しても, 前に読めた一覧は札の下に残し, 読み直せる
         show(Loadable(value = listOf(churn), problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
         card("解約の引き止め").assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(1, refreshed)
     }
@@ -347,8 +347,8 @@ class ProblemsScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます").assertIsDisplayed()
         composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
 }
