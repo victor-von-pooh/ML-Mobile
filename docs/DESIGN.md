@@ -667,6 +667,7 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 - 画面のテストは CI のエミュレータで回し, カメラと Tailscale など端末でしか見られない物は手元の Pixel 8 で確認する. 画面のテストの大半は端末に頼らないので, 手元で回さなくても, 壊れたら PR の時点で分かるようにするため. エミュレータの起動を速くするため AVD を cache し, アニメーションを切る
 - 端末で確認する物の手順は docs/DEVICE_CHECK.md に置く (順に通せるように, 「すること」と「こうなれば良い」の対にする)
 - スクリーンショットのテストは Roborazzi を使い, Robolectric の上で JVM の単体テストとして実行する (端末もエミュレータも不要). 問題, 学習, 結果, 写真の 4 つのタブを, 明るい表示と暗い表示で撮影する (`ui/screenshot` の `*ScreenshotTest`). 段階の詳細, 曲線の値の表示, 最後に読めた一覧の帯も, 同じ 2 通りで撮影する. 問題のタブだけは, 文字を最大にした画面 (fontScale 2.0) も撮影する. 画像は `app/src/test/screenshots` に置き, git に入れる
+  - 撮影は dynamic color を使わず, アプリの決まった配色 (`MLMobileTheme` の `dynamicColor = false`) で行う (Robolectric の dynamic color は, 実機と違う色になる部品があるため)
   - 画像を更新するとき: `./gradlew recordRoborazziDebug` を実行する. 画面を意図して変えたときだけ実行し, 変わった画像を目視で確認してから commit する
   - 比較するとき: `./gradlew verifyRoborazziDebug` を実行する. 保存した画像と違えば失敗し, 差分の画像は `app/build/outputs/roborazzi` に出る. CI の `android` ジョブはこちらを実行し, 失敗したときは差分と単体テストの報告を artifact (`android-unit-reports`) にアップロードする
   - 撮影の条件は `@Config` で固定する. Android は API 35, 画面の大きさ (dp) は Pixel 8 と同じ 411 x 891 dp, 密度は xxhdpi (480dpi), 言語は日本語にする. テーマは明るい表示 (`darkTheme = false`) を基本にし, 暗い表示は `darkTheme` の引数で渡す
