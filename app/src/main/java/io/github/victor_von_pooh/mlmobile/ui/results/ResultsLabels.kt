@@ -51,7 +51,7 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
     results?.firstOrNull { it.id == id }
 
 /**
- * この結果の理由 [reason] の, 判定の言葉 [head] より後ろの文字を返す.
+ * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
  * 理由の文は判定の言葉から始まる (「当てになります. …」). 画面は言葉だけを太字にして続きを並べるので,
  * 頭の言葉を除く. 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を足す.
@@ -86,7 +86,7 @@ fun experimentGrayReason(verdict: ExperimentVerdict): String? =
     if (verdict.levelType == VerdictLevel.None) verdict.reason else null
 
 /**
- * 要約の全体 (決めたこと, この結果, 次にすること) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ真.
+ * 要約の全体 (決めたこと, この結果, 次にすること) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ true.
  * 要約が無い結果は隠す物が無いので偽 (見るための操作も出さない). 緑, 黄, 灰も隠さない.
  */
 fun holdsBrief(result: InferenceResult): Boolean =

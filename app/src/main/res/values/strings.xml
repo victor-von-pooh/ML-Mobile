@@ -171,7 +171,7 @@
     <string name="curve_series_description">%1$s: 最新 %5$s (エポック %3$s), 最初は %4$s (エポック %2$s)</string>
     <string name="curve_series_description_of">%1$s: 最新 %5$s (エポック %3$s / %6$s), 最初は %4$s (エポック %2$s)</string>
 
-    <!-- 結果の要約の画面 (ui/results/). 要約の行と 2 つの判定の見出し (この結果, 学習の評価) は ML-Provide の結果の画面と同じ語 -->
+    <!-- 結果の要約の画面 (ui/results/). 要約の行名と, 2 つの判定の見出し (この結果, 学習の評価) は, ML-Provide の結果の画面と同じ語を使う -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます</string>
     <string name="results_kind">推論の一式の種類</string>
     <string name="results_created">作った時刻</string>
