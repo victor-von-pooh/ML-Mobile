@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 実際の ML-Studio を 2 台起動し, エミュレータの ML-Mobile で接続先の追加, 切り替え, 削除を確認する (CI の studio-e2e ジョブが, studio-e2e.sh の後に使う).
 # 1 台目 (A) と 2 台目 (B) は, ポートとデータのディレクトリを分け, 別の名前 (studio-e2e-a.ts.net と studio-e2e-b.ts.net) で QR コードに載せる.
+# 5 件の上限の確認では, テストが A と同じ ML-Studio を別の名前 (studio-e2e-c から f までの .ts.net) で追加する. そのため --allowed-host で受け付ける名前に足す.
 # A と B は問題が違う (A は「総菜を作る量」, B は「解約の引き止め」). 切り替えた後に問題の一覧が入れ替わることを確認するため.
 #
 # 接続コードは使い捨てで 5 分で切れる. 同じ ML-Studio に何度も再接続する (同じ宛先の上書き) 確認もある.
@@ -69,6 +70,7 @@ start_studio() {
   ML_STUDIO_TOKEN="$token" \
     python3 "$ROOT/scripts/studio-e2e-server.py" --log "$log" --control-port "$control" --cwd "$STUDIO_DIR/backend" -- \
     uv run --locked ml-studio --mobile --host 127.0.0.1 --port "$port" --mobile-host "studio-e2e-$name.ts.net" \
+    --allowed-host studio-e2e-c.ts.net --allowed-host studio-e2e-d.ts.net --allowed-host studio-e2e-e.ts.net --allowed-host studio-e2e-f.ts.net \
     </dev/null >"$dir/helper.out" 2>&1 &
   PIDS="$PIDS $!"
   # ポートが応答するのを待つ (最大 3 分. トークン無しなので 401 でよい)
@@ -101,12 +103,12 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioMultiProblemB=$PROBLEM_B"
 
 # 成功したことの確認. 引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある.
-# StudioMultiE2ETest が 1 件動き, 失敗もスキップも無いことを, レポートで確認する
+# StudioMultiE2ETest が 3 件動き, 失敗もスキップも無いことを, レポートで確認する
 REPORT="$(find "$ROOT/app/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' | head -1)"
 if [ -z "$REPORT" ]; then echo "テストのレポートがありません"; exit 1; fi
 grep -o '<testsuite [^>]*' "$REPORT"
-if ! grep -q "<testsuite name=\"$TEST_CLASS\" tests=\"1\" failures=\"0\" errors=\"0\" skipped=\"0\"" "$REPORT" \
+if ! grep -q "<testsuite name=\"$TEST_CLASS\" tests=\"3\" failures=\"0\" errors=\"0\" skipped=\"0\"" "$REPORT" \
   || grep -q '<failure' "$REPORT"; then
-  echo "StudioMultiE2ETest が 1 件成功していません (スキップされたか, 失敗したか, 数が違います)"
+  echo "StudioMultiE2ETest が 3 件成功していません (スキップされたか, 失敗したか, 数が違います)"
   exit 1
 fi
