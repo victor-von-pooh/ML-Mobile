@@ -495,6 +495,7 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
 - つなぎ直した後に, 選んだ問題の様子だけが出ること: `reconnectedWidgetShowsOnlyTheNewProblem`
 - 横 2 マス × 縦 1 マスでは, 状態の 1 行だけが出て「更新」のボタンが出ないこと, 小さくして押すと学習のタブを開くこと, 古い様子には「(古い)」が付くこと: `smallShowsOnlyOneStatusLineWithoutRefreshButton`, `smallBodyOpensTrainingOfThatProblem`, `smallMarksStaleStatus`
 - 大きさを戻すと, 問題の名前と「更新」のボタンが戻ること: `backToRegularShowsAllPartsAgain`
+- 接続先が切り替わるか削除されると, 保存済みの問題が自動で削除され, 同じ接続先のままなら残ること: `TrainingWidgetUpdaterTest` の `watchDeletesProblemWhenActiveConnectionIsSwitched`, `watchDeletesProblemWhenActiveConnectionIsRemoved`, `watchKeepsProblemWhenOnlyTokenChanges`, `watchDoesNotReloadWhenSameConnectionIsSavedAgain`. 実行中の 1 件と起動時の 1 回目の読み直しは `watchDeletesRunningJobWhenConnectionIsSwitched`, `watchKeepsRunningJobWhenOnlyTokenChanges`, `watchDeletesProblemOfOtherStudioAtStart`. 接続先の変更を受けて読み直す処理 (`watchConnection`) を, ML-Studio を使わずに確認する
 - 問題を選んでいないときに, 実行中の 1 本が問題の名前つきで出ること: `noProblemShowsRunningJobWithItsProblemName`。読み直しの条件は `TrainingWidgetUpdaterTest` の `noProblemReadsRunningJobsAndKeepsNewest`
 - 実行中の学習が 2 本あるときに「(ほか 1 件)」が出て, 1 本に戻ると消えること: `otherRunningJobsAreShownAsOthersAndDisappearAfterwards`
 - 問題を選んでいないときに実行中の学習を押すと, Intent にその学習の ID も入ること: `runningJobBodyOpensTheCurveOfThatJob`. Intent を受けて曲線が開くことは `NotificationOpensJobTest`
