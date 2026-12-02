@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -212,7 +213,7 @@ internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
  *
  * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
  * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
- * 段階の名前の直後に値を置くので, 読めない段階も「データの分析, -」のように欄の名前とつないで読む.
+ * 段階の名前の直後に値を置く. 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
  */
 @Composable
 private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onToggle: () -> Unit) {
@@ -232,14 +233,19 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                     Text(
                         text = stringResource(stageName(stage)),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = modifier,
+                        // 状態が無いときは, 名前を値の側の文に含めるので, ここでは読み上げない
+                        modifier = if (progress == null) modifier.clearAndSetSemantics {} else modifier,
                     )
                 }
+                // 状態が無いときは, 「-」の代わりに「段階の名前 なし」と読み上げる (InfoRow と同じ). 「-」は記号のまま読み上げられるため
+                // 値にだけ contentDescription を付けると段階の名前が読み上げられなくなるので, 名前を含めた文を値の側に付ける
+                val noneSpoken = stringResource(R.string.value_spoken_none, stringResource(stageName(stage)))
                 val value: @Composable () -> Unit = {
                     Text(
                         text = stringResource(progressValue(progress)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { if (progress == null) contentDescription = noneSpoken },
                     )
                 }
                 // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
@@ -281,28 +287,30 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
 /** 段階の詳細. 状態の名前, 理由の全文, 戻る段階 (応答にあるときだけ) を出す. 文は応答の物をそのまま写す. */
 @Composable
 private fun StageDetailView(detail: StageDetail) {
+    val reasonText = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason)
+    // 状態が無いときは戻る段階も無い
+    val backText = detail.back?.let { stringResource(R.string.stage_detail_back, stringResource(stageName(it))) }
+    // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめた部品に contentDescription があると,
+    // 中の文は読み上げられなくなるので, 理由と戻る段階も含めた 1 つの文にして外側に付ける
+    val noneSpoken = if (detail.state == R.string.value_none) {
+        listOfNotNull(stringResource(R.string.value_none_spoken), reasonText, backText).joinToString(". ")
+    } else {
+        null
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) { if (noneSpoken != null) contentDescription = noneSpoken },
     ) {
         Text(
             text = stringResource(detail.state),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(
-            text = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        detail.back?.let { back ->
-            Text(
-                text = stringResource(R.string.stage_detail_back, stringResource(stageName(back))),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        Text(text = reasonText, style = MaterialTheme.typography.bodyMedium)
+        backText?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
