@@ -23,6 +23,7 @@ LOG_DIR="${LOG_DIR:-$ROOT/build/studio-e2e}"
 HOST_NAME="studio-e2e.ts.net"
 PROBLEM="解約の引き止め"
 OTHER_PROBLEM="総菜を作る量"
+PHOTO_BUNDLE="明るさの分類"
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
@@ -96,7 +97,7 @@ json_get() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 api() {
   local out code
   out="$(mktemp "$WORK/api.XXXXXX")"
-  code="$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$1" "$API$2" \
+  code="$(curl -sS --max-time "${API_TIMEOUT:-60}" -o "$out" -w '%{http_code}' -X "$1" "$API$2" \
     -H "$STUDIO_HEADER" -H 'content-type: application/json' ${3:+-d "$3"})"
   if [ "$code" -ge 400 ]; then
     echo "$1 $2 が $code を返しました: $(cat "$out")" >&2
@@ -195,7 +196,7 @@ create_problem_with_project() {
   # 結び付けは, ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている
   # 追記の前に, 改行で終わっていることと, project がまだ無いことを確認する (確認できなければ失敗にする)
   project_yaml="$WORK/pathfinder/problems/$problem_id/problem.yaml"
-  "$STUDIO_DIR/backend/.venv/bin/python" - "$project_yaml" "$project" <<'PY'
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$project_yaml" "$project" <<'PY' || return 1
 import sys
 import yaml
 
@@ -214,6 +215,58 @@ PY
   project_id="$(api POST "/train/problems/$problem_id/project" | json_get 'd["id"]')"
   if [ -z "$project_id" ]; then echo "学習のプロジェクトを問題に結び付けられませんでした" >&2; return 1; fi
   echo "$problem_id $project_id"
+}
+
+# 写真を受け付ける推論の一式 (画像の分類) を作り, 問題に結び付ける
+# 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードはしない)
+# 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
+# 使い方: create_photo_bundle 問題の ID
+create_photo_bundle() {
+  local photo="$WORK/photo"
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$photo" <<'PY' || return 1
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+import yaml
+from ml_eda import export_dataset, load_data
+from ml_modelcontrol import build_model
+from PIL import Image
+
+root = Path(sys.argv[1])
+rng = np.random.default_rng(0)
+for label, base in (("light", 200), ("dark", 50)):
+    (root / "raw" / label).mkdir(parents=True)
+    for index in range(6):
+        pixels = np.clip(base + rng.normal(0, 10, (8, 8, 3)), 0, 255).astype(np.uint8)
+        Image.fromarray(pixels).save(root / "raw" / label / f"{index}.png")
+recipe = {
+    "format_version": 1, "target": "label", "task": "classification",
+    "item_steps": [{"op": "resize", "width": 8, "height": 8}, {"op": "normalize"}],
+    "split": {"method": "stratified", "valid": 0.34, "seed": 0},
+}
+export_dataset(load_data(root / "raw"), recipe, root / "dataset")
+spec = {
+    "format_version": 1,
+    "inputs": {"x": {"shape": [2, 3, 8, 8]}},
+    "nodes": {
+        "flat": {"unit": "nn.Flatten", "inputs": "x"},
+        "head": {"unit": "nn.Linear", "params": {"in_features": 192, "out_features": 2}, "inputs": "flat"},
+    },
+    "outputs": {"logits": "head"},
+}
+(root / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+torch.save(build_model(spec, seed=0).state_dict(), root / "weights.pt")
+PY
+  # torch の初回の読み込みがあるので, この呼び出しだけタイムアウトを長くする
+  local response
+  response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
+    "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
+  if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
+    echo "写真を受け付ける一式を問題に結び付けられませんでした: $response" >&2
+    return 1
+  fi
 }
 
 # 学習を開始する. 使い方: start_job プロジェクトの ID リクエストの JSON
@@ -247,6 +300,9 @@ read -r PROBLEM_ID PROJECT_ID <<<"$(create_problem_with_project "$PROBLEM" spira
 read -r OTHER_PROBLEM_ID OTHER_PROJECT_ID <<<"$(create_problem_with_project "$OTHER_PROBLEM" spiral-other)"
 if [ -z "$PROJECT_ID" ] || [ -z "$OTHER_PROJECT_ID" ]; then echo "問題か学習のプロジェクトを用意できませんでした"; exit 1; fi
 
+# 1 つ目の問題に, 写真を受け付ける一式を結び付ける (写真のタブで使う)
+create_photo_bundle "$PROBLEM_ID" || exit 1
+
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
 SHORT="$(start_job "$PROJECT_ID" '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
 SHORT_ID="$(printf '%s' "$SHORT" | json_get 'd["id"]')"
@@ -261,12 +317,19 @@ start_long_job "$PROJECT_ID"
 start_long_job "$OTHER_PROJECT_ID"
 
 # 5 つの段階の状態を, ML-Studio の画面が使う段階ごとの API から取得する (問題のタブの状態と確認する)
-STAGES=""
-for stage in problem data model train infer; do
-  state="$(api GET "/$stage/progress?problem=$PROBLEM_ID" | json_get 'd["state"]')"
-  STAGES="$STAGES${STAGES:+,}$state"
-done
-echo "段階の状態: $STAGES"
+# 2 つの問題の分を取る (問題のタブには 2 つの問題の段階が並び, どちらの行かをテストが決めないため)
+# 使い方: stage_states 問題の ID (状態をカンマで区切って出す)
+stage_states() {
+  local stages="" stage state
+  for stage in problem data model train infer; do
+    state="$(api GET "/$stage/progress?problem=$1" | json_get 'd["state"]')"
+    stages="$stages${stages:+,}$state"
+  done
+  echo "$stages"
+}
+STAGES="$(stage_states "$PROBLEM_ID")"
+OTHER_STAGES="$(stage_states "$OTHER_PROBLEM_ID")"
+echo "段階の状態: $STAGES / $OTHER_STAGES"
 
 # テストが ML-Studio の停止と起動を要求できるよう, 要求を受け付けるサーバーを起動する
 mkdir -p "$CONTROL"
@@ -281,7 +344,9 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioPort=$PORT" \
   "$PREFIX.studioControlPort=$CONTROL_PORT" \
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
-  "$PREFIX.studioStages=$STAGES" </dev/null &
+  "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
+  "$PREFIX.studioStages=$STAGES" \
+  "$PREFIX.studioOtherStages=$OTHER_STAGES" </dev/null &
 GRADLE_PID=$!
 while kill -0 "$GRADLE_PID" 2>/dev/null; do
   if [ -f "$CONTROL/request" ]; then handle_control; fi
@@ -291,11 +356,13 @@ done
 wait "$GRADLE_PID"
 GRADLE_PID=""
 
-# 飛ばされていないことの確認 (接続コードの引数が渡らないとテストは何もせず飛ばすので, 飛ばしたまま通ったことにしない)
+# 通ったことの確認 (接続コードの引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある)
+# StudioE2ETest が 1 件動き, 失敗もスキップも無いことを, レポートで確認する
 REPORT="$(find "$ROOT/app/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' | head -1)"
 if [ -z "$REPORT" ]; then echo "テストの報告がありません"; exit 1; fi
 grep -o '<testsuite [^>]*' "$REPORT"
-if ! grep -q 'tests="1"' "$REPORT" || ! grep -q 'skipped="0"' "$REPORT"; then
-  echo "StudioE2ETest が 1 件動いていません (飛ばされたか, 数が違います)"
+if ! grep -q '<testsuite name="io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" tests="1" failures="0" errors="0" skipped="0"' "$REPORT" \
+  || grep -q '<failure' "$REPORT"; then
+  echo "StudioE2ETest が 1 件通っていません (スキップされたか, 失敗したか, 数が違います)"
   exit 1
 fi
