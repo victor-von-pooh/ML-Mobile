@@ -12,7 +12,7 @@ ML-Studio は, 端末の Enter で接続コードを再発行する. 端末が�
   GET /train    登録したプロジェクトで数エポックの学習を開始し, 完了するのを待って, ジョブの ID を返す
 
 /train は ML-Studio の画面と同じ API を, 環境変数 ML_STUDIO_TOKEN のトークンで呼ぶ (--studio-port が ML-Studio のポート).
-実際の学習の終わりを, テストが好きなときに作るために使う.
+学習の完了を, テストが任意のタイミングで実際に起こすために使う.
 
 使い方: studio-e2e-server.py --log ログ --control-port ポート --studio-port ポート --cwd ディレクトリ -- 起動のコマンド ...
 ログでは接続コードをマスクする. 起動したプロセスが終わると, このヘルパーも同じ終了コードで終わる.
@@ -27,7 +27,6 @@ import signal
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -62,13 +61,24 @@ def call_studio(port, method, path, body=None):
 
 
 def train_once(port, project):
-    """数エポックで終わる学習を開始し, 完了するのを待って, ジョブの ID を返す. 完了しなければ例外にする."""
+    """
+    数エポックで終わる学習を開始し, 完了するのを待って, ジョブの ID を返す.
+    失敗か中断になったときは, すぐに例外にする. 時間内に完了しなかったときは, 停止の API でジョブを止めてから例外にする
+    (ジョブは ML-Dashboard が別のセッションで起動するので, プロセスグループへのシグナルでは止まらない).
+    """
     job = call_studio(port, "POST", f"/train/projects/{project}/jobs", {"script": "train.py", "config_path": QUICK_CONFIG})
     deadline = time.monotonic() + TRAIN_WAIT_SECONDS
     while time.monotonic() < deadline:
-        if call_studio(port, "GET", f"/train/jobs/{job['id']}")["state"] == "completed":
+        state = call_studio(port, "GET", f"/train/jobs/{job['id']}")["state"]
+        if state == "completed":
             return job["id"]
+        if state in ("failed", "stopped"):
+            raise RuntimeError(f"学習 {job['id']} が完了せず, 状態が {state} になりました")
         time.sleep(1)
+    try:
+        call_studio(port, "POST", f"/train/jobs/{job['id']}/stop")
+    except OSError:
+        pass
     raise TimeoutError(f"学習 {job['id']} が {TRAIN_WAIT_SECONDS} 秒で完了しませんでした")
 
 
@@ -129,14 +139,14 @@ def make_handler(fd, state, studio_port):
             elif self.path.startswith("/project?"):
                 project = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0]
                 state.project = project or None
-                self.reply(200 if project else 400, project or "id がありません")
+                self.reply(200 if project else 400, project or "id が指定されていません")
             elif self.path == "/train":
                 if not state.project:
                     self.reply(409, "学習のプロジェクトが登録されていません")
                     return
                 try:
                     self.reply(200, train_once(studio_port, state.project))
-                except (OSError, ValueError, KeyError, TimeoutError) as error:
+                except (OSError, ValueError, KeyError, RuntimeError) as error:
                     self.reply(500, f"学習を実行できませんでした: {error}")
             else:
                 self.reply(404, "不明なパスです")

@@ -6,7 +6,7 @@
 #
 # 接続コードは使い捨てで 5 分で切れる. 同じ ML-Studio に何度も再接続する (同じ宛先の上書き) 確認もある.
 # そのためテストは, 必要なときに studio-e2e-server.py の制御用のポートへ HTTP で要求し, 新しい接続コードを取得する.
-# 通知の確認では, A の学習の終わりをテストが好きなときに作る. A の問題に学習のプロジェクトを結び付け, 制御用のポートの /train で数エポックの学習を実行する.
+# 通知の確認では, A の学習をテストが任意のタイミングで完了させる. A の問題に学習のプロジェクトを結び付け, 制御用のポートの /train で数エポックの学習を実行する.
 #
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
 #   STUDIO_DIR     ML-Studio の checkout の場所 (既定は ../studio)
@@ -96,8 +96,8 @@ start_studio() {
   fi
 }
 
-# 問題に学習のプロジェクト (ML-Dashboard の demo: 外のデータも重いライブラリも要らない) を結び付け, 制御用のポートに登録する
-# 結び付けは画面で書き出す手順の代わり. ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている
+# 問題に学習のプロジェクト (ML-Dashboard の demo: 外のデータも重いライブラリも不要) を結び付け, 制御用のポートに登録する
+# 結び付けは画面で書き出す手順の代わり. ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に依存している
 # 使い方: bind_project 名前 ポート 制御用のポート トークン データのディレクトリ 問題の ID
 bind_project() {
   local name="$1" port="$2" control="$3" token="$4" dir="$5" problem_id="$6" project project_id
@@ -113,7 +113,7 @@ if not text.endswith("\n"):
     sys.exit(f"{path} が改行で終わっていないので, project を追記できません")
 loaded = yaml.safe_load(text)
 if not isinstance(loaded, dict) or "project" in loaded:
-    sys.exit(f"{path} が想定の形ではありません (project が既にあるか, 辞書でありません)")
+    sys.exit(f"{path} が想定の形ではありません (project が既にあるか, 辞書ではありません)")
 with open(path, "a", encoding="utf-8") as file:
     file.write(f"project:\n  path: {project}\n  dataset: null\n  model_spec: null\n")
 PY
@@ -149,6 +149,6 @@ if [ -z "$REPORT" ]; then echo "テストのレポートがありません"; exi
 grep -o '<testsuite [^>]*' "$REPORT"
 if ! grep -q "<testsuite name=\"$TEST_CLASS\" tests=\"4\" failures=\"0\" errors=\"0\" skipped=\"0\"" "$REPORT" \
   || grep -q '<failure' "$REPORT"; then
-  echo "StudioMultiE2ETest が 4 件成功していません (スキップされたか, 失敗したか, 数が違います)"
+  echo "StudioMultiE2ETest が 4 件成功していません (スキップされたか, 失敗したか, 件数が違います)"
   exit 1
 fi

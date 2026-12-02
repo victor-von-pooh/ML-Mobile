@@ -98,7 +98,7 @@ class StudioMultiE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 通知の許可のダイアログを出さずに許可する (API 33 以降のエミュレータは既定で未許可のため). */
+    /** 通知の許可のダイアログを表示せずに許可する (API 33 以降のエミュレータは既定で未許可のため). */
     @get:Rule
     val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -384,20 +384,26 @@ class StudioMultiE2ETest {
     }
 
     /**
-     * 切り替えた後に, ウィジェットの中身と通知が新しい ML-Studio のものになることを確認する.
+     * 切り替えた後に, ウィジェットの内容と通知が新しい ML-Studio のものになることを確認する.
      *
-     * ホーム画面にウィジェットを置く操作と, 通知シェードでの見え方は使わない. 代わりに次の処理を直接呼ぶ.
-     * - ウィジェットの中身: [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] が実際の ML-Studio から様子を読み, [widgetText] が文にする
-     * - 通知: 実際のワーカーと同じ作りの Poller ([trainingEventsPollerOf]) が, 実際の ML-Studio の終わった学習から通知を出す.
+     * ホーム画面にウィジェットを置く操作と, 通知シェードでの操作は使わない. 代わりに次の処理を直接呼ぶ.
+     * - ウィジェットの内容: [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] が実際の ML-Studio から学習の状態を読み, [widgetText] が文にする
+     * - 通知: 実際のワーカーと同じ構成の Poller ([trainingEventsPollerOf]) が, 実際の ML-Studio で完了した学習から通知を表示する.
      *   表示された通知は NotificationManager の `activeNotifications` から読む
      *
-     * A の学習の終わりは, `studio-e2e-server.py` の `/train` で, 好きなときに作る (数エポックの学習が終わるまで待つ).
+     * A の学習は, `studio-e2e-server.py` の `/train` で任意のタイミングで完了させる (数エポックの学習が完了するまで待つ).
      * 流れは次のとおり.
-     * 1. B を今使う状態にする. B を確認した後に A の学習が終わっても, 通知は出ない
-     * 2. A に切り替える. 切り替える前に終わった学習は通知されない. A の問題を選ぶと, ウィジェットは A の問題の名前になる
-     * 3. A の学習が終わり, A の通知が表示される
-     * 4. B に切り替える. 通知は残る. ウィジェットは A の問題を出さず, B の問題を選ぶと B の問題の名前になる
-     * 5. A の通知をタップすると, 開く要求は A の接続先のキーを持つ. B に接続した画面は, 問題を選び替えず学習のタブも開かない
+     * 1. B を今使う状態にする. B を確認した後に A の学習が完了しても, 通知は表示されない
+     * 2. A に切り替える. 切り替える前に完了した学習は通知されない. A の問題を選ぶと, ウィジェットに A の問題の名前が表示される
+     * 3. A の学習が完了し, A の通知が表示される
+     * 4. B に切り替える. 通知は残る. ウィジェットに A の問題は表示されず, B の問題を選ぶと B の問題の名前が表示される
+     * 5. A の通知の PendingIntent を送ると, アプリが保存した開く要求に A の接続先のキーが含まれる.
+     *    この要求は, B に接続したテスト側の画面に手動で渡す. 画面は要求を使わずに削除し, 問題の選択を変えず, 学習のタブも開かない
+     *
+     * 実際の Activity が要求を保存する部分と, 実際の画面が要求を削除する部分を, 1 つの流れでは確認しない.
+     * 要求を保存する部分は [io.github.victor_von_pooh.mlmobile.notification.OpenRequestIntentTest] が, 画面が削除する部分はこのテストの手動の受け渡しが確認する.
+     * ウィジェットの確認では, [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater.refresh] をテストが明示的に呼ぶ.
+     * 接続先の変更を受けて自動で更新されるきっかけ (`watchConnection`) は, このテストでは確認しない.
      */
     @Test
     fun widgetAndNotificationsFollowTheActiveStudioAfterSwitching() {
@@ -416,21 +422,21 @@ class StudioMultiE2ETest {
             // 最初の確認は基準の時刻を保存するだけ
             assertEquals(PollResult.Started, runBlocking { poller.poll() })
 
-            // 使っていない A の学習が終わっても, B を使っている間は通知が出ない
+            // 使っていない A の学習が完了しても, B を使っている間は通知が表示されない
             val firstJob = trainOnA()
             assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
             assertEquals(0, awaitShown(notifications, 0).size)
 
-            // 2. A に切り替える. 切り替える前に終わった学習 (firstJob) は通知されない
+            // 2. A に切り替える. 切り替える前に完了した学習 (firstJob) は通知されない
             switchTo(urlA)
             assertEquals(PollResult.Started, runBlocking { poller.poll() })
             assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
             assertEquals(0, awaitShown(notifications, 0).size)
-            // A の問題を選ぶと, ウィジェットは A の問題の名前になる
+            // A の問題を選ぶと, ウィジェットに A の問題の名前が表示される
             val problemOfA = selectInWidget(problemA, keyA)
             assertTrue("ウィジェットに A の問題が表示されません", widgetProblemLine().contains(problemOfA.name))
 
-            // 3. A の学習が終わると, A の通知が表示される
+            // 3. A の学習が完了すると, A の通知が表示される
             val secondJob = trainOnA()
             assertTrue(firstJob != secondJob)
             assertEquals(PollResult.Checked(1), runBlocking { poller.poll() })
@@ -447,7 +453,7 @@ class StudioMultiE2ETest {
             assertEquals(null, runBlocking { container.widgetStore.problem() })
             runBlocking { container.widgetUpdater.load() }
             assertFalse("切り替えた後のウィジェットに A の問題が残っています", widgetProblemLine().contains(problemA))
-            // B の問題を選ぶと, ウィジェットは B の問題の名前になる
+            // B の問題を選ぶと, ウィジェットに B の問題の名前が表示される
             val problemOfB = selectInWidget(problemB, keyB)
             val line = widgetProblemLine()
             assertTrue("ウィジェットに B の問題が表示されません: $line", line.contains(problemOfB.name))
@@ -456,12 +462,12 @@ class StudioMultiE2ETest {
             assertEquals(PollResult.Started, runBlocking { poller.poll() })
             assertEquals(1, awaitShown(notifications, 1).size)
 
-            // 5. A の通知をタップする. 開く要求は A の接続先のキーを持ち, B では開かない
+            // 5. A の通知をタップする. 開く要求に A の接続先のキーが含まれ, B では開かない
             val request = tapAndReadOpenRequest(app, note)
             assertEquals(keyA, request.connection)
             assertEquals(secondJob, request.jobId)
             assertFalse("A の通知の要求が B で開く要求になっています", request.isFor(keyB))
-            // B に接続した画面に要求を渡すと, 要求は使われずに削除される. 問題は選び替わらず, 学習のタブも開かない
+            // B に接続した画面に要求を渡すと, 要求は使われずに削除される. 問題の選択は変わらず, 学習のタブも開かない
             container.trainingOpenRequests.post(request)
             showApp()
             waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
@@ -489,13 +495,13 @@ class StudioMultiE2ETest {
         }
     }
 
-    /** 保存済みの接続先から [url] に切り替え, 切り替えられたことを確認する. 画面のダイアログを使う切り替えは, 別のテストで確認する. */
+    /** 保存済みの接続先から [url] に切り替え, 切り替わったことを確認する. 画面のダイアログを使う切り替えは, 別のテストで確認する. */
     private fun switchTo(url: String) {
         val result = runBlocking { container.connectionStore.switchTo(url) }
         assertEquals(io.github.victor_von_pooh.mlmobile.data.SwitchResult.Switched, result)
     }
 
-    /** 今使っている ML-Studio の問題 [name] を, アプリで選んだときと同じにウィジェットへ保存し, 様子を読む. 保存した問題を返す. */
+    /** 今使っている ML-Studio の問題 [name] を, アプリで選んだときと同じように, 問題をウィジェットに保存する. その後, 学習の状態を読む. 保存した問題を返す. */
     private fun selectInWidget(name: String, connectionKey: Int): WidgetProblem {
         val found = (runBlocking { container.studioClient.fetchProblems() } as ApiResult.Ok).value
             .first { it.name?.contains(name) == true }
@@ -507,7 +513,7 @@ class StudioMultiE2ETest {
         return problem
     }
 
-    /** ウィジェットに表示される「問題: 〈名前〉」の行. 問題の名前が出ない様子では空の文字列. */
+    /** ウィジェットに表示される「問題: 〈名前〉」の行. 問題の名前が表示されない状態では空の文字列. */
     private fun widgetProblemLine(): String {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val snapshot = runBlocking { container.widgetStore.snapshot() }
@@ -526,7 +532,7 @@ class StudioMultiE2ETest {
         return notes
     }
 
-    /** 通知をタップしたときと同じに PendingIntent を送り, アプリが預けた開く要求を読む. 開いた Activity は閉じる. */
+    /** 通知をタップしたときと同じように PendingIntent を送り, アプリが保存した開く要求を読む. 開いた Activity は閉じる. */
     private fun tapAndReadOpenRequest(app: MLMobileApplication, note: StatusBarNotification): io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest {
         note.notification.contentIntent.send()
         val deadline = System.currentTimeMillis() + 10_000
