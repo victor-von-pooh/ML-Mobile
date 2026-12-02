@@ -71,11 +71,11 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 7. 今使っている B を削除すると A に替わる. 最後の 1 件の A を削除すると, 接続の画面に「QR コードを読む」が表示される
  *
  * 上の流れの途中で, 切り替えた後の写真の履歴の消去と, ショートカットで開く学習のタブも確認する.
- * 写真の履歴は, 推論の代わりに履歴の保存先へ直接 1 件足して確認する (推論は StudioE2ETest で確認する).
+ * 写真の履歴は, 推論の代わりに履歴の保存先へ直接 1 件追加し, 切り替えた後に保存先が空になることを確認する (推論は StudioE2ETest で確認する).
  *
  * 別のテストで, 次の 2 つを確認する.
- * - 5 件の上限: 同じ ML-Studio を別の名前 (studio-e2e-c.ts.net など) で追加して 5 件にし, 6 件目が断られる. 切り替えた直後の Activity の再作成も確認する
- * - 接続の画面の「つなぐ先を削除」: 今使っている ML-Studio に接続できないとき (名前解決を失敗させる), もう一方に替わる. 接続の画面を開いたままショートカットを使った場合も確認する
+ * - 5 件の上限: 同じ ML-Studio を別の名前 (studio-e2e-c.ts.net など) で追加して 5 件にし, 6 件目は上限のエラーになる. 切り替えた直後の Activity の再作成も確認する
+ * - 接続の画面の「つなぐ先を削除」: 今使っている ML-Studio に接続できないとき (名前解決を失敗させる), もう一方に切り替わる. 接続の画面を開いたままショートカットを使った場合も確認する
  */
 @RunWith(AndroidJUnit4::class)
 class StudioMultiE2ETest {
@@ -118,7 +118,7 @@ class StudioMultiE2ETest {
                 }
         }
         dns = resolver
-        // 接続できない状態にするとき, 使い回している接続を捨てられるよう, 接続のプール (connectionPool) を持っておく
+        // 接続できない状態にするとき, 使い回している接続を破棄できるよう, 接続のプール (connectionPool) を持っておく
         okClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).dns(resolver).build()
         val engine = OkHttp.create { preconfigured = okClient }
         container = AppContainer(context, engine)
@@ -170,8 +170,9 @@ class StudioMultiE2ETest {
         waitForText(problemB, substring = true)
         assertTrue("B に接続したのに A の問題が表示されています", !exists(problemA, substring = true))
         selectProblem(problemB)
-        // 写真の履歴を 1 件作る. 推論の代わりに履歴の保存先へ直接足す
-        val problemBId = (runBlocking { container.studioClient.fetchProblems() } as ApiResult.Ok).value.first().id
+        // 写真の履歴を 1 件作る. 推論の代わりに履歴の保存先へ直接追加する
+        val problemBId = (runBlocking { container.studioClient.fetchProblems() } as ApiResult.Ok).value
+            .first { it.name?.contains(problemB) == true }.id
         runBlocking {
             container.photoHistory.add(
                 PhotoHistoryEntry(id = "e2e-history-1", problemId = problemBId, problemName = problemB, bundleId = "e2e", savedAtMillis = System.currentTimeMillis()),
@@ -269,7 +270,7 @@ class StudioMultiE2ETest {
 
     @Test
     fun limitsStudiosToFiveAndKeepsConsistentWhenRecreatedRightAfterSwitching() {
-        // A と B に, A と同じ ML-Studio を別の名前 (C, D, E) で足して 5 件にする. 起動する ML-Studio は増やさない
+        // A と B に, A と同じ ML-Studio を別の名前 (C, D, E) で追加して 5 件にする. 起動する ML-Studio は増やさない
         pair(HOST_A, portA!!, controlA)
         pair(HOST_B, portB, controlB)
         for (host in listOf(HOST_C, HOST_D, HOST_E)) pair(host, portA, controlA)
@@ -284,20 +285,25 @@ class StudioMultiE2ETest {
         scrollToAndWaitDisplayed(hasText("覚えられるのは 5 件までです", substring = true))
         assertTrue("5 件なのに「新しい ML-Studio を追加」が表示されています", !exists("新しい ML-Studio を追加"))
 
-        // 5. 6 件目を読み取ると上限で断られ, 保存済みの接続先は変わらない
+        // 5. 6 件目を読み取ると上限のエラーになり, 保存済みの接続先は変わらない
         val status = pairStatus(HOST_F, portA, controlA)
-        assertTrue("6 件目が断られていません: $status", status is ConnectStatus.Failed && status.problem == ConnectProblem.StudioLimit)
+        assertTrue("6 件目が上限のエラーになっていません: $status", status is ConnectStatus.Failed && status.problem == ConnectProblem.StudioLimit)
         assertEquals(5, runBlocking { container.connectionStore.studios.first().size })
         assertEquals(expected, rowUrls())
         assertTrue(isActiveRow(urlOf(HOST_E)))
 
-        // 7. 「切り替える」の確認をタップした直後に Activity を作り直す (回転と同じ). 作り直した後も保存済みの接続先は 5 件で, 今使っているのは 1 件だけ
+        // 7. 確認ダイアログの「切り替える」をタップした直後に Activity を作り直す (回転と同じ). 作り直した後も保存済みの接続先は 5 件で, 今使っているのは 1 件だけ
+        // 切り替えが途中で止まっても, 切り替える前の E か切り替え先の D のどちらかの 1 件が今使っている行になる
+        val before = urlOf(HOST_E)
+        val target = urlOf(HOST_D)
         switchButtons()[0].performScrollTo().performClick()
         waitUntilDisplayed("ML-Studio を切り替えますか")
         dialogButton("切り替える").performClick()
         composeRule.activityRule.scenario.recreate()
         showApp()
+        // 今使っている ML-Studio の問題のタブが開き, その ML-Studio の問題の一覧が表示される
         waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+        waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         openSettings()
         scrollToAndWaitDisplayed(hasText(urlOf(HOST_A)))
         val rows = rowUrls()
@@ -305,6 +311,7 @@ class StudioMultiE2ETest {
         assertEquals(5, rows.size)
         assertEquals(1, rows.count { isActiveRow(it) })
         assertTrue("今使っている行が先頭ではありません", isActiveRow(rows.first()))
+        assertTrue("今使っている行が切り替え前でも切り替え先でもありません: ${rows.first()}", rows.first() == before || rows.first() == target)
         assertEquals(4, switchButtons().fetchSemanticsNodes().size)
     }
 
@@ -322,9 +329,17 @@ class StudioMultiE2ETest {
 
         // 12. 接続の画面を開いたままショートカットの「学習」を使っても, 接続の画面のまま
         container.shortcutRequests.post(ShortcutTarget.Training)
-        composeRule.waitForIdle()
-        assertTrue(exists("つなぐ先を削除"))
-        assertTrue("接続の画面なのに学習のタブが開いています", !exists("学習の進み具合"))
+        // 要求が処理される時間を見込み, 数秒の間, 接続の画面のままであることを確認する
+        var moved = false
+        try {
+            composeRule.waitUntil(SHORT_WAIT) {
+                moved = !exists("つなぐ先を削除") || exists("学習の進み具合")
+                moved
+            }
+        } catch (_: androidx.compose.ui.test.ComposeTimeoutException) {
+            // 数秒の間, 移らなかった (期待どおり)
+        }
+        assertTrue("接続の画面なのに別の画面に移っています", !moved)
 
         // 6. 「つなぐ先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
         composeRule.onNodeWithText("つなぐ先を削除").performClick()
@@ -332,12 +347,12 @@ class StudioMultiE2ETest {
         composeRule.waitUntil(LONG_WAIT) {
             composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("につなぎました", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
-        // 覚えたつなぐ先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
+        // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
         waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
-        assertTrue("A に替わったのに QR コードを読む案内になっています", !exists("QR コードを読む"))
+        assertTrue("A に切り替わったのに QR コードを読む案内になっています", !exists("QR コードを読む"))
 
-        // 13. 削除で預かっていたショートカットの要求は消える. 問題のタブのままで, 学習のタブへは移らない
+        // 13. 削除で保持していたショートカットの要求は破棄される. 問題のタブのままで, 学習のタブへは移らない
         assertNull(container.shortcutRequests.request.value)
         assertTrue("学習のタブが開いています", !exists("学習の進み具合"))
 
@@ -357,7 +372,7 @@ class StudioMultiE2ETest {
         check(status is ConnectStatus.Connected) { "$host に接続できませんでした: $status" }
     }
 
-    /** [pair] と同じ手順で追加し, 終わった時点の接続の様子を返す (断られたときの確認に使う). */
+    /** [pair] と同じ手順で追加し, 終わった時点の接続の様子を返す (上限のエラーの確認に使う). */
     private fun pairStatus(host: String, port: String, control: String): ConnectStatus {
         val code = fetchCode(host, control)
         val link = "mlstudio://connect?v=2&url=http%3A%2F%2F$host%3A$port&code=$code"
@@ -507,7 +522,7 @@ class StudioMultiE2ETest {
         const val HOST_A = "studio-e2e-a.ts.net"
         const val HOST_B = "studio-e2e-b.ts.net"
 
-        /** 5 件の上限の確認で, A と同じ ML-Studio を別の名前で指すための名前 (C, D, E は保存し, F は 6 件目で断られる). */
+        /** 5 件の上限の確認で, A と同じ ML-Studio を別の名前で指すための名前 (C, D, E は保存し, F は 6 件目で上限のエラーになる). */
         const val HOST_C = "studio-e2e-c.ts.net"
         const val HOST_D = "studio-e2e-d.ts.net"
         const val HOST_E = "studio-e2e-e.ts.net"
