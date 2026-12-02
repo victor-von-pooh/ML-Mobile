@@ -262,7 +262,7 @@ class StudioE2ETest {
                 writePhoto("mid.png", 64, 64, 160),
             ),
         )
-        waitForPhotoOrFailure("枚のうち", timeoutMillis = 450_000)
+        waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 450_000)
         waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
@@ -307,8 +307,10 @@ class StudioE2ETest {
     )
 
     /** [text] か, 失敗の文のどちらかが出るのを待つ. 失敗の文が出たら, その文を出して落とす. */
-    private fun waitForPhotoOrFailure(text: String, timeoutMillis: Long = 180_000) {
-        composeRule.waitUntil(timeoutMillis) { exists(text) || photoFailureTexts.any { exists(it, substring = true) } }
+    private fun waitForPhotoOrFailure(text: String, substring: Boolean = false, timeoutMillis: Long = 180_000) {
+        composeRule.waitUntil(timeoutMillis) {
+            exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
+        }
         val failure = photoFailureTexts.firstOrNull { exists(it, substring = true) }
         check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が出ています" }
     }
