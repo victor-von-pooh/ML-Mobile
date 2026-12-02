@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
 # サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 学習を持たない問題も 3 つ作り, 問題は合計で 5 つにする.
-# 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習).
+# 学習は 5 本開始する. 1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習. 残りの 2 本は学習の警告のための学習.
 # 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, 損失が NaN になる学習と下がらない学習を 1 本ずつ開始する.
-# 赤の判定は, ラベルを入れ替えた本物の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを通す.
+# 赤の判定は, ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを実行する.
 # ML-Studio は scripts/studio-e2e-server.py が疑似端末の下で動かす. テストは, このサーバーの HTTP エンドポイントで ML-Studio の停止, 起動, 一時停止, 再開を要求する.
 #
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
@@ -27,7 +27,7 @@ PROBLEM="解約の引き止め"
 OTHER_PROBLEM="総菜を作る量"
 PHOTO_BUNDLE="明るさの分類"
 # 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 5 つになる
-# 1 つ目には学習の警告を出す学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
+# 1 つ目には学習の警告が付く学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
 # 2 つの問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
 EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)")
 WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
@@ -164,8 +164,8 @@ create_problem_with_project() {
   echo "$problem_id $project_id"
 }
 
-# 作った問題に, demo のコピーの学習のプロジェクトを結び付ける. プロジェクトは $WORK/project-<プロジェクトの名前> に置く
-# 使い方: link_project 問題の ID プロジェクトの名前 (プロジェクトの ID を出す)
+# 作った問題に, 学習のプロジェクト (demo のコピー) を結び付ける. プロジェクトは $WORK/project-<プロジェクトの名前> に置く
+# 使い方: link_project 問題の ID プロジェクトの名前 (プロジェクトの ID を出力する)
 link_project() {
   local problem_id="$1" project project_yaml project_id
   project="$WORK/project-$2"
@@ -247,7 +247,7 @@ PY
 }
 
 # 赤の判定 (比べる相手を明らかに下回った) の結果を作る. 先に create_photo_bundle でデータセットとモデルの定義を作っておく
-# ML-Found の Trainer で, 学習用のラベルをわざと入れ替えた本物の小さな学習をする. 実験の中に run.json と重み (final_model.pt) が残る
+# ML-Found の Trainer で, 学習用のラベルをわざと入れ替えた実際の小さな学習をする. 実験の中に run.json と重み (final_model.pt) が残る
 # 学習の後に, 正しいラベルのテスト用の画像 (20 枚) で, 正解の数と「いつも一番多い答え」の正解の数を数える
 # 数は evaluations/trivial_test.json に書く (ML-Dashboard の判定が読む. ML-Dashboard の docs/DESIGN.md の「結果の良し悪しの判定」)
 # 入れ替えたラベルで学んだモデルは, ほぼ全てを間違えるので, 判定は赤 (bad) になる. 乱数は全て固定する
@@ -389,7 +389,7 @@ start_long_job() {
   if [ "$epoch" = 0 ]; then echo "動き続ける学習が 60 秒たってもエポックが進みませんでした" >&2; mask_log >&2; return 1; fi
 }
 
-# 学習の警告を出す 2 本の学習を開始し, 警告が出るまでエポックが進むのを待つ. 使い方: start_warning_jobs 問題の ID
+# 学習の警告が付く 2 本の学習を開始し, 警告が付くまでエポックが進むのを待つ. 使い方: start_warning_jobs 問題の ID
 # 損失が下がらない警告は, 最良のエポック (1) の後に検証が 10 回要るので, 12 エポックまで待つ
 start_warning_jobs() {
   local project_id script job id epoch
@@ -404,11 +404,13 @@ start_warning_jobs() {
     LONG_IDS="$LONG_IDS $id"
     epoch=0
     for _ in $(seq 1 90); do
-      epoch="$(api GET "/train/jobs/$id" | json_get '(d.get("progress") or {}).get("epoch", 0)' || true)"
-      if [ "${epoch:-0}" -ge 12 ]; then break; fi
+      # 進みがまだ無いときの値 (null) は 0 として扱う. 数でない値で比べないため
+      epoch="$(api GET "/train/jobs/$id" | json_get '(d.get("progress") or {}).get("epoch") or 0' || true)"
+      case "$epoch" in ''|*[!0-9]*) epoch=0 ;; esac
+      if [ "$epoch" -ge 12 ]; then break; fi
       sleep 1
     done
-    if [ "${epoch:-0}" -lt 12 ]; then echo "$script のエポックが 90 秒で 12 まで進みませんでした" >&2; return 1; fi
+    if [ "$epoch" -lt 12 ]; then echo "$script のエポックが 90 秒で 12 まで進みませんでした" >&2; return 1; fi
   done
 }
 
@@ -429,9 +431,9 @@ done
 
 # 1 つ目の問題に, 写真を受け付けるパッケージを結び付ける (写真のタブで使う)
 create_photo_bundle "$PROBLEM_ID" || exit 1
-# 3 つ目の追加の問題に, 赤の判定の結果を結び付ける (結果のタブの赤の判定で使う)
+# 3 つ目の追加の問題に, 赤の判定の結果を結び付ける (赤の判定を結果のタブで確認するため)
 create_bad_result "${EXTRA_IDS[2]}" || exit 1
-# 同じ問題に, 要約を持たない結果も作る (結果のタブの「-」の欄で使う). 赤の結果より後に作るので, 一覧の先頭になる
+# 同じ問題に, 要約を持たない結果も作る (要約の欄の「-」を結果のタブで確認するため). 赤の結果より後に作るので, 一覧の先頭になる
 create_vector_result "${EXTRA_IDS[2]}" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
@@ -447,9 +449,9 @@ start_long_job "$PROJECT_ID"
 # 2 つ目の問題でも, 動き続ける学習を開始する
 start_long_job "$OTHER_PROJECT_ID"
 
-# 1 つ目の追加の問題に学習のプロジェクトを結び付け, 学習の警告を出す 2 本の学習を開始する
+# 1 つ目の追加の問題に学習のプロジェクトを結び付け, 学習の警告が付く 2 本の学習を開始する
 # train_nan.py は損失が NaN になり, train_stalled.py は損失が下がらない (中身は scripts/studio-e2e-warning-train.py)
-# どちらも止めるまで動き続けるので, ジョブの ID を LONG_IDS に足して, 終了時に止める
+# どちらも止めるまで動き続けるので, ジョブの ID を LONG_IDS に追加して, 終了時に止める
 start_warning_jobs "${EXTRA_IDS[0]}" || exit 1
 
 # 5 つの段階の状態を, ML-Studio の画面が使う段階ごとの API から取得する (問題のタブの状態と確認する)

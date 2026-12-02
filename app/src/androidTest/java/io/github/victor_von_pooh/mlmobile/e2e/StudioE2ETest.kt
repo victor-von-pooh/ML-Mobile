@@ -32,6 +32,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -94,10 +95,11 @@ import java.time.LocalTime
  * 1 枚目は結果が出るまでが 150 秒以内なことも確認する. 3 枚の一括は ML-Studio を一時停止して送り始め, 1 枚目の表示と, ボタンが無効になることを確認してから再開する.
  * 写真を受け付けるパッケージが無い問題では, 案内が出ることも確認する.
  *
- * スクリプトは, 学習を持たない追加の問題の 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
- * 1 つは, 損失が NaN になる学習と損失が下がらない学習を持つ. 学習のタブの警告と, 警告の通知を確認する.
- * もう 1 つは, 赤の判定の結果 (ラベルを入れ替えた学習から作った推論パッケージの結果) と, 要約を持たない結果を持つ.
- * 結果のタブで, 赤の結果の結論が隠れ, 「承知の上で結論を見る」で開くことと, 要約の欄が「-」になることを確認する.
+ * スクリプトは, 学習を持たない既存の問題のうち, 追加した 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
+ * 1 つ目の問題は, 損失が NaN になる学習と, 損失が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
+ * 2 つ目の問題は, 赤の判定の結果と, 要約が無い結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
+ * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
+ * 要約が無い結果のカードで, 要約の欄が「-」で表示されることも確認する.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
  * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
@@ -120,7 +122,7 @@ class StudioE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 学習の警告の通知を出すための許可 (Android 13 以降). */
+    /** 学習の警告を通知するための許可 (Android 13 以降). */
     @get:Rule
     val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -131,7 +133,7 @@ class StudioE2ETest {
     private val otherProblem: String = args.getString("studioOtherProblem") ?: "総菜を作る量"
     private val photoBundle: String = args.getString("studioPhotoBundle") ?: "明るさの分類"
 
-    /** 学習の警告を出す学習を持つ問題と, 赤の判定の結果を持つ問題. 名前は空白を含み引数で渡せないので, scripts/studio-e2e.sh と合わせる. */
+    /** 学習の警告が付く学習を持つ問題と, 赤の判定の結果を持つ問題. 名前は空白を含み引数で渡せないので, scripts/studio-e2e.sh と合わせる. */
     private val warningProblem = "クーポンを配る相手 (効果の見積もり)"
     private val badProblem = "図形の写真の仕分け (自前の学習)"
     private val badBundle: String = args.getString("studioBadBundle") ?: "ラベルを入れ替えた明るさの分類"
@@ -386,8 +388,9 @@ class StudioE2ETest {
         openTab("問題", "問題の一覧と進み")
         waitUntilDisplayed("選択中", substring = true)
 
-        // 12b から 12d は, 学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (4 章の手順 2 から 4)
-        // 12b. 警告の学習を持つ問題を選ぶ. 学習のタブで, 損失が NaN になった学習と, 損失が下がらない学習のカードに警告が出る
+        // 12b から 12d は, 学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (DEVICE_CHECK.md の 4 章の「自動テストで確認する」)
+        // 12b. 警告の学習を持つ問題を選ぶ. 学習のタブで, 2 つのジョブのカードに警告が表示される
+        // 1 つは損失が NaN になった学習, もう 1 つは損失が下がらない学習
         selectProblem(warningProblem)
         openTab("学習", "学習の進み具合")
         waitForText("問題: $warningProblem")
@@ -395,11 +398,12 @@ class StudioE2ETest {
             hasJobCardWith("損失が NaN になりました") && hasJobCardWith("損失が下がっていません")
         }
 
-        // 12c. 実際のワーカーと同じ構成の Poller で確認すると, 警告の通知が出る. もう一度確認しても, 同じ警告は通知しない
-        // 他の問題の動き続ける学習 (demo) も, 損失が下がらなくなると警告が付くので, 警告の学習を持つ問題の通知だけを見る
+        // 12c. 実際のワーカーと同じ構成の Poller で確認すると, 警告が通知される. もう一度確認しても, 同じ警告は通知されない
+        // 他の問題で動き続ける demo の学習にも, 損失が下がらなくなると警告が付く. そのため, 警告の学習を持つ問題の通知だけを数える
         checkWarningNotifications()
 
-        // 12d. 赤の判定の結果を持つ問題を選ぶ. 結果のタブの札では, 結論が隠れ, 学習の評価の見出しと「承知の上で結論を見る」が出る
+        // 12d. 赤の判定の結果を持つ問題を選ぶ. 結果のタブのカードでは, 結論が隠れる
+        // 学習の評価の見出しと「承知の上で結論を見る」は表示される
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
         waitForText("問題: $badProblem")
@@ -407,10 +411,11 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません")
         waitForText("比べる相手を明らかに下回りました")
         assertDecidedHidden()
-        // 同じ問題の, 要約を持たない結果の札では, 要約の欄が「-」になる
+        // 同じ問題で要約が無い結果のカードでは, 要約の欄が「-」で表示される
         waitForText(vectorBundle)
-        assertTrue("要約の欄の「-」が表示されていません", exists("-"))
-        // 赤の札の「詳細を見る」を押しても, 結論は隠れたまま. 「承知の上で結論を見る」を押すと, 結論 (決めたこと) が開く
+        assertTrue("要約が無い結果のカードに「-」が表示されていません", vectorCardShowsNone())
+        // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
+        // 「承知の上で結論を見る」をタップすると, 結論 (決めたこと) が開く
         composeRule.onNode(hasContentDescription("詳細を見る: $badBundle") and hasClickAction()).performScrollTo().performClick()
         waitForText("結果の詳細")
         waitForText("結論はまだ出していません")
@@ -536,10 +541,10 @@ class StudioE2ETest {
         selectProblem(PROBLEM_NAME)
         openTab("結果", "結果の要約")
         waitOrReport("結果のカードが表示されませんでした") { exists("詳細を見る") }
-        // 赤の判定の結果を持つ問題の一覧も保存させる (手順 26 で, 保存した赤の札を見る)
+        // 赤の判定の結果を持つ問題でも, 結果の一覧を保存させる (手順 26b で, 保存した赤の判定のカードを見る)
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
-        waitOrReport("赤の判定の結果のカードが表示されませんでした") { exists(badBundle) && exists("詳細を見る") }
+        waitOrReport("赤の判定のカードが表示されませんでした") { exists(badBundle) && exists("詳細を見る") }
         selectProblem(otherProblem)
         openTab("学習", "学習の進み具合")
         waitForText("問題: $otherProblem")
@@ -585,19 +590,19 @@ class StudioE2ETest {
             exists("つながるまで結果の詳細は開けません") && exists(photoBundle)
         }
         assertStaysAbsent("詳細を見る")
-        // 26b. 赤の判定の結果の問題に切り替えて結果のタブを開くと, 保存した赤の札が出る. 結論は隠れたまま「承知の上で結論を見る」が出る (13 章の手順 7)
-        // この問題には要約を持たない結果もあり, その札の要約の欄は「-」になる (13 章の手順 8)
+        // 26b. 赤の判定の結果を持つ問題に切り替えて結果のタブを開くと, 保存した赤の判定のカードが表示される
+        // 結論は隠れたままで, 「承知の上で結論を見る」が表示される (DEVICE_CHECK.md の 13 章の「自動テストで確認する」)
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
-        waitOrReport("赤の判定の結果の帯と札が表示されませんでした", 60_000) {
+        waitOrReport("帯と赤の判定のカードが表示されませんでした", 60_000) {
             exists(SNAPSHOT_BANNER, substring = true) && exists(badBundle) && exists("承知の上で結論を見る")
         }
         waitForText("結論はまだ出していません")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
-        // 要約を持たない結果の保存した札でも, 要約の欄は「-」になる (13 章の手順 8)
+        // 要約が無い結果の保存したカードでも, 要約の欄は「-」で表示される
         waitForText(vectorBundle)
-        assertTrue("保存した札の要約の欄に「-」が表示されていません", exists("-"))
+        assertTrue("保存した要約が無い結果のカードに「-」が表示されていません", vectorCardShowsNone())
 
         // 27. ML-Studio を再開して「もう一度読む」を実行すると, 帯が消えて新しい結果が表示される. 学習のタブには「学習を止める」が戻る
         controlStudio("resume")
@@ -621,7 +626,7 @@ class StudioE2ETest {
         // 後のテストのために ML-Studio を再開する
         controlStudio("resume")
 
-        // 29 と 30 は, 保存済みの接続先を削除して再接続した後の動き (DEVICE_CHECK.md の 13 章の手順 9 と 10)
+        // 29 と 30 は, 保存済みの接続先を削除して再接続した後の動き (DEVICE_CHECK.md の 13 章の手順 7 と 8)
         // 29. 設定で今の ML-Studio を削除すると, 接続の画面に移る. ML-Studio を起動し直して新しい接続コードを読み取ると, 再接続して一覧が表示される
         // 使用済みの接続コードは拒否されるので, 起動し直して得た新しい接続コードを使う
         openSettings()
@@ -660,7 +665,7 @@ class StudioE2ETest {
         controlStudio("resume")
     }
 
-    /** 赤の判定の結果の結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 文の一部 [BAD_DECIDED] で探す. */
+    /** 赤の判定で隠した結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 文の一部 [BAD_DECIDED] で探す. */
     private fun assertDecidedHidden() {
         val shown = try {
             composeRule.waitUntil(3_000) { exists(BAD_DECIDED, substring = true) }
@@ -671,20 +676,32 @@ class StudioE2ETest {
         check(!shown) { "隠れているはずの結論 (決めたこと) が表示されました" }
     }
 
-    /** 学習のタブのジョブのカードに, 文 [text] (警告の文など) を持つものがあるか. 実行中の学習の欄のカードは除く. */
+    /**
+     * 文 [text] (警告の文など) を持つジョブのカードがあるか. 学習のタブにあるカードだけを見る.
+     * 実行中の学習の欄にあるカードは除く.
+     */
     private fun hasJobCardWith(text: String): Boolean =
         composeRule.onAllNodes(hasText(text, substring = true) and hasClickAction() and notRunningSectionCard())
             .fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 学習の警告の通知を確認する. 実際のワーカーと同じ構成の Poller ([trainingEventsPollerOf]) で 2 回確認する.
-     * 1 回目は基準を決めるだけ, 2 回目で警告を通知する. 通知を消してから 3 回目を確認し, 同じ警告を 2 回通知しないことを見る.
-     * 知らせを出さない時間帯に当たらないよう, 時刻は正午として確認する.
+     * 要約が無い結果のカードに「-」があるか. カードは, 名前 [vectorBundle] を持ち, 名前 [badBundle] を持たない部分で探す.
+     * 画面の他の場所の「-」は数えない.
+     */
+    private fun vectorCardShowsNone(): Boolean {
+        val card = hasAnyDescendant(hasText(vectorBundle)) and hasAnyDescendant(hasText(badBundle)).not()
+        return composeRule.onAllNodes(hasText("-") and hasAnyAncestor(card)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /**
+     * 学習の警告の通知を確認する. 実際のワーカーと同じ構成の Poller ([trainingEventsPollerOf]) で 3 回確認する.
+     * 1 回目は基準を決めるだけで, 2 回目で警告が通知される. 通知を消してから 3 回目を確認し, 同じ警告がもう一度通知されないことを見る.
+     * 通知しない時間帯に当たらないよう, 時刻は正午として確認する.
      */
     private fun checkWarningNotifications() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val notifications = context.getSystemService(NotificationManager::class.java)
-        // 警告の学習を持つ問題の通知だけを数える (他の問題の demo の学習の警告は, 損失の動きで付いたり消えたりするため)
+        // 警告の学習を持つ問題の通知だけを数える. 他の問題で動く demo の学習は, 損失の動きで警告が付いたり消えたりするため
         fun warningTitles(): List<String> = notifications.activeNotifications
             .filter { it.tag?.startsWith("warning!") == true }
             .filter { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.contains(warningProblem) == true }
@@ -693,13 +710,18 @@ class StudioE2ETest {
         try {
             val poller = trainingEventsPollerOf(context, container, now = { LocalTime.NOON })
             assertEquals(PollResult.Started, runBlocking { poller.poll() })
-            runBlocking { poller.poll() }
-            waitOrReport("学習の警告の通知が出ませんでした (${warningTitles()})", 10_000) {
+            val second = runBlocking { poller.poll() }
+            // 警告の学習の 2 つは必ず数える (他の問題で動く demo の学習に付いた警告も, 数に入ることがある)
+            assertTrue("2 回目の確認で警告が 2 件以上ありません: $second", second is PollResult.Checked && second.warned >= 2)
+            waitOrReport("学習の警告が通知されませんでした (${warningTitles()})", 10_000) {
                 warningTitles().containsAll(listOf("損失が NaN になりました", "損失が下がっていません"))
             }
             notifications.cancelAll()
-            runBlocking { poller.poll() }
-            // 通知は非同期に出るので, 少し待ってから数える
+            val third = runBlocking { poller.poll() }
+            // 3 回目は確認に成功したうえで, 警告の学習を持つ問題の通知が 0 件であることを見る
+            // (Failed や NoConnection で何も確認せずに戻った場合を, 通知が無いことと取り違えないため)
+            assertTrue("3 回目の確認に成功しませんでした: $third", third is PollResult.Checked)
+            // 通知は非同期に表示されるので, 少し待ってから数える
             Thread.sleep(2_000)
             assertEquals("同じ警告がもう一度通知されました", emptyList<String>(), warningTitles())
         } finally {
@@ -1071,7 +1093,7 @@ class StudioE2ETest {
     private fun jobCardMatcher(state: String) =
         hasText(state) and hasClickAction() and notRunningSectionCard()
 
-    /** 実行中の学習の欄のカードでないこと. 欄のカードは問題の名前を持つ (学習を持つ 3 つの問題). */
+    /** 実行中の学習の欄にあるカードでないこと. 欄のカードは, 学習を持つ 3 つの問題の名前のどれかを持つ. */
     private fun notRunningSectionCard() =
         hasText(PROBLEM_NAME).not() and hasText(otherProblem).not() and hasText(warningProblem).not()
 
@@ -1224,7 +1246,7 @@ class StudioE2ETest {
             "none" to "未着手",
         )
 
-        /** 赤の判定の結果の, 隠している結論 (決めたこと) の文の一部. 画像 1 枚を推論した結果の「1 行のうち 1 行を「…」と判断しました」. */
+        /** 赤の判定で隠した結論 (決めたこと) の文の一部. 画像 1 枚の推論では「1 行のうち 1 行を「…」と判断しました」になる. */
         const val BAD_DECIDED = "と判断しました"
 
         /** 動き続ける学習 (エポック 10 万) のカードのエポックの文. */

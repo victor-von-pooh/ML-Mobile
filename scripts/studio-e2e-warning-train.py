@@ -1,5 +1,5 @@
 """
-studio-e2e で学習の警告 (損失が NaN, 損失が下がらない) を出すための学習のスクリプト
+studio-e2e で学習の警告 (損失が NaN, 損失が下がらない) を発生させる学習のスクリプト
 
 studio-e2e.sh が demo のプロジェクトのコピーに train_nan.py と train_stalled.py
 の名前で置き, ML-Dashboard のジョブの API で起動する. 動きはファイルの名前で決める.
@@ -164,7 +164,7 @@ while not stopping and not (run_dir / "STOP").exists():
 # 止めた状態を書く
 status.update(
     status="stopped", finished_at=now_iso(), updated_at=now_iso(),
-    duration_sec=round(time.monotonic() - started, 3), final_weights="last"
+    duration_sec=round(time.monotonic() - started, 3)
 )
 write_json(run_dir / "run.json", status)
 (run_dir / "progress.json").unlink(missing_ok=True)
