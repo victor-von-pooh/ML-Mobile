@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -96,10 +97,13 @@ class ResultDetailScreenTest {
         // 詳細の時刻は年を含む
         composeRule.onNode(hasContentDescription("作った時刻 2026/12/1 09:30")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("結果の識別子 r2")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("元の実験の判定: 比べる相手を上回りました")).assertIsDisplayed()
+        // 2 つの判定は見出し (heading) を付けて分けて出す
+        composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        composeRule.onNode(hasContentDescription("比べる相手を上回りました")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("確かさ 当てになります. 正解率は 91% です")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("次の手 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになります. 正解率は 91% です")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 
@@ -107,7 +111,7 @@ class ResultDetailScreenTest {
     fun hidesBriefForRedUntilAcknowledged() {
         show(red)
 
-        composeRule.onNode(hasContentDescription("元の実験の判定: 比べる相手を明らかに下回りました")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました")).assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()

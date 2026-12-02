@@ -171,16 +171,15 @@
     <string name="curve_series_description">%1$s: 最新 %5$s (エポック %3$s), 最初は %4$s (エポック %2$s)</string>
     <string name="curve_series_description_of">%1$s: 最新 %5$s (エポック %3$s / %6$s), 最初は %4$s (エポック %2$s)</string>
 
-    <!-- 結果の要約の画面 (ui/results/). 確かさの言葉と見出しは ML-Provide の結果の画面と同じ語 -->
+    <!-- 結果の要約の画面 (ui/results/). 要約の行と 2 つの判定の見出し (この結果, 学習の評価) は ML-Provide の結果の画面と同じ語 -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます</string>
     <string name="results_kind">推論の一式の種類</string>
     <string name="results_created">作った時刻</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
-    <string name="results_verdict">確かさ</string>
-    <string name="results_next">次の手</string>
-    <string name="results_experiment">元の実験の判定</string>
-    <string name="experiment_spoken">元の実験の判定: %1$s</string>
+    <string name="results_verdict">この結果</string>
+    <string name="results_next">次にすること</string>
+    <string name="results_training">学習の評価</string>
     <string name="experiment_headline_good">比べる相手を上回りました</string>
     <string name="experiment_headline_unclear">比べる相手と差があるとは言えません</string>
     <string name="experiment_headline_bad">比べる相手を明らかに下回りました</string>
@@ -306,12 +305,12 @@
     <string name="share_created">推論した時刻: %1$s</string>
     <string name="share_problem">問題: %1$s</string>
     <string name="share_failed">共有できませんでした. 共有を受ける他のアプリが無いか, 文が長すぎます</string>
-    <string name="share_experiment">元の実験の判定: %1$s</string>
+    <string name="share_experiment">学習の評価: %1$s</string>
     <string name="share_decided">決めたこと: %1$s</string>
-    <string name="share_verdict">確かさ: %1$s</string>
-    <string name="share_next">次の手: %1$s</string>
+    <string name="share_verdict">この結果: %1$s</string>
+    <string name="share_next">次にすること: %1$s</string>
     <string name="share_brief_none">要約: -</string>
-    <string name="share_held">要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています</string>
+    <string name="share_held">要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています</string>
     <string name="share_photo_title">写真の推論の結果: %1$s</string>
     <string name="share_photo_time">推論した時刻: %1$s</string>
     <string name="share_photo_classes">確からしさの高い種類:</string>

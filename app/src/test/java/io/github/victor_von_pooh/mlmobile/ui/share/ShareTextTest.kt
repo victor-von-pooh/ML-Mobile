@@ -14,12 +14,12 @@ class ShareTextTest {
         R.string.share_kind to "種類: %s",
         R.string.share_created to "推論した時刻: %s",
         R.string.share_problem to "問題: %s",
-        R.string.share_experiment to "元の実験の判定: %s",
+        R.string.share_experiment to "学習の評価: %s",
         R.string.share_decided to "決めたこと: %s",
-        R.string.share_verdict to "確かさ: %s",
-        R.string.share_next to "次の手: %s",
+        R.string.share_verdict to "この結果: %s",
+        R.string.share_next to "次にすること: %s",
         R.string.share_brief_none to "要約: -",
-        R.string.share_held to "要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています",
+        R.string.share_held to "要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています",
         R.string.share_photo_title to "写真の推論の結果: %s",
         R.string.share_photo_time to "推論した時刻: %s",
         R.string.share_photo_classes to "確からしさの高い種類:",
@@ -51,10 +51,10 @@ class ShareTextTest {
                 "問題: 解約の引き止め",
                 "種類: 画像",
                 "推論した時刻: 2026/12/1 09:30",
-                "元の実験の判定: 比べる相手を上回りました",
+                "学習の評価: 比べる相手を上回りました",
                 "決めたこと: 解約しそうな顧客を見分けます",
-                "確かさ: 当てになります. 正解率は 91% です",
-                "次の手: 新しい顧客で試してください",
+                "この結果: 当てになります. 正解率は 91% です",
+                "次にすること: 新しい顧客で試してください",
             ).joinToString("\n"),
             result(),
         )
@@ -63,8 +63,8 @@ class ShareTextTest {
     @Test
     fun hidesBriefAndNotesItWhileRedVerdictHoldsIt() {
         val text = result(hold = true, headline = "比べる相手を明らかに下回りました")
-        assertTrue(text.contains("元の実験の判定: 比べる相手を明らかに下回りました"))
-        assertTrue(text.endsWith("要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています"))
+        assertTrue(text.contains("学習の評価: 比べる相手を明らかに下回りました"))
+        assertTrue(text.endsWith("要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています"))
         assertFalse(text.contains("赤"))
         assertFalse(text.contains("解約しそうな顧客"))
         assertFalse(text.contains("当てになります"))
@@ -94,7 +94,7 @@ class ShareTextTest {
             words = words, bundleName = "  ", problemName = null, kind = "画像", time = null, experimentHeadline = null,
             hasBrief = true, decided = "決めた", verdictText = "", next = null, holdBrief = false,
         )
-        assertEquals("推論の結果: -\n問題: -\n種類: 画像\n推論した時刻: -\n決めたこと: 決めた\n確かさ: -\n次の手: -", text)
+        assertEquals("推論の結果: -\n問題: -\n種類: 画像\n推論した時刻: -\n決めたこと: 決めた\nこの結果: -\n次にすること: -", text)
     }
 
     @Test
@@ -104,7 +104,7 @@ class ShareTextTest {
             hasBrief = true, decided = null, verdictText = "", next = " ", holdBrief = true,
         )
         // 要約の 3 項目が全て無ければ, 隠す物も無いので注記なしで「要約: -」の 1 行
-        assertEquals("推論の結果: x\n問題: p\n種類: 画像\n推論した時刻: t\n元の実験の判定: -\n要約: -", text)
+        assertEquals("推論の結果: x\n問題: p\n種類: 画像\n推論した時刻: t\n学習の評価: -\n要約: -", text)
     }
 
     @Test
