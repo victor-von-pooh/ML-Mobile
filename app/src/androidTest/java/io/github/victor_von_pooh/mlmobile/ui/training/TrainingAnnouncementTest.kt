@@ -111,7 +111,7 @@ class TrainingAnnouncementTest {
         composeRule.waitForIdle()
 
         assertEquals(
-            listOf("止めるように頼みました. エポックの区切りで止まります"),
+            listOf("止めるよう要求しました. エポックの区切りで止まります"),
             composeRule.liveRegionAnnouncements(),
         )
     }

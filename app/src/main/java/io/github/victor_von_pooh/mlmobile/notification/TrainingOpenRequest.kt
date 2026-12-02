@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 通知を押して開いたときの「この問題の学習を見せる」という頼み.
+ * 通知を押して開いたときの「この問題の学習を見せる」という要求.
  *
  * @property problemId 問題の識別子 (識別子の形に合った物だけ入る)
  * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに出す)
@@ -50,20 +50,20 @@ fun trainingOpenRequestOf(
 private const val MAX_NAME_LENGTH = 80
 
 /**
- * 開く頼みの置き場. アプリに 1 つ ([io.github.victor_von_pooh.mlmobile.AppContainer] が持つ).
+ * 開く要求の置き場. アプリに 1 つ ([io.github.victor_von_pooh.mlmobile.AppContainer] が持つ).
  *
  * 通知を押すと Activity ができる (または新しい Intent が届く) が, そのとき画面はまだ「つながった後の画面」に
- * いないことがある (ML-Studio との接続の画面を経由するため). そこで頼みを置き場に預け,
+ * いないことがある (ML-Studio との接続の画面を経由するため). そこで要求を置き場に預け,
  * つながった後の画面ができたら読んで [consume] で空にする.
  * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする (別の ML-Studio の要求を新しい ML-Studio で効かせないため).
  */
 class TrainingOpenRequests {
     private val _request = MutableStateFlow<TrainingOpenRequest?>(null)
 
-    /** 受けていない頼み. 無ければ null. */
+    /** 受けていない要求. 無ければ null. */
     val request: StateFlow<TrainingOpenRequest?> = _request.asStateFlow()
 
-    /** 頼みを預ける. まだ受けていない頼みは置き換える. */
+    /** 要求を預ける. まだ受けていない要求は置き換える. */
     fun post(request: TrainingOpenRequest) {
         _request.value = request
     }
@@ -73,7 +73,7 @@ class TrainingOpenRequests {
         _request.value = null
     }
 
-    /** 頼み [request] を受けたので空にする. その間に別の頼みが来ていたら残す. */
+    /** 要求 [request] を受けたので空にする. その間に別の要求が来ていたら残す. */
     fun consume(request: TrainingOpenRequest) {
         _request.compareAndSet(request, null)
     }

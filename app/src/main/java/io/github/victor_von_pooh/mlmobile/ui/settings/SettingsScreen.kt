@@ -62,7 +62,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
-/** 確認の間隔の選び肢に出す文. */
+/** 確認の間隔の選択肢に出す文. */
 @StringRes
 internal fun intervalLabel(interval: CheckInterval): Int =
     when (interval) {
@@ -262,7 +262,7 @@ fun SettingsContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        // selectableGroup は, 中の選び肢をひとまとまりの選択肢として読み上げさせる
+        // selectableGroup は, 中の選択肢をひとまとまりの選択肢として読み上げさせる
         // 見出しが上にあるので, グループには名前を付けない (付けると「確認の間隔」が 2 回読み上げられる)
         val intervalGroup = stringResource(R.string.settings_section_interval)
         Column(modifier = Modifier.selectableGroup()) {

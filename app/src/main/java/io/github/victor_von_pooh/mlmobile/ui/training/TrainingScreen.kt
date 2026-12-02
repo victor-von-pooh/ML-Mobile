@@ -172,7 +172,7 @@ fun TrainingScreen(
  * (押し間違いを戻せるようにするため).
  *
  * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 「学習を止める」を出さず (今の様子が分からないまま
- * 止める頼みを送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
+ * 止める要求を送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
  *
  * @param state ジョブの一覧を読む様子
  * @param problemName 選んだ問題の名前
@@ -378,8 +378,8 @@ fun TrainingContent(
  * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
  * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.
  *
- * @param stopping このジョブに止める頼みを送っている途中か
- * @param stopRequested このジョブに止める頼みが通ったか
+ * @param stopping このジョブに止める要求を送っている途中か
+ * @param stopRequested このジョブに止める要求が通ったか
  * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を出している間は null
  * @param nowMs 今の時刻
  */
@@ -489,13 +489,13 @@ private fun JobCard(
                 ) {
                     OutlinedButton(
                         onClick = onStop,
-                        // 頼みを送っている間と, 頼みが通った後は押せなくする (重ねて送らないため)
+                        // 要求を送っている間と, 要求が通った後は押せなくする (重ねて送らないため)
                         enabled = !stopping && !stopRequested,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
                     }
-                    // 頼みが通ったことを読み上げで知らせる. 後から出る文でなく, 常に在る入れ物に liveRegion を付ける
+                    // 要求が通ったことを読み上げで知らせる. 後から出る文でなく, 常に在る入れ物に liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (stopRequested) {
                             Text(

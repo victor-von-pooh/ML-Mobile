@@ -176,7 +176,7 @@ class MainScreenTest {
         show(mainViewModel, requests)
         composeRule.onNodeWithText("問題").assertIsSelected()
 
-        // 通知を押したときの頼み. 問題を選んで学習のタブへ移り, 頼みは空になる
+        // 通知を押したときの要求. 問題を選んで学習のタブへ移り, 要求は空になる
         val request = TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め")
         composeRule.runOnIdle { requests.post(request) }
 

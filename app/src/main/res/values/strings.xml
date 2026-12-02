@@ -112,7 +112,7 @@
     <string name="duration_hours">%1$d 時間 %2$d 分</string>
     <string name="training_stop">学習を止める</string>
     <string name="training_stopping">止めています…</string>
-    <string name="training_stop_requested">止めるように頼みました. エポックの区切りで止まります</string>
+    <string name="training_stop_requested">止めるよう要求しました. エポックの区切りで止まります</string>
     <string name="training_stop_confirm_title">この学習を止めますか</string>
     <string name="training_stop_confirm_message">エポックの区切りで止まります</string>
     <string name="training_stop_confirm">止める</string>
