@@ -79,12 +79,12 @@ import java.util.concurrent.TimeUnit
  * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
  * 結果のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する.
  *
- * スクリプトは 1 つ目の問題に, 写真を受け付ける一式 (画像の分類) も結び付ける.
+ * スクリプトは 1 つ目の問題に, 写真を受け付けるパッケージ (画像の分類) も結び付ける.
  * 写真のタブでは, テストが端末に書いた写真のファイルを「ギャラリーから選ぶ」の結果として渡す.
  * システムのファイル選択のダイアログは開かない. 選んだ後の流れ (縮小, 送信, 結果, 履歴) は本物と同じに動く.
  * 送る写真は 1 枚, 大きな写真, 3 枚の一括 (EXIF の向きを持つ写真を含む) の順にする.
  * それぞれで ML-Studio の結果が画面に出ることと, 履歴が増えることを確認する.
- * 写真を受け付ける一式が無い問題では, 案内が出ることも確認する.
+ * 写真を受け付けるパッケージが無い問題では, 案内が出ることも確認する.
  *
  * 最後に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
  * (`scripts/studio-e2e-control.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
@@ -276,7 +276,7 @@ class StudioE2ETest {
         waitForText("まだ推論の結果がありません", substring = true)
         waitForText("問題: $PROBLEM_NAME")
 
-        // 11. 写真のタブ: 写真を受け付ける一式が出て, 1 枚の写真で推論の結果が出る (ML-Studio の上限は 120 秒)
+        // 11. 写真のタブ: 写真を受け付けるパッケージが出て, 1 枚の写真で推論の結果が出る (ML-Studio の上限は 120 秒)
         openTab("写真", "写真で推論")
         waitForText("問題: $PROBLEM_NAME")
         waitForText(photoBundle)
@@ -309,15 +309,15 @@ class StudioE2ETest {
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
         waitForHistoryRows(5)
 
-        // 11d. 写真を受け付ける一式が無い問題では, 案内が出る
+        // 11d. 写真を受け付けるパッケージが無い問題では, 案内が出る
         openTab("問題", "問題の一覧と進み")
         waitForText(otherProblem, substring = true)
         composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
-        waitForText("この問題に写真を受け付ける一式がありません", substring = true)
+        waitForText("この問題に写真を受け付ける推論パッケージがありません", substring = true)
         waitForText("問題: $otherProblem")
 
-        // 11e. 1 つ目の問題へ戻すと, 一式が出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
+        // 11e. 1 つ目の問題へ戻すと, パッケージが出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
         openTab("問題", "問題の一覧と進み")
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
@@ -682,7 +682,7 @@ class StudioE2ETest {
     private val photoFailureTexts = listOf(
         "推論が時間内に終わりませんでした", "ML-Studio から応答がありません", "ML-Studio が推論の結果を受け取れませんでした",
         "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮めても大きすぎて",
-        "この写真を読めませんでした", "選んだ一式が ML-Studio に見つかりません", "ML-Studio がいま写真を受け付けられません",
+        "この写真を読めませんでした", "選んだ推論パッケージが ML-Studio に見つかりません", "ML-Studio がいま写真を受け付けられません",
         "続けられないため", "推論できなかったのは",
     )
 

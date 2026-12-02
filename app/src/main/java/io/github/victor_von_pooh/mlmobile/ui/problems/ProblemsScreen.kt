@@ -326,7 +326,7 @@ private fun ProblemsContentPreview() {
             "data" to StageProgress("stale", "データセットを書き出した後に問題の答えが変わりました"),
             "model" to StageProgress("none"),
             "train" to null,
-            "infer" to StageProgress("blocked", "学習した一式がありません"),
+            "infer" to StageProgress("blocked", "学習したパッケージがありません"),
         ),
     )
     MLMobileTheme {

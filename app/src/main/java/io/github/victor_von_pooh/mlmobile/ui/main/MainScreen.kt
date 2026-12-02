@@ -503,8 +503,8 @@ fun MainScreen(
                     if (problem == null) {
                         TabPlaceholder(MainTab.Photo, null)
                     } else {
-                        // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME で一式を読むため, 同じ構成のまま
-                        // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題の一式を読まない
+                        // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME でパッケージを読むため, 同じ構成のまま
+                        // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題のパッケージを読まない
                         key(problem.id) {
                             // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
                             val photoViewModel: PhotoViewModel = viewModel(

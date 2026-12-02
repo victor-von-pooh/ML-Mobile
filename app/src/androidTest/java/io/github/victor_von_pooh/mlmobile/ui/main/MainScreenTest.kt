@@ -427,14 +427,14 @@ class MainScreenTest {
     @Test
     fun loadsPhotoBundlesPerSelectedProblem() {
         val loadedFor = mutableListOf<String>()
-        // 問題ごとに別の一式を返す写真のタブの ViewModel の作り方
+        // 問題ごとに別のパッケージを返す写真のタブの ViewModel の作り方
         val fakePhoto: (String) -> ViewModelProvider.Factory = { problem ->
             viewModelFactory {
                 initializer {
                     PhotoViewModel(
                         loadBundles = {
                             loadedFor += problem
-                            ApiResult.Ok(listOf(PhotoBundle("b-$problem", "一式 $problem", "image")))
+                            ApiResult.Ok(listOf(PhotoBundle("b-$problem", "パッケージ $problem", "image")))
                         },
                         upload = { _, _, _ -> error("送らない") },
                     )
@@ -455,20 +455,20 @@ class MainScreenTest {
             }
         }
 
-        // 問題を選ぶ前は選ぶ案内を出し, 一式は読まない
+        // 問題を選ぶ前は選ぶ案内を出し, パッケージは読まない
         composeRule.onNodeWithText("写真").performClick()
         composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
         assertTrue(loadedFor.isEmpty())
 
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
         composeRule.waitUntil(5_000) { "p1" in loadedFor }
-        composeRule.onNodeWithText("一式 p1").assertIsDisplayed()
+        composeRule.onNodeWithText("パッケージ p1").assertIsDisplayed()
         composeRule.onNodeWithText("写真を撮る").assertIsDisplayed()
 
-        // 問題を選び替えると, 別の問題の一式を読む
+        // 問題を選び替えると, 別の問題のパッケージを読む
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
         composeRule.waitUntil(5_000) { "p2" in loadedFor }
-        composeRule.onNodeWithText("一式 p2").assertIsDisplayed()
+        composeRule.onNodeWithText("パッケージ p2").assertIsDisplayed()
     }
 
     @Test
@@ -689,7 +689,7 @@ class MainScreenTest {
         assertEquals(1, openedSettings)
     }
 
-    /** 履歴を入れた写真のタブの ViewModel の作り方. 一式「図形」(種類は丸) 1 件と, 一式「文字」(種類はあ) 1 件を履歴に持つ. */
+    /** 履歴を入れた写真のタブの ViewModel の作り方. パッケージ「図形」(種類は丸) 1 件と, パッケージ「文字」(種類はあ) 1 件を履歴に持つ. */
     private fun seededPhoto(directory: java.io.File): (String) -> ViewModelProvider.Factory {
         val store = io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore(directory)
         kotlinx.coroutines.runBlocking {

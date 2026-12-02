@@ -110,7 +110,7 @@ fun PhotoScreen(
     // 履歴に残す問題の名前を ViewModel に伝える (問題の名前は画面が知っているため)
     LaunchedEffect(problemName) { viewModel.updateProblemName(problemName) }
 
-    // 画面が前に出るたびに一式の一覧を読み直す. カメラやギャラリーから戻ったときにも起きる (読み直しは重ならない)
+    // 画面が前に出るたびにパッケージの一覧を読み直す. カメラやギャラリーから戻ったときにも起きる (読み直しは重ならない)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     // 写真を開く窓口. applicationContext から取るので, 画面が閉じた後まで Activity を持ち続けない
@@ -208,15 +208,15 @@ fun PhotoScreen(
 }
 
 /**
- * 写真で推論の画面の中身. 見出し, 問題の名前, 一式の選び方, 写真を得るボタン, 送っている様子か結果の順に並べる.
+ * 写真で推論の画面の中身. 見出し, 問題の名前, パッケージの選び方, 写真を得るボタン, 送っている様子か結果の順に並べる.
  *
- * @param bundles 写真を受け付ける一式の一覧を読む様子
- * @param selectedBundle 利用者が選んだ一式の識別子. 無い (または一覧に無い) ときは一覧の先頭を使う
+ * @param bundles 写真を受け付けるパッケージの一覧を読む様子
+ * @param selectedBundle 利用者が選んだパッケージの識別子. 無い (または一覧に無い) ときは一覧の先頭を使う
  * @param send 写真を送る流れの様子
  * @param problemName 選んだ問題の名前
  * @param onRefresh 一覧を読み直すとき (引いたときと「もう一度読む」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param onSelectBundle 一式 (識別子) を選んだとき
+ * @param onSelectBundle パッケージ (識別子) を選んだとき
  * @param onTakePhoto 「写真を撮る」を押したとき
  * @param onPickPhoto 「ギャラリーから選ぶ」を押したとき
  * @param onResend 「もう一度送る」を押したとき
@@ -265,7 +265,7 @@ fun PhotoContent(
                 style = MaterialTheme.typography.bodyLarge,
             )
         },
-        // 履歴は端末の中にあるので, 一式の一覧を読み込み中でも, 読めなくても (未接続でも) 見せる
+        // 履歴は端末の中にあるので, パッケージの一覧を読み込み中でも, 読めなくても (未接続でも) 見せる
         footer = {
             PhotoHistorySection(
                 history = history,
@@ -306,7 +306,7 @@ fun PhotoContent(
     }
 }
 
-/** 一式を 1 つ選ぶ並び. 名前と種類を出し, 選んだ物に印を付ける. */
+/** パッケージを 1 つ選ぶ並び. 名前と種類を出し, 選んだ物に印を付ける. */
 @Composable
 private fun BundleChoice(
     bundles: List<PhotoBundle>,
@@ -373,7 +373,7 @@ private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?,
         is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
         is PhotoSend.Failed -> ProblemPanel(
             problem = send.problem,
-            // 送り直して通る理由だけ「もう一度送る」を出す. 写真や一式の問題は別のを選んでもらう
+            // 送り直して通る理由だけ「もう一度送る」を出す. 写真やパッケージの問題は別のを選んでもらう
             onRetry = if (canResend(send.problem)) onResend else null,
             onOpenConnect = onOpenConnect,
             message = photoProblemMessage(send.problem),
@@ -395,7 +395,7 @@ private fun Progress(messageId: Int) {
 }
 
 /**
- * 推論の結果の札. 一式の名前, 確からしさの高い種類 (百分率), 結論の文を出す.
+ * 推論の結果の札. パッケージの名前, 確からしさの高い種類 (百分率), 結論の文を出す.
  * 結論が空なら結論の行は出さない.
  */
 @Composable

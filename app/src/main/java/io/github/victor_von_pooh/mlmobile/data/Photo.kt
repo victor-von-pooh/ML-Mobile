@@ -8,11 +8,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * 写真 1 枚を受け付ける推論の一式 (`GET /problems/{problem}/photo-bundles` の 1 件).
+ * 写真 1 枚を受け付ける推論パッケージ (`GET /problems/{problem}/photo-bundles` の 1 件).
  *
- * @property id 一式の識別子
- * @property name 一式の名前. 無ければ null
- * @property kind 一式の種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする
+ * @property id パッケージの識別子
+ * @property name パッケージの名前. 無ければ null
+ * @property kind パッケージの種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする
  */
 @Serializable
 data class PhotoBundle(
@@ -20,7 +20,7 @@ data class PhotoBundle(
     val name: String? = null,
     val kind: String? = null,
 ) {
-    /** 一式の種類を型にした物 (結果のタブと同じ型と同じ名前を使う). */
+    /** パッケージの種類を型にした物 (結果のタブと同じ型と同じ名前を使う). */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }
 
@@ -40,7 +40,7 @@ data class PhotoClass(
  * 写真の推論の結果 (`POST /bundles/{bundle}/photo` の答え).
  *
  * @property id 結果の識別子
- * @property bundle 一式の名前
+ * @property bundle パッケージの名前
  * @property createdAt 結果を作った時刻
  * @property classes 種類ごとの確からしさ. ML-Studio が大きい順に 5 つまでに並べて返す
  * @property conclusion 結論の文. 無ければ空か null
@@ -54,10 +54,10 @@ data class PhotoPrediction(
     val conclusion: String? = null,
 )
 
-/** 写真を受け付ける一式の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
+/** 写真を受け付けるパッケージの一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
 fun photoBundlesPath(problem: String): String? = identifiedPath(problem) { "/problems/$problem/photo-bundles" }
 
-/** 写真を送る経路. [bundle] は一式の識別子. 形が合わなければ null (送らない). */
+/** 写真を送る経路. [bundle] はパッケージの識別子. 形が合わなければ null (送らない). */
 fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bundle/photo" }
 
 /**
@@ -67,7 +67,7 @@ fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bun
 const val PHOTO_TIMEOUT_MILLIS = 150_000L
 
 /**
- * 問題 [problem] の, 写真を受け付ける一式を読む. 拡張関数 (`StudioClient.` を付けた関数) の書き方は [fetchResults] と同じ.
+ * 問題 [problem] の, 写真を受け付けるパッケージを読む. 拡張関数 (`StudioClient.` を付けた関数) の書き方は [fetchResults] と同じ.
  */
 suspend fun StudioClient.fetchPhotoBundles(problem: String): ApiResult<List<PhotoBundle>> =
     when (val result = get(photoBundlesPath(problem) ?: return ApiResult.Failed(ApiProblem.NotFound), ItemList.serializer(PhotoBundle.serializer()))) {
@@ -76,7 +76,7 @@ suspend fun StudioClient.fetchPhotoBundles(problem: String): ApiResult<List<Phot
     }
 
 /**
- * JPEG の写真 [jpeg] を一式 [bundle] に送り, 推論の結果を読む.
+ * JPEG の写真 [jpeg] をパッケージ [bundle] に送り, 推論の結果を読む.
  * 共通の通信の層を通り, 待つ時間だけ [PHOTO_TIMEOUT_MILLIS] に伸ばす.
  */
 suspend fun StudioClient.uploadPhoto(bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
@@ -103,7 +103,7 @@ fun photoParts(jpeg: ByteArray): List<PartData> =
     }
 
 /**
- * JPEG の写真 [jpeg] を, 渡した接続 [connection] で一式 [bundle] に送る. 覚えたつなぐ先を読み直さない
+ * JPEG の写真 [jpeg] を, 渡した接続 [connection] でパッケージ [bundle] に送る. 覚えたつなぐ先を読み直さない
  * (送り始めたときの接続のまま送り, 途中でつなぐ先が替わっても別の ML-Studio へ届けないため).
  */
 suspend fun StudioClient.uploadPhoto(connection: Connection, bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =

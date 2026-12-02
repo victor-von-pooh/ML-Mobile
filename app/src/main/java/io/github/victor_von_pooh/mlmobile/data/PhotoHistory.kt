@@ -23,8 +23,8 @@ import java.util.UUID
  * @property id 履歴の識別子 (端末で付ける. 縮小画像のファイル名にもなる)
  * @property problemId 問題の識別子. 履歴は問題ごとに分けて出す
  * @property problemName 推論したときの問題の名前
- * @property bundleId 推論に使った一式の識別子
- * @property bundleName 一式の名前. 無ければ null
+ * @property bundleId 推論に使ったパッケージの識別子
+ * @property bundleName パッケージの名前. 無ければ null
  * @property savedAtMillis 残した時刻 (端末の時計. 1970 年からのミリ秒)
  * @property classes 確からしさの高い種類 (ML-Studio が返した大きい順. 最大 5 つ)
  * @property conclusion 結論の文. 無ければ null
@@ -48,7 +48,7 @@ private data class PhotoHistoryIndex(val version: Int = 1, val entries: List<Pho
 /**
  * 写真の推論の履歴の保存先. アプリの内部の保存場所 ([directory]. 実機では `filesDir` の下) に, 次の形で置く.
  *
- * - `index.json`: 全ての履歴の結果 (時刻, 問題, 一式, 種類と確からしさ, 結論)
+ * - `index.json`: 全ての履歴の結果 (時刻, 問題, パッケージ, 種類と確からしさ, 結論)
  * - `<識別子>.jpg`: 履歴 1 件の縮小画像 (EXIF を持たない JPEG)
  *
  * 保存場所を Room や DataStore でなくファイルにした理由は, DESIGN.md の「写真の履歴」に書いてある.

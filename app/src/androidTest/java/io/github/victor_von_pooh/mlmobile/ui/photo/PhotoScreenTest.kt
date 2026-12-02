@@ -85,10 +85,10 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
         composeRule.onNodeWithText("既製の分類").assertIsDisplayed()
-        // 一式の種類の名前は結果のタブと同じ
+        // 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
         composeRule.onNodeWithText("種類: 既製のモデル").assertIsDisplayed()
-        // 選んでいなければ先頭の一式に印が付く
+        // 選んでいなければ先頭のパッケージに印が付く
         composeRule.onNodeWithText("図形の分類").assertIsSelected()
         composeRule.onNodeWithText("既製の分類").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
     }
@@ -122,7 +122,7 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
         composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
         composeRule.onNodeWithText("推論しています. 数十秒かかることがあります…").assertIsDisplayed()
-        // 一式の選び直しも押せない
+        // パッケージの選び直しも押せない
         composeRule.onNodeWithText("既製の分類").performClick()
         assertEquals(emptyList<String>(), selectedIds)
     }
@@ -208,8 +208,8 @@ class PhotoScreenTest {
         val cases = mapOf(
             ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください",
             ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください",
-            ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか, この一式が写真を受け付けません. 別の写真を選ぶか, 写真を受け付ける一式を選び直してください",
-            ApiProblem.NotFound to "選んだ一式が ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください",
+            ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか, この推論パッケージが写真を受け付けません. 別の写真を選ぶか, 写真を受け付けるパッケージを選び直してください",
+            ApiProblem.NotFound to "選んだ推論パッケージが ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください",
         )
         // 理由を状態に持ち, 同じ画面の理由を順に差し替える (理由ごとに画面を組み直さないため)
         val problem = mutableStateOf<ApiProblem>(ApiProblem.NotFound)
@@ -276,7 +276,7 @@ class PhotoScreenTest {
     fun explainsWhenNoBundleAcceptsPhotos() {
         show(bundles = Loadable(value = emptyList()))
 
-        composeRule.onNodeWithText("この問題に写真を受け付ける一式がありません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("この問題に写真を受け付ける推論パッケージがありません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("写真を撮る").assertDoesNotExist()
     }
 

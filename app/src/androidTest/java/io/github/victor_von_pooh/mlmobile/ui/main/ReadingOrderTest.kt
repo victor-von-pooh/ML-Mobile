@@ -174,7 +174,7 @@ class ReadingOrderTest {
             },
         )
         val red = InferenceResult(
-            id = "r3", bundle = "赤の一式", kind = "ready",
+            id = "r3", bundle = "赤のパッケージ", kind = "ready",
             brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "bad")
@@ -198,11 +198,11 @@ class ReadingOrderTest {
                 "差なし",
                 "下回る",
                 "判定できない",
-                "推論の一式の種類",
+                "推論パッケージの種類",
                 "種類: 画像",
                 "種類: 既製のモデル",
                 "解約の予測",
-                "推論の一式の種類 画像",
+                "推論パッケージの種類 画像",
                 "作った時刻 12/1 09:30",
                 "決めたこと 解約しそうな顧客を見分けます",
                 "この結果",
@@ -211,14 +211,14 @@ class ReadingOrderTest {
                 "比べる相手を上回りました",
                 "次にすること 新しい顧客で試してください",
                 "詳細を見る: 解約の予測",
-                "赤の一式",
-                "推論の一式の種類 既製のモデル",
+                "赤のパッケージ",
+                "推論パッケージの種類 既製のモデル",
                 "作った時刻 なし",
                 "学習の評価",
                 "比べる相手を明らかに下回りました",
-                "結論はまだ出していません | この推論の一式は, 学習の評価で比べる相手を明らかに下回った実験から作ったため, 結論を出していません.",
-                "承知の上で結論を見る: 赤の一式",
-                "詳細を見る: 赤の一式",
+                "結論はまだ出していません | この推論パッケージは, 学習の評価で比べる相手を明らかに下回った実験から作ったため, 結論を出していません.",
+                "承知の上で結論を見る: 赤のパッケージ",
+                "詳細を見る: 赤のパッケージ",
             ),
         )
     }
@@ -248,9 +248,9 @@ class ReadingOrderTest {
             listOf(
                 "写真で推論",
                 "問題: 図形の仕分け",
-                "一式を選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
-                "推論の一式",
-                "図形の分類, 種類: 画像, 推論の一式",
+                "推論パッケージを選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
+                "推論パッケージ",
+                "図形の分類, 種類: 画像, 推論パッケージ",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "推論の結果",
@@ -371,11 +371,11 @@ class ReadingOrderTest {
             )
         }
 
-        assertChoicesNameTheirGroup("推論の一式", choiceCount = 2)
+        assertChoicesNameTheirGroup("推論パッケージ", choiceCount = 2)
         // 名前と種類の後に, 何の選択肢かが続く
         // 選択状態も伝わり続ける. 選んでいる b1 だけが選択済みになる
-        composeRule.onNode(hasContentDescription("図形の分類, 種類: 画像, 推論の一式")).assertIsSelected()
-        composeRule.onNode(hasContentDescription("既製の分類, 種類: 既製のモデル, 推論の一式")).assertIsNotSelected()
+        composeRule.onNode(hasContentDescription("図形の分類, 種類: 画像, 推論パッケージ")).assertIsSelected()
+        composeRule.onNode(hasContentDescription("既製の分類, 種類: 既製のモデル, 推論パッケージ")).assertIsNotSelected()
     }
 
     // ---- 曲線の値の表示 ----
@@ -442,9 +442,9 @@ class ReadingOrderTest {
             listOf(
                 "写真で推論",
                 "問題: 図形の仕分け",
-                "一式を選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
-                "推論の一式",
-                "図形の分類, 種類: 画像, 推論の一式",
+                "推論パッケージを選び, 写真を撮るか, ギャラリーから選んでください (まとめて 10 枚まで)",
+                "推論パッケージ",
+                "図形の分類, 種類: 画像, 推論パッケージ",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "3 枚のうち 1 枚で結果が出ました. 推論できなかったのは 2 枚です",

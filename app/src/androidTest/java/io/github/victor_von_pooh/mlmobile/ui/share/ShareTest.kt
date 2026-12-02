@@ -44,7 +44,7 @@ class ShareTest {
     private val shared = mutableListOf<String>()
 
     private val red = InferenceResult(
-        id = "secret-id-1", bundle = "赤の一式", kind = "ready", createdAt = "2026-12-01T09:30:00",
+        id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", createdAt = "2026-12-01T09:30:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -80,18 +80,18 @@ class ShareTest {
             }
         }
         // 読み上げの名前と押せる大きさ
-        val button = composeRule.onNodeWithContentDescription("赤の一式 の結果を共有する")
+        val button = composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する")
         button.performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         button.performClick()
         assertEquals(1, shared.size)
-        assertTrue(shared[0].contains("推論の結果: 赤の一式"))
+        assertTrue(shared[0].contains("推論の結果: 赤のパッケージ"))
         assertTrue(shared[0].contains("学習の評価: 比べる相手を明らかに下回りました"))
         assertTrue(shared[0].contains("要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています"))
         assertFalse(shared[0].contains("決めた赤"))
         assertFalse(shared[0].contains("secret-id-1"))
 
         composeRule.onNodeWithText("承知の上で結論を見る").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("赤の一式 の結果を共有する").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する").performScrollTo().performClick()
         assertEquals(2, shared.size)
         assertTrue(shared[1].contains("決めたこと: 決めた赤"))
         assertTrue(shared[1].contains("この結果: 当てになりません"))
@@ -102,7 +102,7 @@ class ShareTest {
     fun resultTextUsesRealStrings() {
         val text = resultShareTextOf(context, red, "解約の引き止め", "p1", acknowledged = false)
         assertEquals(
-            "推論の結果: 赤の一式\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
+            "推論の結果: 赤のパッケージ\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
                 "学習の評価: 比べる相手を明らかに下回りました\n" +
                 "要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています",
             text,

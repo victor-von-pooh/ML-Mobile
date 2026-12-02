@@ -82,10 +82,10 @@ fun Context.words(): Words = { id, args -> getString(id, *args.toTypedArray()) }
 
 /**
  * 共有のボタン. 押すと [textProvider] の文を共有する.
- * 押せる大きさは 48dp 以上にし, 読み上げは「<一式の名前> の結果を共有する」とする (名前が無ければ「推論の結果を共有する」).
+ * 押せる大きさは 48dp 以上にし, 読み上げは「<パッケージの名前> の結果を共有する」とする (名前が無ければ「推論の結果を共有する」).
  * 色はテーマの色に任せるので暗い表示でも見える.
  *
- * @param bundleName 読み上げに添える一式の名前. 無ければ null
+ * @param bundleName 読み上げに添えるパッケージの名前. 無ければ null
  * @param textProvider 共有する文を作る関数. 押したときにだけ呼ぶ (描くたびに文を作らないため)
  */
 @Composable

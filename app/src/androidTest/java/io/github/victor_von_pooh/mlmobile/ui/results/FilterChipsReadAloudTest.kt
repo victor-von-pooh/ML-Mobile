@@ -44,7 +44,7 @@ class FilterChipsReadAloudTest {
     val composeRule = createComposeRule()
 
     private fun result(id: String, kind: String, level: String) = InferenceResult(
-        id = id, bundle = "一式 $id", kind = kind,
+        id = id, bundle = "パッケージ $id", kind = kind,
         brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
         experimentVerdictJson = buildJsonObject { put("level", level) },
     )
@@ -84,13 +84,13 @@ class FilterChipsReadAloudTest {
     fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
         show()
 
-        listOf("学習の評価", "推論の一式の種類").forEach { group ->
+        listOf("学習の評価", "推論パッケージの種類").forEach { group ->
             composeRule.onAllNodes(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).onFirst().assertExists()
         }
         // チップは, 名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()
         chip("上回る").assertIsSelected()
-        // 種類のチップは, カードの「推論の一式の種類 画像」と区別するため「種類: 画像」と読み上げる
+        // 種類のチップは, カードの「推論パッケージの種類 画像」と区別するため「種類: 画像」と読み上げる
         chip("画像").assertIsNotSelected()
         assertEquals(
             listOf("種類: 画像"),

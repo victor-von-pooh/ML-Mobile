@@ -170,7 +170,7 @@ class PhotoReadAloudTest {
     fun historyRowIsOneButtonAndThumbnailIsNotReadInList() {
         showHistory()
 
-        // 行の文は「時刻, 推論の一式の名前」と読まれる (時刻は端末の時間帯で変わるので, 後ろだけを固定で比べる)
+        // 行の文は「時刻, 推論パッケージの名前」と読まれる (時刻は端末の時間帯で変わるので, 後ろだけを固定で比べる)
         val rows = composeRule.onAllNodes(hasText("丸 87.3%") and hasClickAction())
         rows.assertCountEquals(2)
         val row = rows.fetchSemanticsNodes()[0]
@@ -199,7 +199,7 @@ class PhotoReadAloudTest {
         showHistory()
 
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        composeRule.onNodeWithText("履歴の絞り込み: 推論の一式").performScrollTo().assert(heading)
+        composeRule.onNodeWithText("履歴の絞り込み: 推論パッケージ").performScrollTo().assert(heading)
         composeRule.onNodeWithText("履歴の絞り込み: 最も確からしい種類").performScrollTo().assert(heading)
     }
 

@@ -11,7 +11,7 @@ import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
  * 判定は元の実験の判定の段階. 判定の項目が無い結果は [VerdictLevel.None] (判定なし) として数える.
  *
  * @property levels 選んだ判定の段階
- * @property kinds 選んだ一式の種類
+ * @property kinds 選んだパッケージの種類
  */
 data class ResultsFilter(
     val levels: Set<VerdictLevel> = emptySet(),

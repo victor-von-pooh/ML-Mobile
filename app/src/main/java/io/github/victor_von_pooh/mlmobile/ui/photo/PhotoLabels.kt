@@ -22,7 +22,7 @@ fun percentText(probability: Double): String {
 }
 
 /**
- * 推論に使う一式の識別子. 選んだ一式 [selected] が一覧 [bundles] にあればそれ, 無ければ (まだ選んでいない,
+ * 推論に使うパッケージの識別子. 選んだパッケージ [selected] が一覧 [bundles] にあればそれ, 無ければ (まだ選んでいない,
  * 読み直しで一覧から消えた) 一覧の先頭. 一覧が空か読めていなければ null.
  */
 fun effectiveBundle(bundles: List<PhotoBundle>?, selected: String?): String? =
@@ -32,10 +32,10 @@ fun effectiveBundle(bundles: List<PhotoBundle>?, selected: String?): String? =
  * 写真を送った後の失敗 [problem] の文 (何が起きたか + 何をするか). 番号は画面に出さない.
  *
  * 写真の経路で意味が決まる番号は ML-Studio の文の意味に合わせてここで選び, 他は共通の文 ([apiProblemMessage]) を使う.
- * - 400: 写真が読めない, またはこの一式が写真を受け付けない (番号が同じで, 次の手も「別の写真か別の一式」で同じ)
+ * - 400: 写真が読めない, またはこのパッケージが写真を受け付けない (番号が同じで, 次の手も「別の写真か別のパッケージ」で同じ)
  * - 413: 写真が大きすぎる. 415: JPEG と PNG 以外
  * - 429: 他の写真を処理中 (ML-Studio は写真を同時に 3 つまで受ける)
- * - 404: 一式が無い
+ * - 404: パッケージが無い
  */
 fun photoProblemMessage(problem: ApiProblem): Message =
     when (problem) {
@@ -56,8 +56,8 @@ fun photoProblemMessage(problem: ApiProblem): Message =
 
 /**
  * 同じ写真を送り直して通る可能性があるか. 待てば通る物 (つながらない, 処理中, ML-Studio の不調) だけ真.
- * 写真そのものの問題 (読めない, 大きすぎる, 種類) と一式が無いことは, 同じ写真を送り直しても同じ結果なので偽
- * (利用者は別の写真か別の一式を選ぶ). つなぐ先の見直しが要る理由も偽 (ML-Studio との接続の画面へ案内する).
+ * 写真そのものの問題 (読めない, 大きすぎる, 種類) とパッケージが無いことは, 同じ写真を送り直しても同じ結果なので偽
+ * (利用者は別の写真か別のパッケージを選ぶ). つなぐ先の見直しが要る理由も偽 (ML-Studio との接続の画面へ案内する).
  */
 fun canResend(problem: ApiProblem): Boolean =
     when (problem) {
@@ -82,13 +82,13 @@ enum class BatchFailureKind {
     /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合). 続くようなら止める. */
     Trouble,
 
-    /** 続けても同じ失敗を重ねる (他の写真を処理中の 429 が送り直しても続く, 接続の見直し, 一式が無い). すぐ止める. */
+    /** 続けても同じ失敗を重ねる (他の写真を処理中の 429 が送り直しても続く, 接続の見直し, パッケージが無い). すぐ止める. */
     Stop,
 }
 
 /**
  * まとめて送った 1 枚の失敗 [problem] の扱い. 429 (他の写真を処理中) は呼ぶ側が 1 回送り直した後の物なので,
- * 429 とつなぐ先の見直しが要る理由, 一式が無い理由では送り続けずに止める.
+ * 429 とつなぐ先の見直しが要る理由, パッケージが無い理由では送り続けずに止める.
  */
 fun batchFailureKind(problem: ApiProblem): BatchFailureKind =
     when (problem) {

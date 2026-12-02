@@ -48,7 +48,7 @@ fun shareProblemName(name: String?, id: String?): String? =
 private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke(id, args.toList())
 
 /**
- * 結果を共有するときのテキスト. 一式の名前, 種類, 時刻の後に, 画面と同じ順で決めたこと, この結果, 学習の評価, 次にすることを 1 行ずつ並べる.
+ * 結果を共有するときのテキスト. パッケージの名前, 種類, 時刻の後に, 画面と同じ順で決めたこと, この結果, 学習の評価, 次にすることを 1 行ずつ並べる.
  *
  * 判定が赤で結論を隠している間 ([holdBrief] が true) は, 要約を入れず, 代わりに省いた項目と理由を明記して添える
  * (「要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています」).
@@ -56,7 +56,7 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  * 学習の評価の行は隠さない. 学習の評価は, 要約を省く文や「要約: -」の前に置く.
  *
  * @param words 文の部品を引く関数
- * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param bundleName パッケージの名前. 無ければ null (「-」)
  * @param problemName 問題の名前 (貼った先で何の問題の結果か分かるように入れる). 無ければ null (「-」)
  * @param kind 種類の名前 (「画像」など)
  * @param time 時刻の文字. 無ければ null (「-」)
@@ -106,10 +106,10 @@ fun resultShareText(
 }.joinToString("\n")
 
 /**
- * 写真の推論の結果の共有の文. 一式の名前, 時刻, 確からしさの高い種類 (上位 [SHARE_TOP_CLASSES] まで, 百分率), 結論の順.
+ * 写真の推論の結果の共有の文. パッケージの名前, 時刻, 確からしさの高い種類 (上位 [SHARE_TOP_CLASSES] まで, 百分率), 結論の順.
  * 結論が無いか空なら結論の行を出さない. 写真と縮小画像は含めない.
  *
- * @param bundleName 一式の名前. 無ければ null (「-」)
+ * @param bundleName パッケージの名前. 無ければ null (「-」)
  * @param problemName 問題の名前. 無ければ null (「-」)
  * @param time 推論した時刻の文字. 無ければ null (「-」)
  * @param classes 種類と確からしさ (大きい順)

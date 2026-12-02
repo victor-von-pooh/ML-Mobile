@@ -120,20 +120,20 @@ data class PhotoBatch(
 }
 
 /**
- * 写真で推論の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の写真を受け付ける一式の一覧と,
+ * 写真で推論の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の写真を受け付けるパッケージの一覧と,
  * 写真を送って推論する流れを持つ.
  *
  * 画面を回しても, 他のタブへ移って戻っても, 送っている最中の処理と結果は残る (ViewModel は画面の回転で作り直されないため).
  * 一覧を読む仕組みは他のタブと同じ [Loader].
  *
- * @param loadBundles 写真を受け付ける一式の一覧を 1 回読む処理
+ * @param loadBundles 写真を受け付けるパッケージの一覧を 1 回読む処理
  * @param currentConnection 今覚えているつなぐ先. 送り始めたときの物と比べ, 送っている間に接続先が替わったら
  *   送るのをやめる (別の ML-Studio の結果を, 前の問題の履歴に書かないため). 単体テストでは決めた値を返す処理を渡す
  * @param currentIdentity 今覚えているつなぐ先の印 (宛先と暗号のままのトークンから作る. 復号しない). つなぐ先が替わったかは,
  *   この印で比べる. 履歴の書き込みの順番待ちの中で呼ぶので, 復号しない軽い読み方でなければならない
  *   (復号に失敗して捨てる流れは履歴を全て消そうとして, 同じ順番待ちで止まってしまうため)
  * @param busyRetryMillis 429 (他の写真を処理中) のとき, 送り直すまで待つ時間
- * @param upload 縮めた写真 (JPEG の中身) を一式 (識別子) に送って推論する処理. 送り始めたときにとった接続 [Connection] を
+ * @param upload 縮めた写真 (JPEG の中身) をパッケージ (識別子) に送って推論する処理. 送り始めたときにとった接続 [Connection] を
  *   そのまま渡す (送る時点で覚えた接続を読み直さないので, 途中で接続が替わっても別の ML-Studio へ届かない).
  *   アプリでは覚えたつなぐ先の ML-Studio へ送り, 単体テストでは決めた答えを返す処理を渡す
  */
@@ -151,12 +151,12 @@ class PhotoViewModel(
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, load = loadBundles)
 
-    /** 写真を受け付ける一式の一覧を読む様子. */
+    /** 写真を受け付けるパッケージの一覧を読む様子. */
     val bundles: StateFlow<Loadable<List<PhotoBundle>>> = loader.state
 
     private val _selectedBundle = MutableStateFlow<String?>(null)
 
-    /** 利用者が選んだ一式の識別子. まだ選んでいなければ null (使う一式は [effectiveBundle] で決める). */
+    /** 利用者が選んだパッケージの識別子. まだ選んでいなければ null (使うパッケージは [effectiveBundle] で決める). */
     val selectedBundle: StateFlow<String?> = _selectedBundle.asStateFlow()
 
     private val _send = MutableStateFlow<PhotoSend>(PhotoSend.Idle)
@@ -175,7 +175,7 @@ class PhotoViewModel(
     /** 履歴に残す問題の名前. 画面が問題の名前を知っているので, 画面から [updateProblemName] で受け取る. */
     private var problemName: String = ""
 
-    /** 送り直すための, 縮めた写真と一式. 送り終えたら捨てる (大きな値を持ち続けないため). */
+    /** 送り直すための, 縮めた写真とパッケージ. 送り終えたら捨てる (大きな値を持ち続けないため). */
     private var pending: Pending? = null
 
     private class Pending(val bundle: String, val jpeg: ByteArray, val identity: String?)
@@ -284,10 +284,10 @@ class PhotoViewModel(
             null
         }
 
-    /** 一式の一覧を読み直す. */
+    /** パッケージの一覧を読み直す. */
     fun refresh() = loader.refresh()
 
-    /** 一式 [id] を選ぶ. 送っている最中は変えない. */
+    /** パッケージ [id] を選ぶ. 送っている最中は変えない. */
     fun selectBundle(id: String) {
         if (!_send.value.busy) _selectedBundle.value = id
     }
@@ -296,7 +296,7 @@ class PhotoViewModel(
      * 写真を縮めて送る. 縮める処理 [prepare] は呼んだ画面が渡す (写真を開くには Android の窓口が要り,
      * ViewModel にそれを持たせないため). 縮める間と送る間は次を受け付けない.
      *
-     * 使う一式は [effectiveBundle] で決める. 一覧が読めていないなど, 一式が無ければ何もしない.
+     * 使うパッケージは [effectiveBundle] で決める. 一覧が読めていないなど, パッケージが無ければ何もしない.
      * 画面の操作から呼ぶ (メインの糸で呼ぶ前提. 確認と書き換えの間に他の呼び出しが割り込まない).
      *
      * @return 受け付けて [prepare] を動かすなら真. 受け付けなかったら偽で, [prepare] は動かない
@@ -330,7 +330,7 @@ class PhotoViewModel(
      *
      * 1 枚の失敗では止めず, 次の写真を続ける. 続けても通らない理由 ([BatchFailureKind.Stop]. 429 は 1 回だけ送り直してから) と,
      * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたとき, 送っている間につなぐ先が替わったときは止める (残りを送っても同じ失敗を重ねるだけのため).
-     * 枚数は [MAX_PHOTOS] までに切る. 一式が無いなど受け付けない状況では偽を返し, [prepares] は動かない.
+     * 枚数は [MAX_PHOTOS] までに切る. パッケージが無いなど受け付けない状況では偽を返し, [prepares] は動かない.
      *
      * @param prepares 写真ごとに縮める処理 (写真を開く Android の窓口は, 呼んだ画面が持つため)
      */
@@ -467,7 +467,7 @@ class PhotoViewModel(
     /** 写真を 1 枚も送らずに, または結果を捨てて止める. [problem] は止めた理由. */
     private fun stopBatch(problem: ApiProblem) = updateBatch { it.copy(running = false, stoppedBy = problem) }
 
-    /** 前に送って失敗した写真を, 同じ一式にもう一度送る. 送り直す写真が無いか, 送っている最中なら何もしない. */
+    /** 前に送って失敗した写真を, 同じパッケージにもう一度送る. 送り直す写真が無いか, 送っている最中なら何もしない. */
     fun resend() {
         val target = pending ?: return
         if (!begin(PhotoSend.Sending)) return
@@ -486,7 +486,7 @@ class PhotoViewModel(
         return true
     }
 
-    /** [jpeg] を一式 [bundle] に送り, 結果を様子に入れる. */
+    /** [jpeg] をパッケージ [bundle] に送り, 結果を様子に入れる. */
     private suspend fun sendNow(bundle: String, jpeg: ByteArray, start: Start) {
         pending = Pending(bundle, jpeg, start.identity)
         _send.value = PhotoSend.Sending

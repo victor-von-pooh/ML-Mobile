@@ -230,7 +230,7 @@ PY
   echo "$problem_id $project_id"
 }
 
-# 写真を受け付ける推論の一式 (画像の分類) を作り, 問題に結び付ける
+# 写真を受け付ける推論パッケージ (画像の分類) を作り, 問題に結び付ける
 # 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードはしない)
 # 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
 # 使い方: create_photo_bundle 問題の ID
@@ -277,7 +277,7 @@ PY
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
     "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
   if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
-    echo "写真を受け付ける一式を問題に結び付けられませんでした: $response" >&2
+    echo "写真を受け付けるパッケージを問題に結び付けられませんでした: $response" >&2
     return 1
   fi
 }
@@ -320,7 +320,7 @@ for example in "${EXTRA_EXAMPLES[@]}"; do
   EXTRA_IDS+=("$extra_id")
 done
 
-# 1 つ目の問題に, 写真を受け付ける一式を結び付ける (写真のタブで使う)
+# 1 つ目の問題に, 写真を受け付けるパッケージを結び付ける (写真のタブで使う)
 create_photo_bundle "$PROBLEM_ID" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する

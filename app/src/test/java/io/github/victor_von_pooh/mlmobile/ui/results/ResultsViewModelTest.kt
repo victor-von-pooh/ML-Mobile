@@ -30,7 +30,7 @@ class ResultsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val first = InferenceResult(id = "r1", bundle = "一式")
+    private val first = InferenceResult(id = "r1", bundle = "パッケージ")
 
     @Test
     fun loadsOnRefreshAndKeepsListOnFailure() = runTest {

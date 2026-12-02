@@ -45,7 +45,7 @@ class PhotoViewModelTest {
     )
     private val photo = byteArrayOf(1, 2, 3)
 
-    /** 送った (一式, 中身) を記録して決めた答えを返す ViewModel を作る. 一覧は読み済みにする. */
+    /** 送った (パッケージ, 中身) を記録して決めた答えを返す ViewModel を作る. 一覧は読み済みにする. */
     private fun create(
         sent: MutableList<Pair<String, ByteArray>> = mutableListOf(),
         upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction> = { _, _ -> ApiResult.Ok(prediction) },
@@ -141,7 +141,7 @@ class PhotoViewModelTest {
         assertEquals(PhotoSend.Sending, viewModel.send.value)
         assertTrue(viewModel.send.value.busy)
 
-        // 送っている間は, 2 枚目も一式の選び直しも送り直しも受け付けない
+        // 送っている間は, 2 枚目もパッケージの選び直しも送り直しも受け付けない
         var secondPrepared = false
         // 受け付けなかったときは偽が返る (呼んだ側が一時の写真を消す)
         assertFalse(viewModel.submit { secondPrepared = true; ready })
@@ -184,7 +184,7 @@ class PhotoViewModelTest {
         viewModel.submit { ready }
         assertEquals(PhotoSend.Failed(ApiProblem.Unreachable), viewModel.send.value)
 
-        // 同じ写真を同じ一式に送り直す (写真を選び直さない)
+        // 同じ写真を同じパッケージに送り直す (写真を選び直さない)
         viewModel.resend()
 
         assertEquals(prediction, (viewModel.send.value as PhotoSend.Done).prediction)

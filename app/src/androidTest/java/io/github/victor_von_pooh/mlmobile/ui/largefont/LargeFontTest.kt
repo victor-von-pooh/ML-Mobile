@@ -305,7 +305,7 @@ class LargeFontTest {
         },
     )
     private val red = InferenceResult(
-        id = "r3", bundle = "赤の一式", kind = "ready",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -364,7 +364,7 @@ class LargeFontTest {
 
     private val bundles = listOf(
         PhotoBundle("b1", "図形の分類", "image"),
-        PhotoBundle("b2", "既製の分類のとても長い名前の一式", "ready"),
+        PhotoBundle("b2", "既製の分類のとても長い名前のパッケージ", "ready"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",
@@ -398,7 +398,7 @@ class LargeFontTest {
     fun photoHistoryAndFilter() {
         val history = listOf(
             entry("h1", "b1", "図形の分類", "丸"),
-            entry("h2", "b2", "既製の分類のとても長い名前の一式", "四角"),
+            entry("h2", "b2", "既製の分類のとても長い名前のパッケージ", "四角"),
         )
         showLarge {
             var filter by remember { mutableStateOf(PhotoHistoryFilter()) }
