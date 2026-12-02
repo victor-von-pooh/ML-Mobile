@@ -127,6 +127,13 @@ dependencies {
     implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.mlkit.barcode.scanning)
 
+    // CameraX (camera-video) と media3 が持ち込む古い Guava には脆弱性があるため, バージョンの下限だけを指定する (ほかの依存がより新しいバージョンを求めるときは, そちらが使われる)
+    constraints {
+        implementation(libs.guava) {
+            because("33.7.1 以前の Guava にある脆弱性を避けるため")
+        }
+    }
+
     // 写真の向きの印 (EXIF) を読む道具. 画像を縮める部分は Android に付いている Bitmap で足りるので足さない
     implementation(libs.androidx.exifinterface)
 
