@@ -33,9 +33,10 @@ val LocalShowingSnapshot = compositionLocalOf { false }
 /**
  * 控えを出していることを知らせる帯. 「11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります」.
  *
- * 読み上げでは, 出たときに 1 度読む (読めなかったことの札と同じ). 色は誤りの札 (赤系) と分けて,
- * テーマの surfaceVariant と onSurfaceVariant の落ち着いた色にする (読めない理由は札が伝え, 帯は「古いかもしれない」ことだけを伝えるため).
- * 色は画面の配色から取るので, 暗い表示でも読める.
+ * 読み上げでは, 出たときに 1 度読む (読めなかったことのエラーのカードと同じ).
+ * 色は, エラーのカード (赤系) と区別できる落ち着いた色 (テーマの surfaceVariant と onSurfaceVariant) にする.
+ * 読めない理由はカードが伝え, 帯は「古いかもしれない」ことだけを伝えるため.
+ * 一覧のカードも灰色系なので, 縁に outline の線を付けて帯だと分かるようにする.
  *
  * @param savedAt 控えを作った時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
  * @param note 帯に添える 1 文 (控えの中で使えない操作の案内など). 無ければ出さない
@@ -49,7 +50,6 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String?
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        // 一覧のカードと同じ灰色系なので, 縁の線で帯だと分かるようにする
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         // 2 つの文を 1 つにまとめて, 出たときに続けて読み上げる
