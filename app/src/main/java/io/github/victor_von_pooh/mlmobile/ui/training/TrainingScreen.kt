@@ -416,7 +416,10 @@ private fun JobCard(
                     Text(
                         text = stateName,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        // 同じ欄 (まとめた部品) に contentDescription が 1 つでもあると, TalkBack は Text を読み上げない.
+                        // そのため, 状態名にも contentDescription を付けて読み上げる.
+                        // 「選択中」の Text は付けない. selectable が「選択済み」を伝えるので, 読み上げなくてよい
+                        modifier = Modifier.weight(1f).semantics { contentDescription = stateName },
                     )
                     if (selected && !showingSnapshot) {
                         Text(
