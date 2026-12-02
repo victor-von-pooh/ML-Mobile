@@ -19,9 +19,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -87,9 +89,15 @@ class ProblemsScreenTest {
     private fun SemanticsNodeInteraction.assertStateDescription(expected: String): SemanticsNodeInteraction =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
 
-    /** 段階の行. 押せる行は中の文を 1 つにまとめるので, 段階の名前を含む押せる物で探す. [index] は一覧の何番目の札か. */
+    /**
+     * 段階の行. 押せる行は中の文を 1 つにまとめるので, 段階の名前を含む押せる物で探す. [index] は一覧の何番目のカードか.
+     * 段階の名前が text でなく contentDescription に入る行 (状態が無い段階) もあるので, どちらでも探す.
+     * 別の行の説明文に名前が入っていても拾わないよう, 名前は完全一致で探す.
+     */
     private fun stageRow(stage: String, index: Int = 0) =
-        composeRule.onAllNodes(hasText(stage, substring = true) and hasClickAction())[index]
+        composeRule.onAllNodes(
+            (hasText(stage) or hasContentDescription("$stage なし")) and hasClickAction(),
+        )[index]
 
     /** 段階の行の中の文を読み上げの順に並べた物. */
     private fun rowTexts(stage: String, index: Int = 0): List<String> =
@@ -120,8 +128,19 @@ class ProblemsScreenTest {
     fun showsDashForUnreadableStage() {
         show(Loadable(value = listOf(churn)))
 
-        // 読めない段階は「-」を出し, 読み上げでは段階の名前に続けて読む
-        assertEquals("-", rowTexts("学習・評価")[1])
+        // 状態が無い段階は, 画面には「-」を表示し, 読み上げは「学習・評価 なし」になる
+        assertEquals(listOf("-"), rowTexts("学習・評価"))
+        val spoken = stageRow("学習・評価").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+        assertEquals(listOf("学習・評価 なし"), spoken)
+    }
+
+    @Test
+    fun readsReasonInDetailOfUnreadableStage() {
+        show(Loadable(value = listOf(churn)))
+
+        stageRow("学習・評価").performClick()
+        // 詳細の読み上げは「なし」で終わらず, 理由の行も含む
+        composeRule.onNodeWithContentDescription("なし. この段階の進みを読めませんでした").assertIsDisplayed()
     }
 
     @Test
