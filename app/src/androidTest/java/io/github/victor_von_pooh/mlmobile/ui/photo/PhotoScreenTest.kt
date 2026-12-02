@@ -85,7 +85,7 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
         composeRule.onNodeWithText("既製の分類").assertIsDisplayed()
-        // パッケージの種類の名前は結果のタブと同じ
+        // 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
         composeRule.onNodeWithText("種類: 既製のモデル").assertIsDisplayed()
         // 選んでいなければ先頭のパッケージに印が付く
