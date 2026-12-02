@@ -132,7 +132,7 @@ create_problem_with_project() {
   # 結び付けは, ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている
   # 追記の前に, 改行で終わっていることと, project がまだ無いことを確認する (確認できなければ失敗にする)
   project_yaml="$WORK/pathfinder/problems/$problem_id/problem.yaml"
-  "$STUDIO_DIR/backend/.venv/bin/python" - "$project_yaml" "$project" <<'PY'
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$project_yaml" "$project" <<'PY' || return 1
 import sys
 import yaml
 
@@ -154,7 +154,7 @@ PY
 }
 
 # 写真を受け付ける推論の一式 (画像の分類) を作り, 問題に結び付ける
-# 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードは無し)
+# 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードはしない)
 # 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
 # 使い方: create_photo_bundle 問題の ID
 create_photo_bundle() {
@@ -195,7 +195,7 @@ spec = {
 (root / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
 torch.save(build_model(spec, seed=0).state_dict(), root / "weights.pt")
 PY
-  # torch の初回の読み込みがあるので, この呼び出しだけ待ちを延ばす
+  # torch の初回の読み込みがあるので, この呼び出しだけタイムアウトを長くする
   local response
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
     "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
@@ -277,13 +277,13 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES"
 
-# 通ったことの確認 (接続コードの引数が渡らないとテストは何もせず飛ばす. プロセスが落ちると, 失敗の報告だけが残ることもある)
-# StudioE2ETest が 1 件動き, 失敗も飛ばしも無いことを, 報告で確認する
+# 通ったことの確認 (接続コードの引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある)
+# StudioE2ETest が 1 件動き, 失敗もスキップも無いことを, レポートで確認する
 REPORT="$(find "$ROOT/app/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' | head -1)"
 if [ -z "$REPORT" ]; then echo "テストの報告がありません"; exit 1; fi
 grep -o '<testsuite [^>]*' "$REPORT"
 if ! grep -q '<testsuite name="io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" tests="1" failures="0" errors="0" skipped="0"' "$REPORT" \
   || grep -q '<failure' "$REPORT"; then
-  echo "StudioE2ETest が 1 件通っていません (飛ばされたか, 失敗したか, 数が違います)"
+  echo "StudioE2ETest が 1 件通っていません (スキップされたか, 失敗したか, 数が違います)"
   exit 1
 fi

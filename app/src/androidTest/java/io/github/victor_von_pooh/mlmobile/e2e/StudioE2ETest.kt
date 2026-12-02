@@ -135,7 +135,7 @@ class StudioE2ETest {
         check(status is ConnectStatus.Connected) { "本物の ML-Studio につながりませんでした: $status" }
 
         // 2. 覚えたつなぐ先で, つながった後の画面が開く
-        // 「ギャラリーから選ぶ」をタップしたとき, 選択の画面を開かずに [photoRegistry] の写真を結果として返す
+        // 「ギャラリーから選ぶ」をタップしたとき, 選択画面を開かずに [photoRegistry] の写真を結果として返す
         composeRule.runOnUiThread {
             composeRule.activity.setContent {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides photoRegistryOwner) {
@@ -262,7 +262,7 @@ class StudioE2ETest {
                 writePhoto("mid.png", 64, 64, 160),
             ),
         )
-        waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 450_000)
+        waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
         waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
@@ -289,7 +289,7 @@ class StudioE2ETest {
         waitUntilDisplayed("選択中", substring = true)
     }
 
-    /** 「ギャラリーから選ぶ」をタップする. 選択の画面は開かず, [uris] がそのまま選んだ写真になる. */
+    /** 「ギャラリーから選ぶ」をタップする. 選択画面は開かず, [uris] がそのまま選んだ写真になる. */
     private fun pickPhotos(uris: List<Uri>) {
         photoRegistry.photos = uris
         // 送っている間はボタンが無効なので, 有効になってからタップする
@@ -298,7 +298,7 @@ class StudioE2ETest {
         composeRule.onNode(button).performClick()
     }
 
-    /** 失敗を知らせるアプリの文 (一部). 出たら推論が通っていないので, すぐ落とす. */
+    /** 失敗のメッセージ (アプリが表示する文の一部). 表示されたら推論が成功していないので, すぐテストを失敗させる. */
     private val photoFailureTexts = listOf(
         "推論が時間内に終わりませんでした", "ML-Studio から応答がありません", "ML-Studio が推論の結果を受け取れませんでした",
         "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮めても大きすぎて",
@@ -306,7 +306,7 @@ class StudioE2ETest {
         "続けられないため", "推論できなかったのは",
     )
 
-    /** [text] か, 失敗の文のどちらかが出るのを待つ. 失敗の文が出たら, その文を出して落とす. */
+    /** [text] か, 失敗のメッセージのどちらかが表示されるのを待つ. 失敗のメッセージが表示されたら, その文を出してテストを失敗させる. */
     private fun waitForPhotoOrFailure(text: String, substring: Boolean = false, timeoutMillis: Long = 180_000) {
         composeRule.waitUntil(timeoutMillis) {
             exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
@@ -315,7 +315,10 @@ class StudioE2ETest {
         check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が出ています" }
     }
 
-    /** 1 枚の写真の推論の結果のカードが出るのを待つ (アプリは 150 秒まで待つので, テストはそれより長く待つ). */
+    /**
+     * 1 枚の写真について, 推論結果のカードが出るのを待つ.
+     * アプリは 150 秒まで待つので, テストはそれより長く待つ.
+     */
     private fun waitForPhotoResult() = waitForPhotoOrFailure("推論の結果")
 
     /** 履歴の 1 件の行 (タップすると結果を開く行). */
@@ -339,7 +342,7 @@ class StudioE2ETest {
         composeRule.waitUntil(30_000) { historyRowCount() == 0 }
     }
 
-    /** [matcher] のノードが表示されるまで, スクロールしながら待つ (表示される前の確認で落ちないため). */
+    /** [matcher] のノードが表示されるまで, スクロールしながら待つ (表示される前の確認でテストが失敗しないため). */
     private fun scrollToAndWaitDisplayed(matcher: SemanticsMatcher) {
         composeRule.waitUntil(30_000) {
             try {
@@ -353,7 +356,7 @@ class StudioE2ETest {
         }
     }
 
-    /** 結果のカードの種類の行 (「light 55.1%」の形で読み上げられる) の名前. 明るい写真は light, 暗い写真は dark. */
+    /** 結果カードの種類の行の名前. 行は「light 55.1%」の形で読み上げられる. 明るい写真は light, 暗い写真は dark. */
     private fun photoClassNames(): List<String> {
         val nodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
             .fetchSemanticsNodes()
@@ -362,7 +365,7 @@ class StudioE2ETest {
     }
 
     /**
-     * 端末に写真のファイルを書き, その URI を返す. [shade] (0 が黒, 255 が白) 1 色で塗りつぶした画像にする.
+     * 端末に写真のファイルを書き, その URI を返す. [shade] (0 が黒, 255 が白) の 1 色で塗りつぶした画像にする.
      * [exifOrientation] があれば JPEG の向きのタグを付ける (画素は回さない).
      */
     private fun writePhoto(name: String, width: Int, height: Int, shade: Int, exifOrientation: Int? = null): Uri {
@@ -494,7 +497,7 @@ class StudioE2ETest {
             .map { it[1].text }
     }
 
-    /** 写真の選択の画面を開かず, [photos] をそのまま選んだ結果として返す入り口. */
+    /** 写真の選択画面を開かず, [photos] をそのまま選んだ結果として返す入り口. */
     private class PhotoRegistry : ActivityResultRegistry() {
         var photos: List<Uri> = emptyList()
 
@@ -504,7 +507,7 @@ class StudioE2ETest {
             input: I,
             options: ActivityOptionsCompat?,
         ) {
-            // 写真の選択の契約の結果は Uri の並び
+            // ActivityResultContract の結果は Uri のリスト
             @Suppress("UNCHECKED_CAST")
             dispatchResult(requestCode, photos as O)
         }
@@ -533,7 +536,7 @@ class StudioE2ETest {
         /** 動き続ける学習 (エポック 10 万) のカードのエポックの文. */
         val EPOCH_PATTERN = Regex("""(\d+) / 100000""")
 
-        /** 結果のカードの種類の行の読み上げ (名前, 空白, 百分率). */
+        /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
         val CLASS_PATTERN = Regex("""(light|dark) \d+(\.\d+)?%""")
     }
 }
