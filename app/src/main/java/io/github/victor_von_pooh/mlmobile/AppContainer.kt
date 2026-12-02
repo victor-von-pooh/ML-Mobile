@@ -130,10 +130,10 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     }.getOrNull()
 
-    /** 通知を押して開いたときの「この問題の学習を見せる」頼みの置き場. [MainActivity] が預け, つながった後の画面が受ける. */
+    /** 通知を押して開いたときの「この問題の学習を見せる」要求の置き場. [MainActivity] が預け, つながった後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
 
-    /** アプリのアイコンを長押ししたショートカットの「このタブを開く」頼みの置き場. 流れは [trainingOpenRequests] と同じ. */
+    /** アプリのアイコンを長押ししたショートカットの「このタブを開く」要求の置き場. 流れは [trainingOpenRequests] と同じ. */
     val shortcutRequests = ShortcutRequests()
 
     /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の様子) の保存. */

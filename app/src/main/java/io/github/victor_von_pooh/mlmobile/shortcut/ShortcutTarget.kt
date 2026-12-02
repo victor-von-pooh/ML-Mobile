@@ -27,9 +27,9 @@ enum class ShortcutTarget(val action: String) {
 fun shortcutTargetOf(action: String?): ShortcutTarget? = ShortcutTarget.entries.firstOrNull { it.action == action }
 
 /**
- * ショートカットで開く頼みの置き場. アプリに 1 つ ([io.github.victor_von_pooh.mlmobile.AppContainer] が持つ).
+ * ショートカットで開く要求の置き場. アプリに 1 つ ([io.github.victor_von_pooh.mlmobile.AppContainer] が持つ).
  *
- * ショートカットを押した時点では, 画面がまだ ML-Studio との接続の画面にいることがある. そこで頼みを預け,
+ * ショートカットを押した時点では, 画面がまだ ML-Studio との接続の画面にいることがある. そこで要求を預け,
  * つながった後の画面ができたら読んで [consume] で空にする (通知の
  * [io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests] と同じ流れ). つながらないままなら接続の画面が出る.
  * つなぐ先を消す, 替える, 読めなくて捨てるときは [clear] で空にする.
@@ -37,10 +37,10 @@ fun shortcutTargetOf(action: String?): ShortcutTarget? = ShortcutTarget.entries.
 class ShortcutRequests {
     private val _request = MutableStateFlow<ShortcutTarget?>(null)
 
-    /** 受けていない頼み. 無ければ null. */
+    /** 受けていない要求. 無ければ null. */
     val request: StateFlow<ShortcutTarget?> = _request.asStateFlow()
 
-    /** 頼みを預ける. まだ受けていない頼みは置き換える. */
+    /** 要求を預ける. まだ受けていない要求は置き換える. */
     fun post(target: ShortcutTarget) {
         _request.value = target
     }
@@ -50,7 +50,7 @@ class ShortcutRequests {
         _request.value = null
     }
 
-    /** 頼み [target] を受けたので空にする. その間に別の頼みが来ていたら残す. */
+    /** 要求 [target] を受けたので空にする. その間に別の要求が来ていたら残す. */
     fun consume(target: ShortcutTarget) {
         _request.compareAndSet(target, null)
     }

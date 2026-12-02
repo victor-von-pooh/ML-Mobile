@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  * Android は, 利用者が通知の帯を下ろしてクイック設定を開いたときに [onStartListening] を, 閉じたときに
  * [onStopListening] を呼ぶ. タイルを描けるのはこの間だけ.
  * 様子はホーム画面のウィジェットと同じ物 ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読む.
- * タイル専用の通信は持たない. 読み直すときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に頼む.
+ * タイル専用の通信は持たない. 読み直すときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に任せる.
  */
 class TrainingTileService : TileService() {
     /** タイルを描く処理の CoroutineScope. 描くのは主スレッドで行う決まりなので Main を使う. */
@@ -115,7 +115,7 @@ class TrainingTileService : TileService() {
 /**
  * タイルを押したときに開く Intent. アイコンのショートカットと同じく, action だけを載せる.
  *
- * [MainActivity] は action からショートカットの頼みを預け, 学習のタブへ移る. 選んでいた問題を戻す動きも, ショートカットと同じ.
+ * [MainActivity] は action からショートカットの要求を預け, 学習のタブへ移る. 選んでいた問題を戻す動きも, ショートカットと同じ.
  * 問題の名前などの extra は載せない. アプリが開いていれば, `singleTop` の [MainActivity] を作り直さず (FLAG_ACTIVITY_CLEAR_TOP), 選んでいる問題を残す.
  */
 fun trainingTileIntent(context: Context): Intent =

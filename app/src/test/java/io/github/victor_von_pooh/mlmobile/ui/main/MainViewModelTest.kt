@@ -108,7 +108,7 @@ class MainViewModelTest {
 
         assertEquals(SelectedProblem("p2", "図形の仕分け"), viewModel.selected.value)
         assertEquals("j9", viewModel.requestedJob.value)
-        // 別のジョブの頼みを消さない
+        // 別のジョブの要求を消さない
         viewModel.consumeRequestedJob("other")
         assertEquals("j9", viewModel.requestedJob.value)
         viewModel.consumeRequestedJob("j9")

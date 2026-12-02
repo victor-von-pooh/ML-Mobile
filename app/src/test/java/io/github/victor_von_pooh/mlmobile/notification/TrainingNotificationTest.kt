@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 通知の文の振り分けと, 通知を押したときの頼みの作り方・預け方を確かめる. */
+/** 通知の文の振り分けと, 通知を押したときの要求の作り方・預け方を確かめる. */
 class TrainingNotificationTest {
     @Test
     fun titleForEachFinishedState() {
@@ -123,7 +123,7 @@ class TrainingNotificationTest {
         requests.consume(first)
         assertNull(requests.request.value)
 
-        // 受ける前に別の頼みが来ていたら, 古い頼みを受けても新しい頼みは残る
+        // 受ける前に別の要求が来ていたら, 古い要求を受けても新しい要求は残る
         val second = TrainingOpenRequest("p2", null)
         requests.post(first)
         requests.post(second)

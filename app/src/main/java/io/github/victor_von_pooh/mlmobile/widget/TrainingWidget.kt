@@ -111,7 +111,7 @@ class RefreshAction : ActionCallback {
 /**
  * ウィジェットを押したときに学習のタブを開く Intent.
  *
- * 通知を押したときと同じ道を使う. 問題の識別子と名前を extra に載せると, [MainActivity] が頼み
+ * 通知を押したときと同じ道を使う. 問題の識別子と名前を extra に載せると, [MainActivity] が要求
  * ([io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests]) に預け, 学習のタブでその問題を選ぶ.
  * 問題が決まらない様子 (つないでいない, 選んでいない) では extra を付けず, アプリを開くだけにする.
  * [connection] (覚えた問題のつなぐ先の印) があれば `EXTRA_CONNECTION` に載せる. 切り替えた直後, 描き直す前に押されても, 前の問題を開かないため.
