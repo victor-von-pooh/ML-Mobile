@@ -164,7 +164,7 @@ class ProblemsScreenTest {
     fun stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp() {
         show(Loadable(value = listOf(churn)))
 
-        // 名前, 状態, 理由の 1 行を 1 つのボタンとして読み, 開き閉じは状態の説明で伝える.
+        // 名前, 状態, 理由の 1 行を 1 つのボタンとして読み, 開閉は stateDescription で伝える.
         // ダブルタップで開いて「開いています」と読まれることは, opensAndClosesStageDetail で確認している
         val row = stageRow("データの分析")
         row.assertStateDescription("閉じています").assertHeightIsAtLeast(48.dp)

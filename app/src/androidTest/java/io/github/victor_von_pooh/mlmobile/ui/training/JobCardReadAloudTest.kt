@@ -32,7 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 学習のタブのジョブのカードを, TalkBack が読む情報 (セマンティクス) で確認するテスト.
+ * 学習のタブにあるジョブのカードについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
  * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
  * TalkBack を動かさないので, 実際の聞こえ方は実機で確認する.
  */
@@ -86,7 +86,7 @@ class JobCardReadAloudTest {
         val config = node.fetchSemanticsNode().config
         assertEquals(Role.Button, config.getOrNull(SemanticsProperties.Role))
         assertEquals(false, config.getOrNull(SemanticsProperties.Selected))
-        // 状態の名前, エポック, 開始時刻を 1 まとまりで読む. 経過時間と残り時間は含まない
+        // 状態の名前, エポック, 開始時刻を 1 まとまりで読み上げる. 経過時間と残り時間は含まない
         assertEquals(listOf("実行中", "エポック 12 / 20", "開始時刻 11/30 21:05"), node.fetchSemanticsNode().descriptions())
     }
 
@@ -98,7 +98,7 @@ class JobCardReadAloudTest {
             val node = composeRule.onNode(hasContentDescription(line))
             node.assertExists()
             val config = node.fetchSemanticsNode().config
-            assertTrue("$line は押せる欄に入らない", !config.contains(SemanticsProperties.Selected))
+            assertTrue("$line はタップできる部分に入らない", !config.contains(SemanticsProperties.Selected))
             assertTrue(line, !config.contains(SemanticsActions.OnClick))
         }
     }
@@ -121,7 +121,7 @@ class JobCardReadAloudTest {
         val config = bar.fetchSemanticsNode().config
         assertEquals("60%", config.getOrNull(SemanticsProperties.StateDescription))
         assertEquals(0.6f, config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current)
-        // エポックの数は別の行が読むので, 棒は文を持たない
+        // エポックの数は別の行が読み上げるので, 棒は文を持たない
         assertEquals(emptyList<String>(), bar.fetchSemanticsNode().descriptions())
         assertEquals(emptyList<String>(), bar.fetchSemanticsNode().texts())
     }
@@ -145,13 +145,13 @@ class JobCardReadAloudTest {
         }
         composeRule.onAllNodesWithContentDescription("経過時間 2 分").assertCountEquals(1)
 
-        nowMs = 121_000L
+        composeRule.runOnIdle { nowMs = 121_000L }
         composeRule.waitForIdle()
 
         // 経過時間は変わったが, liveRegion を持つ部品は何も読み上げない
         composeRule.onAllNodesWithContentDescription("経過時間 4 分").assertCountEquals(1)
         assertEquals(emptyList<String>(), liveRegionSentences())
-        // カードの押せる欄にも, 経過時間の行にも liveRegion は付かない
+        // カードのタップできる部分にも, 経過時間の行にも liveRegion は付かない
         val withLiveRegion = composeRule.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and (card or hasClickAction() or hasContentDescription("経過時間 4 分")),
         ).fetchSemanticsNodes()
@@ -174,16 +174,16 @@ class JobCardReadAloudTest {
                 )
             }
         }
-        // 最初に描いたときは知らせない
+        // 最初に表示したときは読み上げない
         assertEquals(emptyList<String>(), liveRegionSentences())
 
-        // エポックが進んでも知らせない
-        jobs = listOf(running.copy(epoch = EpochProgress(13.0, 20.0)))
+        // エポックが進んでも読み上げない
+        composeRule.runOnIdle { jobs = listOf(running.copy(epoch = EpochProgress(13.0, 20.0))) }
         composeRule.waitForIdle()
         assertEquals(emptyList<String>(), liveRegionSentences())
 
-        // 状態が「実行中」から「完了」に変わったときだけ, 状態の名前を知らせる
-        jobs = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0)))
+        // 状態が「実行中」から「完了」に変わったときだけ, 状態の名前を読み上げる
+        composeRule.runOnIdle { jobs = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0))) }
         composeRule.waitForIdle()
         assertEquals(listOf("完了"), liveRegionSentences())
         val live = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
@@ -199,7 +199,7 @@ class JobCardReadAloudTest {
             ),
         )
 
-        // 誤りの文に続いて, 帯の文と, 使えない操作の案内を, 1 度だけ読み上げる
+        // 誤りの文に続けて, 帯の文と, 使えない操作の案内を, 1 回ずつ読み上げる
         assertEquals(
             listOf(
                 "ML-Studio につながりません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確かめてください",

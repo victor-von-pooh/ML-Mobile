@@ -30,9 +30,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 結果のタブの絞り込みのチップを, TalkBack が読む情報 (セマンティクス) で確認するテスト.
+ * 結果のタブにある絞り込みのチップについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
  * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
- * チップの押せる大きさ (48dp) は `ResultsScreenTest` の `filterChipsHave48dpTouchTarget` で確認している.
+ * チップのタップできる大きさ (48dp) は `ResultsScreenTest` の `filterChipsHave48dpTouchTarget` で確認している.
  */
 @RunWith(AndroidJUnit4::class)
 class FilterChipsReadAloudTest {
@@ -83,7 +83,7 @@ class FilterChipsReadAloudTest {
         listOf("元の実験の判定", "推論の一式の種類").forEach { group ->
             composeRule.onNode(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         }
-        // チップは, 名前と選んだ状態を読む
+        // チップは, 名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()
         chip("上回る").assertIsSelected()
         chip("画像").assertIsNotSelected()

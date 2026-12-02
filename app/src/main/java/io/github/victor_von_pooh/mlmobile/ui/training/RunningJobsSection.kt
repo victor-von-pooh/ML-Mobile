@@ -181,8 +181,8 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // 同じ欄 (まとめた部品) に contentDescription が 1 つでもあると, TalkBack は Text を読み上げない.
-                // 経過時間の行が contentDescription を持つので, 問題の名前と状態にも付けて読み上げる
+                // 同じ部品にまとめた中に contentDescription を持つ要素が 1 つでもあると, TalkBack は子の Text を読み上げない.
+                // 経過時間の行が contentDescription を持つので, 問題の名前と状態にも contentDescription を付ける
                 val stateName = stringResource(jobStateName(job.jobState))
                 Row {
                     Text(

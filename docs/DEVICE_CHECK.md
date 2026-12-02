@@ -185,8 +185,8 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 
 次の確認は, エミュレータの画面テストとスクリーンショットのテストで行います. 実機では確認しません.
 スクリーンショットのテストは, 保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
-画面を横向きにしたときの並び (手順 15) と, 曲線の聞こえ方 (手順 17) は, この章の手順で確認します.
-TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, 役割, liveRegion) を確認する読み上げのテストは, 次の項目に挙げます. 読み上げの文は固定の文字列と比べます.
+画面を横向きにしたときの並びと, 曲線の聞こえ方は, この章の手順で確認します.
+次の項目は, TalkBack を動かさずに, TalkBack が読む情報 (contentDescription, stateDescription, 役割, liveRegion) を確認する読み上げのテストです. 読み上げの文は固定の文字列と比べます.
 タッチ操作は, Compose のテストの `performTouchInput` で送ります. 位置は曲線の幅と高さに対する割合で決めるので, 画面の大きさに依存しません.
 曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
@@ -205,13 +205,15 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 「戻る段階」は, ML-Studio が返しているときだけ出ること: `ProblemsScreenTest` の `showsBackStageOnlyWhenResponseHasIt`
 - 回転しても, 再取得で一覧が新しくなっても, 開いた行は開いたまま, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
 - 最後に読めた一覧でも段階の行が開くこと. 再取得で新しい一覧になっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
-- 絞り込みの組の名前が見出しで, チップの選んだ状態が読まれること: `FilterChipsReadAloudTest` の `groupNamesAreHeadingsAndChipsReadTheirSelectedState`
+- 絞り込みの組の名前が見出しで読み上げられ, チップの選んだ状態が読み上げられること: `FilterChipsReadAloudTest` の `groupNamesAreHeadingsAndChipsReadTheirSelectedState`
 - チップをタップすると件数の文が割り込まない読み上げ (Polite) の 1 つの文で出て, 全て外すと何も読まないこと: `FilterChipsReadAloudTest` の `tappingChipAnnouncesTheCountAsOneSentenceAndClearingAnnouncesNothing`
-- ジョブのカードが 1 つのボタンとして, 状態の名前, エポック, 開始時刻を読み, 48dp 以上であること: `JobCardReadAloudTest` の `cardIsOneButtonThatReadsStateEpochAndStartTime`
-- 経過時間と残り時間が, カードと別に 1 行ずつ読まれること. 値が無い欄は「なし」と読まれること: `JobCardReadAloudTest` の `elapsedAndRemainingAreReadAsSeparateLinesOutsideTheCard`, `missingValuesAreReadAsNone`
-- 進みの棒が「60%」のように割合だけを読むこと: `JobCardReadAloudTest` の `progressBarReadsOnlyThePercentage`
-- 経過時間が変わっても読み上げが割り込まないこと. 状態の名前は, 状態が変わったときだけ読まれること: `JobCardReadAloudTest` の `elapsedTimeChangingDoesNotInterrupt`, `announcesStateNameOnlyWhenTheStateChanges`
-- 段階の行が, 名前, 状態, 理由の 1 行を 1 つのボタンとして読み, 「閉じています」の状態が付き, 48dp 以上であること. 開くと「開いています」になること: `ProblemsScreenTest` の `stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp`, `opensAndClosesStageDetail`
+- ジョブのカードが 1 つのボタンとして, 状態の名前, エポック, 開始時刻を読み上げ, 48dp 以上であること: `JobCardReadAloudTest` の `cardIsOneButtonThatReadsStateEpochAndStartTime`
+- 経過時間と残り時間が, カードとは別に 1 行ずつ読み上げられること: `JobCardReadAloudTest` の `elapsedAndRemainingAreReadAsSeparateLinesOutsideTheCard`
+- 値が無い欄が「なし」と読み上げられること: `JobCardReadAloudTest` の `missingValuesAreReadAsNone`
+- 進みの棒が「60%」のように割合だけを読み上げること: `JobCardReadAloudTest` の `progressBarReadsOnlyThePercentage`
+- 経過時間が変わっても読み上げが割り込まないこと: `JobCardReadAloudTest` の `elapsedTimeChangingDoesNotInterrupt`
+- 状態の名前が, 状態が変わったときだけ読み上げられること: `JobCardReadAloudTest` の `announcesStateNameOnlyWhenTheStateChanges`
+- 段階の行が, 名前, 状態, 理由の 1 行を 1 つのボタンとして読み上げ, 「閉じています」の状態が付き, 48dp 以上であること. 開くと「開いています」になること: `ProblemsScreenTest` の `stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp`, `opensAndClosesStageDetail`
 - 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
 - 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
 - 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
@@ -709,7 +711,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 スクリーンショットのテストは, 保存した画像と比較します. 暗い背景での読みやすさは, 画像を人が見て確認します.
 
 - 最後に読めた一覧の帯の文字が暗い表示でも読め, 誤りのカード (赤系) と見分けられること: `ProblemsStatesScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest` の `snapshotDark` (明るい表示は `snapshotLight`)
-- 最後に読めた一覧の学習のタブで, 誤りの文に続いて帯の文と案内が, 割り込まない読み上げで 1 度ずつ出ること: `JobCardReadAloudTest` の `snapshotBannerIsReadAfterTheErrorMessage`
+- 最後に読めた一覧を表示している学習のタブで, 誤りの文に続けて帯の文と案内が, 割り込まない読み上げで 1 回ずつ出ること: `JobCardReadAloudTest` の `snapshotBannerIsReadAfterTheErrorMessage`
 - 学習のタブで最後に読めた一覧を出し, 回転しても一覧と帯が残ること: `ResultsFilterNavigationTest` の `trainingSnapshotAndBannerStayAfterRecreate`
 
 ## 14. クイック設定のタイル
@@ -777,4 +779,5 @@ TileService は, システムがバインドするまで使えません. その�
 
 次の確認は, エミュレータの画面テストで行います. 実機では確認しません.
 
-- 実行中の学習のカードが, 問題の名前, 状態, エポックを 1 つのボタンとして読み, 48dp 以上であること. 経過時間は別に読まれること: `RunningJobCardReadAloudTest` の `cardReadsProblemNameStateAndEpochAsOneButton`
+- 実行中の学習のカードが, 問題の名前, 状態, エポックを 1 つのボタンとして読み上げ, 48dp 以上であること: `RunningJobCardReadAloudTest` の `cardReadsProblemNameStateAndEpochAsOneButton`
+- 経過時間が, カードとは別に読み上げられ, カードに liveRegion が付いていないこと: 同じテスト

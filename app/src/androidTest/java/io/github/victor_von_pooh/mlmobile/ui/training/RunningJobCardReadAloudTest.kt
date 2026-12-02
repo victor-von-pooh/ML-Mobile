@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 学習のタブの「実行中の学習」の欄のカードを, TalkBack が読む情報 (セマンティクス) で確認するテスト.
+ * 学習のタブの「実行中の学習」の欄にあるカードについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
  * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
  */
 @RunWith(AndroidJUnit4::class)
@@ -48,12 +48,14 @@ class RunningJobCardReadAloudTest {
         node.assertHeightIsAtLeast(48.dp)
         val config = node.fetchSemanticsNode().config
         assertEquals(Role.Button, config.getOrNull(SemanticsProperties.Role))
-        // 問題の名前, 状態, エポックの順に 1 つのボタンとして読む
+        // 問題の名前, 状態, エポックの順に 1 つのボタンとして読み上げる
         assertEquals(
             listOf("解約の引き止め", "実行中", "エポック 3 / 20"),
             config.getOrNull(SemanticsProperties.ContentDescription),
         )
-        // 経過時間は, ボタンの外で別に読む
+        // 経過時間は, ボタンとは別に読み上げる
         composeRule.onNode(hasContentDescription("経過時間 2 分")).assertExists()
+        // カードには liveRegion を付けない (付けると, 経過時間が変わるたびにカードが読み上げ直される)
+        assertEquals(0, composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().size)
     }
 }
