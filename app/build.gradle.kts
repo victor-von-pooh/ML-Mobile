@@ -84,6 +84,15 @@ android {
     }
 }
 
+// lint が持ち込む古い依存には脆弱性がある. APK には入らないが, バージョンの下限を指定して脆弱性を避ける (AGP への指定はルートの build.gradle.kts に書いた)
+dependencies {
+    constraints {
+        libs.bundles.lint.tool.constraints.get().forEach {
+            add("androidLintTool", it) { because("ビルドツールが持ち込む古い依存の脆弱性を避けるため") }
+        }
+    }
+}
+
 dependencies {
     // Android と Compose の土台
     implementation(libs.androidx.core.ktx)
