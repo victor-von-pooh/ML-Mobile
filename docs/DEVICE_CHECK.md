@@ -542,7 +542,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 写真の一括送信で, 進みが 1 枚ごとに 1 回だけ読み上げられ, 終わると結果の枚数が 1 回読み上げられること. 一覧は liveRegion に含まれないこと: `PhotoReadAloudTest` の `batchProgressIsAnnouncedOncePerPhotoAndListIsNotAnnounced`
 - 一括送信の「やめる」と各行がボタンとして読まれること: `PhotoReadAloudTest` の `batchRowsAndCancelAreOperableButtons`
 - 履歴の絞り込みの見出しが「履歴の絞り込み: 推論の一式」のように, 一式を選ぶ部品の見出しと見分けられること: `PhotoReadAloudTest` の `filterGroupLabelsAreHeadingsDistinctFromBundleChoice`
-- 履歴の絞り込みのチップに選んだ状態が付き, タップすると切り替わること: `PhotoReadAloudTest` の `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
+- 履歴の絞り込みのチップに選択状態が付き, タップすると切り替わること: `PhotoReadAloudTest` の `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
 - チップをタップすると「N 件のうち M 件を出しています」が 1 回だけ読み上げられること: 同じ `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
 
 実際の TalkBack での聞こえ方は, 上の手順 9 で確認します.
