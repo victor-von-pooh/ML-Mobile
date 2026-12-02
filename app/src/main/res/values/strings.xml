@@ -117,6 +117,8 @@
     <string name="training_stop_confirm_message">エポックの区切りで止まります</string>
     <string name="training_stop_confirm">止める</string>
     <string name="common_dismiss">やめる</string>
+    <!-- 選択肢の読み上げ. 選択肢の文の後に, 何の選択肢か (上の見出しの文) を続ける -->
+    <string name="common_choice_spoken">%1$s, %2$s</string>
     <string name="training_stop_conflict">学習を止められませんでした. Mac の ML-Studio の画面で止めてください</string>
     <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を読み直してください</string>
     <!-- 全ての問題の実行中の学習の欄 (学習のタブの上). 状態, エポック, 経過時間の語はジョブの札と同じ -->
