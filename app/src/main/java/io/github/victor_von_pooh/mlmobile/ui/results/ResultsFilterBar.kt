@@ -17,6 +17,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -78,13 +79,15 @@ internal fun ResultsFilterBar(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 kinds.forEach { kind ->
+                    val name = bundleKindMessage(kind)
+                    val kindName = stringResource(name.id, *name.args.toTypedArray())
+                    // 読み上げでは「種類: 画像」とし, 何の絞り込みか分かるようにする (見た目は変えない)
+                    val spoken = stringResource(R.string.results_filter_kind_spoken, kindName)
                     FilterChip(
                         selected = kind in filter.kinds,
                         onClick = { onFilterChange(filter.toggleKind(kind)) },
-                        label = {
-                            val name = bundleKindMessage(kind)
-                            Text(stringResource(name.id, *name.args.toTypedArray()))
-                        },
+                        label = { Text(kindName) },
+                        modifier = Modifier.semantics { contentDescription = spoken },
                     )
                 }
             }

@@ -256,7 +256,6 @@ fun SettingsContent(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         SectionHeading(R.string.settings_section_interval)
-        val intervalGroupName = stringResource(R.string.settings_section_interval)
         Text(
             stringResource(R.string.settings_interval_summary),
             style = MaterialTheme.typography.bodyMedium,
@@ -264,8 +263,8 @@ fun SettingsContent(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         // selectableGroup は, 中の選び肢をひとまとまりの選択肢として読み上げさせる
-        // 見出しの名前をグループに付け, 読み上げで「確認の間隔」の中の選び肢だと分かるようにする
-        Column(modifier = Modifier.selectableGroup().semantics { contentDescription = intervalGroupName }) {
+        // 見出しが上にあるので, グループには名前を付けない (付けると「確認の間隔」が 2 回読み上げられる)
+        Column(modifier = Modifier.selectableGroup()) {
             CheckInterval.entries.forEach { interval ->
                 Row(
                     modifier = Modifier

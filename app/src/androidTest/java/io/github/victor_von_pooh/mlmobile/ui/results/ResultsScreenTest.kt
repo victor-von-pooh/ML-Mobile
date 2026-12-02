@@ -465,6 +465,9 @@ class ResultsScreenTest {
         chip("判定できない").assertIsDisplayed()
         chip("画像").assertIsDisplayed()
         chip("既製のモデル").assertIsDisplayed()
+        // 種類のチップは, 読み上げでは「種類: 画像」と読む
+        composeRule.onNode(hasContentDescription("種類: 画像") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("種類: 既製のモデル") and hasClickAction()).assertIsDisplayed()
         // 組の名前は見出しとして読ませる
         composeRule.onNode(hasText("元の実験の判定") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertExists()
