@@ -49,7 +49,7 @@ import java.net.InetAddress
  *
  * スクリプトは 2 つの問題に学習のプロジェクト (ML-Dashboard の demo) を結び付ける. 1 つ目の問題では数エポックで終わる学習と
  * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
- * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を通す.
+ * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
  * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する
  * (写真の推論の通しは手元の Pixel 8 で確認する).
  */
@@ -131,7 +131,7 @@ class StudioE2ETest {
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
-        // 実行中の学習の欄が上にあり, 問題の名前は画面の下になることがあるので, スクロールして表示する
+        // 実行中の学習の欄が上にあり, 問題の名前が画面の下になることがあるので, スクロールして表示する
         waitForText("問題: $PROBLEM_NAME")
         composeRule.onNodeWithText("問題: $PROBLEM_NAME").performScrollTo().assertIsDisplayed()
         waitUntilJobCard("完了")
@@ -166,7 +166,9 @@ class StudioE2ETest {
         waitForText("問題: $otherProblem")
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
-        // 7d. 1 つ目の問題のカードをタップすると, 選んでいる問題が 1 つ目に替わり, 損失の曲線が出る
+        // 7d. 1 つ目の問題のカードをタップすると, 選んでいる問題が 1 つ目に切り替わり, 損失の曲線が出る
+        // カードが見えるまで待つ (再取得の途中でカードが消えていることがある)
+        waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) }
         composeRule.onAllNodes(runningCardMatcher(PROBLEM_NAME))[0].performScrollTo().performClick()
         waitForText("問題: $PROBLEM_NAME")
         waitForText("損失の曲線")
@@ -178,7 +180,7 @@ class StudioE2ETest {
         waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("やめる").performClick()
         composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
-        jobCard("実行中").assertExists()
+        waitUntilJobCard("実行中")
 
         // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるように頼みました」が出て,
         // 再取得するとジョブが「中断」になる
@@ -190,8 +192,8 @@ class StudioE2ETest {
         waitWithRefresh(60_000) { hasJobCard("中断") }
 
         // 9b. 止めた学習は実行中の学習の欄から消え, 動かしている 2 つ目の問題の学習は残る
-        waitWithRefresh(60_000) { !hasRunningCard(PROBLEM_NAME) }
-        assertTrue(hasRunningCard(otherProblem))
+        // 再取得の途中で欄のカードが全て消えた瞬間を, 止めた学習が消えたことにしないよう, 1 つの条件で待つ
+        waitWithRefresh(60_000) { !hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
         // 10. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
@@ -217,7 +219,7 @@ class StudioE2ETest {
     }
 
     /**
-     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログは, ノードができてから表示されるまでに間がある
+     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログは, ノードが作られてから表示されるまでに時間差がある
      * (CI のエミュレータは遅いので, 作られた直後の確認では表示されていないことがある).
      */
     private fun waitUntilDisplayed(text: String, substring: Boolean = false) {
@@ -262,8 +264,8 @@ class StudioE2ETest {
         composeRule.onAllNodes(jobCardMatcher(state)).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 学習のタブの, 選んだ問題のジョブのカード. 実行中の学習の欄のカードは問題の名前を持つので, 外す
-     * (外さないと, 欄のカードをジョブのカードと取り違える).
+     * 学習のタブに出る, 選んでいる問題のジョブのカード. 実行中の学習の欄のカードにも問題の名前が出るので, 条件から除く
+     * (除かないと, 欄のカードをジョブのカードと取り違える).
      */
     private fun jobCardMatcher(state: String) =
         hasText(state) and hasClickAction() and hasText(PROBLEM_NAME).not() and hasText(otherProblem).not()

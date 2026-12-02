@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
-# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を結び付け, 学習を 3 本 (1 つ目の問題で数エポックで終わる学習と動き続ける学習, 2 つ目の問題で動き続ける学習) 開始してから通す.
+# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を結び付ける.
+# 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習). その後にテストを通す.
 #
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
 #   STUDIO_DIR  ML-Studio の checkout の場所 (既定は ../studio)
@@ -35,15 +36,19 @@ stop_long_job() {
   local LONG_ID="$1" pid body
   pid="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pid"])' \
     "$WORK/dashboard/jobs/$LONG_ID/job.json" 2>/dev/null || true)"
-  if [ -z "$pid" ]; then return 0; fi
+  if [ -z "$pid" ]; then
+    echo "ジョブ $LONG_ID の PID を job.json から取得できませんでした. API の停止だけ試します"
+  fi
   for body in '{"now": true}' '{"force": true}'; do
     curl -s --max-time 10 -X POST "http://127.0.0.1:$PORT/api/train/jobs/$LONG_ID/stop" \
       -H "x-studio-token: $TOKEN" -H 'content-type: application/json' -d "$body" >/dev/null 2>&1 || true
     for _ in $(seq 1 15); do
-      if ! kill -0 "$pid" 2>/dev/null; then return 0; fi
+      if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then return 0; fi
+      if [ -z "$pid" ]; then break; fi
       sleep 1
     done
   done
+  if [ -z "$pid" ]; then return 0; fi
   echo "API で止まらなかったので, 学習のプロセス $pid を止めます"
   pkill -P "$pid" 2>/dev/null || true
   kill "$pid" 2>/dev/null || true
@@ -114,7 +119,7 @@ done
 if [ -z "$CODE" ]; then echo "ML-Studio の接続コードが出ませんでした"; mask_log; exit 1; fi
 
 # 問題を作り, 学習のプロジェクト (ML-Dashboard の demo: 外のデータも重いライブラリも要らない, 2 本の渦巻きの分類) を結び付ける
-# 結び付けは画面で書き出す手順の代わり. 問題ごとに demo を別の場所へ写す (学習の出力が混ざらないため)
+# 結び付けは画面で書き出す手順の代わり. 問題ごとに demo を別のフォルダにコピーする (学習の出力が混ざらないため)
 # 使い方: create_problem_with_project サンプルの名前 プロジェクトの名前 (問題の ID とプロジェクトの ID を, 空白で区切って出す)
 create_problem_with_project() {
   local created problem_id project project_yaml project_id
@@ -147,18 +152,18 @@ PY
   echo "$problem_id $project_id"
 }
 
-# 学習を開始する. 使い方: start_job プロジェクトの ID 本文
+# 学習を開始する. 使い方: start_job プロジェクトの ID リクエストの JSON
 start_job() { api POST "/train/projects/$1/jobs" "$2"; }
 # 一時的な API の失敗では止めず, 理由 (api が出す) を残して次の確認に進む
 job_state() { api GET "/train/jobs/$1" | json_get 'd["state"]' || true; }
 
-# 動き続ける学習 (エポックが 10 万. テストが終わるまで動き続ける) を開始し, エポックを進め始めるのを待つ
+# 動き続ける学習 (エポックが 10 万. テストが終わるまで動き続ける) を開始し, エポックが進み始めるのを待つ
 # テストの最後に画面から止め, 止まらなければスクリプトの終了時に止める (ジョブの ID を LONG_IDS に足す)
 start_long_job() {
   local long id epoch=0
   long="$(start_job "$1" '{"script": "train.py", "config_text": "trainer:\n  epochs: 100000\n"}')"
   id="$(printf '%s' "$long" | json_get 'd["id"]')"
-  if [ -z "$id" ]; then echo "長い学習を開始できませんでした: $long" >&2; return 1; fi
+  if [ -z "$id" ]; then echo "動き続ける学習を開始できませんでした: $long" >&2; return 1; fi
   LONG_IDS="$LONG_IDS $id"
   # 進みが出てから画面を開く
   for _ in $(seq 1 60); do
@@ -167,11 +172,11 @@ start_long_job() {
     if [ "$epoch" != 0 ]; then break; fi
     sleep 1
   done
-  if [ "$epoch" = 0 ]; then echo "長い学習が 60 秒でエポックを進めませんでした" >&2; mask_log >&2; return 1; fi
+  if [ "$epoch" = 0 ]; then echo "動き続ける学習が 60 秒たってもエポックが進みませんでした" >&2; mask_log >&2; return 1; fi
 }
 
 # サンプルの問題を 2 つ作り, 学習のプロジェクトを結び付ける
-# 1 つ目は問題と学習のタブに, 2 つ目は実行中の学習の一覧 (2 つの問題の学習が並ぶ) に使う. 画面と同じ API で, ML-Studio の画面のトークンを使う
+# 1 つ目は問題と学習のタブに, 2 つ目は実行中の学習の欄 (2 つの問題の学習が並ぶ) に使う. 画面と同じ API で, ML-Studio の画面のトークンを使う
 API="http://127.0.0.1:$PORT/api"
 STUDIO_HEADER="x-studio-token: $TOKEN"
 read -r PROBLEM_ID PROJECT_ID <<<"$(create_problem_with_project "$PROBLEM" spiral)"
