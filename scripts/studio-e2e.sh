@@ -27,7 +27,7 @@ PHOTO_BUNDLE="明るさの分類"
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
-# ML-Studio を起動し直すたびに, 別のログに書く (studio-1.log, studio-2.log, ...)
+# ML-Studio を起動し直すたびに, 別のログファイルに書く (studio-1.log, studio-2.log, ...)
 LOG=""
 STARTS=0
 TOKEN="$(openssl rand -hex 16)"
@@ -73,7 +73,7 @@ signal_studio() {
 
 cleanup() {
   local id log
-  # テストが途中で失敗したときは, テストのプロセスと, 停止を受け付けるサーバーが残るので, 両方を止める
+  # テストが途中で失敗したときは, テストのプロセスと, 停止を受け付けるサーバーが残るので, 両方を終了する
   if [ -n "$GRADLE_PID" ]; then kill "$GRADLE_PID" 2>/dev/null || true; fi
   if [ -n "$CONTROL_PID" ]; then kill "$CONTROL_PID" 2>/dev/null || true; fi
   # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する
@@ -115,9 +115,11 @@ mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 # 学習はエミュレータと CPU を取り合わないよう 1 スレッドで動かす
 export OMP_NUM_THREADS=1
 
-# ML-Studio を起動し, 接続コードが出て待ち受けが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
-# 5 つの段階の置き場を作業用の一時ディレクトリにし, 利用者の手元の置き場と自作の部品の設定を使わずに起動する
-# 起動し直しても置き場は同じなので, 問題と学習は残る. スマホのトークンは ML-Studio のメモリにだけあるので, 起動し直すと使えなくなる
+# ML-Studio を起動し, 接続コードが出てサーバーが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
+# 5 つの段階のデータのディレクトリを, 作業用の一時ディレクトリにする
+# ユーザーの手元のディレクトリと, 環境変数で指定するユーザー独自のモジュール (モデルの部品と推論の手順) は使わない
+# 起動し直してもディレクトリは同じなので, 問題と学習は残る
+# スマホのトークンは ML-Studio のメモリにだけあるので, 起動し直すと使えなくなる
 start_studio() {
   STARTS=$((STARTS + 1))
   LOG="$LOG_DIR/studio-$STARTS.log"
@@ -136,7 +138,7 @@ start_studio() {
   for _ in $(seq 1 180); do
     if ! kill -0 "$PID" 2>/dev/null; then echo "ML-Studio が起動できませんでした" >&2; mask_log >&2; return 1; fi
     CODE="$(grep -o 'code=[A-Za-z0-9_-]*' "$LOG" | head -1 | cut -d= -f2 || true)"
-    # 接続コードが出ていて, 待ち受けが応答すれば (トークン無しなので 401 でよい) 始める
+    # 接続コードが出ていて, サーバーが応答すれば (トークン無しなので 401 でよい) 始める
     if [ -n "$CODE" ] && curl -s -o /dev/null "http://127.0.0.1:$PORT/api/mobile/v1/info"; then return 0; fi
     CODE=""
     sleep 1
@@ -146,8 +148,8 @@ start_studio() {
   return 1
 }
 
-# ML-Studio を止め, プロセスが終わって待ち受けが閉じるまで待つ (最大 30 秒)
-# 30 秒で終わらなければ, KILL のシグナルで止める
+# ML-Studio を停止し, プロセスが終わってポートが閉じるまで待つ (最大 30 秒)
+# 30 秒で終わらなければ, KILL のシグナルを送る
 stop_studio() {
   signal_studio TERM
   for _ in $(seq 1 30); do
@@ -158,19 +160,20 @@ stop_studio() {
     fi
     sleep 1
   done
-  echo "ML-Studio が 30 秒で止まらなかったので, KILL のシグナルを送ります" >&2
+  echo "ML-Studio が 30 秒で停止しなかったので, KILL のシグナルを送ります" >&2
   signal_studio KILL
   sleep 2
   if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
-    echo "ML-Studio の待ち受けが閉じませんでした" >&2
+    echo "ML-Studio のポートが閉じませんでした" >&2
     return 1
   fi
   PID=""
 }
 
 # テストの要求 (scripts/studio-e2e-control.py が書く) を 1 つ処理し, 応答を書く
-# stop と start は ML-Studio を止めて起動し直す. 起動し直すとスマホのトークンが使えなくなる
-# pause と resume は ML-Studio のプロセスを一時停止して再開する. トークンを残したまま, 応答が無い状態を作る (Tailscale を切ったときと同じ)
+# stop と start は ML-Studio を停止して起動し直す. 起動し直すとスマホのトークンが使えなくなる
+# pause と resume は ML-Studio のプロセスを一時停止して再開する
+# 一時停止では, トークンを残したまま ML-Studio が応答しない状態を作る (Tailscale を切ったときと同じ)
 handle_control() {
   local action result body=""
   action="$(cat "$CONTROL/request")"
@@ -182,7 +185,7 @@ handle_control() {
     start) if start_studio; then body="$CODE"; else result="error"; fi ;;
     pause) signal_studio STOP ;;
     resume) signal_studio CONT ;;
-    *) result="error"; body="操作 $action はありません" ;;
+    *) result="error"; body="未対応の操作です: $action" ;;
   esac
   if [ "$result" = "error" ] && [ -z "$body" ]; then body="$action に失敗しました. ML-Studio のログを確認してください"; fi
   printf '%s\n%s' "$result" "$body" >"$CONTROL/response.tmp"
@@ -343,8 +346,20 @@ echo "段階の状態: $STAGES / $OTHER_STAGES"
 mkdir -p "$CONTROL"
 python3 "$ROOT/scripts/studio-e2e-control.py" "$CONTROL_PORT" "$CONTROL" >"$LOG_DIR/control.log" 2>&1 &
 CONTROL_PID=$!
+# サーバーが起動できたかを, プロセスとポートへの接続で確認する (最大 10 秒)
+CONTROL_READY=""
+for _ in $(seq 1 20); do
+  if ! kill -0 "$CONTROL_PID" 2>/dev/null; then break; fi
+  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$CONTROL_PORT/"; then CONTROL_READY=1; break; fi
+  sleep 0.5
+done
+if [ -z "$CONTROL_READY" ]; then
+  echo "停止と起動を受け付けるサーバーが起動できませんでした"
+  cat "$LOG_DIR/control.log"
+  exit 1
+fi
 
-# テストは裏で動かし, その間に要求を処理する
+# テストはバックグラウンドで実行し, その間に要求を処理する
 PREFIX="-Pandroid.testInstrumentationRunnerArguments"
 ./gradlew connectedDebugAndroidTest \
   "$PREFIX.class=io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" \

@@ -3,7 +3,7 @@ studio-e2e のテストが, ML-Studio の停止と起動をスクリプトに要
 
 scripts/studio-e2e.sh がテストの間だけ 127.0.0.1 で起動する. エミュレータのテストは 10.0.2.2 で届く.
 POST /<操作> を受けると, 操作の名前を要求のファイルに書き, スクリプトが応答のファイルを書くまで待つ.
-操作そのもの (停止, 起動, 一時停止, 再開) はスクリプトが行う. ML-Studio のプロセスを持つのはスクリプトだけにするため.
+操作そのもの (停止, 起動, 一時停止, 再開) はスクリプトが行う. ML-Studio のプロセスを管理するのはスクリプトだけにするため.
 応答のファイルの 1 行目は ok か error. 2 行目からが本文 (起動では新しい接続コード, エラーでは理由).
 要求は 1 つずつ順に処理する (HTTPServer は 1 本のスレッドで動く).
 
@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         action = self.path.strip("/")
         if action not in ACTIONS:
-            self.reply(404, f"操作 {action} はありません")
+            self.reply(404, f"未対応の操作です: {action}")
             return
         # スクリプトが書きかけのファイルを読まないよう, 別の名前で書いてから置き換える
         with open(request_path + ".tmp", "w", encoding="utf-8") as file:
@@ -37,6 +37,12 @@ class Handler(BaseHTTPRequestHandler):
         deadline = time.monotonic() + TIMEOUT_SECONDS
         while not os.path.exists(response_path):
             if time.monotonic() > deadline:
+                # 次の要求が古い要求や応答を受け取らないよう, 両方のファイルを消す
+                for path in (request_path, response_path):
+                    try:
+                        os.remove(path)
+                    except FileNotFoundError:
+                        pass
                 self.reply(504, f"{action} が {TIMEOUT_SECONDS} 秒で終わりませんでした")
                 return
             time.sleep(0.2)
