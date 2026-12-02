@@ -171,7 +171,6 @@
 
     <!-- 結果の要約の画面 (ui/results/). 確かさの言葉と見出しは ML-Provide の結果の画面と同じ語 -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます</string>
-    <string name="results_filter_kind_spoken">種類: %1$s</string>
     <string name="results_kind">推論の一式の種類</string>
     <string name="results_created">作った時刻</string>
     <string name="results_brief">要約</string>
