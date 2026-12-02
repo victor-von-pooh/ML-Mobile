@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -180,16 +181,20 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // 同じ部品にまとめた中に contentDescription を持つ要素が 1 つでもあると, TalkBack は子の Text を読み上げない.
+                // 経過時間の行が contentDescription を持つので, 問題の名前と状態にも contentDescription を付ける
+                val stateName = stringResource(jobStateName(job.jobState))
                 Row {
                     Text(
                         text = running.problemName,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).semantics { contentDescription = running.problemName },
                     )
                     Text(
-                        text = stringResource(jobStateName(job.jobState)),
+                        text = stateName,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { contentDescription = stateName },
                     )
                 }
                 TrainingWarningRow(job.trainingWarning)
