@@ -41,7 +41,7 @@ internal class EmulatorDns(
  * ML-Studio と同じ [host] でアクセスする.
  */
 internal fun fetchCode(dns: Dns, host: String, control: String): String {
-    // 制御サーバーは Enter の書き込みと新しい接続コードを, それぞれ最大 15 秒待つ. 合わせて最大 30 秒かかるので, 読み取りのタイムアウトを 35 秒にする
+    // ヘルパーは, 書き込めるようになるまでと, 新しい接続コードが出るまでを, それぞれ最大 15 秒待つ. 合わせて最大 30 秒かかるので, 読み取りのタイムアウトを 35 秒にする
     val client = OkHttpClient.Builder().dns(dns).readTimeout(35, TimeUnit.SECONDS).build()
     val request = Request.Builder().url("http://$host:$control/reissue").build()
     client.newCall(request).execute().use { response ->
