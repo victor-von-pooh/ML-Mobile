@@ -27,7 +27,8 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
 ログは追記する. ログでは接続コードをマスクする.
 意図せず ML-Studio が終わったときは, このヘルパーも同じ終了コードで終わる (/stop で止めたときは続ける).
 SIGTERM を受けると, 起動したプロセスグループ全体に SIGTERM を送り, 数秒で終わらなければ SIGKILL を送る.
-シグナルは, プロセスグループが残っているときだけ送る (空になったグループの pid は, 別のプロセスが取ることがあるため).
+ML-Studio の先頭のプロセスは, 終わっても停止の操作が終わるまで回収しない. 回収した後の pid は別のプロセスに再利用されることがあり,
+そのプロセスに誤ってシグナルを送らないため.
 """
 import argparse
 import json
@@ -36,6 +37,7 @@ import pty
 import re
 import select
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -56,7 +58,7 @@ QUICK_CONFIG = "configs/experiment/examples/quick.yaml"
 
 
 class State:
-    """接続コードの今の値. 新しいコードが発行されるたびに, 待っているエンドポイントへ通知する."""
+    """接続コードの今の値. 新しい接続コードが発行されるたびに, 待っているエンドポイントへ通知する."""
 
     def __init__(self):
         self.condition = threading.Condition()
@@ -114,7 +116,11 @@ def predict_photo(port, bundle_name, data):
             file.write(data)
         result = call_studio(port, "POST", f"/infer/bundles/{bundles[0]['id']}/predict", {"source": path})
     if not result.get("top_classes"):
-        raise ValueError(f"結果に top_classes がありません: {json.dumps(result, ensure_ascii=False)[:500]}")
+        # 推論されなかった理由 (status と reason) を先に示す. 全体の JSON は長いので切り詰める
+        raise ValueError(
+            f"結果に top_classes がありません (status: {result.get('status')}, reason: {result.get('reason')}): "
+            f"{json.dumps(result, ensure_ascii=False)[:500]}"
+        )
     return {"top_classes": result["top_classes"], "sentences": result.get("sentences", [])}
 
 
@@ -158,14 +164,65 @@ def studio_responds(port):
     return True
 
 
+def wait_for_exit(pid):
+    """
+    子のプロセス [pid] が終わるのを, 回収 (waitpid) せずに待つ.
+    回収するまでは, 終わったプロセスがゾンビとして残り, その pid とプロセスグループ ID は別のプロセスに再利用されない.
+    os.waitid は, macOS では Python 3.13 から使える. 使えないときは kqueue の NOTE_EXIT で待つ (macOS と BSD).
+    """
+    if hasattr(os, "waitid"):
+        while True:
+            try:
+                os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+                return
+            except InterruptedError:
+                continue
+            except ChildProcessError:
+                return
+    queue = select.kqueue()
+    try:
+        event = select.kevent(
+            pid, filter=select.KQ_FILTER_PROC, flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT, fflags=select.KQ_NOTE_EXIT
+        )
+        try:
+            queue.control([event], 0)
+        except ProcessLookupError:
+            # 登録する前に終わっていた (回収していないゾンビには登録できない)
+            return
+        while not queue.control(None, 1, None):
+            pass
+    finally:
+        queue.close()
+
+
+def group_alive(pid):
+    """
+    プロセスグループ [pid] に, 終わっていないプロセスが残っているか (先頭のプロセスが終わった後も, その下のプロセスが残ることがある).
+    先頭のプロセスは回収するまでゾンビとして残るので, グループにはゾンビ以外のプロセスがあるかを ps で調べる.
+    killpg(pid, 0) は, ゾンビだけのグループで macOS では EPERM になり, Linux では成功することがあるので使わない.
+    """
+    if pid is None:
+        return False
+    output = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True, check=False).stdout
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] == str(pid) and not fields[1].startswith("Z"):
+            return True
+    return False
+
+
 class Studio:
     """
     疑似端末上で動く ML-Studio. 停止と起動を繰り返せる.
 
-    ロックは 2 つあり, 取る順番は lock, process_lock の順にする. state.condition は, どちらのロックとも同時に持たない.
-      lock          停止, 起動, 一時停止, 再開の操作を 1 つずつ行う. 起動では最大 3 分持つ
-      process_lock  pid, fd, exited, stopping の組と, サーバー全体の終了 (shutting_down) を守る. 短い時間だけ持つ
-    サーバー全体の終了の処理は lock を待ちきれないことがあるので, pid は process_lock の下で 1 度だけ読み, その値を使い続ける.
+    ロックは 2 つあり, 取得する順番は lock, process_lock の順にする.
+    process_lock と state.condition は同時に保持しない. lock の下で state.condition を取得することはある.
+      lock          停止, 起動, 一時停止, 再開の操作を 1 つずつ実行させる. 起動では最大 3 分保持する
+      process_lock  pid, fd, exited, stopping の組と, ヘルパー全体の終了 (shutting_down) を守る. 短い時間だけ保持する
+    ヘルパー全体の終了処理では lock の取得がタイムアウトすることがある. そのため pid は process_lock の下で 1 度だけ読み, その値を使い続ける.
+
+    先頭のプロセスは, 終わっても [release] まで回収しない. 回収するまでは pid とプロセスグループ ID が再利用されないので,
+    シグナルは, 別のプロセスに再利用された pid には届かない. 回収とシグナルの送信は, どちらも process_lock の下で行う.
     """
 
     def __init__(self, args, state):
@@ -179,11 +236,11 @@ class Studio:
         # プロセスごとの Event (停止の直後に起動し直しても, 前のプロセスの判定が混ざらないようにする)
         self.exited = threading.Event()
         self.stopping = threading.Event()
-        # サーバー全体の終了. 立った後は, 新しいプロセスを起動しない
+        # ヘルパー全体の終了. セットされた後は, 新しいプロセスを起動しない
         self.shutting_down = threading.Event()
-        # 意図せず終わったときの終了コード
-        self.failed_status = None
+        # 意図せず終わったことの通知と, 回収したときの終了コード
         self.failed = threading.Event()
+        self.exit_code = None
 
     def current(self):
         """今のプロセスの pid, exited, stopping を, 食い違わない組で返す."""
@@ -200,11 +257,11 @@ class Studio:
             log.write("--- ML-Studio を起動します ---\n".encode("utf-8"))
         with self.state.condition:
             self.state.code = None
-        # サーバー全体の終了の処理は, process_lock の下で shutting_down を立ててから pid を読む.
-        # 確認と fork を同じロックの下で行うので, 終了の処理が見落とすプロセスは起動しない
+        # ヘルパー全体の終了処理は, process_lock の下で shutting_down をセットしてから pid を読む.
+        # この関数は確認と fork を同じロックの下で行うので, 終了処理が見落とすプロセスを起動しない
         with self.process_lock:
             if self.shutting_down.is_set():
-                raise RuntimeError("ヘルパーが終了するところなので, ML-Studio を起動しません")
+                raise RuntimeError("ヘルパーが終了処理中のため, ML-Studio を起動しません")
             stopping = threading.Event()
             exited = threading.Event()
             pid, fd = pty.fork()
@@ -216,61 +273,39 @@ class Studio:
                 finally:
                     os._exit(127)
             self.pid, self.fd, self.exited, self.stopping = pid, fd, exited, stopping
-        self.reader = threading.Thread(target=read_output, args=(fd, self.args.log, self.state), daemon=True)
+            self.exit_code = None
+            self.reader = threading.Thread(target=read_output, args=(fd, self.args.log, self.state), daemon=True)
         self.reader.start()
         threading.Thread(target=self.watch, args=(pid, exited, stopping), daemon=True).start()
 
     def watch(self, pid, exited, stopping):
-        """子のプロセスの終了を待つ. 停止の操作でなく終わったときは, ヘルパーも終了するよう通知する."""
-        while True:
-            try:
-                _, status = os.waitpid(pid, 0)
-                break
-            except InterruptedError:
-                continue
-            except ChildProcessError:
-                status = 0
-                break
+        """子のプロセスの終了を, 回収せずに待つ. 停止の操作でなく終わったときは, ヘルパーも終了するよう通知する."""
+        wait_for_exit(pid)
         exited.set()
         if not stopping.is_set():
-            self.failed_status = os.waitstatus_to_exitcode(status)
             self.failed.set()
 
-    @staticmethod
-    def group_alive(pid):
+    def kill_group(self, pid, signal_number):
         """
-        プロセスグループにまだプロセスが残っているか (先頭のプロセスが終わった後も, その下のプロセスが残ることがある).
-        macOS では, ゾンビだけが残ったグループで EPERM になることがあるので, PermissionError も「残っていない」と扱う.
+        プロセスグループ [pid] の全体にシグナルを送る. 子は疑似端末のセッションの先頭なので, プロセスグループ ID が PID と同じ.
+        回収した後の pid は, 別のプロセスに再利用されることがある. そのプロセスに誤ってシグナルを送らないよう,
+        [pid] がまだ回収していない今のプロセスのときだけ, process_lock の下で送る.
+        ゾンビだけのグループに送ると macOS では EPERM になるので, そのエラーは無視する.
         """
-        if pid is None:
-            return False
-        try:
-            os.killpg(pid, 0)
-        except (ProcessLookupError, PermissionError):
-            return False
-        return True
-
-    @classmethod
-    def kill_group(cls, pid, signal_number):
-        """
-        プロセスグループ全体にシグナルを送る. グループが残っていなければ送らない.
-        グループが空になると pid は解放され, 別のプロセスがその pid を取ることがある. そのグループに送らないため, 毎回先に確認する.
-        子は疑似端末のセッションの先頭なので, プロセスグループ ID が PID と同じ.
-        """
-        if not cls.group_alive(pid):
-            return
-        try:
-            os.killpg(pid, signal_number)
-        except (ProcessLookupError, PermissionError):
-            pass
+        with self.process_lock:
+            if pid is None or pid != self.pid:
+                return
+            try:
+                os.killpg(pid, signal_number)
+            except (ProcessLookupError, PermissionError):
+                pass
 
     def terminate(self, wait_seconds):
         """
-        プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, 先頭のプロセスが終わるまで待つ.
-        一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループが無くなったかを返す.
-        先頭のプロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体が無くなるまで待つ.
-        どのシグナルも, グループが残っているときだけ送る.
-        pid の解放 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
+        プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, グループのプロセスが全て終わるまで待つ.
+        一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループのプロセスが全て終わったかを返す.
+        先頭のプロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
+        回収 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
         """
         pid, exited, stopping = self.current()
         if pid is None:
@@ -279,26 +314,37 @@ class Studio:
         self.kill_group(pid, signal.SIGCONT)
         self.kill_group(pid, signal.SIGTERM)
         deadline = time.monotonic() + wait_seconds
-        while self.group_alive(pid) and time.monotonic() < deadline:
+        while group_alive(pid) and time.monotonic() < deadline:
             time.sleep(0.2)
-        # 先頭のプロセスが終わった後も, 残りのプロセスに SIGKILL を送る
+        # 先頭のプロセスが終わった後も, 残りのプロセスに SIGKILL を送る (先頭は回収していないので, pid は再利用されていない)
         self.kill_group(pid, signal.SIGKILL)
         deadline = time.monotonic() + KILL_AFTER_SECONDS
-        while (not exited.is_set() or self.group_alive(pid)) and time.monotonic() < deadline:
+        while (not exited.is_set() or group_alive(pid)) and time.monotonic() < deadline:
             time.sleep(0.2)
-        return exited.is_set() and not self.group_alive(pid)
+        return exited.is_set() and not group_alive(pid)
 
     def release(self):
-        """端末を閉じ, pid を解放する. 次に起動したときに, 前の接続コードが残らないようにする."""
+        """
+        先頭のプロセスを回収し, 端末を閉じて, pid を解放する. 次に起動したときに, 前の接続コードが残らないようにする.
+        先頭のプロセスが終わっていなければ回収しない (WNOHANG).
+        """
         with self.process_lock:
             if self.pid is None:
                 return
-            reader, fd = self.reader, self.fd
+            reader = self.reader
         # 端末の出力を読み終えてから閉じる
         reader.join(KILL_AFTER_SECONDS)
         with self.process_lock:
+            if self.pid is None:
+                return
             try:
-                os.close(fd)
+                reaped, status = os.waitpid(self.pid, os.WNOHANG)
+                if reaped == self.pid:
+                    self.exit_code = os.waitstatus_to_exitcode(status)
+            except ChildProcessError:
+                pass
+            try:
+                os.close(self.fd)
             except OSError:
                 pass
             self.pid = self.fd = None
@@ -307,10 +353,11 @@ class Studio:
 
     def write_enter(self):
         """
-        端末に Enter を送る. 起動していないときと, 送れなかったときは False を返す.
-        ロックを持ったまま書き込むと, 一時停止の最中に端末の入力が詰まったとき, ほかの操作が待たされる.
-        そこで fd をロックの下で複製し, ロックを解放してから複製に書き込む. 複製は元の fd が閉じられても同じ端末を指すので,
-        閉じた後に番号が再利用された別のファイルへ書くことはない. 入力が詰まっているときは, 待つ時間に上限を付ける.
+        端末に Enter を送る. 起動していないときと, 書き込みがタイムアウトしたときは False を返す.
+        ML-Studio を一時停止している間は, 端末への書き込みがブロックされることがある. ロックを保持したまま書き込むと, ほかの操作が待たされる.
+        そこで fd を process_lock の下で複製し, ロックを解放してから複製に書き込む. 複製は元の fd が閉じられても同じ端末を指すので,
+        閉じた fd の番号が再利用されても, 別のファイルには書き込まない.
+        fd の番号が 1024 以上でも使えるよう, select.select でなく select.poll で書き込めるのを待つ.
         """
         with self.process_lock:
             if self.fd is None or self.exited.is_set():
@@ -320,8 +367,10 @@ class Studio:
             except OSError:
                 return False
         try:
-            _, writable, _ = select.select([], [fd], [], WAIT_SECONDS)
-            if not writable:
+            poller = select.poll()
+            poller.register(fd, select.POLLOUT)
+            events = poller.poll(WAIT_SECONDS * 1000)
+            if not any(mask & select.POLLOUT for _, mask in events):
                 return False
             os.write(fd, b"\n")
             return True
@@ -335,9 +384,9 @@ class Studio:
         with self.lock:
             if self.running():
                 raise RuntimeError("ML-Studio は既に起動しています")
-            # 前の停止でプロセスが残ったときは, pid を解放せずに残している. 2 つ目の ML-Studio は起動しない
+            # 前の停止でプロセスが残ったときは, 回収せずに pid を残している. その間は 2 つ目の ML-Studio を起動しない
             pid, _, _ = self.current()
-            if self.group_alive(pid):
+            if group_alive(pid):
                 raise RuntimeError("前の ML-Studio のプロセスが残っているので, 起動しません. 先に停止してください")
             self.release()
             self.spawn()
@@ -360,20 +409,16 @@ class Studio:
 
     def stop(self):
         """
-        停止し, プロセスが終わってポートが閉じるまで待つ.
-        プロセスが残ったときは pid を解放しない. 次の停止でもう一度止められるようにし, 次の起動は 2 つ目を起動せずにエラーにする.
+        停止し, プロセスが全て終わってポートが閉じるまで待つ.
+        プロセスが残ったときは, 回収せずに pid を残す. 次の /stop でもう一度停止でき, その間の /start はエラーを返す.
         """
         with self.lock:
             if not self.terminate(STOP_WAIT_SECONDS):
                 raise RuntimeError("ML-Studio を停止できませんでした (プロセスが残っています)")
             try:
-                pid, _, _ = self.current()
-                for attempt in range(10):
+                for _ in range(10):
                     if not studio_responds(self.args.studio_port):
                         return
-                    # ポートが閉じないときは, 残っているプロセスに SIGKILL を送る (グループが残っていなければ送らない)
-                    if attempt == 2:
-                        self.kill_group(pid, signal.SIGKILL)
                     time.sleep(1)
                 raise RuntimeError("ML-Studio のポートが閉じませんでした")
             finally:
@@ -388,19 +433,21 @@ class Studio:
 
     def shutdown(self):
         """
-        ヘルパー全体を終了する. 以降は新しいプロセスを起動しない.
-        起動の操作がロックを持っていると最大 3 分かかるので, ロックを待たずに先に SIGCONT と SIGTERM を送る.
-        停止の操作の途中なら, ロックを取って待つ (待つ時間には上限を付ける). 残っていればグループ全体を止める.
+        ヘルパー全体を終了する. 以降は新しいプロセスを起動しない. 意図せず終わったときは, 先頭のプロセスを回収して終了コードを残す.
+        起動の操作は lock を最大 3 分保持するので, lock を取得する前に SIGCONT と SIGTERM を送る.
+        停止の操作の途中なら, lock を取得してから待つ (取得はタイムアウトすることがある). 残っていればグループ全体を停止する.
         """
         with self.process_lock:
             self.shutting_down.set()
-            pid, _, stopping = self.pid, self.exited, self.stopping
+            pid, stopping = self.pid, self.stopping
         stopping.set()
         self.kill_group(pid, signal.SIGCONT)
         self.kill_group(pid, signal.SIGTERM)
         locked = self.lock.acquire(timeout=KILL_AFTER_SECONDS)
         try:
             self.terminate(KILL_AFTER_SECONDS)
+            if self.failed.is_set():
+                self.release()
         finally:
             if locked:
                 self.lock.release()
@@ -456,15 +503,16 @@ def make_handler(studio, state, studio_port):
                     code = state.code
                 self.reply(200 if code else 404, code or "接続コードがまだ発行されていません")
             elif self.path == "/reissue":
-                # Enter を送る間は condition を持たない (端末への書き込みが詰まっても, ほかの要求を待たせないため).
-                # 書き込みの前に読んだコードと比べるので, 書き込みと待ち始めの間に発行されたコードも見落とさない
+                # Enter を書き込む間は state.condition を保持しない (書き込みがブロックされても, ほかの要求を待たせないため).
+                # 書き込みの前に読んだ接続コードと比べるので, 書き込みと待ち始めの間に発行された新しい接続コードも見落とさない.
+                # 間に停止か起動が入ると接続コードが None になるので, None は新しい接続コードと見なさない
                 with state.condition:
                     before = state.code
                 if not studio.write_enter():
-                    self.reply(409, "ML-Studio が起動していないか, Enter を送れませんでした")
+                    self.reply(409, "Enter を送れませんでした (ML-Studio が起動していないか, 書き込みがタイムアウトしました)")
                     return
                 with state.condition:
-                    done = state.condition.wait_for(lambda: state.code != before, WAIT_SECONDS)
+                    done = state.condition.wait_for(lambda: state.code is not None and state.code != before, WAIT_SECONDS)
                     code = state.code
                 self.reply(200 if done else 504, code if done else "新しい接続コードが発行されませんでした")
             elif self.path.startswith("/project?"):
@@ -503,14 +551,15 @@ def main():
     terminated = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: terminated.set())
     signal.signal(signal.SIGINT, lambda *_: terminated.set())
-    status = 0
     while not terminated.is_set():
         if studio.failed.wait(0.5):
-            status = studio.failed_status
             break
     server.shutdown()
     studio.shutdown()
-    sys.exit(status)
+    # 意図せず終わったときは, ML-Studio と同じ終了コードで終わる (回収できなかったときは 1)
+    if studio.failed.is_set():
+        sys.exit(studio.exit_code if studio.exit_code is not None else 1)
+    sys.exit(0)
 
 
 if __name__ == "__main__":
