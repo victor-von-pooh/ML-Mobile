@@ -46,10 +46,6 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
-import okhttp3.Dns
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import org.junit.Assert.assertEquals
@@ -60,8 +56,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.net.InetAddress
-import java.util.concurrent.TimeUnit
 
 /**
  * 本物の ML-Studio につないで, 4 つのタブ (問題, 学習, 結果, 写真) を通す確認.
@@ -87,7 +81,7 @@ import java.util.concurrent.TimeUnit
  * 写真を受け付けるパッケージが無い問題では, 案内が出ることも確認する.
  *
  * 最後に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
- * (`scripts/studio-e2e-control.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
+ * (`scripts/studio-e2e-server.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
  * 停止して起動し直すと, スマホのトークンが使えなくなり, 新しい接続コードが返る.
  * 一時停止と再開では, トークンを残したまま, ML-Studio が応答しない状態を作る (Tailscale を切ったときと同じ).
  * テストのプロセスは終了できないので, アプリの終了の代わりに [AppContainer] と画面を作り直す.
@@ -646,28 +640,8 @@ class StudioE2ETest {
         composeRule.onAllNodes(button)[0].performScrollTo().performClick()
     }
 
-    /**
-     * スクリプトに ML-Studio の操作 [action] (stop, start, pause, resume) を要求し, 終わるまで待つ. 応答の本文を返す
-     * (start では新しい接続コード). 要求を受け付けるサーバーは, ML-Studio と同じ Mac の 127.0.0.1 で動く.
-     * 平文の HTTP を許可するルールはアプリと同じで, ts.net のホスト名にだけ許可されている.
-     * そのため, ML-Studio と同じホスト名でアクセスする.
-     */
-    private fun controlStudio(action: String): String {
-        val client = OkHttpClient.Builder()
-            .dns(emulatorDns)
-            // 起動し直すと, 接続コードが出るまでに最大 3 分かかる
-            .readTimeout(5, TimeUnit.MINUTES)
-            .build()
-        val request = Request.Builder()
-            .url("http://$STUDIO_HOST:$controlPort/$action")
-            .post(ByteArray(0).toRequestBody())
-            .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body.string()
-            check(response.isSuccessful) { "ML-Studio の $action に失敗しました (${response.code}): $body" }
-            return body.trim()
-        }
-    }
+    /** 制御サーバーに ML-Studio の操作 [action] (stop, start, pause, resume) を要求する. start では新しい接続コードを返す. */
+    private fun controlStudio(action: String): String = controlStudio(emulatorDns, STUDIO_HOST, controlPort, action)
 
     /** 「ギャラリーから選ぶ」をタップする. 選択画面は開かず, [uris] がそのまま選んだ写真になる. */
     private fun pickPhotos(uris: List<Uri>) {
@@ -953,14 +927,7 @@ class StudioE2ETest {
 
     private companion object {
         /** [STUDIO_HOST] だけを [EMULATOR_HOST_ADDRESS] に解決する名前解決. 他のホスト名は通常どおり解決する. */
-        val emulatorDns = object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> =
-                if (hostname == STUDIO_HOST) {
-                    listOf(InetAddress.getByName(EMULATOR_HOST_ADDRESS))
-                } else {
-                    Dns.SYSTEM.lookup(hostname)
-                }
-        }
+        val emulatorDns = EmulatorDns(listOf(STUDIO_HOST))
 
         /** ML-Studio に届かないときのエラー (メッセージの先頭). */
         const val UNREACHABLE_MESSAGE = "ML-Studio につながりません"
@@ -973,9 +940,6 @@ class StudioE2ETest {
 
         /** QR コードに載る宛先の名前 (`--mobile-host` に渡す名前と同じ). */
         const val STUDIO_HOST = "studio-e2e.ts.net"
-
-        /** エミュレータから見た, 動かしている Mac (CI のランナー) の 127.0.0.1. */
-        const val EMULATOR_HOST_ADDRESS = "10.0.2.2"
 
         /** `scripts/studio-e2e.sh` が作るサンプルの問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"

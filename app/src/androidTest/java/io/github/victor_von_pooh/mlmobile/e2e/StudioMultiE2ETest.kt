@@ -59,8 +59,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.net.InetAddress
-import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -127,16 +125,7 @@ class StudioMultiE2ETest {
     fun setUp() {
         assumeTrue("実際の ML-Studio の引数 (studioMultiPortA) が無いのでスキップする", portA != null)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> =
-                if (hostname in unreachable) {
-                    throw UnknownHostException(hostname)
-                } else if (hostname in ALL_HOSTS) {
-                    listOf(InetAddress.getByName(EMULATOR_HOST_ADDRESS))
-                } else {
-                    Dns.SYSTEM.lookup(hostname)
-                }
-        }
+        val resolver = EmulatorDns(ALL_HOSTS, unreachable)
         dns = resolver
         // 接続できない状態にするとき, 使い回している接続を破棄できるよう, 接続のプール (connectionPool) を持っておく
         okClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).dns(resolver).build()
@@ -587,15 +576,7 @@ class StudioMultiE2ETest {
     }
 
     /** 制御用のエンドポイントから, 新しい接続コードを 1 つ取得する (前のコードは使えなくなる). */
-    private fun fetchCode(host: String, control: String): String {
-        val client = OkHttpClient.Builder().dns(dns).build()
-        val request = Request.Builder().url("http://$host:$control/reissue").build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body.string().trim()
-            check(response.isSuccessful) { "新しい接続コードを取得できませんでした (${response.code}): $body" }
-            return body
-        }
-    }
+    private fun fetchCode(host: String, control: String): String = fetchCode(dns, host, control)
 
     /** 接続した後の画面を開き直す. 保存した接続先に接続し, 接続できたら問題のタブが開く. */
     private fun showApp() {
@@ -721,9 +702,6 @@ class StudioMultiE2ETest {
         const val HOST_E = "studio-e2e-e.ts.net"
         const val HOST_F = "studio-e2e-f.ts.net"
         val ALL_HOSTS = listOf(HOST_A, HOST_B, HOST_C, HOST_D, HOST_E, HOST_F)
-
-        /** エミュレータから見た, 動かしている Mac (CI のランナー) の 127.0.0.1. */
-        const val EMULATOR_HOST_ADDRESS = "10.0.2.2"
 
         /** 接続の画面での再接続や, 実際の通信を含む画面遷移のタイムアウト. */
         const val LONG_WAIT = 60_000L
