@@ -2,12 +2,12 @@
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
 # サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 学習を持たない問題も 3 つ作り, 問題は合計で 5 つにする.
 # 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習). その後にテストを通す.
-# テストの間は, ML-Studio の停止と起動を受け付ける HTTP サーバー (scripts/studio-e2e-control.py) も動かす.
+# ML-Studio は scripts/studio-e2e-server.py が疑似端末の下で動かす. テストは, このサーバーの HTTP エンドポイントで ML-Studio の停止, 起動, 一時停止, 再開を要求する.
 #
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
 #   STUDIO_DIR  ML-Studio の checkout の場所 (既定は ../studio)
 #   STUDIO_PORT ML-Studio の待ち受けのポート (既定は 8760)
-#   CONTROL_PORT 停止と起動を受け付けるサーバーのポート (既定は STUDIO_PORT + 1)
+#   CONTROL_PORT 停止と起動を受け付けるサーバー (studio-e2e-server.py) のポート (既定は STUDIO_PORT + 1)
 #   LOG_DIR     ML-Studio のログの置き場 (既定は build/studio-e2e. 落ちたときに artifact に上げる)
 #
 # 接続コードは 5 分で切れるので, エミュレータが起動した後にこの script で ML-Studio を起動する.
@@ -29,16 +29,14 @@ EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
-# ML-Studio を起動し直すたびに, 別のログファイルに書く (studio-1.log, studio-2.log, ...)
-LOG=""
-STARTS=0
+# ML-Studio のログは, 起動し直しても同じファイルに追記する (サーバーが書く)
+LOG="$LOG_DIR/studio-single.log"
+: >"$LOG"
 TOKEN="$(openssl rand -hex 16)"
-PID=""
 CODE=""
 LONG_IDS=""
-CONTROL="$WORK/control"
 CONTROL_PID=""
-GRADLE_PID=""
+CONTROL_URL="http://127.0.0.1:$CONTROL_PORT"
 
 # 動き続ける学習 1 本を止める. 使い方: stop_long_job ジョブの ID
 # API の停止と強制停止は, プロセスが終わるのを最大 15 秒ずつ待つ (PID の停止の後は待たない)
@@ -66,24 +64,19 @@ stop_long_job() {
   kill "$pid" 2>/dev/null || true
 }
 
-# ML-Studio のプロセス (uv run と, その下の Python) にシグナルを送る. 使い方: signal_studio シグナルの名前
-signal_studio() {
-  if [ -z "$PID" ]; then return 0; fi
-  pkill "-$1" -P "$PID" 2>/dev/null || true
-  kill "-$1" "$PID" 2>/dev/null || true
-}
-
 cleanup() {
   local id log
-  # テストが途中で失敗したときは, テストのプロセスと, 停止を受け付けるサーバーが残るので, 両方を終了する
-  if [ -n "$GRADLE_PID" ]; then kill "$GRADLE_PID" 2>/dev/null || true; fi
-  if [ -n "$CONTROL_PID" ]; then kill "$CONTROL_PID" 2>/dev/null || true; fi
-  # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する
-  signal_studio CONT
+  # 一時停止したまま終わったときに API で学習を止められるよう, 先に再開する (サーバーも, 停止の前に SIGCONT を送る)
+  curl -s --max-time 10 -X POST "$CONTROL_URL/resume" >/dev/null 2>&1 || true
   for id in $LONG_IDS; do stop_long_job "$id"; done
-  # uv run の下の Python も止める (子のプロセスごと)
-  signal_studio TERM
-  # 接続コードを含むログを残さないよう, ログの接続コードを伏せる
+  # サーバーに SIGTERM を送ると, サーバーが ML-Studio のプロセスグループ全体を止める (数秒で終わらなければ SIGKILL を送る)
+  if [ -n "$CONTROL_PID" ]; then
+    kill "$CONTROL_PID" 2>/dev/null || true
+    # 終了を待つ時間に上限を付ける (最大 15 秒. 残っていれば SIGKILL を送る)
+    for _ in $(seq 1 15); do kill -0 "$CONTROL_PID" 2>/dev/null || break; sleep 1; done
+    kill -9 "$CONTROL_PID" 2>/dev/null || true
+  fi
+  # 接続コードを含むログを残さないよう, ログの接続コードをマスクする (サーバーもマスクして書くが, 念のため)
   for log in "$LOG_DIR"/studio-*.log; do
     if [ -f "$log" ]; then sed -i.bak -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$log" && rm -f "$log.bak"; fi
   done
@@ -108,7 +101,7 @@ api() {
   cat "$out"
 }
 
-# ログの接続コードを伏せて出す (失敗の道の表示でも, 接続コードを残さない)
+# ログの接続コードをマスクして出す (失敗したときの表示でも, 接続コードを残さない)
 mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 
 # 接続コードは 5 分で切れるので, ML-Studio を起動する前にアプリとテストの APK を組み立てておく
@@ -117,81 +110,36 @@ mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 # 学習はエミュレータと CPU を取り合わないよう 1 スレッドで動かす
 export OMP_NUM_THREADS=1
 
-# ML-Studio を起動し, 接続コードが出てサーバーが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
+# ML-Studio を, 疑似端末の下で動かすサーバー (studio-e2e-server.py) の下で起動し, 接続コードが表示されてポートが応答するまで待つ (最大 3 分). 接続コードは CODE に入れる
 # 5 つの段階のデータのディレクトリを, 作業用の一時ディレクトリにする
 # ユーザーの手元のディレクトリと, 環境変数で指定するユーザー独自のモジュール (モデルの部品と推論の手順) は使わない
 # 起動し直してもディレクトリは同じなので, 問題と学習は残る
 # スマホのトークンは ML-Studio のメモリにだけあるので, 起動し直すと使えなくなる
+# サーバーは, ML-Studio の停止, 起動, 一時停止, 再開をテストの要求で行う (テストの間も動き続ける)
 start_studio() {
-  STARTS=$((STARTS + 1))
-  LOG="$LOG_DIR/studio-$STARTS.log"
-  cd "$STUDIO_DIR/backend"
   ML_STUDIO_E2E_LOOPBACK=1 \
   ML_STUDIO_HOME="$WORK/studio" ML_PATHFINDER_HOME="$WORK/pathfinder" ML_FATHOM_HOME="$WORK/fathom" \
   ML_CREATEARCHITECTURE_HOME="$WORK/createarchitecture" ML_CREATEARCHITECTURE_MODULES= \
   ML_DASHBOARD_HOME="$WORK/dashboard" \
   ML_PROVIDE_HOME="$WORK/provide" ML_PROVIDE_UNITS= ML_PROVIDE_PROCEDURES= \
   ML_STUDIO_TOKEN="$TOKEN" \
+    python3 "$ROOT/scripts/studio-e2e-server.py" --log "$LOG" --control-port "$CONTROL_PORT" --studio-port "$PORT" --cwd "$STUDIO_DIR/backend" -- \
     uv run --locked ml-studio --mobile --host 127.0.0.1 --port "$PORT" --mobile-host "$HOST_NAME" \
-    </dev/null >"$LOG" 2>&1 &
-  PID=$!
-  cd "$ROOT"
+    </dev/null >"$LOG_DIR/control.log" 2>&1 &
+  CONTROL_PID=$!
   CODE=""
   for _ in $(seq 1 180); do
-    if ! kill -0 "$PID" 2>/dev/null; then echo "ML-Studio が起動できませんでした" >&2; mask_log >&2; return 1; fi
-    CODE="$(grep -o 'code=[A-Za-z0-9_-]*' "$LOG" | head -1 | cut -d= -f2 || true)"
-    # 接続コードが出ていて, サーバーが応答すれば (トークン無しなので 401 でよい) 始める
-    if [ -n "$CODE" ] && curl -s -o /dev/null "http://127.0.0.1:$PORT/api/mobile/v1/info"; then return 0; fi
-    CODE=""
-    sleep 1
-  done
-  echo "ML-Studio の接続コードが出ませんでした" >&2
-  mask_log >&2
-  return 1
-}
-
-# ML-Studio を停止し, プロセスが終わってポートが閉じるまで待つ (最大 30 秒)
-# 30 秒で終わらなければ, KILL のシグナルを送る
-stop_studio() {
-  signal_studio TERM
-  for _ in $(seq 1 30); do
-    if ! kill -0 "$PID" 2>/dev/null \
-      && ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
-      PID=""
-      return 0
+    if ! kill -0 "$CONTROL_PID" 2>/dev/null; then echo "ML-Studio が起動できませんでした" >&2; mask_log >&2; cat "$LOG_DIR/control.log" >&2; return 1; fi
+    # 接続コードが表示されていて, サーバーが応答すれば (トークン無しなので 401 でよい) 始める
+    if curl -s -o /dev/null "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
+      CODE="$(curl -s -f --max-time 5 "$CONTROL_URL/code" || true)"
+      if [ -n "$CODE" ]; then return 0; fi
     fi
     sleep 1
   done
-  echo "ML-Studio が 30 秒で停止しなかったので, KILL のシグナルを送ります" >&2
-  signal_studio KILL
-  sleep 2
-  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/api/mobile/v1/info"; then
-    echo "ML-Studio のポートが閉じませんでした" >&2
-    return 1
-  fi
-  PID=""
-}
-
-# テストの要求 (scripts/studio-e2e-control.py が書く) を 1 つ処理し, 応答を書く
-# stop と start は ML-Studio を停止して起動し直す. 起動し直すとスマホのトークンが使えなくなる
-# pause と resume は ML-Studio のプロセスを一時停止して再開する
-# 一時停止では, トークンを残したまま ML-Studio が応答しない状態を作る (Tailscale を切ったときと同じ)
-handle_control() {
-  local action result body=""
-  action="$(cat "$CONTROL/request")"
-  rm -f "$CONTROL/request"
-  echo "テストの要求: $action"
-  result="ok"
-  case "$action" in
-    stop) stop_studio || result="error" ;;
-    start) if start_studio; then body="$CODE"; else result="error"; fi ;;
-    pause) signal_studio STOP ;;
-    resume) signal_studio CONT ;;
-    *) result="error"; body="未対応の操作です: $action" ;;
-  esac
-  if [ "$result" = "error" ] && [ -z "$body" ]; then body="$action に失敗しました. ML-Studio のログを確認してください"; fi
-  printf '%s\n%s' "$result" "$body" >"$CONTROL/response.tmp"
-  mv "$CONTROL/response.tmp" "$CONTROL/response"
+  echo "ML-Studio の接続コードが表示されませんでした" >&2
+  mask_log >&2
+  return 1
 }
 
 start_studio || exit 1
@@ -356,24 +304,7 @@ for extra_id in "${EXTRA_IDS[@]}"; do
 done
 echo "段階の状態: $STAGES / $OTHER_STAGES / $EXTRA_STAGES"
 
-# テストが ML-Studio の停止と起動を要求できるよう, 要求を受け付けるサーバーを起動する
-mkdir -p "$CONTROL"
-python3 "$ROOT/scripts/studio-e2e-control.py" "$CONTROL_PORT" "$CONTROL" >"$LOG_DIR/control.log" 2>&1 &
-CONTROL_PID=$!
-# サーバーが起動できたかを, プロセスとポートへの接続で確認する (最大 10 秒)
-CONTROL_READY=""
-for _ in $(seq 1 20); do
-  if ! kill -0 "$CONTROL_PID" 2>/dev/null; then break; fi
-  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$CONTROL_PORT/"; then CONTROL_READY=1; break; fi
-  sleep 0.5
-done
-if [ -z "$CONTROL_READY" ]; then
-  echo "停止と起動を受け付けるサーバーが起動できませんでした"
-  cat "$LOG_DIR/control.log"
-  exit 1
-fi
-
-# テストはバックグラウンドで実行し, その間に要求を処理する
+# テストを実行する. その間, ML-Studio の停止, 起動, 一時停止, 再開は, テストがサーバーに要求する
 PREFIX="-Pandroid.testInstrumentationRunnerArguments"
 ./gradlew connectedDebugAndroidTest \
   "$PREFIX.class=io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" \
@@ -384,15 +315,7 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \
-  "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null &
-GRADLE_PID=$!
-while kill -0 "$GRADLE_PID" 2>/dev/null; do
-  if [ -f "$CONTROL/request" ]; then handle_control; fi
-  sleep 0.5
-done
-# テストの終了コードを受け取る (失敗なら set -e でここで終わる)
-wait "$GRADLE_PID"
-GRADLE_PID=""
+  "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null
 
 # 通ったことの確認 (接続コードの引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある)
 # StudioE2ETest が 1 件動き, 失敗もスキップも無いことを, レポートで確認する

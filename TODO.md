@@ -95,13 +95,6 @@
 - 終わりの条件: GitHub の Releases に署名した APK と SHA-256 が公開され, Pixel に入れて開ける
 - つながり: 無し
 
-### studio-e2e の制御サーバーを studio-e2e-server.py にまとめる
-- 何を: 制御サーバーが `studio-e2e-control.py` (ML-Studio の停止, 起動, 一時停止, 再開) と `studio-e2e-server.py` (接続コードの再発行) の 2 つに分かれているので, 1 つにまとめる
-  - stop, start, pause, resume も `studio-e2e-server.py` の同じエンドポイントで受ける
-  - テストの `fetchCode`, `controlStudio`, 名前解決の差し替えを, 共通のファイルにまとめる
-- なぜ: 同じ役割のコードが 2 か所にあると, 直す場所が増えるため
-- 終わりの条件: 制御サーバーが 1 つになり, `StudioE2ETest` と `StudioMultiE2ETest` が共通のファイルを使い, CI の studio-e2e が通る
-
 ## 条件待ち
 
 ### 同じ設定で学習をやり直す
