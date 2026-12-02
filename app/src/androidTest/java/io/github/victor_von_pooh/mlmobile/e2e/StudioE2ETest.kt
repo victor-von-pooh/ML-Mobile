@@ -151,26 +151,33 @@ class StudioE2ETest {
 
         // 3. 問題のタブ: サンプルの問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
-        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
-        waitUntilDisplayed("選択中", substring = true)
+        // 問題が 5 つあり, 画面の下にはみ出すことがあるので, スクロールしてからタップする
+        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
+        scrollToAndWaitDisplayed(hasText("選択中", substring = true))
 
         // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
-        // 2 つの問題の行が並ぶので, 段階ごとに 2 つの状態を並び順に関わらず比べる
+        // 問題は 5 つ (学習を持つ 2 つと, 持たない 3 つ) で行が並ぶので, 段階ごとに全ての状態を並び順に関わらず比べる
         val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
         val expectedStates = checkNotNull(args.getString("studioStages")).split(",")
         val otherStates = checkNotNull(args.getString("studioOtherStages")).split(",")
         assertEquals(stageNames.size, expectedStates.size)
         assertEquals(stageNames.size, otherStates.size)
+        val extraStates = checkNotNull(args.getString("studioExtraStages")).split("/").map { it.split(",") }
+        extraStates.forEach { assertEquals(stageNames.size, it.size) }
         stageNames.indices.forEach { index ->
             val stage = stageNames[index]
-            val expected = listOf(expectedStates[index], otherStates[index]).map { STATE_NAMES.getValue(it) }.sorted()
-            // 2 つの問題の行がそろうまで待つ (一覧の読み込み直後は 1 つしか無いことがある)
-            composeRule.waitUntil(30_000) { stageRowStates(stage).size == 2 }
+            val expected = (listOf(expectedStates[index], otherStates[index]) + extraStates.map { it[index] })
+                .map { STATE_NAMES.getValue(it) }.sorted()
+            // 全ての問題の行がそろうまで待つ (一覧の読み込み直後は一部しか無いことがある)
+            composeRule.waitUntil(30_000) { stageRowStates(stage).size == expected.size }
             assertEquals(stage, expected, stageRowStates(stage).sorted())
         }
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
+        // 問題が 5 つあっても, 実行中の学習の欄は下にスワイプして更新しなくても読み込まれ, 2 つの問題のカードが表示される
+        // 読み込みが長く止まらないことを確認する
+        composeRule.waitUntil(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
         // 実行中の学習の欄が上にあり, 問題の名前が画面の下になることがあるので, スクロールして表示する
         waitForText("問題: $PROBLEM_NAME")
         scrollToAndWaitDisplayed(hasText("問題: $PROBLEM_NAME"))
@@ -201,7 +208,7 @@ class StudioE2ETest {
 
         // 7c. 問題のタブで 2 つ目の問題を選んでから学習のタブを開いても, 欄には全ての問題の学習が出る
         openTab("問題", "問題の一覧と進み")
-        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).clickCardHeader()
+        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("学習", "学習の進み具合")
         waitForText("問題: $otherProblem")
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
@@ -212,6 +219,19 @@ class StudioE2ETest {
         composeRule.onAllNodes(runningCardMatcher(PROBLEM_NAME))[0].performScrollTo().performClick()
         waitForText("問題: $PROBLEM_NAME")
         waitForText("損失の曲線")
+
+        // 7e. 経過時間は, 再取得しなくても 1 分ごとに進む. 欄の 1 つ目の問題のカードと, 学習のジョブのカードで同じ値になる
+        // 1 つ目の問題を選んでおり, 実行中の学習は 1 つだけなので, 欄の 1 つ目の問題のカードと学習のジョブのカードは同じジョブ
+        composeRule.waitUntil(30_000) { runningCardElapsed(PROBLEM_NAME) != null && jobCardElapsed() != null }
+        val elapsedBefore = checkNotNull(jobCardElapsed())
+        // 再取得を呼ばずに待つ. 次の分の境目まで最大 60 秒かかる. それに, タイマーが動くまでの余裕を加える
+        waitOrReport("学習のジョブのカードの経過時間が進みませんでした (経過時間 ${elapsedNodes()})", 180_000) {
+            jobCardElapsed().let { it != null && it != elapsedBefore }
+        }
+        val elapsedAfter = checkNotNull(jobCardElapsed())
+        // 欄の時計と学習のジョブの時計は読み込んだ時刻が違うので, 分の境目で数秒ずれることがある. 同じ値になるのを待つ
+        composeRule.waitUntil(30_000) { runningCardElapsed(PROBLEM_NAME) == jobCardElapsed() }
+        assertTrue("経過時間が進んでいません: $elapsedBefore -> $elapsedAfter", elapsedAfter != elapsedBefore)
 
         // 8. 「学習を止める」をタップすると確認のダイアログが出て, 「やめる」では何も起きず学習は動き続ける
         // 曲線を開いた後は一覧が再描画されるので, 「学習を止める」が出るのを待ってからタップする
@@ -278,7 +298,7 @@ class StudioE2ETest {
         // 11d. 写真を受け付ける一式が無い問題では, 案内が出る
         openTab("問題", "問題の一覧と進み")
         waitForText(otherProblem, substring = true)
-        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).clickCardHeader()
+        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
         waitForText("この問題に写真を受け付ける一式がありません", substring = true)
         waitForText("問題: $otherProblem")
@@ -286,7 +306,7 @@ class StudioE2ETest {
         // 11e. 1 つ目の問題へ戻すと, 一式が出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
         openTab("問題", "問題の一覧と進み")
         waitForText(PROBLEM_NAME, substring = true)
-        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
+        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
 
@@ -343,6 +363,46 @@ class StudioE2ETest {
         container = newContainer()
         showApp()
         waitForProblemList()
+
+        // 20 から 22 は, 実行中の学習の欄 (全ての問題の学習が並ぶ). DEVICE_CHECK.md の 15 章の「自動テストで確認する」に対応する
+        // 20. 画面を作り直した後, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
+        // 1 つ目の問題の学習は手順 9 で停止したので, 欄には 2 つ目の問題の学習だけが残っている
+        openTab("学習", "学習の進み具合")
+        waitForText("問題のタブで問題を選んでください")
+        waitForText("実行中の学習")
+        waitWithRefresh(30_000) { hasRunningCard(otherProblem) }
+        composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
+        waitForText("問題: $otherProblem")
+        waitForText("損失の曲線")
+
+        // 21. ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示される. 開いたままの画面は, 前に読めたカードをそのまま残す
+        // 「もう一度読む」の操作は, 学習のタブの全体を再取得する (欄も含む). 欄の中にエラーメッセージが表示されることで, 欄が再取得されたことを確認する
+        // 最後に読めた一覧の帯は, 読めた一覧が無いまま読めなかったときだけ付く
+        controlStudio("pause")
+        refresh()
+        waitOrReport("欄の中にエラーメッセージが表示されませんでした", 60_000) {
+            inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))
+        }
+        assertTrue("前に読めたカードが残っていません", hasRunningCard(otherProblem))
+
+        // 22. ML-Studio を再開し, 欄の「もう一度読む」をタップすると, 欄のエラーメッセージが消えて, カードをタップできる
+        controlStudio("resume")
+        var lastRetry = 0L
+        waitOrReport("欄のエラーメッセージが消えませんでした", 60_000) {
+            if (!inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))) {
+                true
+            } else {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastRetry >= 1_000) {
+                    lastRetry = now
+                    clickRunningSectionRetry()
+                }
+                false
+            }
+        }
+        composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
+        composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
+        waitForText("損失の曲線")
     }
 
     /** 接続コード [code] の QR コードの中身. */
@@ -611,6 +671,57 @@ class StudioE2ETest {
 
     private fun jobCardTexts(state: String): List<String> =
         jobCard(state).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+    /** [matcher] に合う最初のノードの, 画面の根からの縦の位置. 無ければ null. */
+    private fun topOf(matcher: SemanticsMatcher): Float? =
+        composeRule.onAllNodes(matcher).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+
+    /** 学習のジョブの欄の上端. 「問題: 名前」の見出しがそれ. 実行中の学習の欄 (以下, 欄) は, この見出しより上にある. */
+    private fun jobsTop(): Float? = topOf(hasText("問題: ", substring = true))
+
+    /** 欄にある, [matcher] に合うノードの縦の位置. 欄は見出し「実行中の学習」から, 学習のジョブの欄の上端まで. */
+    private fun runningSectionNodes(matcher: SemanticsMatcher): List<Float> {
+        val top = topOf(hasText("実行中の学習")) ?: return emptyList()
+        val bottom = jobsTop() ?: return emptyList()
+        return composeRule.onAllNodes(matcher).fetchSemanticsNodes()
+            .map { it.positionInRoot.y }
+            .filter { it > top && it < bottom }
+    }
+
+    /** 欄の中に, [matcher] に合うノードがあるか. */
+    private fun inRunningSection(matcher: SemanticsMatcher): Boolean = runningSectionNodes(matcher).isNotEmpty()
+
+    /** 欄の「もう一度読む」をタップする. 学習のジョブの欄にも同じボタンがあるので, 欄の中のボタンを選ぶ. */
+    private fun clickRunningSectionRetry() {
+        val button = hasText("もう一度読む") and hasClickAction()
+        val top = topOf(hasText("実行中の学習")) ?: return
+        val bottom = jobsTop() ?: return
+        val index = composeRule.onAllNodes(button).fetchSemanticsNodes()
+            .indexOfFirst { it.positionInRoot.y > top && it.positionInRoot.y < bottom }
+        if (index >= 0) composeRule.onAllNodes(button)[index].performScrollTo().performClick()
+    }
+
+    /** 画面にある経過時間の値 (「3 分」など) と, その縦の位置. 読み上げの文「経過時間 3 分」から値を取る. */
+    private fun elapsedNodes(): List<Pair<Float, String>> =
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
+            .fetchSemanticsNodes()
+            .mapNotNull { node ->
+                val text = node.config[SemanticsProperties.ContentDescription].firstOrNull { it.startsWith("経過時間 ") }
+                text?.let { node.positionInRoot.y to it.removePrefix("経過時間 ") }
+            }
+
+    /** 欄にある問題 [problem] のカードの経過時間. 経過時間は, カードの直後にある. カードが無ければ null. */
+    private fun runningCardElapsed(problem: String): String? {
+        val cardTop = topOf(runningCardMatcher(problem)) ?: return null
+        val bottom = jobsTop() ?: return null
+        return elapsedNodes().filter { it.first > cardTop && it.first < bottom }.minByOrNull { it.first }?.second
+    }
+
+    /** 学習のジョブの欄にある, 実行中のジョブのカードの経過時間. ジョブのカードが無ければ null. */
+    private fun jobCardElapsed(): String? {
+        val top = jobsTop() ?: return null
+        return elapsedNodes().filter { it.first > top }.minByOrNull { it.first }?.second
+    }
 
     /** 動き続ける学習のカードのエポック (「12 / 100000」の 12). カードが出ていないか, エポックが読めなければ null. */
     private fun runningEpoch(): Int? {

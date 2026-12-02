@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
-# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を結び付ける.
+# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 学習を持たない問題も 3 つ作り, 問題は合計で 5 つにする.
 # 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習). その後にテストを通す.
 # テストの間は, ML-Studio の停止と起動を受け付ける HTTP サーバー (scripts/studio-e2e-control.py) も動かす.
 #
@@ -24,6 +24,8 @@ HOST_NAME="studio-e2e.ts.net"
 PROBLEM="解約の引き止め"
 OTHER_PROBLEM="総菜を作る量"
 PHOTO_BUNDLE="明るさの分類"
+# 学習を持たない追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 5 つになる
+EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)")
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
@@ -311,6 +313,13 @@ read -r PROBLEM_ID PROJECT_ID <<<"$(create_problem_with_project "$PROBLEM" spira
 read -r OTHER_PROBLEM_ID OTHER_PROJECT_ID <<<"$(create_problem_with_project "$OTHER_PROBLEM" spiral-other)"
 if [ -z "$PROJECT_ID" ] || [ -z "$OTHER_PROJECT_ID" ]; then echo "問題か学習のプロジェクトを用意できませんでした"; exit 1; fi
 
+EXTRA_IDS=()
+for example in "${EXTRA_EXAMPLES[@]}"; do
+  extra_id="$(api POST /problem/problems "{\"example\": \"$example\"}" | json_get 'd["id"]')"
+  if [ -z "$extra_id" ]; then echo "追加の問題 $example を作れませんでした"; exit 1; fi
+  EXTRA_IDS+=("$extra_id")
+done
+
 # 1 つ目の問題に, 写真を受け付ける一式を結び付ける (写真のタブで使う)
 create_photo_bundle "$PROBLEM_ID" || exit 1
 
@@ -340,7 +349,12 @@ stage_states() {
 }
 STAGES="$(stage_states "$PROBLEM_ID")"
 OTHER_STAGES="$(stage_states "$OTHER_PROBLEM_ID")"
-echo "段階の状態: $STAGES / $OTHER_STAGES"
+# 追加の問題の状態は, 問題ごとに "/" で区切って渡す. ";" はシェルが解釈するため使わない
+EXTRA_STAGES=""
+for extra_id in "${EXTRA_IDS[@]}"; do
+  EXTRA_STAGES="$EXTRA_STAGES${EXTRA_STAGES:+/}$(stage_states "$extra_id")"
+done
+echo "段階の状態: $STAGES / $OTHER_STAGES / $EXTRA_STAGES"
 
 # テストが ML-Studio の停止と起動を要求できるよう, 要求を受け付けるサーバーを起動する
 mkdir -p "$CONTROL"
@@ -369,7 +383,8 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
-  "$PREFIX.studioOtherStages=$OTHER_STAGES" </dev/null &
+  "$PREFIX.studioOtherStages=$OTHER_STAGES" \
+  "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null &
 GRADLE_PID=$!
 while kill -0 "$GRADLE_PID" 2>/dev/null; do
   if [ -f "$CONTROL/request" ]; then handle_control; fi
