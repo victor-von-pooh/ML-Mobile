@@ -26,8 +26,8 @@ TOKEN="$(openssl rand -hex 16)"
 PID=""
 LONG_ID=""
 
-# 動き続ける学習を止めて, 終わるのを待つ
-# 学習のプロセスは ML-Studio と別のセッションで動くので, ML-Studio を止めても, pkill -P でも止まらない.
+# 動き続ける学習を止める. API の停止と強制停止は, プロセスが終わるのを最大 15 秒ずつ待つ (PID の停止の後は待たない)
+# 学習のプロセスは ML-Studio と別のセッションで動くので, ML-Studio を止めても, pkill -P でも止まらない
 # 順に, API の停止, API の強制停止, ジョブの PID の停止を試す (手元で回したときに学習を残さないため)
 stop_long_job() {
   if [ -z "$LONG_ID" ]; then return 0; fi
@@ -122,7 +122,7 @@ if [ -z "$PROBLEM_ID" ]; then echo "問題の ID を取得できませんでし�
 # 問題に結び付けて登録する (画面で書き出す手順の代わり)
 PROJECT="$WORK/project"
 cp -R "$STUDIO_DIR/ML-Dashboard/demo" "$PROJECT"
-# 結び付けは, ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている.
+# 結び付けは, ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている
 # 追記の前に, 改行で終わっていることと, project がまだ無いことを確認する (確認できなければ失敗にする)
 PROBLEM_YAML="$WORK/pathfinder/problems/$PROBLEM_ID/problem.yaml"
 "$STUDIO_DIR/backend/.venv/bin/python" - "$PROBLEM_YAML" "$PROJECT" <<'PY'
@@ -147,7 +147,8 @@ if [ -z "$PROJECT_ID" ]; then echo "学習のプロジェクトを問題に結�
 # 学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次にエポックが 10 万の学習を開始する
 # (テストが終わるまで動き続ける. テストの最後に画面から止め, 止まらなければスクリプトの終了時に止める)
 start_job() { api POST "/train/projects/$PROJECT_ID/jobs" "$1"; }
-job_state() { api GET "/train/jobs/$1" | json_get 'd["state"]'; }
+# 一時的な API の失敗では止めず, 理由 (api が出す) を残して次の確認に進む
+job_state() { api GET "/train/jobs/$1" | json_get 'd["state"]' || true; }
 SHORT="$(start_job '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
 SHORT_ID="$(printf '%s' "$SHORT" | json_get 'd["id"]')"
 if [ -z "$SHORT_ID" ]; then echo "短い学習を開始できませんでした: $SHORT"; exit 1; fi
@@ -162,7 +163,8 @@ if [ -z "$LONG_ID" ]; then echo "長い学習を開始できませんでした: 
 # 長い学習がエポックを進め始めるのを待つ (進みが出てから画面を開く)
 EPOCH=0
 for _ in $(seq 1 60); do
-  EPOCH="$(api GET "/train/jobs/$LONG_ID" | json_get '(d.get("progress") or {}).get("epoch", 0)')"
+  EPOCH="$(api GET "/train/jobs/$LONG_ID" | json_get '(d.get("progress") or {}).get("epoch", 0)' || true)"
+  EPOCH="${EPOCH:-0}"
   if [ "$EPOCH" != 0 ]; then break; fi
   sleep 1
 done

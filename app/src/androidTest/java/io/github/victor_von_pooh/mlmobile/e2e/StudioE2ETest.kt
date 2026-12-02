@@ -1,10 +1,12 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -38,7 +40,7 @@ import java.net.InetAddress
  * 本物の ML-Studio につないで, 4 つのタブ (問題, 学習, 結果, 写真) を通す確認.
  *
  * 他の画面のテストは偽の API で動くが, これだけは CI が起動した本物の ML-Studio を相手にする
- * (`scripts/studio-e2e.sh`. 接続コードと見本の問題を用意してから動かす). 接続コードは instrumentation の引数
+ * (`scripts/studio-e2e.sh`. 接続コードとサンプルの問題を用意してから動かす). 接続コードは instrumentation の引数
  * `studioCode` と `studioPort` で受け取る. 引数が無いとき (手元や android-ui の全部の実行) は何もせず飛ばす.
  *
  * エミュレータは Mac の 127.0.0.1 に `10.0.2.2` で届く. アプリは平文の http を `*.ts.net` の名前にだけ
@@ -47,7 +49,7 @@ import java.net.InetAddress
  *
  * スクリプトは問題に学習のプロジェクト (ML-Dashboard の demo) を結び付け, 数エポックで終わる学習と, 動き続ける
  * 学習を 1 本ずつ開始しておく. 学習のタブはこの 2 本を確認し, 曲線, エポックの進み, 「学習を止める」を通す.
- * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを見る
+ * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する
  * (写真の推論の通しは手元の Pixel 8 で確認する).
  */
 @RunWith(AndroidJUnit4::class)
@@ -112,7 +114,7 @@ class StudioE2ETest {
         }
         composeRule.waitUntil(30_000) { exists("問題の一覧と進み") }
 
-        // 3. 問題のタブ: 見本の問題が一覧に出て, 選べる
+        // 3. 問題のタブ: サンプルの問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
@@ -143,8 +145,7 @@ class StudioE2ETest {
         var epoch = 0
         repeat(3) {
             val before = epoch
-            composeRule.waitUntil(30_000) {
-                refresh()
+            waitWithRefresh(30_000) {
                 val now = runningEpoch()
                 if (now != null && now > before) epoch = now
                 epoch > before
@@ -163,10 +164,7 @@ class StudioE2ETest {
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
         composeRule.onNodeWithText("止める").performClick()
         waitForText("止めるように頼みました", substring = true)
-        composeRule.waitUntil(60_000) {
-            refresh()
-            hasJobCard("中断")
-        }
+        waitWithRefresh(60_000) { hasJobCard("中断") }
 
         // 10. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
@@ -213,7 +211,7 @@ class StudioE2ETest {
         composeRule.waitForIdle()
     }
 
-    /** 状態 [state] のジョブのカード. タップできるカードは中の文を 1 つにまとめるので, 状態の名前を含むタップできるノードで探す. */
+    /** 状態 [state] のジョブのカード. タップできるカードは中のテキストを 1 つにまとめるので, 状態名を含むノードで探す. */
     private fun jobCard(state: String) = composeRule.onAllNodes(jobCardMatcher(state))[0]
 
     private fun hasJobCard(state: String): Boolean =
@@ -230,8 +228,23 @@ class StudioE2ETest {
 
     /** 動き続ける学習のカードのエポック (「12 / 100000」の 12). カードが出ていないか, エポックが読めなければ null. */
     private fun runningEpoch(): Int? {
-        if (!hasJobCard("実行中")) return null
-        return jobCardTexts("実行中").firstNotNullOfOrNull { EPOCH_PATTERN.matchEntire(it)?.groupValues?.get(1)?.toInt() }
+        // ノードの取得は 1 回だけにする (確認と読み取りの間に再取得でカードが消えても, 例外にしない)
+        val card = composeRule.onAllNodes(jobCardMatcher("実行中")).fetchSemanticsNodes().firstOrNull() ?: return null
+        val texts = card.config.getOrNull(SemanticsProperties.Text) ?: return null
+        return texts.firstNotNullOfOrNull { EPOCH_PATTERN.matchEntire(it.text)?.groupValues?.get(1)?.toInt() }
+    }
+
+    /** 1 秒に 1 回だけ再取得しながら, [check] が true になるのを待つ ([check] は何度でも呼ぶので, 再取得は含めない). */
+    private fun waitWithRefresh(timeoutMillis: Long, check: () -> Boolean) {
+        var lastRefresh = 0L
+        composeRule.waitUntil(timeoutMillis) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastRefresh >= 1_000) {
+                lastRefresh = now
+                refresh()
+            }
+            check()
+        }
     }
 
     /** 段階 [stage] の行の中の文を, 読み上げの順に並べたリスト (段階の名前, 状態の名前, ...). */
@@ -248,7 +261,7 @@ class StudioE2ETest {
         /** エミュレータから見た, 動かしている Mac (CI のランナー) の 127.0.0.1. */
         const val EMULATOR_HOST_ADDRESS = "10.0.2.2"
 
-        /** `scripts/studio-e2e.sh` が作る見本の問題の名前. */
+        /** `scripts/studio-e2e.sh` が作るサンプルの問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"
 
         /** ML-Studio の API が返す段階の状態と, アプリが出す状態の名前. */
