@@ -16,6 +16,7 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
   POST /start   ML-Studio を起動し直し, 新しい接続コードを返す (スマホのトークンは ML-Studio のメモリにだけあるので, 前のトークンは使えなくなる)
   POST /pause   ML-Studio のプロセスグループを一時停止する (SIGSTOP). トークンを残したまま, 応答しない状態を作る
   POST /resume  一時停止したプロセスグループを再開する (SIGCONT)
+  POST /predict?bundle=名前  本文の写真 (JPEG か PNG) を, 名前が一致する推論パッケージへ ML-Studio の推論の段階の API で推論し, 結果の JSON を返す
 
 /train は ML-Studio の画面と同じ API を, 環境変数 ML_STUDIO_TOKEN のトークンで呼ぶ (--studio-port が ML-Studio のポート).
 学習の完了を, テストが任意のタイミングで実際に起こすために使う.
@@ -34,6 +35,7 @@ import pty
 import re
 import signal
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -93,6 +95,25 @@ def train_once(port, project):
     except OSError:
         pass
     raise TimeoutError(f"学習 {job['id']} が {TRAIN_WAIT_SECONDS} 秒で完了しませんでした")
+
+
+def predict_photo(port, bundle_name, data):
+    """
+    写真 [data] を, 名前が [bundle_name] の推論パッケージで推論し, 推論の段階の結果 (top_classes と sentences) を返す.
+    スマホ用の API を通らない, ML-Studio の画面と同じ経路の答え. アプリの結果と比べるために使う.
+    """
+    bundles = [item for item in call_studio(port, "GET", "/infer/bundles") if item.get("name") == bundle_name]
+    if not bundles:
+        raise KeyError(f"推論パッケージ {bundle_name} が見つかりません")
+    suffix = ".png" if data.startswith(b"\x89PNG") else ".jpg"
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "photo" + suffix)
+        with open(path, "wb") as file:
+            file.write(data)
+        result = call_studio(port, "POST", f"/infer/bundles/{bundles[0]['id']}/predict", {"source": path})
+    if not result.get("top_classes"):
+        raise ValueError(f"結果に top_classes がありません: {json.dumps(result, ensure_ascii=False)[:500]}")
+    return {"top_classes": result["top_classes"], "sentences": result.get("sentences", [])}
 
 
 def read_output(fd, log_path, state):
@@ -335,6 +356,14 @@ def make_handler(studio, state, studio_port):
             action = self.path.strip("/")
             if action in ("stop", "start", "pause", "resume"):
                 self.operate(action)
+            elif urllib.parse.urlparse(self.path).path == "/predict":
+                query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                data = self.rfile.read(int(self.headers.get("content-length", "0")))
+                try:
+                    result = predict_photo(studio_port, query.get("bundle", [""])[0], data)
+                    self.reply(200, json.dumps(result, ensure_ascii=False))
+                except (OSError, ValueError, KeyError, RuntimeError) as error:
+                    self.reply(500, f"推論できませんでした: {error}")
             else:
                 self.do_GET()
 
