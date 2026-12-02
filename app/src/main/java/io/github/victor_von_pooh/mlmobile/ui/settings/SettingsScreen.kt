@@ -262,7 +262,7 @@ fun SettingsContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        // selectableGroup は, 中の選択肢をひとまとまりの選択肢として読み上げさせる
+        // selectableGroup は, 中の項目をひとまとまりの選択肢として読み上げさせる
         // 見出しが上にあるので, グループには名前を付けない (付けると「確認の間隔」が 2 回読み上げられる)
         val intervalGroup = stringResource(R.string.settings_section_interval)
         Column(modifier = Modifier.selectableGroup()) {
