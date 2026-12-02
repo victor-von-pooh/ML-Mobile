@@ -12,12 +12,16 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
 /** ウィジェットの読み直し ([TrainingWidgetUpdater]) の, 忘れる条件と, 選び替えの競合を確かめる. */
@@ -338,5 +342,137 @@ class TrainingWidgetUpdaterTest {
         // 戻ったら, 問題を選び直さなくても読める
         f.cipher.decryptFailsTemporarily = false
         assertTrue(updater.load()?.state is WidgetState.Job)
+    }
+
+    // --- watchConnection: refresh() を呼ばなくても, 接続先の変更を受けて古い問題を削除する ---
+
+    private fun selectedProblemOf(c: Connection) = WidgetProblem("p1", "解約の引き止め", connectionKeyOf(c.url))
+
+    private fun runningJobOf(c: Connection) =
+        WidgetState.Job("p1", "解約の引き止め", "running", 3, 10, jobId = "j1", connection = connectionKeyOf(c.url))
+
+    /**
+     * [condition] が真になるまで待つ. DataStore の読み書きは実際のスレッドで進むので, テストの仮想の時間では待てない.
+     * 5 秒待っても真にならなければ失敗にする.
+     */
+    private suspend fun awaitUntil(condition: suspend () -> Boolean) {
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                while (!condition()) delay(5)
+            }
+        }
+    }
+
+    /** `watchConnection` の読み直しが [count] 回目まで終わるのを待つ. ウィジェットを置いた状態で行い, redraw を呼んだ回数で数える. */
+    private suspend fun Fixture.awaitRedraws(count: Int) = awaitUntil { redraws >= count }
+
+    @Test
+    fun watchDeletesProblemWhenActiveConnectionIsSwitched() = runTest {
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(selectedProblemOf(connection))
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+        assertEquals(selectedProblemOf(connection), f.widgetStore.problem())
+
+        // 設定の切り替えと同じく, 今使う接続先の宛先が別の ML-Studio になる. このテストから refresh() は呼ばない
+        f.connectionStore.save(other)
+        f.awaitRedraws(2)
+
+        assertNull(f.widgetStore.problem())
+    }
+
+    @Test
+    fun watchDeletesProblemWhenActiveConnectionIsRemoved() = runTest {
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        f.widgetStore.saveProblem(selectedProblemOf(connection))
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+
+        f.connectionStore.clear()
+        f.awaitRedraws(2)
+
+        assertNull(f.widgetStore.problem())
+    }
+
+    @Test
+    fun watchDeletesRunningJobWhenConnectionIsSwitched() = runTest {
+        // 問題を選んでいないときの実行中の 1 件も, 別の ML-Studio に切り替わると削除する
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+        val job = runningJobOf(connection)
+        f.widgetStore.saveSnapshot(WidgetSnapshot(job, 1_000L), null)
+        assertEquals(job, f.widgetStore.snapshot()?.state)
+
+        f.connectionStore.save(other)
+        f.awaitRedraws(2)
+
+        // 切り替えた先の ML-Studio の様子を読み直した結果で置き換わる. 前の ML-Studio の問題は残らない
+        assertTrue(f.widgetStore.snapshot()?.state != job)
+    }
+
+    @Test
+    fun watchDeletesProblemOfOtherStudioAtStart() = runTest {
+        // アプリを閉じている間に接続先が切り替わっていた場合, 起動の 1 回目の読み直しで削除する
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(other)
+        f.widgetStore.saveProblem(selectedProblemOf(connection))
+
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+
+        assertNull(f.widgetStore.problem())
+    }
+
+    @Test
+    fun watchKeepsProblemWhenOnlyTokenChanges() = runTest {
+        // 同じ宛先でトークンだけ更新されたときは, 読み直しはするが問題は削除しない (削除するかどうかは宛先だけで決める)
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        val problem = selectedProblemOf(connection)
+        f.widgetStore.saveProblem(problem)
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+
+        f.connectionStore.save(Connection(connection.url, "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"))
+        f.awaitRedraws(2)
+
+        assertEquals(problem, f.widgetStore.problem())
+    }
+
+    @Test
+    fun watchDoesNotReloadWhenSameConnectionIsSavedAgain() = runTest {
+        // 宛先もトークンも同じなら変更ではないので, 読み直さず, 問題も削除しない
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        val problem = selectedProblemOf(connection)
+        f.widgetStore.saveProblem(problem)
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+
+        f.connectionStore.save(connection)
+        withContext(Dispatchers.Default) { delay(300) }
+
+        assertEquals(1, f.redraws)
+        assertEquals(problem, f.widgetStore.problem())
+    }
+
+    @Test
+    fun watchKeepsRunningJobWhenOnlyTokenChanges() = runTest {
+        val f = Fixture(trainingJson)
+        f.connectionStore.save(connection)
+        f.updater(backgroundScope).watchConnection()
+        f.awaitRedraws(1)
+        val job = runningJobOf(connection)
+        f.widgetStore.saveSnapshot(WidgetSnapshot(job, 1_000L), null)
+
+        f.connectionStore.save(Connection(connection.url, "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"))
+        f.awaitRedraws(2)
+
+        // 同じ宛先なので, 前の様子は削除されない. 読み直しの結果 (実行中の 0 件) は前の様子を残して通知を付ける
+        assertEquals(job, f.widgetStore.snapshot()?.state)
     }
 }
