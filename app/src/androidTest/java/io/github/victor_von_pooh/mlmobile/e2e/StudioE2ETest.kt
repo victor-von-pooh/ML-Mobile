@@ -308,7 +308,7 @@ class StudioE2ETest {
         composeRule.onNodeWithText("やめる").performClick()
         composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertDoesNotExist()
         composeRule.waitForIdle()
-        assertEquals(jobsBefore, jobCardCount())
+        assertEquals("「やめる」の後にジョブの数が変わりました. 画面のテキスト: ${screenTexts()}", jobsBefore, jobCardCount())
 
         // 9d. 「やり直す」をタップすると, 本物の ML-Studio が同じ設定で新しい学習を開始し, 一覧のジョブが 1 つ増える
         // (やり直すのは数エポックで終わる学習なので, 後片付けは要らない. ML-Studio の開始は 120 秒まで待つ)
@@ -317,16 +317,20 @@ class StudioE2ETest {
         composeRule.onNodeWithText("やり直す").performClick()
         // 失敗の文が出たら, 150 秒を待たずに理由を出して落とす
         val rerunFailures = listOf("学習を開始できませんでした", "このジョブの設定では学習を開始できません", "応答がありませんでした", "見つかりません")
-        composeRule.waitUntil(150_000) {
+        waitOrReport("やり直しの結果が表示されませんでした", 150_000) {
             exists("新しい学習を開始しました") || jobCardCount() > jobsBefore ||
                 rerunFailures.any { exists(it, substring = true) }
         }
         rerunFailures.forEach { failure ->
-            check(!exists(failure, substring = true)) { "やり直しが失敗しました: $failure" }
+            check(!exists(failure, substring = true)) { "やり直しが失敗しました: $failure. 画面のテキスト: ${screenTexts()}" }
         }
-        waitWithRefresh(60_000) { jobCardCount() == jobsBefore + 1 }
+        waitWithRefreshOrReport("新しいジョブが一覧に表示されませんでした (前は $jobsBefore 件)", 60_000) {
+            jobCardCount() == jobsBefore + 1
+        }
         // やり直した学習が終わるのを待つ (次の写真の推論と同時に動かさず, 遅い CI で推論の時間切れを増やさないため)
-        waitWithRefresh(120_000) { !hasJobCard("実行中") && !hasJobCard("後の処理中") }
+        waitWithRefreshOrReport("やり直した学習が終わりませんでした", 120_000) {
+            !hasJobCard("実行中") && !hasJobCard("後の処理中")
+        }
 
         // 10. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
@@ -849,10 +853,22 @@ class StudioE2ETest {
         try {
             composeRule.waitUntil(timeoutMillis, condition)
         } catch (e: ComposeTimeoutException) {
-            val texts = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
-                .fetchSemanticsNodes()
-                .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
-            throw AssertionError("$message. 画面のテキスト: $texts", e)
+            throw AssertionError("$message. 画面のテキスト: ${screenTexts()}", e)
+        }
+    }
+
+    /** 画面にある全てのテキスト. 待ちが時間切れになったときに, 落ちた理由を分かるようにするため. */
+    private fun screenTexts(): List<String> =
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+            .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+
+    /** [waitWithRefresh] と同じだが, 時間切れのときに [message] と画面のテキストを出して落とす. */
+    private fun waitWithRefreshOrReport(message: String, timeoutMillis: Long, check: () -> Boolean) {
+        try {
+            waitWithRefresh(timeoutMillis, check)
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError("$message. 画面のテキスト: ${screenTexts()}", e)
         }
     }
 
