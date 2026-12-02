@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -257,6 +258,26 @@ class PhotoHistoryTest {
     )
 
     private fun rowCount(text: String) = composeRule.onAllNodesWithTextCount(text)
+
+    /** 選択中のチップのアイコンの数. アイコンはチップの中に入っているので, マージ前のセマンティクスツリー (useUnmergedTree) で数える. */
+    private fun selectedIconCount() =
+        composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
+    fun selectedChipsShowCheckIconAndUnselectedChipsDoNot() {
+        showSeeded()
+
+        assertEquals(0, selectedIconCount())
+
+        chip("文字").performScrollTo().performClick()
+        assertEquals(1, selectedIconCount())
+
+        chip("あ").performScrollTo().performClick()
+        assertEquals(2, selectedIconCount())
+
+        chip("文字").performScrollTo().performClick()
+        assertEquals(1, selectedIconCount())
+    }
 
     @Test
     fun chipsNarrowListAndShowCount() {
