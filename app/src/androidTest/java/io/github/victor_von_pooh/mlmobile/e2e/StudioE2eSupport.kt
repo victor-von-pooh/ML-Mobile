@@ -72,8 +72,8 @@ internal fun controlStudio(dns: Dns, host: String, control: String, action: Stri
 }
 
 /**
- * 制御サーバーに写真 [photo] を, 名前が [bundle] の推論パッケージで推論させ (`POST /predict`), 結果の JSON
- * (`top_classes` と `sentences`) を返す. ML-Studio の画面と同じ推論の段階の API を使うので, スマホ用の API の結果と比べられる.
+ * 制御サーバーに写真 [photo] を, 名前が [bundle] のパッケージで推論させ (`POST /predict`), 結果の JSON
+ * (`top_classes` と `sentences`) を返す. ML-Studio の画面と同じ API (推論の段階) を使うので, スマホ用の API の結果と比べられる.
  */
 internal fun predictViaStudio(dns: Dns, host: String, control: String, bundle: String, photo: ByteArray): String {
     val client = OkHttpClient.Builder().dns(dns).readTimeout(3, TimeUnit.MINUTES).build()
@@ -82,7 +82,7 @@ internal fun predictViaStudio(dns: Dns, host: String, control: String, bundle: S
     val request = Request.Builder().url(url).post(photo.toRequestBody()).build()
     client.newCall(request).execute().use { response ->
         val body = response.body.string()
-        check(response.isSuccessful) { "ML-Studio の推論の段階での推論に失敗しました (${response.code}): $body" }
+        check(response.isSuccessful) { "ML-Studio の API (推論の段階) での推論に失敗しました (${response.code}): $body" }
         return body
     }
 }
