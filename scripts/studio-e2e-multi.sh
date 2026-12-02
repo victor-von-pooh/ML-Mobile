@@ -11,7 +11,7 @@
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
 #   STUDIO_DIR     ML-Studio の checkout の場所 (既定は ../studio)
 #   MULTI_PORT     A の ML-Studio のポート (既定は 8770). B はその次
-#   MULTI_CONTROL  A の接続コードの制御用のポート (既定は 8780). B はその次
+#   MULTI_CONTROL  A の制御用のポート (接続コードを再発行する. 既定は 8780). B はその次
 #   LOG_DIR        ML-Studio のログのディレクトリ (既定は build/studio-e2e. 失敗したときに artifact にアップロードする)
 set -euo pipefail
 
