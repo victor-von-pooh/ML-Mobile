@@ -43,7 +43,7 @@ data class StopState(
 )
 
 /**
- * 同じ設定で学習をやり直す操作の様子.
+ * 同じ設定で学習をやり直す操作の状態.
  *
  * @property rerunning やり直しの要求を送っている途中の, 元のジョブの識別子. 無ければ null
  * @property startedFrom やり直しで新しい学習を開始できた, 元のジョブの識別子 (そのカードに, 開始したことを表示する)
@@ -140,14 +140,15 @@ class TrainingViewModel(
 
     private val _rerun = MutableStateFlow(RerunState())
 
-    /** 同じ設定でやり直す操作の様子. */
+    /** 同じ設定でやり直す操作の状態. */
     val rerun: StateFlow<RerunState> = _rerun.asStateFlow()
 
     /**
-     * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 終わったら一覧を読み直す.
+     * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 応答を受け取ったら一覧を読み直す.
      *
-     * 失敗しても (動いている学習がある 409 など) 一覧を読み直す. 時間切れでも, Mac では学習が開始していることがあるため.
-     * 要求を送っている間は, どのジョブの次の要求も受けない (学習を重ねて開始しないため. 答えは 150 秒まで待つ).
+     * 失敗しても (動いている学習がある 409 など) 一覧を読み直す. 時間切れでも Mac では学習が開始していることがあるため.
+     * 要求を送っている間は, どのジョブの次の要求も受けない (学習を二重に開始しないため. 応答は 150 秒まで待つ).
+     * 送っている状態は ViewModel の中だけに持つ. プロセスが終了して復元されると消えるので, そのときは 2 本目を開始できる.
      */
     fun rerun(job: String) {
         if (_rerun.value.rerunning != null) return
@@ -164,7 +165,7 @@ class TrainingViewModel(
                 is ApiResult.Ok -> RerunState(startedFrom = job)
                 is ApiResult.Failed -> RerunState(problem = result.problem)
             }
-            // 読んでいる途中でも, 開始した後の様子を必ず読む (新しいジョブを一覧に出すため)
+            // 読んでいる途中でも, 開始した後の状態を必ず読む (新しいジョブを一覧に表示するため)
             loader.refreshAgain()
         }
     }

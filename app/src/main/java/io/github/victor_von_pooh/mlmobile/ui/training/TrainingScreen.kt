@@ -105,6 +105,13 @@ fun TrainingScreen(
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
     val stop by viewModel.stop.collectAsStateWithLifecycle()
     val rerun by viewModel.rerun.collectAsStateWithLifecycle()
+    // 止める要求ややり直しの応答を受け取ったら, 実行中の学習の欄も読み直す (ジョブの一覧は ViewModel が読み直す).
+    // 欄のカードの増減を, 次に読み直すまで待たせないため
+    LaunchedEffect(stop.requestedJob, stop.problem, rerun.startedFrom, rerun.problem) {
+        if (stop.requestedJob != null || stop.problem != null || rerun.startedFrom != null || rerun.problem != null) {
+            runningJobs?.refresh()
+        }
+    }
 
     // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別の物になる). 選んでいなければ作らない.
     // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに覚えるため)
@@ -195,7 +202,7 @@ fun TrainingScreen(
  * @param onSelect ジョブの札を押したとき
  * @param onStop 確認の窓で「止める」を押したとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
- * @param rerun 同じ設定でやり直す操作の様子
+ * @param rerun 同じ設定でやり直す操作の状態
  * @param onRerun 確認ダイアログで「やり直す」をタップしたとき (元のジョブの識別子)
  * @param onDismissRerunProblem やり直しの失敗の表示を閉じるとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
@@ -229,8 +236,17 @@ fun TrainingContent(
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
-    // やり直しの確認ダイアログを出しているジョブの識別子. 止める確認と同じく, 画面を回しても残す
+    // やり直しの確認ダイアログを表示しているジョブの識別子. 止める確認ダイアログと同じく, 画面を回転しても残す
     var confirmRerunJob by rememberSaveable { mutableStateOf<String?>(null) }
+    // 確認ダイアログを開いている間に, 最後に読めた一覧に替わるか, 対象のジョブが操作できなくなったら, ダイアログを閉じる
+    // (今の状態が分からないまま要求を送らないため). 読めた一覧が無い間 (控えか読み込み中) は, どちらのダイアログも閉じる
+    val liveJobs = state.value
+    LaunchedEffect(liveJobs, confirmJob, confirmRerunJob) {
+        if (confirmJob != null && liveJobs?.any { it.job == confirmJob && it.canStop } != true) confirmJob = null
+        if (confirmRerunJob != null && liveJobs?.any { it.job == confirmRerunJob && it.canRerun } != true) {
+            confirmRerunJob = null
+        }
+    }
     // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で覚える.
     // ここに置かないと, 向きを替えたときに見え方が初めに戻る. ジョブを替えたときは初めに戻す
     var curveView by rememberSaveable(selectedJob, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
@@ -304,7 +320,7 @@ fun TrainingContent(
                             onClick = { onSelect(job.job) },
                             onStop = { confirmJob = job.job },
                             rerunning = rerun.rerunning == job.job,
-                            // 送っている間は, どのジョブのやり直しもタップできなくする (学習を重ねて開始しないため)
+                            // 送っている間は, どのジョブのやり直しもタップできなくする (学習を二重に開始しないため)
                             rerunBusy = rerun.rerunning != null,
                             rerunStarted = rerun.startedFrom == job.job,
                             onRerun = { confirmRerunJob = job.job },
@@ -434,7 +450,7 @@ fun TrainingContent(
  * @param stopping このジョブに止める要求を送っている途中か
  * @param stopRequested このジョブに止める要求が通ったか
  * @param rerunning このジョブのやり直しの要求を送っている途中か
- * @param rerunBusy どれかのジョブのやり直しの要求を送っている途中か (送っている間はボタンをタップできなくする)
+ * @param rerunBusy いずれかのジョブで, やり直しの要求を送っている途中か (送っている間はボタンをタップできなくする)
  * @param rerunStarted このジョブのやり直しで新しい学習を開始できたか
  * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を出している間は null
  * @param nowMs 今の時刻
@@ -454,7 +470,7 @@ private fun JobCard(
     rerunStarted: Boolean = false,
     onRerun: () -> Unit = {},
 ) {
-    // 控えを出している間は, 札を押せず, 止める操作とやり直す操作も出さない
+    // 最後に読めた一覧を表示している間は, カードをタップできず, 止める操作とやり直す操作も表示しない
     val showingSnapshot = LocalShowingSnapshot.current
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -579,7 +595,7 @@ private fun JobCard(
                     ) {
                         Text(stringResource(if (rerunning) R.string.training_rerunning else R.string.training_rerun))
                     }
-                    // 開始できたことを 1 回だけ読み上げる. 止める操作と同じく, 常に在る入れ物に liveRegion を付ける
+                    // 開始できたことを 1 回だけ読み上げる. 止める操作と同じく, 常に表示しているコンテナに liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (rerunStarted) {
                             Text(

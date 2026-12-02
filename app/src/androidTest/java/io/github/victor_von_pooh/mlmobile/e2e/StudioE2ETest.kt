@@ -299,7 +299,7 @@ class StudioE2ETest {
         // 再取得の途中で欄のカードが全て消えた瞬間を, 止めた学習が消えたことにしないよう, 1 つの条件で待つ
         waitWithRefresh(60_000) { !hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
-        // 9c. 完了した学習の「同じ設定でやり直す」をタップすると確認のダイアログが表示され, 「やめる」ではジョブが増えない
+        // 9c. 完了した学習の「同じ設定でやり直す」をタップすると確認ダイアログが表示され, 「やめる」をタップしてもジョブが増えない
         waitUntilJobCard("完了")
         composeRule.waitForIdle()
         val jobsBefore = jobCardCount()
@@ -311,12 +311,12 @@ class StudioE2ETest {
         assertEquals("「やめる」の後にジョブの数が変わりました. 画面のテキスト: ${screenTexts()}", jobsBefore, jobCardCount())
 
         // 9d. 「やり直す」をタップすると, 本物の ML-Studio が同じ設定で新しい学習を開始し, 一覧のジョブが 1 つ増える
-        // (やり直すのは数エポックで終わる学習なので, 後片付けは要らない. ML-Studio の開始は 120 秒まで待つ)
+        // (やり直すのは数エポックで終わる学習なので, 後片付けは要らない. ML-Studio は段階の応答を 120 秒まで待つ)
         rerunButtonOf("完了").performScrollTo().performClick()
         waitUntilDisplayed("同じ設定で学習をやり直しますか")
         composeRule.onNodeWithText("やり直す").performClick()
-        // 失敗の文が出たら, 150 秒を待たずに理由を出して落とす
-        val rerunFailures = listOf("学習を開始できませんでした", "このジョブの設定では学習を開始できません", "応答がありませんでした", "見つかりません")
+        // 失敗の文が表示されたら, 150 秒を待たずに理由を出力してテストを失敗させる
+        val rerunFailures = listOf("学習を開始できませんでした", "このジョブの設定では学習を開始できません", "学習を開始できたか分かりませんでした", "見つかりません")
         waitOrReport("やり直しの結果が表示されませんでした", 150_000) {
             exists("新しい学習を開始しました") || jobCardCount() > jobsBefore ||
                 rerunFailures.any { exists(it, substring = true) }
@@ -857,13 +857,13 @@ class StudioE2ETest {
         }
     }
 
-    /** 画面にある全てのテキスト. 待ちが時間切れになったときに, 落ちた理由を分かるようにするため. */
+    /** 画面にある全てのテキスト. 待ちが時間切れになったときに, 失敗した理由が分かるようにするため. */
     private fun screenTexts(): List<String> =
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
             .fetchSemanticsNodes()
             .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
 
-    /** [waitWithRefresh] と同じだが, 時間切れのときに [message] と画面のテキストを出して落とす. */
+    /** [waitWithRefresh] と同じだが, 時間切れのときは [message] と画面のテキストを出力してテストを失敗させる. */
     private fun waitWithRefreshOrReport(message: String, timeoutMillis: Long, check: () -> Boolean) {
         try {
             waitWithRefresh(timeoutMillis, check)
@@ -1155,8 +1155,8 @@ class StudioE2ETest {
         JOB_STATE_NAMES.sumOf { composeRule.onAllNodes(jobCardMatcher(it)).fetchSemanticsNodes().size }
 
     /**
-     * 状態が [state] の最初のジョブのカードの「同じ設定でやり直す」. ボタンはカードの押せる欄の外にあるので,
-     * カードより下にあるボタンのうち, 一番上の物を選ぶ (中断のカードのボタンを取り違えないため).
+     * 状態が [state] の最初のジョブのカードの「同じ設定でやり直す」. ボタンはカードのタップできる領域の外にあるので,
+     * カードより下にあるボタンのうち, 一番上のものを選ぶ (中断のカードのボタンを取り違えないため).
      */
     private fun rerunButtonOf(state: String): SemanticsNodeInteraction {
         val cardTop = composeRule.onAllNodes(jobCardMatcher(state)).fetchSemanticsNodes().first().positionInRoot.y
@@ -1301,10 +1301,10 @@ class StudioE2ETest {
         /** `scripts/studio-e2e.sh` が作るサンプルの問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"
 
-        /** ML-Studio の API が返す段階の状態と, アプリが出す状態の名前. */
-        /** ジョブのカードの状態の名前 (strings.xml の job_state_ の文). */
+        /** ジョブのカードの状態の名前 (strings.xml の job_state_ の文字列). */
         val JOB_STATE_NAMES = listOf("実行中", "後の処理中", "完了", "中断", "失敗", "未完了")
 
+        /** ML-Studio の API が返す段階の状態と, アプリが出す状態の名前. */
         val STATE_NAMES = mapOf(
             "skip" to "不要",
             "blocked" to "前提が不足",

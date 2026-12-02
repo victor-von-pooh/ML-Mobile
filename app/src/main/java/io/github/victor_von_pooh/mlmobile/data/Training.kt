@@ -184,7 +184,7 @@ fun stopPath(job: String): String? = identifiedPath(job) { "/jobs/$job/stop" }
 fun rerunPath(job: String): String? = identifiedPath(job) { "/jobs/$job/rerun" }
 
 /**
- * やり直しの答えを待つ長さ (150 秒). ML-Studio は学習・評価の段階の開始を 120 秒まで待つ
+ * やり直しの応答を待つ長さ (150 秒). ML-Studio は学習・評価の段階の応答を 120 秒まで待つ
  * (開始の前に config を確認するため). それに余裕の 30 秒を加える. 写真の推論と同じ長さで, 他の経路は 10 秒.
  */
 const val RERUN_TIMEOUT_MILLIS = 150_000L
@@ -214,7 +214,7 @@ suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
 /**
  * 終わったジョブ [job] と同じ設定で, 新しい学習を 1 つ開始する. 返るのは開始した新しいジョブ 1 件.
  *
- * 開始した直後なので, 一覧に表示されるかは, 呼んだ側が読み直して確認する. 答えを [RERUN_TIMEOUT_MILLIS] まで待つ.
+ * 新しいジョブが一覧に表示されるかは, 呼び出し側が読み直して確認する. 応答を [RERUN_TIMEOUT_MILLIS] まで待つ.
  */
 suspend fun StudioClient.rerunJob(job: String): ApiResult<TrainingJob> =
     post(rerunPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer(), RERUN_TIMEOUT_MILLIS)

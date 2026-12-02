@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 学習の進み具合の 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) の答えの読み方と送り方を確認する. */
+/** 学習の進み具合を扱う 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) で, 送り方と応答の読み方を確認する. */
 class TrainingTest {
     private val jobsJson = """
         {"items": [
@@ -155,7 +155,7 @@ class TrainingTest {
         assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/jobs/j2/rerun", request.url.toString())
         assertEquals("abcdefghijklmnopqrstuvwxyz012345", request.headers[StudioApi.TOKEN_HEADER])
         assertEquals("j3", (result as ApiResult.Ok).value.job)
-        // ML-Studio は開始を 120 秒まで待つので, 150 秒まで待つ. 全体の時間と, 答えの途中で何も届かない時間の両方を伸ばす
+        // ML-Studio は段階の応答を 120 秒まで待つので, 150 秒まで待つ. 全体の時間と, 応答の途中で何も届かない時間の両方を延ばす
         val timeout = request.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
         assertEquals(150_000L, timeout?.requestTimeoutMillis)
         assertEquals(150_000L, timeout?.socketTimeoutMillis)

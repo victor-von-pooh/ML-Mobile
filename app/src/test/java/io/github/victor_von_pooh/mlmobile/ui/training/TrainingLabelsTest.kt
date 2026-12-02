@@ -107,17 +107,18 @@ class TrainingLabelsTest {
     }
 
     @Test
-    fun sortsRerunProblems() {
+    fun mapsRerunProblemsToMessages() {
         assertEquals(Message(R.string.training_rerun_conflict), rerunProblemMessage(ApiProblem.UnexpectedStatus(409)))
         assertEquals(Message(R.string.training_rerun_refused), rerunProblemMessage(ApiProblem.UnexpectedStatus(400)))
         assertEquals(Message(R.string.training_stop_not_found), rerunProblemMessage(ApiProblem.NotFound))
-        // 応答が無いときは, 開始している場合があることを伝える
+        // 届いたか分からない失敗は, 開始したか分からないことを伝える (送った後に接続が切れた場合も Unreachable になる)
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.ServerError(502)))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.TimedOut))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.UnreadableBody))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.Unreachable))
         // 他は読む操作と同じ文
-        assertEquals(apiProblemMessage(ApiProblem.Unreachable), rerunProblemMessage(ApiProblem.Unreachable))
         assertEquals(apiProblemMessage(ApiProblem.Unauthorized), rerunProblemMessage(ApiProblem.Unauthorized))
+        assertEquals(apiProblemMessage(ApiProblem.NoConnection), rerunProblemMessage(ApiProblem.NoConnection))
     }
 
     @Test

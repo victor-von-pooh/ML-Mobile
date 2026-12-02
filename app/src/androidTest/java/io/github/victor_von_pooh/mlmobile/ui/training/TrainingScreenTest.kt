@@ -321,7 +321,7 @@ class TrainingScreenTest {
 
         composeRule.onNodeWithText("同じ設定でやり直す").performScrollTo().performClick()
         composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
-        composeRule.onNodeWithText("config ファイルを使った学習は", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("config ファイルを使う学習は", substring = true).assertIsDisplayed()
         // 「やめる」では開始しない
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(emptyList<String>(), reran)
@@ -344,7 +344,7 @@ class TrainingScreenTest {
     }
 
     @Test
-    fun showsRerunStartedOnOriginalCard() {
+    fun rerunsAndShowsStartedOnOriginalCard() {
         showContent(rerun = RerunState(startedFrom = "j1"))
 
         composeRule.onNodeWithText("新しい学習を開始しました").performScrollTo().assertIsDisplayed()
@@ -353,16 +353,85 @@ class TrainingScreenTest {
     }
 
     @Test
-    fun showsRerunProblemsWithoutNumber() {
+    fun rerunConfirmationSurvivesRestoration() {
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = listOf(running, completed)),
+                    problemName = "解約の引き止め",
+                    selectedJob = null,
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    onRerun = { reran += it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("同じ設定でやり直す").performScrollTo().performClick()
+        composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        // 画面を作り直しても, 確認ダイアログは残り, 「やり直す」で送れる
+        composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
+        composeRule.onNodeWithText("やり直す").performClick()
+        assertEquals(listOf("j1"), reran)
+    }
+
+    @Test
+    fun closesConfirmationsWhenSnapshotIsShown() {
+        val state = mutableStateOf(Loadable(value = listOf(running, completed)))
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = state.value,
+                    problemName = "解約の引き止め",
+                    selectedJob = null,
+                    curve = Loadable(value = curve),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = { stopped += it },
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    onRerun = { reran += it },
+                )
+            }
+        }
+        val snapshot = Loadable(
+            problem = ApiProblem.Unreachable,
+            snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
+        )
+
+        // やり直しの確認ダイアログを開いたまま, 最後に読めた一覧に替わると, ダイアログが閉じて送らない
+        composeRule.onNodeWithText("同じ設定でやり直す").performScrollTo().performClick()
+        composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertIsDisplayed()
+        state.value = snapshot
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertDoesNotExist()
+
+        // 止める確認ダイアログも同じ
+        state.value = Loadable(value = listOf(running, completed))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
+        composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
+        state.value = snapshot
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
+        assertEquals(emptyList<String>(), reran)
+        assertEquals(emptyList<String>(), stopped)
+    }
+
+    @Test
+    fun showsRerunProblemsWithoutStatusCode() {
         showContent(rerun = RerunState(problem = ApiProblem.UnexpectedStatus(409)))
         composeRule.onNodeWithText("学習を開始できませんでした", substring = true).assertIsDisplayed()
         composeRule.onAllNodesWithText("409", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun showsRerunMayHaveStartedOnServerError() {
+    fun showsRerunMightHaveStartedOnServerError() {
         showContent(rerun = RerunState(problem = ApiProblem.ServerError(502)))
-        composeRule.onNodeWithText("学習が始まっていなければ", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("学習を開始できたか分かりませんでした", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -395,7 +464,7 @@ class TrainingScreenTest {
     fun showsCurveWithLegendAndDescription() {
         showContent(selectedJob = "j2")
 
-        // 終わったジョブのカードにやり直しのボタンがある分, 曲線は画面の下に回ることがあるので, スクロールしてから見る
+        // 終わったジョブのカードにやり直しのボタンがある分, 曲線が画面の外に出ることがあるので, スクロールしてから見る
         composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("検証の損失").performScrollTo().assertIsDisplayed()

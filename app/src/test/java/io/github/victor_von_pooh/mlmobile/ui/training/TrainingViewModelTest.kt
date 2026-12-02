@@ -211,7 +211,7 @@ class TrainingViewModelTest {
     }
 
     @Test
-    fun rerunReloadsListAndTellsStarted() = runTest {
+    fun rerunReloadsListAndShowsStarted() = runTest {
         val answers = ArrayDeque(listOf(listOf(stopped), listOf(running, stopped)))
         val requests = mutableListOf<String>()
         val viewModel = TrainingViewModel(
@@ -243,10 +243,32 @@ class TrainingViewModelTest {
         viewModel.rerun("j2")
 
         assertEquals(RerunState(problem = ApiProblem.TimedOut), viewModel.rerun.value)
-        // 時間切れでも Mac では開始していることがあるので, 一覧を読み直す
+        // 時間切れでも Mac では学習が開始していることがあるので, 一覧を読み直す
         assertEquals(1, loads)
         viewModel.dismissRerunProblem()
         assertEquals(RerunState(), viewModel.rerun.value)
+    }
+
+    @Test
+    fun rerunDuringLoadReadsAgainAfterIt() = runTest {
+        // 読んでいる途中にやり直しの応答を受け取っても, 開始した後の状態をもう一度読む (読んでいる途中の応答は開始の前かもしれない)
+        val gate = CompletableDeferred<Unit>()
+        val answers = ArrayDeque(listOf(listOf(stopped), listOf(running, stopped)))
+        var loads = 0
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = { loads++; if (loads == 1) gate.await(); ApiResult.Ok(answers.removeFirst()) },
+            stopJob = { ApiResult.Ok(running) },
+            rerunJob = { ApiResult.Ok(running) },
+        )
+        viewModel.refresh()
+
+        viewModel.rerun("j2")
+        gate.complete(Unit)
+
+        assertEquals(2, loads)
+        assertEquals(2, viewModel.state.value.value!!.size)
+        assertEquals(false, viewModel.state.value.loading)
     }
 
     @Test
