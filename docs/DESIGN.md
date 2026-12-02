@@ -165,7 +165,7 @@ ML-Studio をスマホから使う窓. Kotlin の Android の専用アプリで,
         - カメラの許可を断られた画面 (`CameraPermissionDenied`) は, 自分ではスクロールしない. 写真の画面のようにスクロールする列の中にも置かれ, 入れ子にすると高さの上限が無限になって落ちるため. 横向きの低い高さ (約 360dp) でボタンが押し出されないよう, QR の読み取りの画面 (`CameraScanner`) が `weight(1f)` と `verticalScroll` を付けた `Modifier` を渡してスクロールさせる
         - 確認の窓 (`AlertDialog`) の本文は, スクロールできるようにする (`verticalScroll`). 削除の確認は本文に名前と宛先が入って長くなり, 窓の本文は自動ではスクロールしないため
         - カメラで QR コードを読む画面 (`CameraScanner`) は, 許可を求める部品とカメラの部品を差し替えられる形にし, 画面のテストで本物の並びを低い高さで描く. 映像の部分だけが残りの高さを使い (`weight`), やめるボタンは高さを削られない
-        - 曲線の左と下の余白と絵の高さは, 倍率から決める関数 (`plotLeftFor`, `plotBottomFor`, `chartHeightFor`) にし, 線を描く高さ (188dp) が倍率によらず同じになることを単体テストで確かめる. 目盛りの文字が線に重ならないことは, 実機で手で確かめる (DEVICE_CHECK の 8 章)
+        - 曲線の左と下の余白と絵の高さは, 倍率から決める関数 (`plotLeftFor`, `plotBottomFor`, `chartHeightFor`) にし, 線を描く高さ (188dp) が倍率によらず同じになることを単体テストで確認する. 目盛りの文字が余白に収まって線に重ならないことは, 画面のテスト (`LargeFontCurveBatchBannerTest` の `tickLabelsFitInsideChartMargins`) が文字を測って確認する
         - 曲線の値の表示 (`ValueReadout`) は, 文字の倍率が 1.3 倍までなら曲線の右上に重ねる. それより大きいときは, 曲線の下に出す. 系列が 4 本のときと 2 つの学習を比べるときは, 表示が見出しと 4 つの値の 5 行になる. 倍率が大きいと, この表示と閉じるボタンが曲線の高さに収まらず切れるため
         - 画面のテスト (`LargeFontTest`, `LargeFontLandscapeAndDialogTest`, `LargeFontCurveBatchBannerTest`) が, fontScale 2.0 で各画面と部品を描き, 文が切れること, 横にはみ出すこと, 親に切られること, 重なること, 押せる大きさが 48dp 未満のことを調べる. 調べる関数が崩れを見つけることは `LargeFontCheckTest` が確かめる
     - 状態バーとナビゲーションバーは `enableEdgeToEdge()` に任せ, 中身は `Scaffold` の余白で避ける (端末の明暗の設定に合わせて状態バーとナビゲーションバーの文字の色が替わるため)
@@ -667,6 +667,7 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 - 画面のテストは CI のエミュレータで回し, カメラと Tailscale など端末でしか見られない物は手元の Pixel 8 で確認する. 画面のテストの大半は端末に頼らないので, 手元で回さなくても, 壊れたら PR の時点で分かるようにするため. エミュレータの起動を速くするため AVD を cache し, アニメーションを切る
 - 端末で確認する物の手順は docs/DEVICE_CHECK.md に置く (順に通せるように, 「すること」と「こうなれば良い」の対にする)
 - スクリーンショットのテストは Roborazzi を使い, Robolectric の上で JVM の単体テストとして実行する (端末もエミュレータも不要). 問題, 学習, 結果, 写真の 4 つのタブを, 明るい表示と暗い表示で撮影する (`ui/screenshot` の `*ScreenshotTest`). 段階の詳細, 曲線の値の表示, 最後に読めた一覧の帯も, 同じ 2 通りで撮影する. 問題のタブだけは, 文字を最大にした画面 (fontScale 2.0) も撮影する. 画像は `app/src/test/screenshots` に置き, git に入れる
+  - 撮影は dynamic color を使わず, アプリの決まった配色 (`MLMobileTheme` の `dynamicColor = false`) で行う (Robolectric の dynamic color は, 実機と違う色になる部品があるため)
   - 画像を更新するとき: `./gradlew recordRoborazziDebug` を実行する. 画面を意図して変えたときだけ実行し, 変わった画像を目視で確認してから commit する
   - 比較するとき: `./gradlew verifyRoborazziDebug` を実行する. 保存した画像と違えば失敗し, 差分の画像は `app/build/outputs/roborazzi` に出る. CI の `android` ジョブはこちらを実行し, 失敗したときは差分と単体テストの報告を artifact (`android-unit-reports`) にアップロードする
   - 撮影の条件は `@Config` で固定する. Android は API 35, 画面の大きさ (dp) は Pixel 8 と同じ 411 x 891 dp, 密度は xxhdpi (480dpi), 言語は日本語にする. テーマは明るい表示 (`darkTheme = false`) を基本にし, 暗い表示は `darkTheme` の引数で渡す

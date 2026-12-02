@@ -532,11 +532,9 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
     - [ ] こうなれば良い: 元の表示に戻る
 21. すること: 設定の「ディスプレイ」で「フォントサイズ」を最大にし, ML-Mobile の問題, 学習, 結果, 写真の 4 つのタブ, 設定, ML-Studio との接続の画面を順に見る
     - [ ] こうなれば良い: 文が切れたり重なったりせず, 横にはみ出さない. 上の帯の「ML-Studio との接続」は名前の下の行に出る. ボタンと選択肢を押し損ねない
-22. すること: 問題のタブで段階の行を開き, 学習のタブで曲線を出し, 結果のタブで札の「詳細を見る」を押す
-    - [ ] こうなれば良い: 曲線の目盛りの文字が線に重ならない. 開いた詳細の文が切れない
-23. すること: フォントサイズを最大にしたまま, ホーム画面のウィジェットを見て, クイック設定のタイルを開く
+22. すること: フォントサイズを最大にしたまま, ホーム画面のウィジェットを見て, クイック設定のタイルを開く
     - [ ] こうなれば良い: ウィジェットの文が切れて意味が変わらない. タイルの名前と副題が読める
-24. すること: フォントサイズを元に戻す
+23. すること: フォントサイズを元に戻す
     - [ ] こうなれば良い: 元の表示に戻る
 
 ### 自動テストで確認する
@@ -565,6 +563,8 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
   - 設定の画面: `ReadingOrderTest` の `settings`
   - 曲線の値の表示: `ReadingOrderTest` の `curveValueReadout`
   - 写真の一括送信の一覧: `ReadingOrderTest` の `photoBatchList`
+- 文字を最大にしても, 曲線の目盛りの文字が左と下の余白に収まって線に重ならないこと: `LargeFontCurveBatchBannerTest` の `tickLabelsFitInsideChartMargins`
+- 文字を最大にしても, 開いた詳細の文が切れないこと. 段階の行の詳細は `LargeFontTest` の `problemsAndStageDetail`, 結果の詳細は `resultDetailGreen` と `resultDetailRedBeforeAndAfterAcknowledge`
 
 ## 9. 家の外から Tailscale を挟んで使う
 

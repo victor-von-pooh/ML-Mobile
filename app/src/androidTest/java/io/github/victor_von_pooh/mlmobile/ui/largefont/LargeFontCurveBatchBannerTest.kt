@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Curve
@@ -37,8 +40,12 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveCompare
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
-import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
 import io.github.victor_von_pooh.mlmobile.ui.training.READOUT_OVERLAY_MAX_FONT_SCALE
+import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
+import io.github.victor_von_pooh.mlmobile.ui.training.TICK_LABEL_GAP
+import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
+import io.github.victor_von_pooh.mlmobile.ui.training.plotBottomFor
+import io.github.victor_von_pooh.mlmobile.ui.training.plotLeftFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -159,6 +166,42 @@ class LargeFontCurveBatchBannerTest {
         composeRule.onNodeWithText("全体を見る").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
+
+    /**
+     * 目盛りの文字はグラフの中に描くので, 実際の幅と高さを測って, 左と下の余白に収まるかを確認する.
+     * 縦の目盛りは, 横線の左 [TICK_LABEL_GAP] の位置に右端をそろえて描く. 一番幅が広くなるのは, 指数表記の負の値 (-1.50e-04).
+     */
+    private fun assertTickLabelsFit(scale: Float) {
+        val values = listOf(-1.5e-4, -123456.0, -12.34, 0.553, 0.0)
+        assertEquals(listOf("-1.50e-04", "-123456", "-12.34", "0.553", "0"), values.map { formatValue(it) })
+        var widestDp = 0f
+        var heightDp = 0f
+        showLarge(scale) {
+            val measurer = rememberTextMeasurer()
+            val style = MaterialTheme.typography.labelSmall
+            val density = LocalDensity.current
+            widestDp = values.maxOf { with(density) { measurer.measure(formatValue(it), style).size.width.toDp().value } }
+            heightDp = with(density) { measurer.measure("100.5", style).size.height.toDp().value }
+        }
+        composeRule.waitForIdle()
+
+        val availableWidth = (plotLeftFor(scale) - TICK_LABEL_GAP).value
+        val availableHeight = (plotBottomFor(scale) - TICK_LABEL_GAP).value
+        assertTrue(
+            "倍率 $scale: 縦の目盛りの文字の幅 ${widestDp}dp が, 左の余白から ${TICK_LABEL_GAP.value}dp を除いた幅 ${availableWidth}dp を超えている",
+            widestDp <= availableWidth,
+        )
+        assertTrue(
+            "倍率 $scale: 横の目盛りの文字の高さ ${heightDp}dp が, 下の余白から ${TICK_LABEL_GAP.value}dp を除いた高さ ${availableHeight}dp を超えている",
+            heightDp <= availableHeight,
+        )
+    }
+
+    @Test
+    fun tickLabelsFitInsideChartMargins() = assertTickLabelsFit(LARGE_FONT_SCALE)
+
+    @Test
+    fun tickLabelsFitInsideChartMarginsAtScale1() = assertTickLabelsFit(1f)
 
     // ---- 写真をまとめて送る画面 ----
 
