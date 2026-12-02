@@ -17,6 +17,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +33,7 @@ import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
  *
  * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として出す. チップを押して件数が変わったことを読み上げで知らせるため
  * (後から現れる部品に liveRegion を付けても読まれないことがある). 「絞り込みを外す」のボタンは入れ物の外に置く.
- * 組の名前は見出しとして読ませる.
+ * 組の名前は見出しとして読ませる. 種類のチップは, 読み上げでは「種類: 画像」のように読ませる.
  * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. 押せる大きさは 48dp 以上が保たれる.
  * 判定のチップには色の印に加えて文字を出す (色だけに頼らないため).
  *
@@ -78,13 +79,15 @@ internal fun ResultsFilterBar(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 kinds.forEach { kind ->
+                    val name = bundleKindMessage(kind)
+                    val kindName = stringResource(name.id, *name.args.toTypedArray())
+                    // 読み上げでは「種類: 画像」とし, 何の絞り込みか分かるようにする (見た目は変えない)
+                    val spoken = stringResource(R.string.photo_bundle_kind, kindName)
                     FilterChip(
                         selected = kind in filter.kinds,
                         onClick = { onFilterChange(filter.toggleKind(kind)) },
-                        label = {
-                            val name = bundleKindMessage(kind)
-                            Text(stringResource(name.id, *name.args.toTypedArray()))
-                        },
+                        label = { Text(kindName) },
+                        modifier = Modifier.semantics { contentDescription = spoken },
                     )
                 }
             }
