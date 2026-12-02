@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -375,6 +379,7 @@ internal fun PhotoHistoryFilterBar(
                         selected = bundle.id in filter.bundleIds,
                         onClick = { onFilterChange(filter.toggleBundle(bundle.id)) },
                         label = { Text(bundle.name ?: stringResource(R.string.photo_history_filter_bundle_unnamed)) },
+                        leadingIcon = if (bundle.id in filter.bundleIds) { { SelectedChipIcon() } } else null,
                     )
                 }
             }
@@ -390,6 +395,7 @@ internal fun PhotoHistoryFilterBar(
                         selected = name in filter.classNames,
                         onClick = { onFilterChange(filter.toggleClass(name)) },
                         label = { Text(name) },
+                        leadingIcon = if (name in filter.classNames) { { SelectedChipIcon() } } else null,
                     )
                 }
             }
@@ -414,3 +420,16 @@ internal fun PhotoHistoryFilterBar(
         }
     }
 }
+
+/** 選択中のチップの先頭に出すチェックアイコン. 選択状態は `selected` として TalkBack が伝えるので, contentDescription は付けない. */
+@Composable
+private fun SelectedChipIcon() {
+    Icon(
+        painter = painterResource(R.drawable.ic_check),
+        contentDescription = null,
+        modifier = Modifier.size(FilterChipDefaults.IconSize).testTag(SELECTED_CHIP_ICON_TAG),
+    )
+}
+
+/** テストでアイコンを探すための testTag. */
+internal const val SELECTED_CHIP_ICON_TAG = "selectedChipIcon"
