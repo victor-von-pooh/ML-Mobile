@@ -145,6 +145,8 @@ private fun JsonObject.text(name: String): String? =
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
+ * @property jobJson 推論パッケージの元になったジョブの識別子の JSON のまま. 読むときに [job] で取り出す
+ *   (古い ML-Studio は項目を返さない. 型の合わない値で一覧の全体を読めなくしないため)
  */
 @Serializable
 data class InferenceResult(
@@ -154,12 +156,20 @@ data class InferenceResult(
     @SerialName("created_at") val createdAt: String? = null,
     val brief: Brief? = null,
     @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
+    @SerialName("job") val jobJson: JsonElement? = null,
 ) {
     /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
     val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
 
     /** パッケージの種類を型にした物. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
+
+    /**
+     * 推論パッケージの元になったジョブの識別子. 文字で, 識別子の形 ([isIdentifier]) に合うときだけ返す.
+     * 無い, `null`, 文字でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
+     */
+    val job: String?
+        get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(::isIdentifier)
 }
 
 /** 問題の推論の結果の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -97,6 +99,34 @@ class TrainingScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun tellsWhenJobOpenedFromResultIsNotInList() {
+        var resultJob by mutableStateOf<String?>("a1b2c3d4e5f6")
+        composeRule.setContent {
+            MLMobileTheme {
+                TrainingContent(
+                    state = Loadable(value = listOf(running, completed)),
+                    problemName = "解約の引き止め",
+                    selectedJob = resultJob,
+                    curve = Loadable(),
+                    stop = StopState(),
+                    onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                    onDismissStopProblem = {}, onOpenConnect = {},
+                    resultJob = resultJob,
+                )
+            }
+        }
+
+        // 結果の元になった学習が一覧に無ければ, 理由を表示する
+        val missing = "この結果の元になった学習は, この問題の学習の一覧にありません. " +
+            "ジョブを消したか, 別の Mac で学習したか, 別の問題の学習の可能性があります."
+        composeRule.onNodeWithText(missing).assertIsDisplayed()
+
+        // 一覧にあるジョブなら表示しない
+        resultJob = "j2"
+        composeRule.onNodeWithText(missing).assertDoesNotExist()
     }
 
     @Test

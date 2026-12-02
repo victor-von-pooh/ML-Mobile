@@ -102,6 +102,7 @@ import java.time.LocalTime
  * 2 つ目の問題は, 赤の判定の結果と, 要約が無い結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
  * 要約が無い結果のカードで, 要約の欄が「-」で表示されることも確認する.
+ * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「損失の曲線を開く」をタップすると, 学習のタブに一覧に無いことが表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
  * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
@@ -458,8 +459,17 @@ class StudioE2ETest {
         composeRule.onAllNodes(hasText("承知の上で結論を見る") and hasClickAction())[0].performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
         composeRule.onNodeWithText("結論はまだ出していません").assertDoesNotExist()
-        // 一覧へ戻り, 次の手順のために 1 つ目の問題を選び直す
-        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        // 12e. 赤の判定の結果は, 元になったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
+        // 「損失の曲線を開く」をタップすると学習のタブへ移り, この Mac に無いジョブなので一覧に無いことを表示する
+        composeRule.onNode(hasText("損失の曲線を開く") and hasClickAction()).performScrollTo().performClick()
+        waitForText("学習の進み具合")
+        waitForText("この結果の元になった学習は, この問題の学習の一覧にありません", substring = true)
+        // 結果のタブへ戻る. 詳細を開いたまま戻ったときは一覧に戻し, 次の手順のために 1 つ目の問題を選び直す
+        composeRule.onNodeWithText("結果").performClick()
+        composeRule.waitUntil(10_000) { exists("結果の要約") || exists("結果の詳細") }
+        if (exists("結果の詳細")) {
+            composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
         waitForText("結果の要約")
         selectProblem(PROBLEM_NAME)
 

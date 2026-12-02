@@ -94,16 +94,29 @@ class TrainingViewModel(
     /** 止める操作の様子. */
     val stop: StateFlow<StopState> = _stop.asStateFlow()
 
+    private val _resultJob = MutableStateFlow<String?>(null)
+
+    /**
+     * 結果の詳細から開いたジョブの識別子. 無ければ null. 画面は, 読めた一覧にこのジョブが無いときに理由を表示する.
+     * 別のジョブを選ぶと空にする.
+     */
+    val resultJob: StateFlow<String?> = _resultJob.asStateFlow()
+
     /** 読み直す. */
     fun refresh() = loader.refresh()
 
     /** ジョブ [job] を選んで曲線を見せる. 選んでいるジョブをもう一度押したら選びを外す. */
     fun toggleSelect(job: String) {
+        _resultJob.value = null
         _selectedJob.update { if (it == job) null else job }
     }
 
-    /** ジョブ [job] を選んで曲線を見せる. [toggleSelect] と違い, 選んでいても外さない (他のタブから開くとき). */
-    fun select(job: String) {
+    /**
+     * ジョブ [job] を選んで曲線を見せる. [toggleSelect] と違い, 選んでいても外さない (他のタブから開くとき).
+     * [fromResult] は結果の詳細から開くときに true にする ([resultJob]).
+     */
+    fun select(job: String, fromResult: Boolean = false) {
+        _resultJob.value = if (fromResult) job else null
         _selectedJob.value = job
     }
 

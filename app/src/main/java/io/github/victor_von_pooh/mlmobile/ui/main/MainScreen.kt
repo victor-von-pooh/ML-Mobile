@@ -278,6 +278,11 @@ fun MainScreen(
     // 結果の一覧を流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
     // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
+    // 結果の詳細の「損失の曲線を開く」. 実行中の学習の 1 件をタップしたときと同じ openJob で, 学習のタブでその曲線を開く
+    val openResultCurve: (SelectedProblem, String) -> Unit = { problem, job ->
+        mainViewModel.openJob(problem, job, fromResult = true)
+        navController.openTab(MainTab.Training)
+    }
     // 通知で開く結果があるときは, 前に開いていた詳細が重なっていれば, 一覧まで戻る (戻るで前の詳細に戻らないため).
     // 詳細へ移る処理は, 一覧の行き先 (ResultsRoute) が一覧を取得し直した後に行う
     val requestedResult by mainViewModel.requestedResult.collectAsStateWithLifecycle()
@@ -358,7 +363,7 @@ fun MainScreen(
                                     // 開く要求のジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま要求が来たとき)
                                     LaunchedEffect(requestedJob) {
                                         requestedJob?.let { job ->
-                                            trainingViewModel.select(job)
+                                            trainingViewModel.select(job, fromResult = mainViewModel.requestedFromResult.value)
                                             mainViewModel.consumeRequestedJob(job)
                                         }
                                     }
@@ -415,6 +420,7 @@ fun MainScreen(
                                     onOpenDetail = openDetail,
                                     onDetailHidden = {},
                                     onOpenConnect = onOpenConnect,
+                                    onOpenCurve = { job -> openResultCurve(problem, job) },
                                     listScroll = resultsListScroll,
                                     skipInitialRefresh = skipInitialRefresh,
                                 )
@@ -479,6 +485,7 @@ fun MainScreen(
                                             navController.popBackStack(ResultsRoute, inclusive = false)
                                         },
                                         onOpenConnect = onOpenConnect,
+                                        onOpenCurve = { job -> openResultCurve(problem, job) },
                                         listScroll = resultsListScroll,
                                         skipInitialRefresh = skipInitialRefresh,
                                     )
@@ -492,6 +499,7 @@ fun MainScreen(
                                         onAcknowledge = mainViewModel::acknowledge,
                                         onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
                                         onOpenConnect = onOpenConnect,
+                                        onOpenCurve = { job -> openResultCurve(problem, job) },
                                     )
                                 }
                             }
@@ -708,6 +716,7 @@ private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
  * 読み上げは左の一覧から右の詳細の順に進む (見出しの移動も同じ順).
  *
  * @param detailId 右に出す結果の識別子. 選んでいなければ null
+ * @param onOpenCurve 詳細の「損失の曲線を開く」をタップしたとき (ジョブの識別子)
  * @param listScroll 一覧の流した位置
  * @param skipInitialRefresh 一覧を最初に出すときの読み直しを省くか (結果のタブの中で結果を選んだときだけ true)
  */
@@ -724,6 +733,7 @@ private fun ResultsPanes(
     onOpenDetail: (String) -> Unit,
     onDetailHidden: () -> Unit,
     onOpenConnect: () -> Unit,
+    onOpenCurve: (String) -> Unit,
     listScroll: ScrollState,
     skipInitialRefresh: Boolean,
 ) {
@@ -771,6 +781,7 @@ private fun ResultsPanes(
                     showBack = false,
                     onBack = {},
                     onOpenConnect = onOpenConnect,
+                    onOpenCurve = onOpenCurve,
                 )
             }
         }

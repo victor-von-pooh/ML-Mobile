@@ -33,6 +33,9 @@ EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合
 WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
 BAD_PROBLEM="${EXTRA_EXAMPLES[2]}"
 BAD_BUNDLE="ラベルを入れ替えた明るさの分類"
+# 赤の判定の学習に渡すジョブの識別子. この ML-Studio の学習・評価の段階には無いジョブなので, 結果の詳細から曲線を開くと
+# 学習のタブに「一覧にありません」の文が表示される (別の Mac で学習した推論パッケージと同じ状態)
+BAD_JOB="0123456789ab"
 VECTOR_BUNDLE="明るさの出力の値"
 
 mkdir -p "$LOG_DIR"
@@ -272,7 +275,8 @@ trainer:
 YAML
   echo '{}' >"$bad/configs/experiment/train.yaml"
   # 実験の場所は, 標準出力 (ML-Found の表示が混ざる) でなくファイルで受け取る
-  (cd "$bad" && "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/photo/spec.yaml" "$bad/run-dir" \
+  # ML_FOUND_JOB_ID は, ML-Found が実験の source.yaml の job に書く (ML-Studio の docs/DESIGN.md の R24)
+  (cd "$bad" && ML_FOUND_JOB_ID="$BAD_JOB" "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/photo/spec.yaml" "$bad/run-dir" \
     >"$LOG_DIR/bad-train.log" 2>&1 <<'PY'
 import sys
 
@@ -484,6 +488,7 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioBadBundle=$BAD_BUNDLE" \
+  "$PREFIX.studioBadJob=$BAD_JOB" \
   "$PREFIX.studioVectorBundle=$VECTOR_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \

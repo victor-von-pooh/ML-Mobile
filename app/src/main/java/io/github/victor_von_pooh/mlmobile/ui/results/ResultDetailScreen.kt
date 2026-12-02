@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import kotlinx.serialization.json.put
  * @param onBack 結果の一覧へ戻るとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param showBack 「結果の一覧へ戻る」を出すか. 一覧と並べて出す広い画面では, 一覧が横に見えているので出さない
+ * @param onOpenCurve 「損失の曲線を開く」をタップしたとき (ジョブの識別子)
  */
 @Composable
 fun ResultDetailScreen(
@@ -71,6 +73,7 @@ fun ResultDetailScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     showBack: Boolean = true,
+    onOpenCurve: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // 一覧がまだ読めていなければ読む (読んでいる途中なら ViewModel 側が重ねて読まない)
@@ -87,6 +90,7 @@ fun ResultDetailScreen(
         onOpenConnect = onOpenConnect,
         modifier = modifier,
         showBack = showBack,
+        onOpenCurve = onOpenCurve,
     )
 }
 
@@ -107,6 +111,7 @@ fun ResultDetailScreen(
  * @param onRefresh 読み直すとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param showBack 「結果の一覧へ戻る」を出すか
+ * @param onOpenCurve 「損失の曲線を開く」をタップしたとき (ジョブの識別子). ボタンは結果がジョブの識別子を持つときだけ表示する
  */
 @Composable
 fun ResultDetailContent(
@@ -121,6 +126,7 @@ fun ResultDetailContent(
     onRefresh: () -> Unit = {},
     onOpenConnect: () -> Unit = {},
     showBack: Boolean = true,
+    onOpenCurve: (String) -> Unit = {},
 ) {
     val result = findResult(state.value, resultId)
     Column(
@@ -138,7 +144,7 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, problemName, problemId, acknowledged, onAcknowledge, announce = !showBack)
+            result != null -> ResultDetailCard(result, problemName, problemId, acknowledged, onAcknowledge, announce = !showBack, onOpenCurve = onOpenCurve)
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -167,6 +173,7 @@ private fun ResultDetailCard(
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     announce: Boolean,
+    onOpenCurve: (String) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -189,6 +196,15 @@ private fun ResultDetailCard(
             InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
             InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
+            // ジョブの識別子が無い結果 (古い推論パッケージなど) では表示しない
+            result.job?.let { job ->
+                Text(
+                    text = stringResource(R.string.results_open_curve_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = { onOpenCurve(job) }) { Text(stringResource(R.string.results_open_curve)) }
+            }
             // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
             val context = LocalContext.current
             ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })

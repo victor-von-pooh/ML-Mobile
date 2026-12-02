@@ -167,4 +167,21 @@ class ResultsTest {
         assertEquals(VerdictLevel.None, VerdictLevel.of(null))
         assertEquals(VerdictLevel.None, VerdictLevel.of("BAD"))
     }
+
+    @Test
+    fun readsJobOnlyInIdentifierForm() = runTest {
+        val body = """
+            {"items": [
+              {"id": "r4", "job": "a1b2c3d4e5f6"},
+              {"id": "r3", "job": null},
+              {"id": "r2", "job": 12},
+              {"id": "r1", "job": "../x"},
+              {"id": "r0"}
+            ]}
+        """.trimIndent()
+        val results = (call(body = body) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
+
+        // 形の合わない値と型の違う値でも一覧の全体は読め, 識別子の形の文字だけを返す
+        assertEquals(listOf("a1b2c3d4e5f6", null, null, null, null), results.map { it.job })
+    }
 }
