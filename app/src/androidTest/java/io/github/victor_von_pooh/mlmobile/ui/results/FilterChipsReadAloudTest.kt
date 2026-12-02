@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -83,8 +84,8 @@ class FilterChipsReadAloudTest {
     fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
         show()
 
-        listOf("元の実験の判定", "推論の一式の種類").forEach { group ->
-            composeRule.onNode(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        listOf("学習の評価", "推論の一式の種類").forEach { group ->
+            composeRule.onAllNodes(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).onFirst().assertExists()
         }
         // チップは, 名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()

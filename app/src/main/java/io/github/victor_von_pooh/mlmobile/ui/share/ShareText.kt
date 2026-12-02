@@ -48,12 +48,12 @@ fun shareProblemName(name: String?, id: String?): String? =
 private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke(id, args.toList())
 
 /**
- * 結果の共有の文. 一式の名前, 種類, 時刻, 元の実験の判定, 要約の順に 1 行ずつ並べる.
+ * 結果を共有するときのテキスト. 一式の名前, 種類, 時刻の後に, 画面と同じ順で決めたこと, この結果, 学習の評価, 次にすることを 1 行ずつ並べる.
  *
- * 判定が赤で結論を隠している間 ([holdBrief] が真) は, 要約を入れず, 代わりに省いた物と理由を名指しで添える
- * (「要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています」).
+ * 判定が赤で結論を隠している間 ([holdBrief] が true) は, 要約を入れず, 代わりに省いた項目と理由を明記して添える
+ * (「要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています」).
  * 受け取った人には画面の「赤」や「結論」の隠しは見えないので, 色の語は使わず, 文に載っていない要約を名指しにする.
- * 判定の行は隠さない.
+ * 学習の評価の行は隠さない. 学習の評価は, 要約を省く文や「要約: -」の前に置く.
  *
  * @param words 文の部品を引く関数
  * @param bundleName 一式の名前. 無ければ null (「-」)
@@ -62,8 +62,8 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  * @param time 時刻の文字. 無ければ null (「-」)
  * @param experimentHeadline 元の実験の判定の見出し. 判定が無ければ null (行を出さない)
  * @param decided 要約の「決めたこと」. 要約が無ければ null
- * @param verdictText 要約の「確かさ」の文. 無ければ null
- * @param next 要約の「次の手」. 無ければ null
+ * @param verdictText 要約の「この結果」の文. 無ければ null
+ * @param next 要約の「次にすること」. 無ければ null
  * @param hasBrief 要約があるか. 無ければ要約の行を「-」にする
  * @param holdBrief 判定が赤で結論を隠しているか
  */
@@ -84,15 +84,22 @@ fun resultShareText(
     add(words.text(R.string.share_problem, problemName.orNone()))
     add(words.text(R.string.share_kind, kind))
     add(words.text(R.string.share_created, time.orNone()))
-    if (experimentHeadline != null) add(words.text(R.string.share_experiment, experimentHeadline.orNone()))
+    val training = experimentHeadline?.let { words.text(R.string.share_experiment, it.orNone()) }
     // 要約の 3 項目が全て無いときは, 要約が無いのと同じに扱う (隠す物も無いので注記も要らない)
     val hasContent = hasBrief && listOf(decided, verdictText, next).any { !it.isNullOrBlank() }
     when {
-        !hasContent -> add(words.text(R.string.share_brief_none))
-        holdBrief -> add(words.text(R.string.share_held))
+        !hasContent -> {
+            training?.let { add(it) }
+            add(words.text(R.string.share_brief_none))
+        }
+        holdBrief -> {
+            training?.let { add(it) }
+            add(words.text(R.string.share_held))
+        }
         else -> {
             add(words.text(R.string.share_decided, decided.orNone()))
             add(words.text(R.string.share_verdict, verdictText.orNone()))
+            training?.let { add(it) }
             add(words.text(R.string.share_next, next.orNone()))
         }
     }

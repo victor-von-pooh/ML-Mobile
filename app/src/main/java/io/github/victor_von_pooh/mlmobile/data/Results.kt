@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 結果の要約の「確かさ」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 知らない値の [Unrecognized].
+ * 結果の要約の「この結果の判定」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 知らない値の [Unrecognized].
  *
  * @property value 答えの JSON の中の値. [Unrecognized] は答えに出ない
  */
@@ -27,7 +27,7 @@ enum class Verdict(val value: String?) {
     ;
 
     companion object {
-        /** 答えの値 [value] に当たる確かさ. 値が無いか知らない値なら [Unrecognized]. */
+        /** 答えの値 [value] に当たるこの結果の判定. 値が無いか知らない値なら [Unrecognized]. */
         fun of(value: String?): Verdict = entries.firstOrNull { it.value == value } ?: Unrecognized
     }
 }
@@ -39,8 +39,8 @@ enum class Verdict(val value: String?) {
  * 読めなくしないように, ここでは全ての項目に null を許す (無い項目は画面が「-」を出す).
  *
  * @property decided 決めたこと
- * @property verdict 確かさの値 (`reliable`, `unreliable`, `unknown`). 読むときに [verdictType] で型にする
- * @property reason 確かさの理由の文. 確かさの言葉から始まる
+ * @property verdict この結果の判定の値 (`reliable`, `unreliable`, `unknown`). 読むときに [verdictType] で型にする
+ * @property reason この結果の判定の理由の文. 判定の言葉から始まる
  * @property next 次の手
  */
 @Serializable
@@ -50,7 +50,7 @@ data class Brief(
     val reason: String? = null,
     val next: String? = null,
 ) {
-    /** 確かさを型にした物. */
+    /** この結果の判定を型にした値. */
     val verdictType: Verdict get() = Verdict.of(verdict)
 }
 

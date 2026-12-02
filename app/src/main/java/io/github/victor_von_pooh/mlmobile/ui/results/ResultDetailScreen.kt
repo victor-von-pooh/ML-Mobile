@@ -93,7 +93,7 @@ fun ResultDetailScreen(
 /**
  * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果の札の順に並べる (読み上げが見出しから始まるように,
  * 見出しを最初に置く).
- * 札には一式の名前と種類, 作った時刻 (年つき), 結果の識別子, 元の実験の判定, 要約の全ての行を出す.
+ * カードには一式の名前と種類, 作った時刻 (年つき), 結果の識別子, 学習の評価, 要約の全ての行を表示する.
  * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を出す.
  *
  * 一覧がまだ無いときは, 読んでいる間は「読んでいます…」, 読めなかったときは理由と「もう一度読む」を出す.
@@ -188,13 +188,7 @@ private fun ResultDetailCard(
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
             InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
-            result.experimentVerdict?.let { ExperimentVerdictLine(it) }
-            val brief = result.brief
-            when {
-                brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
-                holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
-                else -> BriefLines(brief)
-            }
+            ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
             val context = LocalContext.current
             ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })

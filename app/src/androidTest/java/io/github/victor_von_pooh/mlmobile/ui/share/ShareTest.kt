@@ -85,8 +85,8 @@ class ShareTest {
         button.performClick()
         assertEquals(1, shared.size)
         assertTrue(shared[0].contains("推論の結果: 赤の一式"))
-        assertTrue(shared[0].contains("元の実験の判定: 比べる相手を明らかに下回りました"))
-        assertTrue(shared[0].contains("要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています"))
+        assertTrue(shared[0].contains("学習の評価: 比べる相手を明らかに下回りました"))
+        assertTrue(shared[0].contains("要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています"))
         assertFalse(shared[0].contains("決めた赤"))
         assertFalse(shared[0].contains("secret-id-1"))
 
@@ -94,7 +94,7 @@ class ShareTest {
         composeRule.onNodeWithContentDescription("赤の一式 の結果を共有する").performScrollTo().performClick()
         assertEquals(2, shared.size)
         assertTrue(shared[1].contains("決めたこと: 決めた赤"))
-        assertTrue(shared[1].contains("確かさ: 当てになりません"))
+        assertTrue(shared[1].contains("この結果: 当てになりません"))
         assertFalse(shared[1].contains("省いています"))
     }
 
@@ -103,8 +103,8 @@ class ShareTest {
         val text = resultShareTextOf(context, red, "解約の引き止め", "p1", acknowledged = false)
         assertEquals(
             "推論の結果: 赤の一式\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
-                "元の実験の判定: 比べる相手を明らかに下回りました\n" +
-                "要約 (決めたこと, 確かさ, 次の手) は, 元の実験の判定が比べる相手を明らかに下回ったため省いています",
+                "学習の評価: 比べる相手を明らかに下回りました\n" +
+                "要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています",
             text,
         )
     }

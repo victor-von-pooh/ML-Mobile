@@ -52,7 +52,7 @@ internal fun ResultsFilterBar(
     onFilterChange: (ResultsFilter) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterGroupLabel(R.string.results_experiment)
+        FilterGroupLabel(R.string.results_training)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

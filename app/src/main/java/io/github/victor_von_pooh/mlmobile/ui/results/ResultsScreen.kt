@@ -186,7 +186,7 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件の札. 一式の名前, 一式の種類, 作った時刻, 元の実験の判定, 要約を出す.
+ * 結果 1 件のカード. 一式の名前, 一式の種類, 作った時刻, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す. 控えを出す間も同じ).
  * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
@@ -230,13 +230,7 @@ private fun ResultCard(
             }
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
-            result.experimentVerdict?.let { ExperimentVerdictLine(it) }
-            val brief = result.brief
-            when {
-                brief == null -> InfoRow(R.string.results_brief, Message(R.string.value_none))
-                holdsBrief(result) && !acknowledged -> HeldBrief(bundleName = name, onShow = onAcknowledge)
-                else -> BriefLines(brief)
-            }
+            ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // 札の全体を押せる物にすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
             // 読み上げには一式の名前を添え, 札が複数あっても何の詳細か分かるようにする
@@ -254,9 +248,10 @@ private fun ResultCard(
 }
 
 /**
- * 元の実験の判定. 項目の名前, 色の印, 見出しの文を並べ, 灰で理由があれば次の行に別の文で出す.
+ * 元の実験の判定 (画面では「学習の評価」). 項目名, 色のマーク, 見出しの文を並べる.
+ * 灰で理由があれば, 次の行に別の文で表示する.
  * 色だけに頼らないため, 印の形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
- * 見出しの文でも示す. 読み上げは「元の実験の判定: 比べる相手を明らかに下回りました」の形.
+ * 見出しの文でも示す. 項目名「学習の評価」は見出し (heading) にし, TalkBack の見出し移動で止まれるようにする.
  * 色の名前は画面の文に出さない (ML-Provide と同じ).
  */
 @Composable
@@ -268,18 +263,11 @@ internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
     } else {
         stringResource(experimentHeadlineId(level))
     }
-    val label = stringResource(R.string.results_experiment)
-    val spoken = stringResource(R.string.experiment_spoken, headline)
     Column {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+        JudgementHeading(R.string.results_training)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = headline },
         ) {
             // 印は読み上げない (見出しの文で読むため). contentDescription を null にする
             Icon(
@@ -341,17 +329,54 @@ internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     }
 }
 
-/** 要約の 3 行 (決めたこと, 確かさ, 次の手). ML-Provide の結果の画面の要約と同じ順. */
+/**
+ * 結果 1 件の要約と 2 つの判定を表示する. 順は ML-Provide の結果の画面と同じで, 決めたこと, この結果, 学習の評価, 次にすることの順.
+ * 「この結果」は, 推論した結果が当てになるか (`brief`) の判定.
+ * 「学習の評価」は, 元の実験が比べる相手を上回ったか (`experiment_verdict`) の判定.
+ * どちらにも見出し (heading) を付けて分ける.
+ * 判定が赤で結論を隠している間は, 学習の評価の次に隠した理由を表示する.
+ */
 @Composable
-internal fun BriefLines(brief: Brief) {
-    BriefLine(R.string.results_decided, brief.decided?.let { AnnotatedString(it) })
-    BriefLine(R.string.results_verdict, verdictText(brief))
-    BriefLine(R.string.results_next, brief.next?.let { AnnotatedString(it) })
+internal fun ResultJudgements(
+    result: InferenceResult,
+    bundleName: String?,
+    acknowledged: Boolean,
+    onAcknowledge: () -> Unit,
+) {
+    val brief = result.brief
+    val training = result.experimentVerdict
+    when {
+        brief == null -> {
+            InfoRow(R.string.results_brief, Message(R.string.value_none))
+            training?.let { ExperimentVerdictLine(it) }
+        }
+        holdsBrief(result) && !acknowledged -> {
+            training?.let { ExperimentVerdictLine(it) }
+            HeldBrief(bundleName = bundleName, onShow = onAcknowledge)
+        }
+        else -> {
+            BriefLine(R.string.results_decided, brief.decided?.let { AnnotatedString(it) })
+            BriefLine(R.string.results_verdict, verdictText(brief), isHeading = true)
+            training?.let { ExperimentVerdictLine(it) }
+            BriefLine(R.string.results_next, brief.next?.let { AnnotatedString(it) })
+        }
+    }
+}
+
+/** 判定の項目名 (「この結果」「学習の評価」). 見出し (heading) にして, TalkBack の見出し移動で止まれるようにする. */
+@Composable
+private fun JudgementHeading(@StringRes label: Int) {
+    Text(
+        text = stringResource(label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 /**
- * 確かさの文. 確かさの言葉だけを太字にして, 理由の続きを並べる (ML-Provide と同じ).
- * 確かさも理由も無ければ null (「-」を出す).
+ * この結果の文. 判定の言葉 (当てになります など) だけを太字にして, 理由の続きを並べる (ML-Provide と同じ).
+ * 判定も理由も無ければ null (「-」を表示する).
  */
 @Composable
 private fun verdictText(brief: Brief): AnnotatedString? {
@@ -367,24 +392,30 @@ private fun verdictText(brief: Brief): AnnotatedString? {
 
 /**
  * 要約の 1 行. 項目の名前を上に小さく, 値をその下に出す (値は長い文なので, 横に並べない).
+ * [isHeading] が true なら項目名を見出し (heading) にし, 値は別の文として読み上げる.
+ * false なら項目名と値を 1 つにつなげて読み上げる.
  * 値が無ければ「-」を出し, 読み上げでは「なし」と読ませる.
  */
 @Composable
-private fun BriefLine(@StringRes label: Int, value: AnnotatedString?) {
+private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading: Boolean = false) {
     val labelText = stringResource(label)
-    // 読み上げでは項目の名前と値を 1 つにつなげて読む (InfoRow と同じ)
-    val spoken = if (value == null) {
-        stringResource(R.string.value_spoken_none, labelText)
-    } else {
-        stringResource(R.string.value_spoken, labelText, value.text)
+    val none = stringResource(R.string.value_none_spoken)
+    val spoken = when {
+        isHeading -> value?.text ?: none
+        value == null -> stringResource(R.string.value_spoken_none, labelText)
+        else -> stringResource(R.string.value_spoken, labelText, value.text)
     }
     Column {
-        Text(
-            text = labelText,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+        if (isHeading) {
+            JudgementHeading(label)
+        } else {
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
         Text(
             text = value ?: AnnotatedString(stringResource(R.string.value_none)),
             style = MaterialTheme.typography.bodyMedium,
