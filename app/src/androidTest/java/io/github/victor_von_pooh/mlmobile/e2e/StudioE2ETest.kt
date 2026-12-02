@@ -1,9 +1,20 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.app.ActivityOptionsCompat
+import androidx.exifinterface.media.ExifInterface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +46,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.net.InetAddress
 
 /**
@@ -50,8 +63,14 @@ import java.net.InetAddress
  * スクリプトは 2 つの問題に学習のプロジェクト (ML-Dashboard の demo) を結び付ける. 1 つ目の問題では数エポックで終わる学習と
  * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
  * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
- * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する
- * (写真の推論の通しは手元の Pixel 8 で確認する).
+ * 結果のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する.
+ *
+ * スクリプトは 1 つ目の問題に, 写真を受け付ける一式 (画像の分類) も結び付ける.
+ * 写真のタブでは, テストが端末に書いた写真のファイルを「ギャラリーから選ぶ」の結果として渡す.
+ * システムのファイル選択のダイアログは開かない. 選んだ後の流れ (縮小, 送信, 結果, 履歴) は本物と同じに動く.
+ * 送る写真は 1 枚, 大きな写真, 3 枚の一括 (EXIF の向きを持つ写真を含む) の順にする.
+ * それぞれで ML-Studio の結果が画面に出ることと, 履歴が増えることを確認する.
+ * 写真を受け付ける一式が無い問題では, 案内が出ることも確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -62,7 +81,12 @@ class StudioE2ETest {
     private val code: String? = args.getString("studioCode")
     private val port: String = args.getString("studioPort") ?: "8760"
     private val otherProblem: String = args.getString("studioOtherProblem") ?: "総菜を作る量"
+    private val photoBundle: String = args.getString("studioPhotoBundle") ?: "明るさの分類"
     private lateinit var container: AppContainer
+    private val photoRegistry = PhotoRegistry()
+    private val photoRegistryOwner = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry: ActivityResultRegistry = photoRegistry
+    }
 
     @Before
     fun setUp() {
@@ -111,8 +135,13 @@ class StudioE2ETest {
         check(status is ConnectStatus.Connected) { "本物の ML-Studio につながりませんでした: $status" }
 
         // 2. 覚えたつなぐ先で, つながった後の画面が開く
+        // 「ギャラリーから選ぶ」をタップしたとき, 選択画面を開かずに [photoRegistry] の写真を結果として返す
         composeRule.runOnUiThread {
-            composeRule.activity.setContent { MLMobileTheme { MLMobileNavHost(container = container) } }
+            composeRule.activity.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides photoRegistryOwner) {
+                    MLMobileTheme { MLMobileNavHost(container = container) }
+                }
+            }
         }
         composeRule.waitUntil(30_000) { exists("問題の一覧と進み") }
 
@@ -122,25 +151,32 @@ class StudioE2ETest {
         waitUntilDisplayed("選択中", substring = true)
 
         // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
+        // 2 つの問題の行が並ぶので, 段階ごとに 2 つの状態を並び順に関わらず比べる
         val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
         val expectedStates = checkNotNull(args.getString("studioStages")).split(",")
+        val otherStates = checkNotNull(args.getString("studioOtherStages")).split(",")
         assertEquals(stageNames.size, expectedStates.size)
-        stageNames.zip(expectedStates).forEach { (stage, expected) ->
-            assertEquals(stage, STATE_NAMES.getValue(expected), stageRowTexts(stage)[1])
+        assertEquals(stageNames.size, otherStates.size)
+        stageNames.indices.forEach { index ->
+            val stage = stageNames[index]
+            val expected = listOf(expectedStates[index], otherStates[index]).map { STATE_NAMES.getValue(it) }.sorted()
+            // 2 つの問題の行がそろうまで待つ (一覧の読み込み直後は 1 つしか無いことがある)
+            composeRule.waitUntil(30_000) { stageRowStates(stage).size == 2 }
+            assertEquals(stage, expected, stageRowStates(stage).sorted())
         }
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
         // 実行中の学習の欄が上にあり, 問題の名前が画面の下になることがあるので, スクロールして表示する
         waitForText("問題: $PROBLEM_NAME")
-        composeRule.onNodeWithText("問題: $PROBLEM_NAME").performScrollTo().assertIsDisplayed()
+        scrollToAndWaitDisplayed(hasText("問題: $PROBLEM_NAME"))
         waitUntilJobCard("完了")
         waitUntilJobCard("実行中")
 
         // 6. 終わった学習のカードをタップすると, 損失の曲線がグラフで出る. カードにはエポックが出る
         jobCard("完了").performScrollTo().performClick()
         composeRule.waitUntil(30_000) { exists("損失の曲線") }
-        composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
+        scrollToAndWaitDisplayed(hasText("損失の曲線"))
         composeRule.onNodeWithText("学習の損失").assertExists()
         assertTrue(jobCardTexts("完了").contains("3 / 3"))
 
@@ -200,22 +236,167 @@ class StudioE2ETest {
         waitForText("まだ推論の結果がありません", substring = true)
         waitForText("問題: $PROBLEM_NAME")
 
-        // 11. 写真のタブ: 写真を受け付ける一式がまだ無い案内
+        // 11. 写真のタブ: 写真を受け付ける一式が出て, 1 枚の写真で推論の結果が出る (ML-Studio の上限は 120 秒)
+        openTab("写真", "写真で推論")
+        waitForText("問題: $PROBLEM_NAME")
+        waitForText(photoBundle)
+        clearPhotoHistory()
+        pickPhotos(listOf(writePhoto("bright.png", 64, 48, 220)))
+        waitForPhotoResult()
+        composeRule.onNodeWithText("確からしさの高い種類").assertExists()
+        assertTrue(photoClassNames().isNotEmpty())
+        waitForText("結論")
+        // 結果が出ると履歴に 1 件残る
+        waitForHistoryRows(1)
+
+        // 11b. 大きな写真 (縮小して送る) でも, もう 1 回推論できる
+        pickPhotos(listOf(writePhoto("large.jpg", 4_000, 3_000, 60)))
+        waitForPhotoResult()
+        waitForHistoryRows(2)
+
+        // 11c. 縦に撮った写真 (EXIF の向きを持つ) を含む 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が出る
+        pickPhotos(
+            listOf(
+                writePhoto("dark.png", 48, 64, 30),
+                writePhoto("portrait.jpg", 80, 40, 120, exifOrientation = ExifInterface.ORIENTATION_ROTATE_90),
+                writePhoto("mid.png", 64, 64, 160),
+            ),
+        )
+        waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
+        waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
+        // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
+        waitForText("写真ごとの結果")
+        (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
+        waitForHistoryRows(5)
+
+        // 11d. 写真を受け付ける一式が無い問題では, 案内が出る
+        openTab("問題", "問題の一覧と進み")
+        waitForText(otherProblem, substring = true)
+        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).clickCardHeader()
         openTab("写真", "写真で推論")
         waitForText("この問題に写真を受け付ける一式がありません", substring = true)
-        waitForText("問題: $PROBLEM_NAME")
+        waitForText("問題: $otherProblem")
+
+        // 11e. 1 つ目の問題へ戻すと, 一式が出る (選んでいる問題は次の手順のためにも 1 つ目へ戻す)
+        openTab("問題", "問題の一覧と進み")
+        waitForText(PROBLEM_NAME, substring = true)
+        composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
+        openTab("写真", "写真で推論")
+        waitForText(photoBundle)
 
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
         openTab("問題", "問題の一覧と進み")
         waitUntilDisplayed("選択中", substring = true)
     }
 
+    /** 「ギャラリーから選ぶ」をタップする. 選択画面は開かず, [uris] がそのまま選んだ写真になる. */
+    private fun pickPhotos(uris: List<Uri>) {
+        photoRegistry.photos = uris
+        // 送っている間はボタンが無効なので, 有効になってからタップする
+        val button = hasText("ギャラリーから選ぶ") and isEnabled()
+        scrollToAndWaitDisplayed(button)
+        composeRule.onNode(button).performClick()
+    }
+
+    /** 失敗のメッセージ (アプリが表示する文の一部). 表示されたら推論が成功していないので, すぐテストを失敗させる. */
+    private val photoFailureTexts = listOf(
+        "推論が時間内に終わりませんでした", "ML-Studio から応答がありません", "ML-Studio が推論の結果を受け取れませんでした",
+        "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮めても大きすぎて",
+        "この写真を読めませんでした", "選んだ一式が ML-Studio に見つかりません", "ML-Studio がいま写真を受け付けられません",
+        "続けられないため", "推論できなかったのは",
+    )
+
+    /** [text] か, 失敗のメッセージのどちらかが表示されるのを待つ. 失敗のメッセージが表示されたら, その文を出してテストを失敗させる. */
+    private fun waitForPhotoOrFailure(text: String, substring: Boolean = false, timeoutMillis: Long = 180_000) {
+        composeRule.waitUntil(timeoutMillis) {
+            exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
+        }
+        val failure = photoFailureTexts.firstOrNull { exists(it, substring = true) }
+        check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が出ています" }
+    }
+
+    /**
+     * 1 枚の写真について, 推論結果のカードが出るのを待つ.
+     * アプリは 150 秒まで待つので, テストはそれより長く待つ.
+     */
+    private fun waitForPhotoResult() = waitForPhotoOrFailure("推論の結果")
+
+    /** 履歴の 1 件の行 (タップすると結果を開く行). */
+    private val historyRow = SemanticsMatcher("履歴の行") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == "結果を開く"
+    }
+
+    private fun historyRowCount(): Int = composeRule.onAllNodes(historyRow).fetchSemanticsNodes().size
+
+    /** 履歴が [count] 件になるのを待つ (履歴は結果が出た後に書かれるので, 少し遅れる). */
+    private fun waitForHistoryRows(count: Int) {
+        composeRule.waitUntil(30_000) { historyRowCount() == count }
+    }
+
+    /** 前の実行で残った履歴を消す (件数を決まった値から数えるため). 履歴が無ければ何もしない. */
+    private fun clearPhotoHistory() {
+        if (historyRowCount() == 0) return
+        composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
+        waitUntilDisplayed("履歴を全て消す")
+        composeRule.onNodeWithText("全て消す").performClick()
+        composeRule.waitUntil(30_000) { historyRowCount() == 0 }
+    }
+
+    /** [matcher] のノードが表示されるまで, スクロールしながら待つ (表示される前の確認でテストが失敗しないため). */
+    private fun scrollToAndWaitDisplayed(matcher: SemanticsMatcher) {
+        composeRule.waitUntil(30_000) {
+            try {
+                composeRule.onNode(matcher).performScrollTo().assertIsDisplayed()
+                true
+            } catch (_: AssertionError) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
+    }
+
+    /** 結果カードの種類の行の名前. 行は「light 55.1%」の形で読み上げられる. 明るい写真は light, 暗い写真は dark. */
+    private fun photoClassNames(): List<String> {
+        val nodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
+            .fetchSemanticsNodes()
+        return nodes.flatMap { it.config[SemanticsProperties.ContentDescription] }
+            .mapNotNull { CLASS_PATTERN.matchEntire(it)?.groupValues?.get(1) }
+    }
+
+    /**
+     * 端末に写真のファイルを書き, その URI を返す. [shade] (0 が黒, 255 が白) の 1 色で塗りつぶした画像にする.
+     * [exifOrientation] があれば JPEG の向きのタグを付ける (画素は回さない).
+     */
+    private fun writePhoto(name: String, width: Int, height: Int, shade: Int, exifOrientation: Int? = null): Uri {
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "e2e-photos").apply { mkdirs() }
+        val file = File(dir, name)
+        // 大きな写真でもメモリを使い切らないよう, 1 画素 2 バイトの形式にする
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+        try {
+            Canvas(bitmap).drawColor(Color.rgb(shade, shade, shade))
+            file.outputStream().use { out ->
+                val format = if (name.endsWith(".png")) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                check(bitmap.compress(format, 90, out)) { "写真のファイル $name を書けませんでした" }
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        if (exifOrientation != null) {
+            ExifInterface(file.absolutePath).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, exifOrientation.toString())
+                saveAttributes()
+            }
+        }
+        return Uri.fromFile(file)
+    }
+
     private fun exists(text: String, substring: Boolean = false): Boolean =
         composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
 
     /** [text] が出るのを待つ. 出なければ待ちの上限で落ちる (画面の読み込みは本物の通信なので長めに待つ). */
-    private fun waitForText(text: String, substring: Boolean = false) {
-        composeRule.waitUntil(30_000) { exists(text, substring) }
+    private fun waitForText(text: String, substring: Boolean = false, timeoutMillis: Long = 30_000) {
+        composeRule.waitUntil(timeoutMillis) { exists(text, substring) }
     }
 
     /**
@@ -304,11 +485,32 @@ class StudioE2ETest {
         }
     }
 
-    /** 段階 [stage] の行の中の文を, 読み上げの順に並べたリスト (段階の名前, 状態の名前, ...). */
-    private fun stageRowTexts(stage: String): List<String> {
-        val rows = composeRule.onAllNodes(hasText(stage, substring = true) and hasClickAction()).fetchSemanticsNodes()
-        val row = rows.firstOrNull() ?: error("段階「$stage」の行がありません")
-        return row.config[SemanticsProperties.Text].map { it.text }
+    /**
+     * 段階 [stage] の行 (問題ごとに 1 つ) の状態の名前. 行の中の文は読み上げの順に, 段階の名前, 状態の名前, ... と並ぶ.
+     * 行が 1 つも無ければ空のリスト.
+     */
+    private fun stageRowStates(stage: String): List<String> {
+        val nodes = composeRule.onAllNodes(hasText(stage, substring = true) and hasClickAction()).fetchSemanticsNodes()
+        // 他の行の詳細にも段階の名前が出るので, 1 つ目の文が段階の名前そのものの行だけにする
+        return nodes.map { it.config[SemanticsProperties.Text] }
+            .filter { it.size >= 2 && it[0].text == stage }
+            .map { it[1].text }
+    }
+
+    /** 写真の選択画面を開かず, [photos] をそのまま選んだ結果として返す入り口. */
+    private class PhotoRegistry : ActivityResultRegistry() {
+        var photos: List<Uri> = emptyList()
+
+        override fun <I, O> onLaunch(
+            requestCode: Int,
+            contract: ActivityResultContract<I, O>,
+            input: I,
+            options: ActivityOptionsCompat?,
+        ) {
+            // ActivityResultContract の結果は Uri のリスト
+            @Suppress("UNCHECKED_CAST")
+            dispatchResult(requestCode, photos as O)
+        }
     }
 
     private companion object {
@@ -333,5 +535,8 @@ class StudioE2ETest {
 
         /** 動き続ける学習 (エポック 10 万) のカードのエポックの文. */
         val EPOCH_PATTERN = Regex("""(\d+) / 100000""")
+
+        /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
+        val CLASS_PATTERN = Regex("""(light|dark) \d+(\.\d+)?%""")
     }
 }
