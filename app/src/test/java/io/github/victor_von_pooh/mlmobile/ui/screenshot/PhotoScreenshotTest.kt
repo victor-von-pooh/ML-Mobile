@@ -5,9 +5,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter
+import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterBar
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
 import org.junit.Rule
 import org.junit.Test
@@ -55,4 +58,31 @@ class PhotoScreenshotTest {
 
     @Test
     fun dark() = capture("photo_dark", darkTheme = true)
+
+    private val history = listOf(
+        historyEntry("h1", "b1", "図形の分類", "丸"),
+        historyEntry("h2", "b2", "既製の分類", "四角"),
+    )
+
+    private fun historyEntry(id: String, bundleId: String, bundleName: String, top: String) = PhotoHistoryEntry(
+        id = id, problemId = "p1", problemName = "図形の仕分け", bundleId = bundleId, bundleName = bundleName,
+        savedAtMillis = 1_000L, classes = listOf(PhotoClass(top, 0.873)), conclusion = null,
+    )
+
+    /** 履歴の絞り込みで, 一式と種類を 1 つずつ選んだ状態を撮る. 選んだチップにチェックのアイコンが付く. */
+    private fun captureHistoryFilter(name: String, darkTheme: Boolean) =
+        Screenshots.capture(composeRule, name, darkTheme) {
+            PhotoHistoryFilterBar(
+                history = history,
+                shownCount = 1,
+                filter = PhotoHistoryFilter(bundleIds = setOf("b1"), classNames = setOf("丸")),
+                onFilterChange = {},
+            )
+        }
+
+    @Test
+    fun historyFilterLight() = captureHistoryFilter("photo_history_filter_light", darkTheme = false)
+
+    @Test
+    fun historyFilterDark() = captureHistoryFilter("photo_history_filter_dark", darkTheme = true)
 }
