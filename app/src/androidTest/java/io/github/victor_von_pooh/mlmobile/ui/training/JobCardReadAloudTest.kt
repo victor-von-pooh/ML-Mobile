@@ -91,7 +91,10 @@ class JobCardReadAloudTest {
         assertEquals(listOf("実行中", "エポック 12 / 20", "開始時刻 11/30 21:05"), node.fetchSemanticsNode().descriptions())
     }
 
-    /** 読み上げの順に並べた名前のうち, [text] を含むものの数. 警告が別の部品として 2 回目に読まれていないかを確認する. */
+    /**
+     * 読み上げの順に並べた名前のうち, [text] を含む名前の数. 1 つの名前の中で何回出るかは数えない.
+     * 警告が別の要素として 2 回目に読み上げられていないかを確認する.
+     */
     private fun spokenCountContaining(text: String): Int = composeRule.talkBackOrderOfAll().count { it.contains(text) }
 
     @Test
@@ -99,14 +102,14 @@ class JobCardReadAloudTest {
         show(Loadable(value = listOf(running.copy(warning = "loss_not_finite"))))
 
         val node = composeRule.onNode(card).fetchSemanticsNode()
-        // 状態の名前の次に「警告: …」を読み, その後にエポックと開始時刻を読む
+        // 状態名の次に「警告: …」を読み上げ, その後にエポックと開始時刻を読み上げる
         assertEquals(
             listOf("実行中", "警告: 損失が NaN になりました", "エポック 12 / 20", "開始時刻 11/30 21:05"),
             node.descriptions(),
         )
-        // 警告の文は Text としても持つ. カードは contentDescription を持つので, TalkBack は Text を読まない
+        // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
         assertTrue(node.texts().contains("損失が NaN になりました"))
-        // カードの外に, 警告を読む部品が別に無い
+        // カードの外に, 警告を読み上げる要素が別に無い
         assertEquals(1, spokenCountContaining("損失が NaN になりました"))
     }
 
@@ -116,7 +119,7 @@ class JobCardReadAloudTest {
 
         val node = composeRule.onNode(card).fetchSemanticsNode()
         assertEquals(true, node.config.getOrNull(SemanticsProperties.Selected))
-        // 「選択中」の文は読まず (選択済みの状態で伝わる), 状態の名前の次に警告を読む
+        // 「選択中」のテキストは読み上げず (選択状態で伝わる), 状態名の次に警告を読み上げる
         assertEquals(
             listOf("実行中", "警告: 損失が下がっていません", "エポック 12 / 20", "開始時刻 11/30 21:05"),
             node.descriptions(),

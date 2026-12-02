@@ -84,7 +84,7 @@ class RunningJobCardReadAloudTest {
         val cards = composeRule.onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
             .fetchSemanticsNodes()
             .sortedBy { it.positionInRoot.y }
-        // 問題の名前と状態の名前の次に「警告: …」を読み, その後にエポックを読む. 警告の無いカードは警告を読まない
+        // 問題名と状態名の次に「警告: …」を読み上げ, その後にエポックを読み上げる. 警告の無いカードは警告を読み上げない
         assertEquals(
             listOf(
                 listOf("解約の引き止め", "実行中", "警告: 損失が NaN になりました", "エポック 3 / 20"),
@@ -93,9 +93,9 @@ class RunningJobCardReadAloudTest {
             ),
             cards.map { it.config.getOrNull(SemanticsProperties.ContentDescription) },
         )
-        // 警告の文は Text としても持つ. カードは contentDescription を持つので, TalkBack は Text を読まない
+        // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
         assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "損失が NaN になりました" })
-        // カードの外に, 警告を読む部品が別に無い
+        // カードの外に, 警告を読み上げる要素が別に無い
         val order = composeRule.talkBackOrderOfAll()
         assertEquals(1, order.count { it.contains("損失が NaN になりました") })
         assertEquals(1, order.count { it.contains("損失が下がっていません") })

@@ -529,7 +529,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
-- 警告のあるカードで, 状態の名前の次に「警告: 損失が NaN になりました」のような文が 1 回だけ読まれること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
+- 警告のあるカードで, 状態名の次に「警告: 損失が NaN になりました」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
 - 学習を止めるように要求した後に「止めるように頼みました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
