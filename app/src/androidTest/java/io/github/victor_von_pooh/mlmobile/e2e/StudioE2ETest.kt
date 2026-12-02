@@ -4,9 +4,11 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -26,7 +28,11 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
+import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -35,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 
 /**
  * 本物の ML-Studio につないで, 4 つのタブ (問題, 学習, 結果, 写真) を通す確認.
@@ -52,6 +59,12 @@ import java.net.InetAddress
  * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
  * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する
  * (写真の推論の通しは手元の Pixel 8 で確認する).
+ *
+ * 最後に, 接続が切れたときの動きを確認する. テストは, スクリプトが動かす小さな HTTP サーバー
+ * (`scripts/studio-e2e-control.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
+ * 停止して起動し直すと, スマホのトークンが使えなくなり, 新しい接続コードが返る.
+ * 一時停止と再開では, トークンを残したまま, ML-Studio から応答が無い状態を作る (Tailscale を切ったときと同じ).
+ * アプリの終了はテストのプロセスを止めることになるので, 通信と保存の箱 ([AppContainer]) と画面を作り直して代える.
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -61,32 +74,35 @@ class StudioE2ETest {
     private val args = InstrumentationRegistry.getArguments()
     private val code: String? = args.getString("studioCode")
     private val port: String = args.getString("studioPort") ?: "8760"
+    private val controlPort: String = args.getString("studioControlPort") ?: "8761"
     private val otherProblem: String = args.getString("studioOtherProblem") ?: "総菜を作る量"
     private lateinit var container: AppContainer
+
+    /** [showApp] が画面を作り直すたびに増やす値. */
+    private var screenGeneration = 0
 
     @Before
     fun setUp() {
         assumeTrue("本物の ML-Studio の接続コード (studioCode) が無いので飛ばす", code != null)
+        container = newContainer()
+        // 前のテストが覚えたつなぐ先を削除
+        runBlocking { container.connectionStore.clear() }
+    }
+
+    /**
+     * 通信と保存の箱を作る. 名前の引き方だけを替え, [STUDIO_HOST] を [EMULATOR_HOST_ADDRESS] に引く.
+     * 保存 (DataStore) はプロセスに 1 つなので, 作り直しても同じつなぐ先を読む.
+     */
+    private fun newContainer(): AppContainer {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val engine = OkHttp.create {
             config {
                 followRedirects(false)
                 followSslRedirects(false)
-                dns(
-                    object : Dns {
-                        override fun lookup(hostname: String): List<InetAddress> =
-                            if (hostname == STUDIO_HOST) {
-                                listOf(InetAddress.getByName(EMULATOR_HOST_ADDRESS))
-                            } else {
-                                Dns.SYSTEM.lookup(hostname)
-                            }
-                    },
-                )
+                dns(emulatorDns)
             }
         }
-        container = AppContainer(context, engine)
-        // 前のテストが覚えたつなぐ先を削除
-        runBlocking { container.connectionStore.clear() }
+        return AppContainer(context, engine)
     }
 
     @After
@@ -97,24 +113,12 @@ class StudioE2ETest {
     @Test
     fun walksFourTabsAgainstRealStudio() {
         // 1. QR コードを読んだのと同じ道 (中身を解く, 接続コードを交換する, 情報を読む, 覚える)
-        val link = "mlstudio://connect?v=2&url=http%3A%2F%2F$STUDIO_HOST%3A$port&code=$code"
-        lateinit var viewModel: ConnectViewModel
-        composeRule.runOnUiThread {
-            viewModel = ConnectViewModel(container.connectionStore, container.studioApi)
-            viewModel.onScanned(link)
-        }
-        composeRule.waitUntil(30_000) {
-            val status = viewModel.state.value.status
-            status is ConnectStatus.Connected || status is ConnectStatus.Failed
-        }
-        val status = viewModel.state.value.status
+        val link = connectLink(checkNotNull(code))
+        val status = scan(link)
         check(status is ConnectStatus.Connected) { "本物の ML-Studio につながりませんでした: $status" }
 
         // 2. 覚えたつなぐ先で, つながった後の画面が開く
-        composeRule.runOnUiThread {
-            composeRule.activity.setContent { MLMobileTheme { MLMobileNavHost(container = container) } }
-        }
-        composeRule.waitUntil(30_000) { exists("問題の一覧と進み") }
+        showApp()
 
         // 3. 問題のタブ: サンプルの問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
@@ -208,6 +212,133 @@ class StudioE2ETest {
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
         openTab("問題", "問題の一覧と進み")
         waitUntilDisplayed("選択中", substring = true)
+
+        // 13. 使用済みの接続コードをもう一度読むと, 接続コードが使えないと分かる (DEVICE_CHECK.md の 2 章の手順 6)
+        // 交換が断られた接続コードでは何も保存しないので, 覚えたつなぐ先はそのまま使える
+        val rejected = scan(link)
+        check(rejected is ConnectStatus.Failed && rejected.problem == ConnectProblem.CodeRejected) {
+            "使用済みの接続コードが断られませんでした: $rejected"
+        }
+        refresh()
+        waitForProblemList()
+
+        // 14. ML-Studio を止めて問題のタブを再取得すると, つながらないエラーが出る (2 章の手順 12)
+        controlStudio("stop")
+        refresh()
+        waitForText(UNREACHABLE_MESSAGE, substring = true)
+
+        // 15. ML-Studio を起動し直して「もう一度読む」をタップすると, 接続が切れたエラーが出る (2 章の手順 10)
+        // 起動し直すと前のトークンは使えないので, 401 が返る
+        val newCode = controlStudio("start")
+        clickRetry()
+        waitForText(UNAUTHORIZED_MESSAGE, substring = true)
+
+        // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読むと, つながって一覧が出る (2 章の手順 11)
+        composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
+        waitForText("ML-Studio との接続が切れました. Mac の端末に出た QR コードを読み直してください")
+        val reconnected = scan(connectLink(newCode))
+        check(reconnected is ConnectStatus.Connected) { "起動し直した ML-Studio につながりませんでした: $reconnected" }
+        // カメラの代わりに読んだので, 接続の画面には結果が届かない. 開き直したときと同じく, 画面を作り直して一覧を開く
+        showApp()
+        waitForProblemList()
+
+        // 17. ML-Studio を一時停止して再取得すると, つながらないエラーが出る (2 章の手順 12)
+        // 応答が無いまま待つので, エラーが出るまでにアプリの待ち時間 (10 秒) がかかる
+        controlStudio("pause")
+        refresh()
+        composeRule.waitUntil(60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
+
+        // 18. ML-Studio を再開して「もう一度読む」をタップすると, 一覧が出る (2 章の手順 13)
+        controlStudio("resume")
+        clickRetry()
+        waitForProblemList()
+
+        // 19. アプリを開き直しても, つないだままで一覧が出る (2 章の手順 14, 3 章の手順 1)
+        // 箱を作り直すので, 保存したトークンを Android Keystore の鍵で復号し直す
+        container = newContainer()
+        showApp()
+        waitForProblemList()
+    }
+
+    /** 接続コード [code] の QR コードの中身. */
+    private fun connectLink(code: String) = "mlstudio://connect?v=2&url=http%3A%2F%2F$STUDIO_HOST%3A$port&code=$code"
+
+    /** QR コードの中身 [link] を読んだときと同じ流れでつなぎ, 終わった後の状態を返す (つながったか, 失敗したか). */
+    private fun scan(link: String): ConnectStatus {
+        lateinit var viewModel: ConnectViewModel
+        composeRule.runOnUiThread {
+            viewModel = ConnectViewModel(container.connectionStore, container.studioApi)
+            viewModel.onScanned(link)
+        }
+        composeRule.waitUntil(30_000) {
+            val status = viewModel.state.value.status
+            status is ConnectStatus.Connected || status is ConnectStatus.Failed
+        }
+        return viewModel.state.value.status
+    }
+
+    /** アプリの画面を初めから出す. 覚えたつなぐ先につながると, 問題のタブが開く. */
+    private fun showApp() {
+        val shown = container
+        // 同じ Activity で setContent を呼び直しても, 中身の形が同じなら remember した状態 (navController と ViewModel) が残る.
+        // key の値を毎回替えて, 画面の状態を初めから作り直す
+        val generation = ++screenGeneration
+        composeRule.runOnUiThread {
+            composeRule.activity.setContent {
+                key(generation) { MLMobileTheme { MLMobileNavHost(container = shown) } }
+            }
+        }
+        waitOrReport("問題のタブが開きませんでした") { exists("問題の一覧と進み") }
+    }
+
+    /** [condition] が true になるのを待つ. 待ちの上限を超えたら, 画面の文を付けて失敗させる (CI のレポートで原因を追うため). */
+    private fun waitOrReport(message: String, timeoutMillis: Long = 30_000, condition: () -> Boolean) {
+        try {
+            composeRule.waitUntil(timeoutMillis, condition)
+        } catch (e: ComposeTimeoutException) {
+            val texts = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+                .fetchSemanticsNodes()
+                .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+            throw AssertionError("$message. 画面の文: $texts", e)
+        }
+    }
+
+    /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. */
+    private fun waitForProblemList() {
+        waitOrReport("エラーの無い問題の一覧が出ませんでした") {
+            exists(PROBLEM_NAME, substring = true) &&
+                !exists(UNREACHABLE_MESSAGE, substring = true) &&
+                !exists(UNAUTHORIZED_MESSAGE, substring = true)
+        }
+    }
+
+    /** エラーのカードの「もう一度読む」をタップする. */
+    private fun clickRetry() {
+        val button = hasText("もう一度読む") and hasClickAction()
+        composeRule.waitUntil(30_000) { composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+    }
+
+    /**
+     * スクリプトに ML-Studio の操作 [action] (stop, start, pause, resume) を要求し, 終わるまで待つ. 応答の本文を返す
+     * (start では新しい接続コード). 要求を受け付けるサーバーは, ML-Studio と同じ Mac の 127.0.0.1 で動く.
+     * 平文の http はアプリと同じ決まりで ts.net の名前にだけ許されるので, ML-Studio と同じ名前で呼ぶ.
+     */
+    private fun controlStudio(action: String): String {
+        val client = OkHttpClient.Builder()
+            .dns(emulatorDns)
+            // 起動し直すと, 接続コードが出るまでに最大 3 分かかる
+            .readTimeout(5, TimeUnit.MINUTES)
+            .build()
+        val request = Request.Builder()
+            .url("http://$STUDIO_HOST:$controlPort/$action")
+            .post(ByteArray(0).toRequestBody())
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body.string()
+            check(response.isSuccessful) { "ML-Studio の $action に失敗しました (${response.code}): $body" }
+            return body.trim()
+        }
     }
 
     private fun exists(text: String, substring: Boolean = false): Boolean =
@@ -244,7 +375,7 @@ class StudioE2ETest {
      * 画面を再取得する (再取得の完了は待たない. 呼ぶ側が条件で待つ).
      *
      * プルして更新する操作は, このテストの画面では効かなかった. そこで, 同じ再取得を呼ぶアクセシビリティの操作
-     * 「もう一度読む」を呼ぶ. プルして更新する操作は, 実機の手順 (2 章の手順 10 など) で確認する.
+     * 「もう一度読む」を呼ぶ. プルして更新する操作は, 実機の手順 (13 章の手順 4 など) で確認する.
      */
     private fun refresh() {
         val label = "もう一度読む"
@@ -312,6 +443,22 @@ class StudioE2ETest {
     }
 
     private companion object {
+        /** [STUDIO_HOST] だけを [EMULATOR_HOST_ADDRESS] に引く名前の引き方. 他の名前は普通に引く. */
+        val emulatorDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                if (hostname == STUDIO_HOST) {
+                    listOf(InetAddress.getByName(EMULATOR_HOST_ADDRESS))
+                } else {
+                    Dns.SYSTEM.lookup(hostname)
+                }
+        }
+
+        /** ML-Studio に届かないときのエラー (文の頭). */
+        const val UNREACHABLE_MESSAGE = "ML-Studio につながりません"
+
+        /** トークンが使えないときのエラー (文の頭). */
+        const val UNAUTHORIZED_MESSAGE = "ML-Studio との接続が切れました"
+
         /** QR コードに載る宛先の名前 (`--mobile-host` に渡す名前と同じ). */
         const val STUDIO_HOST = "studio-e2e.ts.net"
 
