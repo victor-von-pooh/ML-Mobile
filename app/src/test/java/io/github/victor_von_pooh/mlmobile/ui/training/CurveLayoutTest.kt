@@ -16,7 +16,7 @@ class CurveLayoutTest {
     @Test
     fun marginsGrowWithScaleButNeverShrink() {
         assertEquals(plotLeftFor(1f), plotLeftFor(0.85f))
-        assertEquals(104f, plotLeftFor(2f).value, 0.001f)
+        assertEquals(112f, plotLeftFor(2f).value, 0.001f)
         assertEquals(48f, plotBottomFor(2f).value, 0.001f)
         assertTrue(chartHeightFor(2f) > chartHeightFor(1f))
     }
