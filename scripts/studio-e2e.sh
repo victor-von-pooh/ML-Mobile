@@ -77,7 +77,7 @@ json_get() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 api() {
   local out code
   out="$(mktemp "$WORK/api.XXXXXX")"
-  code="$(curl -sS --max-time 60 -o "$out" -w '%{http_code}' -X "$1" "$API$2" \
+  code="$(curl -sS --max-time "${API_TIMEOUT:-60}" -o "$out" -w '%{http_code}' -X "$1" "$API$2" \
     -H "$STUDIO_HEADER" -H 'content-type: application/json' ${3:+-d "$3"})"
   if [ "$code" -ge 400 ]; then
     echo "$1 $2 が $code を返しました: $(cat "$out")" >&2
@@ -154,11 +154,12 @@ PY
 }
 
 # 写真を受け付ける推論の一式 (画像の分類) を作り, 問題に結び付ける
-# 小さな画像 (明るい物と暗い物) から ML-EDA でデータセットを書き出し, 重みは学習せず乱数の初期値のままにする (ダウンロードは無し)
+# 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードは無し)
+# 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
 # 使い方: create_photo_bundle 問題の ID
 create_photo_bundle() {
   local photo="$WORK/photo"
-  "$STUDIO_DIR/backend/.venv/bin/python" - "$photo" <<'PY'
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$photo" <<'PY' || return 1
 import sys
 from pathlib import Path
 
@@ -194,9 +195,14 @@ spec = {
 (root / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
 torch.save(build_model(spec, seed=0).state_dict(), root / "weights.pt")
 PY
-  api POST /infer/bundles/create \
-    "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}" \
-    | json_get 'd["accepts_photo"]'
+  # torch の初回の読み込みがあるので, この呼び出しだけ待ちを延ばす
+  local response
+  response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
+    "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
+  if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
+    echo "写真を受け付ける一式を問題に結び付けられませんでした: $response" >&2
+    return 1
+  fi
 }
 
 # 学習を開始する. 使い方: start_job プロジェクトの ID リクエストの JSON
@@ -231,7 +237,7 @@ read -r OTHER_PROBLEM_ID OTHER_PROJECT_ID <<<"$(create_problem_with_project "$OT
 if [ -z "$PROJECT_ID" ] || [ -z "$OTHER_PROJECT_ID" ]; then echo "問題か学習のプロジェクトを用意できませんでした"; exit 1; fi
 
 # 1 つ目の問題に, 写真を受け付ける一式を結び付ける (写真のタブで使う)
-if [ "$(create_photo_bundle "$PROBLEM_ID")" != "True" ]; then echo "写真を受け付ける一式を用意できませんでした"; exit 1; fi
+create_photo_bundle "$PROBLEM_ID" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
 SHORT="$(start_job "$PROJECT_ID" '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
