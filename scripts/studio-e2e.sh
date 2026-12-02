@@ -277,11 +277,13 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES"
 
-# 飛ばされていないことの確認 (接続コードの引数が渡らないとテストは何もせず飛ばすので, 飛ばしたまま通ったことにしない)
+# 通ったことの確認 (接続コードの引数が渡らないとテストは何もせず飛ばす. プロセスが落ちると, 失敗の報告だけが残ることもある)
+# StudioE2ETest が 1 件動き, 失敗も飛ばしも無いことを, 報告で確認する
 REPORT="$(find "$ROOT/app/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' | head -1)"
 if [ -z "$REPORT" ]; then echo "テストの報告がありません"; exit 1; fi
 grep -o '<testsuite [^>]*' "$REPORT"
-if ! grep -q 'tests="1"' "$REPORT" || ! grep -q 'skipped="0"' "$REPORT"; then
-  echo "StudioE2ETest が 1 件動いていません (飛ばされたか, 数が違います)"
+if ! grep -q '<testsuite name="io.github.victor_von_pooh.mlmobile.e2e.StudioE2ETest" tests="1" failures="0" errors="0" skipped="0"' "$REPORT" \
+  || grep -q '<failure' "$REPORT"; then
+  echo "StudioE2ETest が 1 件通っていません (飛ばされたか, 失敗したか, 数が違います)"
   exit 1
 fi
