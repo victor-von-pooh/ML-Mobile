@@ -291,7 +291,7 @@ class TrainingScreenTest {
     fun disablesStopAfterRequestAndShowsNotice() {
         showContent(stop = StopState(requestedJob = "j2"))
 
-        composeRule.onNodeWithText("止めるように頼みました", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("止めるよう要求しました", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("学習を止める").assertIsNotEnabled()
     }
 

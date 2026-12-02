@@ -250,7 +250,7 @@ class StudioE2ETest {
         composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
         waitUntilJobCard("実行中")
 
-        // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるように頼みました」が出て,
+        // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるよう要求しました」が出て,
         // 再取得するとジョブが「中断」になる
         waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
@@ -258,7 +258,7 @@ class StudioE2ETest {
         composeRule.onNodeWithText("止める").performClick()
         // このメッセージはジョブを止められる間だけ表示される. 停止の要求が通った後の再取得が速いと, すぐ「中断」のカードに置き換わる.
         // 負荷のある環境ではメッセージを確認する前に消えることがあるので, 「中断」のカードが出ていれば, 要求は通ったとみなす
-        composeRule.waitUntil(30_000) { exists("止めるように頼みました", substring = true) || hasJobCard("中断") }
+        composeRule.waitUntil(30_000) { exists("止めるよう要求しました", substring = true) || hasJobCard("中断") }
         waitWithRefresh(60_000) { hasJobCard("中断") }
 
         // 9b. 止めた学習は実行中の学習の欄から消え, 動かしている 2 つ目の問題の学習は残る

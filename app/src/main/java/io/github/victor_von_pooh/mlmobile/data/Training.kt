@@ -101,7 +101,7 @@ data class TrainingJob(
     val trainingWarning: TrainingWarning get() = TrainingWarning.of(warning)
 
     /**
-     * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める頼みを通す).
+     * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める要求を通す).
      * 後の処理中は保存の途中なので止めない.
      */
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
@@ -187,9 +187,9 @@ suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
     get(curvePath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), Curve.serializer())
 
 /**
- * ジョブ [job] に, エポックの区切りで止めるよう頼む. 返るのは頼んだ後のジョブ 1 件.
+ * ジョブ [job] に, エポックの区切りで止めるよう要求する. 返るのは要求した後のジョブ 1 件.
  *
- * 頼んだ直後は状態がまだ `running` のことがある (止まるのはエポックの区切りの後). 止まったかは
+ * 要求した直後は状態がまだ `running` のことがある (止まるのはエポックの区切りの後). 止まったかは
  * 呼んだ側が一覧を読み直して確かめる.
  */
 suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =

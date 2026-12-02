@@ -154,8 +154,8 @@ enum class MainTab(
  * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき (上の帯の「ML-Studio との接続」と, トークンが合わないときの案内)
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
- * @param openRequests 通知を押して開いたときの頼みの置き場. 頼みが来たら, その問題を選んで学習のタブを開く
- * @param shortcutRequests アイコンの長押しのショートカットの頼みの置き場. 頼みが来たら, 選んでいる問題はそのままでそのタブを開く
+ * @param openRequests 通知を押して開いたときの要求の置き場. 要求が来たら, その問題を選んで学習のタブを開く
+ * @param shortcutRequests アイコンの長押しのショートカットの要求の置き場. 要求が来たら, 選んでいる問題はそのままでそのタブを開く
  * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に覚えた問題. 今のつなぐ先の物だけ).
  *   戻す問題が無ければ null
  * @param currentConnection 今のつなぐ先の印 ([connectionKeyOf]). 通知の要求が別のつなぐ先の物かを見分ける. つないでいなければ null

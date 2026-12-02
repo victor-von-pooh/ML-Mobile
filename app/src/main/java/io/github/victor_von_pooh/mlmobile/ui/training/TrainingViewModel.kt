@@ -31,9 +31,9 @@ import kotlinx.coroutines.launch
 /**
  * 学習を止める操作の様子.
  *
- * @property stopping 止める頼みを送っている途中のジョブの識別子. 無ければ null
- * @property requestedJob 止める頼みが通ったジョブの識別子 (止まるのはエポックの区切りの後なので, その知らせを出す)
- * @property problem 止める頼みが失敗した理由. 失敗していなければ null
+ * @property stopping 止める要求を送っている途中のジョブの識別子. 無ければ null
+ * @property requestedJob 止める要求が通ったジョブの識別子 (止まるのはエポックの区切りの後なので, その知らせを出す)
+ * @property problem 止める要求が失敗した理由. 失敗していなければ null
  */
 data class StopState(
     val stopping: String? = null,
@@ -49,7 +49,7 @@ data class StopState(
  *
  * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
  *   単体テストでは決めた答えを返す処理を渡す
- * @param stopJob ジョブ (識別子) に止める頼みを送る処理
+ * @param stopJob ジョブ (識別子) に止める要求を送る処理
  * @param clock 読み込んだ時刻を決める時計 (ミリ秒). 経過の差を数えるので, 時刻の設定に影響されない `SystemClock.elapsedRealtime()` を使う.
  *   単体テストでは決めた値を返す物を渡す (Android の部品を呼ばないため)
  * @param openSnapshot 最後に読めたジョブの一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
@@ -91,10 +91,10 @@ class TrainingViewModel(
     }
 
     /**
-     * ジョブ [job] に止める頼みを送り, 終わったら一覧を読み直す.
+     * ジョブ [job] に止める要求を送り, 終わったら一覧を読み直す.
      *
      * 失敗しても (止められない 409 など) 一覧を読み直す. 読んでいる途中なら, それが終わってからもう一度読む (状態が変わっていることが多いため).
-     * 頼みを送っている間は次の頼みを受けない (ボタンを重ねて押しても 1 度しか送らないため).
+     * 要求を送っている間は次の要求を受けない (ボタンを重ねて押しても 1 度しか送らないため).
      */
     fun stop(job: String) {
         if (_stop.value.stopping != null) return

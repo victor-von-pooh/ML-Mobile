@@ -197,7 +197,7 @@ Tailscale を切る代わりに, テストが ML-Studio を停止します. 問�
 - 終わったジョブのカードをタップすると, 損失の曲線が出て, カードにエポック「3 / 3」が出ること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 動き続ける学習が「実行中」で, 再取得するたびにエポックが進むこと. 再取得は, アクセシビリティの操作「もう一度読む」で行う: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 「学習を止める」をタップすると「この学習を止めますか」のダイアログが出て, 「やめる」では学習が動き続けること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
-- もう一度「学習を止める」と「止める」をタップすると「止めるように頼みました」が出て, 再取得するとジョブが「中断」になること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
+- もう一度「学習を止める」と「止める」をタップすると「止めるよう要求しました」が出て, 再取得するとジョブが「中断」になること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 実行中の札に, 進みの棒, 開始時刻, 経過時間が出ること. 終了時刻と掛かった時間は出ないこと: `ElapsedTimeTest` の `runningCardShowsStartAndElapsedButNotEndOrTaken`
 - 終わった札に, 開始時刻, 終了時刻, 掛かった時間が出ること. 経過時間と残り時間は出ず, 進みの棒が満ちていること: `ElapsedTimeTest` の `finishedCardShowsStartEndAndTakenButNotElapsed`
 - 画面を開いたまま, 再取得しなくても経過時間が 1 分ごとに進むこと (テストでは時計を差し替えて時間を進める): `ElapsedTimeTest` の `elapsedAdvancesEveryMinuteWithoutReloading`
@@ -522,7 +522,7 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
 6. すること: ウィジェットを横 2 マス × 縦 1 マスに小さくして, 触れて聞く
     - [ ] こうなれば良い: 問題の名前から読まれ, 状態と「学習のタブを開く」が続く
 7. すること: 「学習を止める」をタップする
-   - [ ] こうなれば良い: 学習が止まり, 「止めるように頼みました」と表示される
+   - [ ] こうなれば良い: 学習が止まり, 「止めるよう要求しました」と表示される
 8. すること: 暗い表示で, 写真のタブを開き, 履歴の絞り込みのチップを 1 つタップする
     - [ ] こうなれば良い: チップの文字が読める. 選んだチップにチェックのアイコンが出る
 9. すること: TalkBack をオンにしたまま, 問題, 学習, 結果, 写真の 4 つのタブと設定の画面で, 右にスワイプして 1 つずつ聞き進める. 学習のタブでは曲線の値の表示を出した状態でも行う. 写真のタブでは写真を 3 枚以上まとめて送った後の一覧でも行う
@@ -560,7 +560,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
 - 警告のあるカードで, 状態名の次に「警告: 損失が NaN になりました」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
-- 学習を止めるように要求した後に「止めるように頼みました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
+- 学習を止めるよう要求した後に「止めるよう要求しました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
 - 赤の判定で隠した結論のボタンが「承知の上で結論を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `readsHeldBriefAndButtonForScreenReader`, `ResultDetailScreenTest` の `hidesBriefForRedUntilAcknowledged`

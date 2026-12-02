@@ -9,7 +9,7 @@ import io.github.victor_von_pooh.mlmobile.widget.WidgetProblem
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import org.junit.Test
 
-/** ショートカットの Intent から開くタブを決める処理と, 頼みの置き場を確かめる. */
+/** ショートカットの Intent から開くタブを決める処理と, 要求の置き場を確かめる. */
 class ShortcutTargetTest {
     @Test
     fun targetIsDecidedByAction() {
@@ -41,7 +41,7 @@ class ShortcutTargetTest {
     fun consumeClearsOnlyTheSameRequest() {
         val requests = ShortcutRequests()
         requests.post(ShortcutTarget.Training)
-        // 受けている間に別の頼みが来たら, 受け終えても残す
+        // 受けている間に別の要求が来たら, 受け終えても残す
         requests.post(ShortcutTarget.Photo)
         requests.consume(ShortcutTarget.Training)
         assertEquals(ShortcutTarget.Photo, requests.request.value)

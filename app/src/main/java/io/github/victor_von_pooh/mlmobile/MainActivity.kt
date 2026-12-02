@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         postOpenRequest(intent)
     }
 
-    /** 通知の Intent に問題の識別子があれば, またはショートカットの Intent なら, 学習のタブで開く頼みとして預ける. 形が合わない物は預けない. */
+    /** 通知の Intent に問題の識別子があれば, またはショートカットの Intent なら, 学習のタブで開く要求として預ける. 形が合わない物は預けない. */
     private fun postOpenRequest(intent: Intent?) {
         // ショートカットは action だけを見る (extra は読まない). 他のアプリが同じ Intent を送っても, 開くのはタブだけ
         shortcutTargetOf(intent?.action)?.let {

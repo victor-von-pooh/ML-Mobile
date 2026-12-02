@@ -69,7 +69,7 @@ class LoaderTest {
 
         loader.refresh()
         runCurrent()
-        // 読んでいる途中に何度頼んでも, 後でもう一度読むのは 1 回だけ
+        // 読んでいる途中に何度要求しても, 後でもう一度読むのは 1 回だけ
         loader.refreshAgain()
         loader.refreshAgain()
         gate.complete(Unit)

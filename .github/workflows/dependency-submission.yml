@@ -1,0 +1,29 @@
+# Gradle の依存関係を GitHub の依存関係のグラフに送る workflow.
+# GitHub は Gradle の依存関係を自動では検出できない. そのため workflow で送り, Dependabot のアラートと照合する (docs/DESIGN.md の 6 の節).
+# main への push と手動でだけ動かし, PR では動かさない
+name: Dependency Submission
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Dependency Submission API で送るには contents: write が必要
+permissions:
+  contents: write
+
+jobs:
+  dependency-submission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: 依存関係のグラフを生成して送る
+        uses: gradle/actions/dependency-submission@v6
+        with:
+          # gradle.properties で有効な configuration cache は, 依存関係のグラフの生成と合わない. 公式の例に合わせて無効にする
+          additional-arguments: --no-configuration-cache

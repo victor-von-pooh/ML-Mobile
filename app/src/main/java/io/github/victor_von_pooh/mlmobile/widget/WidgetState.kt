@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
  *
  * 最後に読んだ結果を [WidgetStore] に覚え, ウィジェットはこれを描くだけにする
  * (描くたびに通信すると, ホーム画面の描き直しのたびに ML-Studio へ問い合わせてしまうため).
- * 覚える値は JSON にするので `@Serializable`. 問題の識別子と名前は, 押したときに学習のタブを開く頼みにも使う.
+ * 覚える値は JSON にするので `@Serializable`. 問題の識別子と名前は, 押したときに学習のタブを開く要求にも使う.
  * トークンと宛先 (URL) は持たない (ホーム画面に写る物に秘密を入れないため).
  */
 @Serializable
