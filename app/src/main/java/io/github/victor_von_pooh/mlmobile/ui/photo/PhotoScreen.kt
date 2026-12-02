@@ -314,16 +314,21 @@ private fun BundleChoice(
     enabled: Boolean,
     onSelect: (String) -> Unit,
 ) {
+    val group = stringResource(R.string.photo_bundles_heading)
     Text(
-        text = stringResource(R.string.photo_bundles_heading),
+        text = group,
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() },
     )
     // selectableGroup は, 中の選べる行を 1 つの選び分けの組として読み上げに伝える
+    // 見出しが上にあるので, グループには名前を付けない (付けると, 見出しと重ねて読み上げられるおそれがある)
     Column(modifier = Modifier.selectableGroup()) {
         bundles.forEach { bundle ->
             val name = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
             val kind = bundleKindMessage(bundle.bundleKind)
+            val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
+            // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
+            val spoken = stringResource(R.string.photo_bundle_spoken, name, kindText, group)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,6 +341,7 @@ private fun BundleChoice(
                         role = Role.RadioButton,
                         onClick = { onSelect(bundle.id) },
                     )
+                    .semantics { contentDescription = spoken }
                     // 押せる所は 48dp 以上にする (小さい丸の行でも押しやすくするため)
                     .heightIn(min = 48.dp)
                     .padding(vertical = 4.dp),
@@ -345,7 +351,7 @@ private fun BundleChoice(
                 Column {
                     Text(text = name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray())),
+                        text = kindText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
