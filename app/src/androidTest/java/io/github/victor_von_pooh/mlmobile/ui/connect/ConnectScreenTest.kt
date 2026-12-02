@@ -124,7 +124,7 @@ class ConnectScreenTest {
     fun showsWhatToDoWhenCodeIsRejected() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.CodeRejected)))
 
-        composeRule.onNodeWithText("QR コードの中の接続コードが使えません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードに含まれる接続コードが使えません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Enter が効かないときは ML-Studio を起動し直してください", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
         // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
