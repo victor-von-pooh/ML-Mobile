@@ -8,7 +8,7 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * タイルの文 (strings.xml の `tile_` で始まる物) が, 値を差し込む引数 (`%1$s` など) を持たないことを確かめる.
+ * タイルの文 (strings.xml の `tile_` で始まるもの) が, 値を差し込む引数 (`%1$s` など) を持たないことを確認する.
  * 問題の名前をタイルに入れない決まり (ロック画面からも見えるため) を, 文の側でも守るため.
  */
 class TileStringsTest {

@@ -3,8 +3,8 @@ package io.github.victor_von_pooh.mlmobile.ui.photo
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 
 /**
- * 写真の履歴の絞り込み. パッケージと種類のそれぞれで, 選んだ物のどれかに合う履歴だけを出す.
- * パッケージと種類の両方を選んだときは, 両方に合う履歴だけを出す. 何も選ばなければ全ての履歴を出す.
+ * 写真の履歴の絞り込み. パッケージと種類のそれぞれで, 選んだ項目のどれかに合う履歴だけを表示する.
+ * パッケージと種類の両方を選んだときは, 両方に合う履歴だけを表示する. 何も選ばなければ全ての履歴を表示する.
  * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter]) と同じ決まり.
  *
  * @property bundleIds 選んだパッケージの識別子
@@ -17,7 +17,7 @@ data class PhotoHistoryFilter(
     /** 何か選んでいるか. */
     val isActive: Boolean get() = bundleIds.isNotEmpty() || classNames.isNotEmpty()
 
-    /** パッケージ [id] を選んだ状態を入れ替える (選んでいれば外し, 選んでいなければ足す). */
+    /** パッケージ [id] を選んだ状態を入れ替える (選んでいれば外し, 選んでいなければ追加する). */
     fun toggleBundle(id: String): PhotoHistoryFilter =
         copy(bundleIds = if (id in bundleIds) bundleIds - id else bundleIds + id)
 
@@ -30,7 +30,7 @@ data class PhotoHistoryFilter(
         (bundleIds.isEmpty() || entry.bundleId in bundleIds) &&
             (classNames.isEmpty() || entry.classes.firstOrNull()?.name in classNames)
 
-    /** 選んだパッケージや種類のうち, [history] に無い物を外した絞り込み. 履歴を消した後に, 選んだ物が履歴に無い状態を残さないため. */
+    /** 選んだパッケージや種類のうち, [history] に無い項目を外した絞り込み. 履歴を消した後に, 選んだ項目が履歴に無い状態を残さないため. */
     fun pruned(history: List<PhotoHistoryEntry>): PhotoHistoryFilter {
         val bundles = history.mapTo(mutableSetOf()) { it.bundleId }
         val classes = history.mapNotNullTo(mutableSetOf()) { it.classes.firstOrNull()?.name }
@@ -65,8 +65,8 @@ val PhotoHistoryFilterSaver: androidx.compose.runtime.saveable.Saver<PhotoHistor
 data class HistoryBundleOption(val id: String, val name: String?)
 
 /**
- * パッケージのチップに出すパッケージ. [history] に出てくるパッケージを, 新しい履歴に出る順に, 同じ識別子は 1 つにして並べる.
- * 名前は新しい履歴の物を使う.
+ * パッケージのチップに表示するパッケージ. [history] に含まれるパッケージを, 新しい履歴に現れる順に, 同じ識別子は 1 つにして並べる.
+ * 名前は新しい履歴のものを使う.
  */
 fun historyBundleOptions(history: List<PhotoHistoryEntry>): List<HistoryBundleOption> {
     val options = LinkedHashMap<String, HistoryBundleOption>()
@@ -80,6 +80,6 @@ fun historyBundleOptions(history: List<PhotoHistoryEntry>): List<HistoryBundleOp
     return options.values.toList()
 }
 
-/** 種類のチップに出す種類の名前. [history] で最も確からしい種類になった物を, 新しい履歴に出る順に, 重ねずに並べる. */
+/** 種類のチップに表示する種類の名前. [history] で最も確からしい種類になったものを, 新しい履歴に現れる順に, 重ねずに並べる. */
 fun historyClassOptions(history: List<PhotoHistoryEntry>): List<String> =
     history.mapNotNull { it.classes.firstOrNull()?.name }.distinct()

@@ -24,11 +24,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 学習の終わりの確認 ([TrainingEventsPoller]) の, since の扱い, 重複しないこと, 問題の名前の引き方を確かめる. */
+/** 学習の終わりの確認 ([TrainingEventsPoller]) の, since の扱い, 重複しないこと, 問題の名前の引き方を確認する. */
 class TrainingEventsPollerTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
 
-    // 通知を押したときに今のつなぐ先と合わせる印. 知らせる件に付く
+    // 通知をタップしたときに今の接続先と合わせるタグ. 通知する件に付く
     private val key = connectionKeyOf(connection.url)
 
     private val infoJson = """{"name": "ML-Studio", "versions": [1], "now": "2026-12-01T10:00:00+09:00"}"""
@@ -46,7 +46,7 @@ class TrainingEventsPollerTest {
     private fun item(job: String, problem: String?, state: String) =
         """{"job": "$job", "problem": ${problem?.let { "\"$it\"" }}, "state": "$state", "finished_at": "2026-12-01T10:05:00+09:00"}"""
 
-    /** 経路ごとに決めた答えを返す網の代わり. 答えの番号は経路ごとに替えられる. */
+    /** 経路ごとに決めた応答を返すネットワークの代わり. 応答の番号は経路ごとに替えられる. */
     private class Fixture(
         val bodies: MutableMap<String, String>,
         val statuses: MutableMap<String, HttpStatusCode> = mutableMapOf(),
@@ -63,7 +63,7 @@ class TrainingEventsPollerTest {
         var resultsThrow = false
         val memory = MemoryDataStore()
 
-        /** 真の間は, 保存した値の読み出しが失敗する (つなぐ先の読み出しの失敗を作るため). */
+        /** 真の間は, 保存した値の読み出しが失敗する (接続先の読み出しの失敗を作るため). */
         var failReads = false
         private val dataStore = object : DataStore<Preferences> {
             override val data: Flow<Preferences> = flow {
@@ -145,7 +145,7 @@ class TrainingEventsPollerTest {
     fun sendsSinceEncodedAndSavesResponseNow() = runTest {
         val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00"))
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
-        // 結果の確認も問題の一覧を読むので, ここでは切る (終わった学習が無い回に名前を引かないことを確かめるため)
+        // 結果の確認も問題の一覧を読むので, ここではオフにする (終わった学習が無い回に名前を引かないことを確認するため)
         f.kinds = NotificationKinds(results = false)
 
         assertEquals(PollResult.Checked(0), f.poller.poll())
@@ -199,7 +199,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(PollResult.Quiet, f.poller.poll())
 
-        // 問い合わせず, 知らせず, since も進めない
+        // 問い合わせず, 通知せず, since も進めない
         assertEquals(0, f.requested("/events").size)
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
@@ -220,7 +220,7 @@ class TrainingEventsPollerTest {
         f.quiet = false
         assertEquals(PollResult.Checked(2), f.poller.poll())
 
-        // 時間帯の前に覚えた since で読むので, 間に終わった 2 件がまとめて 1 回で知らせる
+        // 時間帯の前に保存した since で読むので, 間に終わった 2 件をまとめて 1 回で通知する
         assertEquals("since=2026-12-01T22%3A00%3A00%2B09%3A00", f.requested("/events").single().url.encodedQuery)
         assertEquals(listOf("j1", "j2"), f.shown.single().map { it.job })
         assertEquals("2026-12-02T07:15:00+09:00", f.store.eventsSince())
@@ -270,7 +270,7 @@ class TrainingEventsPollerTest {
                 item("j1", "p1", "running"),
                 item("j2", "p1", "finishing"),
                 item("j3", "p1", "something-new"),
-                // 識別子の形に合わないジョブは経路や通知の印に使えないので知らせない
+                // 識別子の形に合わないジョブは経路や通知のタグに使えないので通知しない
                 item("bad/job", "p1", "completed"),
             ),
         )
@@ -382,7 +382,7 @@ class TrainingEventsPollerTest {
     @Test
     fun doesNotNotifyOrAdvanceSinceWhenConnectionChangesWhileReadingCurve() = runTest {
         val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
-        // 曲線を読んでいる最中に, つなぐ先の宛先だけが替わったことにする
+        // 曲線を読んでいる最中に, 接続先の宛先だけが替わったことにする
         f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, "http://other.example.ts.net:8000") }
 
         assertEquals(PollResult.NoConnection, f.poller.poll())
@@ -395,7 +395,7 @@ class TrainingEventsPollerTest {
     @Test
     fun doesNotNotifyWhenConnectionIsForgottenWhileReadingCurve() = runTest {
         val f = completedFixture(curveJson(seriesJson("valid/loss", 1 to 0.5)))
-        // 曲線を読んでいる最中に, つなぐ先が消えた (activeUrl が null) ことにする
+        // 曲線を読んでいる最中に, 接続先が消えた (activeUrl が null) ことにする
         f.onRequest = { path -> if (path == "/jobs/j1/curve") replaceActiveUrl(f, null) }
 
         assertEquals(PollResult.NoConnection, f.poller.poll())
@@ -426,7 +426,7 @@ class TrainingEventsPollerTest {
         assertEquals(PollResult.Checked(1), f.poller.poll())
 
         assertEquals(listOf(FinishedTraining("j1", "p1", "解約の引き止め", JobState.Completed, key)), f.shown.single())
-        // 通知は出し, since も進む
+        // 通知は表示し, since も進む
         assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
     }
 
@@ -439,7 +439,7 @@ class TrainingEventsPollerTest {
 
         f.poller.poll()
 
-        // 知らせる 10 件のうち完了の分だけ読む. 「ほか N 件」に回る古い分と, 中断と失敗は読まない
+        // 通知する 10 件のうち完了の分だけ読む. 「ほか N 件」に回る古い分と, 中断と失敗は読まない
         val read = f.engine.requestHistory.map { it.url.encodedPath.removePrefix(StudioApi.BASE_PATH) }.filter { it.endsWith("/curve") }
         assertEquals(8, read.size)
         for (job in listOf("s1", "f1", "c1", "c2", "c3", "c4")) assertFalse(job, "/jobs/$job/curve" in read)
@@ -453,7 +453,7 @@ class TrainingEventsPollerTest {
             "/events" to eventsJson(
                 "2026-12-01T10:15:00+09:00",
                 item("j1", "p1", "completed"),
-                // 同じ答えの中の同じジョブは 1 度だけ
+                // 同じ応答の中の同じジョブは 1 度だけ
                 item("j1", "p1", "completed"),
             ),
             "/problems" to problemsJson,
@@ -463,7 +463,7 @@ class TrainingEventsPollerTest {
         f.poller.poll()
         assertEquals(listOf("j1"), f.shown.single().map { it.job })
 
-        // 次の回は, 前の答えの now を since に送る. ML-Studio はそれより後のジョブだけを返す
+        // 次の回は, 前の応答の now を since に送る. ML-Studio はそれより後のジョブだけを返す
         f.bodies["/events"] = eventsJson("2026-12-01T10:30:00+09:00")
         f.poller.poll()
 
@@ -523,7 +523,7 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
 
-        // 戻ると、切れている間に終わった 2 件が出る. その次の確認では、同じ通知は出ない
+        // 戻ると、切れている間に終わった 2 件が表示される. その次の確認では、同じ通知は表示されない
         f.onRequest = {}
         assertEquals(PollResult.Checked(2), f.poller.poll())
         assertEquals(listOf("j1", "j2"), f.shown.flatten().map { it.job })
@@ -535,7 +535,7 @@ class TrainingEventsPollerTest {
 
     @Test
     fun timeoutKeepsSinceAndDoesNotNotify() = runTest {
-        // Tailscale を切ると, 接続の拒否ではなく時間切れになることが多い
+        // Tailscale をオフにすると, 接続の拒否ではなく時間切れになることが多い
         val f = fixture("/events" to eventsJson("2026-12-01T11:00:00+09:00", item("j1", "p1", "completed")), "/problems" to problemsJson, "/training/running" to runningJson())
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
         f.onRequest = { _ -> throw java.net.SocketTimeoutException("Read timed out") }
@@ -544,7 +544,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
-        // 戻ると通知が出る
+        // 戻ると通知が表示される
         f.onRequest = {}
         assertEquals(PollResult.Checked(1), f.poller.poll())
         assertEquals(listOf("j1"), f.shown.flatten().map { it.job })
@@ -622,13 +622,13 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<Any>(), f.shown)
         assertEquals(emptyList<Int>(), f.overflows)
         assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
-        // 知らせない回は問題の一覧も読まない
+        // 通知しない回は問題の一覧も読まない
         assertEquals(0, f.requested("/problems").size)
     }
 
     @Test
     fun overflowCountsOnlyNotifiedKinds() = runTest {
-        // 失敗 12 件の間に完了 3 件. 完了を切ると, 数えるのは失敗の 12 件だけ
+        // 失敗 12 件の間に完了 3 件. 完了をオフにすると, 数えるのは失敗の 12 件だけ
         val jobs = (1..12).map { item("f$it", "p1", "failed") } + (1..3).map { item("c$it", "p1", "completed") }
         val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00", *jobs.toTypedArray()), "/problems" to problemsJson)
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
@@ -652,7 +652,7 @@ class TrainingEventsPollerTest {
 
     @Test
     fun duplicateJobKeepsTheKindThatIsNotified() = runTest {
-        // 同じジョブが「中断」と「完了」で 2 件入った. 完了を切っていても, 通知する中断の方を落とさない
+        // 同じジョブが「中断」と「完了」で 2 件入った. 完了をオフにしていても, 通知する中断の方を落とさない
         val f = fixture(
             "/events" to eventsJson("2026-12-01T10:15:00+09:00", item("j1", "p1", "completed"), item("j1", "p1", "stopped")),
             "/problems" to problemsJson,
@@ -682,7 +682,7 @@ class TrainingEventsPollerTest {
             broken.poll()
             org.junit.Assert.fail("例外が伝わるはず")
         } catch (_: java.io.IOException) {
-            // 設定を読めない回は通知せず, 次の回に同じ範囲を読み直す
+            // 設定を読めない回は通知せず, 次の回に同じ範囲を再読み込みする
         }
 
         assertEquals(emptyList<Any>(), f.shown)
@@ -751,7 +751,7 @@ class TrainingEventsPollerTest {
 
         assertEquals(0, f.requested("/training/running").size)
         assertEquals(emptyList<WarningAlert>(), f.warnings)
-        // オフの間は保存した警告を変えず, 入れ直したら今の警告を通知する
+        // オフの間は保存した警告を変えず, オンに戻したら今の警告を通知する
         f.kinds = NotificationKinds()
         assertEquals(PollResult.Checked(0, 1), f.poller.poll())
     }
@@ -815,13 +815,13 @@ class TrainingEventsPollerTest {
         val f = warningFixture(running("j1", "loss_stalled"), running("j2", "loss_stalled"))
         f.poller.poll()
 
-        // 50 件で切られた回: j1 は一覧に無い. j2 は警告が消え, j3 に新しい警告が出た
+        // 50 件で切られた回: j1 は一覧に無い. j2 は警告が消え, j3 に新しい警告が付いた
         f.bodies["/training/running"] = """{"truncated": true, "items": [${running("j2", "none")},${running("j3", "loss_not_finite")}]}"""
         f.poller.poll()
 
         assertEquals(mapOf("j1" to "loss_stalled", "j3" to "loss_not_finite"), f.store.warningsNotified())
 
-        // 次の回で j1 がまた一覧に出ても, もう一度は通知しない
+        // 次の回で j1 がまた一覧に現れても, もう一度は通知しない
         f.bodies["/training/running"] = runningJson(running("j1", "loss_stalled"))
         f.poller.poll()
         assertEquals(listOf("j1", "j2", "j3"), f.warnings.map { it.job })
@@ -952,7 +952,7 @@ class TrainingEventsPollerTest {
         f.bodies["/problems/p2/results"] = resultsJson("r4", "r3")
         f.poller.poll()
 
-        // 名前が空の問題は識別子を出す
+        // 名前が空の問題は識別子を表示する
         assertEquals(listOf(ResultAlert("p2", "p2", "r4", key)), f.resultAlerts)
     }
 
@@ -1039,7 +1039,7 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
         assertNull(f.store.resultsSeen())
 
-        // オンに戻した回は記録するだけで, 切っていた間の結果 (r2) は通知しない
+        // オンに戻した回は記録するだけで, オフにしていた間の結果 (r2) は通知しない
         f.kinds = NotificationKinds()
         f.poller.poll()
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
@@ -1087,7 +1087,7 @@ class TrainingEventsPollerTest {
         f.store.saveResultsSeen(connection, emptyList())
         f.resultsThrow = true
 
-        // 結果の通知で例外が出ても, 完了通知は出て, since も進む
+        // 結果の通知で例外が起きても, 完了の通知は表示され, since も進む
         assertEquals(PollResult.Checked(1, 0, 0), f.poller.poll())
 
         assertEquals(listOf("j9"), f.shown.single().map { it.job })

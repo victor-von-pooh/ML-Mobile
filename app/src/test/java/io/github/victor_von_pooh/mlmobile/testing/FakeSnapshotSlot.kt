@@ -4,12 +4,12 @@ import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
 
 /**
- * 保存場所を使わない偽の控えの出し入れ口. 控えた物を 1 つだけ覚える.
+ * 保存場所を使わない, 一覧のキャッシュを読み書きする偽のスロット. キャッシュを 1 つだけ保持する.
  *
- * @param saved 最初から入っている控え. 無ければ null
+ * @param saved 最初から入っている一覧のキャッシュ. 無ければ null
  */
 class FakeSnapshotSlot<T>(var saved: Snapshot<T>? = null) : SnapshotSlot<T> {
-    /** 控えを読まれた回数. */
+    /** 一覧のキャッシュを読まれた回数. */
     var restores = 0
 
     override suspend fun save(value: T) {

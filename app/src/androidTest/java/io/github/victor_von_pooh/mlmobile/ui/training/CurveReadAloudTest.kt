@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
  * 曲線の読み上げのテスト. 比べていないときと, 比べているときを確認する. TalkBack は動かさず, TalkBack が読むセマンティクスを確認する.
  * 確認するのは contentDescription, stateDescription, カスタムアクションの一覧, 役割と状態.
  *
- * 読み上げの文は, アプリの関数を使わず固定の文字列で書く. アプリ側が壊れたときに, 期待値も一緒に壊れて通ってしまわないようにするため.
+ * 読み上げの文は, アプリの関数を使わず固定の文字列で書く. アプリ側が壊れたときに, 期待値も一緒に壊れてテストが成功してしまわないようにするため.
  */
 @RunWith(AndroidJUnit4::class)
 class CurveReadAloudTest {
@@ -147,10 +147,10 @@ class CurveReadAloudTest {
             listOf("前のエポックの値を読む", "次のエポックの値を読む"),
             chart().fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label },
         )
-        // 最初は値の表示が出ていない
+        // 最初は値の表示が現れていない
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
 
-        // 「次のエポックの値を読む」を実行すると, 最初のエポックの値が 1 まとまりで出る. 2 つのジョブの値が並ぶ
+        // 「次のエポックの値を読む」を実行すると, 最初のエポックの値が 1 まとまりで表示される. 2 つのジョブの値が並ぶ
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         assertEquals(
             listOf(
@@ -297,7 +297,7 @@ class CurveReadAloudTest {
             chart().fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label },
         )
 
-        // 次へ: 点があるエポック 1, 6, 12 の順. 値は 1 まとまりで出る
+        // 次へ: 点があるエポック 1, 6, 12 の順. 値は 1 まとまりで表示される
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         assertEquals(listOf("エポック 1", "学習の損失: 0.900", "検証の損失: 0.950"), readoutTexts())
         runCustomAction("次のエポックの値を読む")

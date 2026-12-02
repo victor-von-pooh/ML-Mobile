@@ -30,29 +30,29 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 
-/** 通知の許可の様子. */
+/** 通知の許可の状態. */
 enum class NotificationAccess {
-    /** 通知を出せる. 何も出さない. */
+    /** 通知を送れる. 何も表示しない. */
     Granted,
 
-    /** まだ許可の窓を出していない. 理由を書いて, 押されたら許可の窓を出す. */
+    /** まだ許可のダイアログを表示していない. 理由を書いて, タップされたら許可のダイアログを表示する. */
     Ask,
 
-    /** 許されていない. 許可の窓はもう出せないので, 端末の設定で許してもらう. */
+    /** 許可されていない. 許可のダイアログはもう表示できないので, 端末の設定で許可してもらう. */
     Denied,
 
-    /** アプリの通知は許されているが, 端末の設定で「学習の終わり」のチャネルだけが切られている. */
+    /** アプリの通知は許可されているが, 端末の設定で「学習の終わり」のチャネルだけがオフになっている. */
     ChannelOff,
 }
 
 /**
- * 通知の許可の様子を決める.
+ * 通知の許可の状態を決める.
  *
- * @param enabled 今, 通知を出せるか
- * @param canAsk この端末が許可の窓を出せるか. 通知の許可を聞く決まりができたのは Android 13 (API 33) 以降で,
- *   それより前の端末は入れたときから許されていて, 利用者が設定で切ったときだけ出せなくなる
- * @param asked この画面で許可の窓を出し終えたか. 出して断られたなら, 続けて聞かずに設定の案内にする
- * @param channelEnabled 「学習の終わり」のチャネルが切られていないか (重要度が「なし」でないか)
+ * @param enabled 今, 通知を送れるか
+ * @param canAsk この端末が許可のダイアログを表示できるか. 通知の許可を聞く決まりができたのは Android 13 (API 33) 以降で,
+ *   それより前の端末はインストールしたときから許可されていて, 利用者が設定でオフにしたときだけ送れなくなる
+ * @param asked この画面で許可のダイアログを表示し終えたか. 表示して断られたなら, 続けて聞かずに設定の案内にする
+ * @param channelEnabled 「学習の終わり」のチャネルがオフになっていないか (重要度が「なし」でないか)
  */
 fun notificationAccess(
     enabled: Boolean,
@@ -68,19 +68,19 @@ fun notificationAccess(
     }
 
 /**
- * 学習のタブの上に出す, 通知の許可を求める部品. 許されていれば何も出さない.
+ * 学習のタブの上に表示する, 通知の許可を求めるコンポーネント. 許可されていれば何も表示しない.
  *
  * 流れは次のとおり (カメラの許可 [io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate] と同じ考え).
- * 1. 許されていなければ, 何のために通知を使うかを書き, 押されてから Android の許可の窓を出す
- *    (開いてすぐに窓を出すと, 利用者が理由を知らないまま断りやすいため)
- * 2. 断られたら, 通知が来なくなることと次の手 (端末の設定で許す) を出す
- * 3. 設定から戻ったら, 許可を見直す
+ * 1. 許可されていなければ, 何のために通知を使うかを書き, タップされてから Android の許可のダイアログを表示する
+ *    (開いてすぐにダイアログを表示すると, 利用者が理由を知らないまま断りやすいため)
+ * 2. 断られたら, 通知が来なくなることと次の操作 (端末の設定で許可する) を表示する
+ * 3. 設定から戻ったら, 許可を確認し直す
  */
 @Composable
 fun NotificationPermissionGate(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(notificationsEnabled(context)) }
-    // 画面の回転をまたいでも値を持つ (断られた画面を回転で聞き直しの画面に戻さないため)
+    // 画面の回転をまたいでも値を保持する (断られた画面を回転で聞き直しの画面に戻さないため)
     var asked by rememberSaveable { mutableStateOf(false) }
     var channelEnabled by remember { mutableStateOf(channelEnabled(context)) }
 
@@ -89,7 +89,7 @@ fun NotificationPermissionGate(modifier: Modifier = Modifier) {
         enabled = notificationsEnabled(context)
     }
 
-    // 画面が前に出るたびに許可を見直す (端末の設定で許したり切ったりして戻ったとき)
+    // 画面が前面に来るたびに許可を確認し直す (端末の設定で許可したりオフにしたりして戻ったとき)
     LifecycleResumeEffect(Unit) {
         enabled = notificationsEnabled(context)
         channelEnabled = channelEnabled(context)
@@ -99,13 +99,13 @@ fun NotificationPermissionGate(modifier: Modifier = Modifier) {
     NotificationPermissionCard(
         access = notificationAccess(enabled, canAsk = canAskNotifications(), asked = asked, channelEnabled = channelEnabled),
         onRequest = {
-            // 許可の窓は Android 13 以降だけ. Ask はそれ以降にしか出ないので, 実行時の版の検査は lint のためのもの
+            // 許可のダイアログは Android 13 以降だけ. Ask はそれ以降にしか返らないので, 実行時のバージョンの検査は lint のためのもの
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         },
         onOpenSettings = {
-            // チャネルだけが切られているときは, そのチャネルの設定を開く
+            // チャネルだけがオフになっているときは, そのチャネルの設定を開く
             if (!channelEnabled && enabled) openChannelSettings(context) else openNotificationSettings(context)
         },
         modifier = modifier,
@@ -113,7 +113,7 @@ fun NotificationPermissionGate(modifier: Modifier = Modifier) {
 }
 
 /**
- * 通知の許可の部品の見た目. 様子 [access] を受けて描くだけ (許可の窓や設定は呼ぶ側が [onRequest] と [onOpenSettings] で渡す.
+ * 通知の許可のコンポーネントの見た目. 状態 [access] を受けて描画するだけ (許可のダイアログや設定は呼ぶ側が [onRequest] と [onOpenSettings] で渡す.
  * 端末に頼らず画面のテストで動かせるようにするため).
  */
 @Composable
@@ -151,13 +151,13 @@ fun NotificationPermissionCard(
     }
 }
 
-/** 「学習の終わり」のチャネルが切られていないか. チャネルがまだ無ければ (これから作るので) 切られていない扱い. */
+/** 「学習の終わり」のチャネルがオフになっていないか. チャネルがまだ無ければ (これから作るので) オンの扱い. */
 private fun channelEnabled(context: Context): Boolean {
     val channel = NotificationManagerCompat.from(context).getNotificationChannel(TrainingNotifier.CHANNEL_ID)
     return channel == null || channel.importance != NotificationManagerCompat.IMPORTANCE_NONE
 }
 
-/** 端末の設定の, 「学習の終わり」のチャネルの頁を開く. */
+/** 端末の設定で, 「学習の終わり」のチャネルのページを開く. */
 private fun openChannelSettings(context: Context) {
     val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -165,16 +165,16 @@ private fun openChannelSettings(context: Context) {
     context.startActivity(intent)
 }
 
-/** 許可の窓を出せる端末か (Android 13 以降). */
+/** 許可のダイアログを表示できる端末か (Android 13 以降). */
 private fun canAskNotifications(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
- * 今, 通知を出せるか. Android 13 以降は通知の許可の有無を含み, それより前は端末の設定で切られていないかを表す.
+ * 今, 通知を送れるか. Android 13 以降は通知の許可の有無を含み, それより前は端末の設定でオフになっていないかを表す.
  */
 private fun notificationsEnabled(context: Context): Boolean =
     NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-/** 端末の設定の, このアプリの通知の頁を開く (許可を利用者が自分で入れられる所). */
+/** 端末の設定で, このアプリの通知のページを開く (利用者が自分で通知をオンにできる画面). */
 private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

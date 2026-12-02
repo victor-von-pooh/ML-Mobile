@@ -16,7 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.R
 
 /**
- * 札の 1 行. 項目の名前を左に, 値を右に太字で出す. 学習のジョブの札と結果の札が使う.
+ * カードの 1 行. 項目の名前を左に, 値を右に太字で表示する. 学習のジョブのカードと結果のカードが使う.
  *
  * @param label 項目の名前の文の番号
  * @param value 値の文の番号と入れる値. 値が無いときは `Message(R.string.value_none)` (「-」) を渡す

@@ -8,7 +8,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 写真の履歴の絞り込みを確かめる. */
+/** 写真の履歴の絞り込みを確認する. */
 class PhotoHistoryFilterTest {
     private fun entry(id: String, bundleId: String, bundleName: String?, top: String?) = PhotoHistoryEntry(
         id = id, problemId = "p", problemName = "問題", bundleId = bundleId, bundleName = bundleName,

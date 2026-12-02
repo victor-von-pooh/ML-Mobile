@@ -33,7 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 学習のタブの上の「実行中の学習」の欄を確かめる. */
+/** 学習のタブの上の「実行中の学習」の欄を確認する. */
 @RunWith(AndroidJUnit4::class)
 class RunningJobsTest {
     @get:Rule
@@ -92,7 +92,7 @@ class RunningJobsTest {
     @Test
     fun opensCurveOfPressedJobAfterSelectingItsProblem() {
         val mainViewModel = MainViewModel(SavedStateHandle())
-        // 1 つ目の問題を選んでいても, 2 つ目の問題の実行中の学習を押せる
+        // 1 つ目の問題を選んでいても, 2 つ目の問題の実行中の学習をタップできる
         mainViewModel.select(SelectedProblem("p1", "解約の引き止め"))
         val running = RunningJobs(
             listOf(RunningJob("p1", "解約の引き止め", jobA), RunningJob("p2", "図形の仕分け", jobB)),
@@ -107,7 +107,7 @@ class RunningJobsTest {
         composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
         composeRule.waitUntilCount(hasText("損失の曲線"))
         composeRule.waitForIdle()
-        // 押したジョブの曲線だけを, 1 回だけ読む
+        // タップしたジョブの曲線だけを, 1 回だけ読む
         assertEquals(listOf("job-b"), curveLoadedFor.toList())
         assertEquals(null, mainViewModel.requestedJob.value)
     }
@@ -120,7 +120,7 @@ class RunningJobsTest {
         val running = RunningJobs(
             listOf(RunningJob("p1", "解約の引き止め", jobA), RunningJob("p1", "解約の引き止め", jobA2)),
         )
-        // 同じ問題の 2 つのジョブを学習の一覧に出す
+        // 同じ問題の 2 つのジョブを学習の一覧に表示する
         val twoJobs: (String) -> ViewModelProvider.Factory = {
             viewModelFactory {
                 initializer {

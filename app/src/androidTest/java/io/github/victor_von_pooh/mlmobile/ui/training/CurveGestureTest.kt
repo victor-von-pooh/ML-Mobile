@@ -47,7 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 曲線のタッチ操作のテスト. ピンチ, ドラッグ, 縦のスワイプ, ダブルタップ, タップで値を出す, 縁からのドラッグを確認する.
+ * 曲線のタッチ操作のテスト. ピンチ, ドラッグ, 縦のスワイプ, ダブルタップ, タップで値を表示する, 縁からのドラッグを確認する.
  *
  * 画面の大きさはエミュレータごとに違うので, タッチの位置は曲線の幅と高さに対する割合で決める.
  * 期待する値は, 横の端にタップするなど, 画面の大きさに関わらず決まるものだけを固定の値で書く.
@@ -145,7 +145,7 @@ class CurveGestureTest {
         // 右へ大きく動かすと, 一番前 (エポック 1 から 11) で止まる
         chart().performTouchInput { swipeRight(startX = width * 0.05f, endX = width * 0.95f) }
         assertEquals(1.0 to 11.0, window())
-        // ドラッグでは値の表示は出ない
+        // ドラッグでは値の表示は現れない
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
     }
 
@@ -200,7 +200,7 @@ class CurveGestureTest {
 
         assertEquals(1.0 to 21.0, window())
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
-        // ダブルタップの 1 回目で, 値の表示が出たままにならない
+        // ダブルタップの 1 回目で, 値の表示が開いたままにならない
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
     }
 
@@ -230,20 +230,20 @@ class CurveGestureTest {
     fun tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem() {
         showChart()
 
-        // 左の端を押すとエポック 1. 学習の損失は 1 / 1 = 1.00, 検証の損失は 1.2 / 1 = 1.20
+        // 左の端をタップするとエポック 1. 学習の損失は 1 / 1 = 1.00, 検証の損失は 1.2 / 1 = 1.20
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("エポック 1").assertExistsNow()
         composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
         composeRule.onNodeWithText("検証の損失: 1.20").assertExistsNow()
 
-        // 右の端を押すと, 値の表示がエポック 21 に切り替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
+        // 右の端をタップすると, 値の表示がエポック 21 に切り替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
         tapChart { Offset(width - 3f, centerY) }
         composeRule.onNodeWithText("エポック 21").assertExistsNow()
         composeRule.onNodeWithText("学習の損失: 0.048").assertExistsNow()
         composeRule.onNodeWithText("検証の損失: 0.057").assertExistsNow()
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
 
-        // 横の真ん中を押すと, エポック 11 の値が出る. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
+        // 横の真ん中をタップすると, エポック 11 の値が表示される. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
         // 横の真ん中は, 目盛りの文字の分を除いた曲線の幅の真ん中
         tapChart {
             val left = plotLeftFor(1f).toPx()
@@ -252,7 +252,7 @@ class CurveGestureTest {
         composeRule.onNodeWithText("エポック 11").assertExistsNow()
         composeRule.onNodeWithText("学習の損失: 0.091").assertExistsNow()
         composeRule.onNodeWithText("検証の損失: 0.109").assertExistsNow()
-        // 値の表示は曲線の右上に出る
+        // 値の表示は曲線の右上に現れる
         val chartBounds = chart().fetchSemanticsNode().boundsInRoot
         val closeBounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
         assertTrue("右上に無い: $closeBounds", closeBounds.right <= chartBounds.right && closeBounds.right > chartBounds.center.x)
@@ -260,11 +260,11 @@ class CurveGestureTest {
         chart().performTouchInput { click(Offset(width - 3f, centerY)) }
         composeRule.mainClock.advanceTimeBy(1_000)
 
-        // 同じ位置をもう一度押すと閉じる
+        // 同じ位置をもう一度タップすると閉じる
         tapChart { Offset(width - 3f, centerY) }
         composeRule.onAllNodesWithText("閉じる").assertCountEquals(0)
 
-        // 長押しでも出る. 「閉じる」で消える
+        // 長押しでも表示される. 「閉じる」で消える
         chart().performTouchInput { longClick(Offset(2f, centerY)) }
         composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
         composeRule.onNodeWithText("閉じる").performClick()
@@ -290,7 +290,7 @@ class CurveGestureTest {
         assertEquals(true, struck("検証の損失"))
         assertEquals(false, struck("学習の損失"))
 
-        // 隠した系列は, 値の表示にも出ない
+        // 隠した系列は, 値の表示にも含まれない
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
         composeRule.onAllNodesWithText("検証の損失: ", substring = true).assertCountEquals(0)

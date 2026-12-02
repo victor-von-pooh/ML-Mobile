@@ -33,21 +33,21 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
- * ML-Studio の `GET /api/mobile/v1/info` の答え.
+ * ML-Studio の `GET /api/mobile/v1/info` の応答.
  *
  * `@Serializable` を付けると, kotlinx.serialization のコンパイラのプラグインが JSON との読み書きの
- * コードを作る. JSON の名前は snake_case なので, Kotlin の名前と違う物は `@SerialName` で結ぶ.
+ * コードを作る. JSON の名前は snake_case なので, Kotlin の名前と違うものは `@SerialName` で結ぶ.
  * ML-Studio は分からない値を null にしてよい決まりなので, 名前の他は null を受け付ける.
  */
 @Serializable
 data class StudioInfo(
     /** ML-Studio の名前. */
     val name: String,
-    /** ML-Studio の版. */
+    /** ML-Studio のバージョン. */
     val version: String? = null,
-    /** この答えを返した API の版. */
+    /** この応答を返した API のバージョン. */
     @SerialName("api_version") val apiVersion: Int? = null,
-    /** ML-Studio が持つ API の版の並び. */
+    /** ML-Studio が持つ API のバージョンの並び. */
     val versions: List<Int> = emptyList(),
     /** ML-Studio が動く Mac の名前. */
     val machine: String? = null,
@@ -56,7 +56,7 @@ data class StudioInfo(
 )
 
 /**
- * ML-Studio の一覧の答えの形 `{"items": [...]}`.
+ * ML-Studio の一覧の応答の形 `{"items": [...]}`.
  *
  * ML-Studio は一覧を並びのまま返さず, この形に包む (並びの外に項目を足せるようにするため).
  * 型の引数 `T` は 1 件の項目の型. 1 件の型が `Item` なら `ItemList.serializer(Item.serializer())` のように
@@ -72,18 +72,18 @@ sealed interface InfoResult {
 }
 
 /**
- * `POST /pair` に送る体 `{"code": "<接続コード>", "name": "<スマホの名前>"}`.
+ * `POST /pair` に送る本文 `{"code": "<接続コード>", "name": "<スマホの名前>"}`.
  *
- * `name` は任意. null (既定の値) なら体に書き出さない.
+ * `name` は任意. null (既定の値) なら本文に書き出さない.
  */
 @Serializable
 private data class PairRequest(val code: String, val name: String? = null)
 
-/** `POST /pair` の答え `{"token": "<スマホ用のトークン>"}`. */
+/** `POST /pair` の応答 `{"token": "<スマホ用のトークン>"}`. */
 @Serializable
 private data class PairResponse(val token: String)
 
-/** `POST /pair` の結果. 交換できたら, トークンを入れたつなぐ先の [Ok]. できなければ理由付きの [Failed]. */
+/** `POST /pair` の結果. 交換できたら, トークンを入れた接続先の [Ok]. できなければ理由付きの [Failed]. */
 sealed interface PairResult {
     data class Ok(val connection: Connection) : PairResult
     data class Failed(val problem: ConnectProblem) : PairResult
@@ -92,34 +92,34 @@ sealed interface PairResult {
 /**
  * ML-Studio のスマホ用の API を呼ぶ層.
  *
- * 網に出す下の層 [engine] を引数で受け取る. アプリでは OkHttp を, 単体テストでは Ktor の MockEngine
- * (網に出ずに決めた答えを返す物) を渡す. DI のライブラリを使わず, 依存は引数で渡す決まり.
+ * ネットワークに出す下の層 [engine] を引数で受け取る. アプリでは OkHttp を, 単体テストでは Ktor の MockEngine
+ * (ネットワークに出ずに決めた応答を返すもの) を渡す. DI のライブラリを使わず, 依存は引数で渡す決まり.
  */
 class StudioApi(engine: HttpClientEngine) {
     private val client = HttpClient(engine) {
-        // 誤りの番号 (401 など) でも例外にせず答えを返させ, 番号を見て自分で振り分ける
+        // 誤りの番号 (401 など) でも例外にせず応答を返させ, 番号を見て自分で振り分ける
         expectSuccess = false
-        // 転送 (3xx) の答えに付いて行かない. 付いて行くと, トークンのヘッダーを付けたまま
-        // ts.net の外の宛先に送ってしまうことがあるため. 3xx は思わない答えとして出す
+        // 転送 (3xx) の応答に付いて行かない. 付いて行くと, トークンのヘッダーを付けたまま
+        // ts.net の外の宛先に送ってしまうことがあるため. 3xx は想定外の応答として返す
         followRedirects = false
         install(HttpTimeout) {
-            // Tailscale の道が切れているときに長く待たせない
+            // Tailscale の経路が切れているときに長く待たせない
             connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
             requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
         }
     }
 
-    /** ML-Studio の答えの JSON を読む決まり. ML-Studio が項目を足しても読めるように, 知らない項目は読み飛ばす. */
+    /** ML-Studio の応答の JSON を読む決まり. ML-Studio が項目を追加しても読めるように, 知らない項目は読み飛ばす. */
     private val json = Json {
         ignoreUnknownKeys = true
-        // NaN と無限大の値 (損失が発散した曲線など) が来ても答えの全体を読めなくしない. 描くときに点ごと除く
+        // NaN と無限大の値 (損失が発散した曲線など) が来ても応答の全体を読めなくしない. 描くときに点ごと除く
         allowSpecialFloatingPointValues = true
     }
 
     /**
-     * ML-Studio の名前と版を読み, このアプリが使う API の版を ML-Studio が持つかを確かめる.
+     * ML-Studio の名前とバージョンを読み, このアプリが使う API のバージョンを ML-Studio が持つかを確認する.
      *
-     * `suspend` の関数は, 答えを待つ間に呼んだ側の糸 (画面を描く糸など) を止めずに休める.
+     * `suspend` の関数は, 応答を待つ間に呼んだ側のスレッド (画面を描くスレッドなど) を止めずに休める.
      * 呼ぶのはコルーチンの中 (ViewModel の viewModelScope.launch など) から.
      */
     suspend fun fetchInfo(connection: Connection): InfoResult =
@@ -138,9 +138,9 @@ class StudioApi(engine: HttpClientEngine) {
      *
      * スマホ用の API の中で, トークン無しで呼ぶ唯一の経路. まだトークンを持っていないので,
      * ヘッダー `x-studio-token` は付けない. 交換できたら, 受け取ったトークンを入れた [Connection] を返す
-     * (覚えるのは呼ぶ側. つながったと分かってから覚える).
+     * (保存するのは呼ぶ側. 接続できたと分かってから保存する).
      *
-     * [deviceName] は, ML-Studio の「つないでいるスマホ」に出すスマホの名前 (任意). 整えた結果が空なら体に入れない.
+     * [deviceName] は, ML-Studio の「つないでいるスマホ」に表示するスマホの名前 (任意). 整えた結果が空なら本文に入れない.
      *
      * 接続コードは 1 回使うと消えるので, 同じ [link] で交換し直しても, 一度交換できた後は 401 になる.
      */
@@ -153,20 +153,20 @@ class StudioApi(engine: HttpClientEngine) {
         val result = try {
             sendOrThrow(link.url, PAIR_PATH, PairResponse.serializer()) {
                 method = HttpMethod.Post
-                // TextContent は, 文字の体とその種類 (Content-Type) を組にした物
+                // TextContent は, 文字の本文とその種類 (Content-Type) を組にしたもの
                 setBody(TextContent(body, ContentType.Application.Json))
             }
         } catch (e: IOException) {
             // 送る前に失敗したなら接続コードはまだ使われていないので, 同じ接続コードで試し直せる.
             // 送った後に切れたなら ML-Studio が交換を済ませたかもしれない (接続コードは 1 回で消える) ので,
-            // 試し直さずに QR コードを出し直してもらう
+            // 試し直さずに QR コードを表示し直してもらう
             val problem = if (failedBeforeSending(e)) ConnectProblem.Unreachable else ConnectProblem.PairInterrupted
             return PairResult.Failed(problem)
         }
         return when (result) {
             is ApiResult.Ok -> {
                 val connection = Connection(url = link.url, token = result.value.token)
-                // 受け取ったトークンがヘッダーに入れられない形か長すぎるなら, 答えが読めないとして使わない
+                // 受け取ったトークンがヘッダーに入れられない形か長すぎるなら, 応答が読めないとして使わない
                 if (ConnectLink.problemOf(connection) == null) {
                     PairResult.Ok(connection)
                 } else {
@@ -181,7 +181,7 @@ class StudioApi(engine: HttpClientEngine) {
      * `POST /pair` の失敗の理由を, ML-Studio との接続の画面の理由に読み替える.
      *
      * この経路の 401 はトークンでなく接続コードが使えないこと (期限切れか使用済み) を表す.
-     * 413 は共通の振り分けでは「他の番号」になるので, ここで接続コードの体が大きすぎることに読み替える.
+     * 413 は共通の振り分けでは「他の番号」になるので, ここで接続コードの本文が大きすぎることに読み替える.
      */
     private fun pairProblem(problem: ApiProblem): ConnectProblem =
         when (problem) {
@@ -193,14 +193,14 @@ class StudioApi(engine: HttpClientEngine) {
 
     /**
      * ML-Studio のスマホ用の API の読む経路 [path] (`/problems` など. 頭の `/api/mobile/v1` は付けない) を GET で呼び,
-     * 答えの JSON を [deserializer] で読む. 読む経路はこの 1 つの関数を通す
-     * (宛先の確認, トークン, 時間切れ, 大きさの上限, 答えの番号の振り分けを 1 か所にまとめるため).
+     * 応答の JSON を [deserializer] で読む. 読む経路はこの 1 つの関数を通す
+     * (宛先の確認, トークン, 時間切れ, 大きさの上限, 応答の状態コードの振り分けを 1 か所にまとめるため).
      *
-     * 名前は Ktor の `client.get` と同じだが, こちらは ML-Studio のスマホ用の API に限った物で, 結果を [ApiResult] で返す.
+     * 名前は Ktor の `client.get` と同じだが, こちらは ML-Studio のスマホ用の API に限ったもので, 結果を [ApiResult] で返す.
      *
-     * @param connection つなぐ先
+     * @param connection 接続先
      * @param path 経路. `/` で区切った各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
-     * @param deserializer 答えの JSON の読み方. `@Serializable` の型の `serializer()` を渡す
+     * @param deserializer 応答の JSON の読み方. `@Serializable` の型の `serializer()` を渡す
      * @param query 経路の後ろに付ける値 (`?since=...` など). 値は URL の形に符号化して送る
      */
     suspend fun <T> get(
@@ -211,14 +211,14 @@ class StudioApi(engine: HttpClientEngine) {
     ): ApiResult<T> =
         request(connection, path, deserializer) {
             method = HttpMethod.Get
-            // parameter は値を URL の形に符号化して `?名前=値` に足す
+            // parameter は値を URL の形に符号化して `?名前=値` に追加する
             query.forEach { (name, value) -> parameter(name, value) }
         }
 
     /**
-     * ML-Studio のスマホ用の API の経路 [path] (学習を止める `/jobs/{job}/stop` など) を, 体を付けずに POST で呼び,
-     * 答えの JSON を [deserializer] で読む. [get] と同じく, 宛先の確認, トークン, 時間切れ, 大きさの上限,
-     * 答えの番号の振り分けは [request] と [send] の 1 か所にまとめてある.
+     * ML-Studio のスマホ用の API の経路 [path] (学習を止める `/jobs/{job}/stop` など) を, 本文を付けずに POST で呼び,
+     * 応答の JSON を [deserializer] で読む. [get] と同じく, 宛先の確認, トークン, 時間切れ, 大きさの上限,
+     * 応答の状態コードの振り分けは [request] と [send] の 1 か所にまとめてある.
      *
      * 引数の意味は [get] と同じ.
      *
@@ -242,18 +242,18 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
-     * ML-Studio のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の体を付けて
-     * POST し, 答えの JSON を [deserializer] で読む. 宛先の確認, トークン, 転送に付いて行かないこと, 本文の上限,
-     * 答えの番号の振り分けは [get] と同じ 1 か所 ([request] と [send]) を通る.
+     * ML-Studio のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の本文を付けて
+     * POST し, 応答の JSON を [deserializer] で読む. 宛先の確認, トークン, 転送に付いて行かないこと, 本文の上限,
+     * 応答の状態コードの振り分けは [get] と同じ 1 か所 ([request] と [send]) を通る.
      *
      * 他の経路と違うのは待つ時間だけ. 写真の推論は ML-Studio が数十秒かけることがあるので,
      * この呼び出しだけ [timeoutMillis] まで待つ (他は 10 秒). 待つ時間は 2 つ伸ばす必要がある.
-     * - `requestTimeoutMillis`: 要求を始めてから答えが全て返るまでの全体
-     * - `socketTimeoutMillis`: 答えの途中で何も届かない間の長さ. 決めないと下の層 (OkHttp) の既定の 10 秒が効き,
+     * - `requestTimeoutMillis`: 要求を始めてから応答が全て返るまでの全体
+     * - `socketTimeoutMillis`: 応答の途中で何も届かない間の長さ. 決めないと下の層 (OkHttp) の既定の 10 秒が効き,
      *   推論の間に切れてしまう
      *
      * @param parts 送る部分の並び. 写真は [photoParts] で作る
-     * @param timeoutMillis 答えを待つ長さ (ミリ秒)
+     * @param timeoutMillis 応答を待つ長さ (ミリ秒)
      */
     suspend fun <T> postForm(
         connection: Connection,
@@ -264,7 +264,7 @@ class StudioApi(engine: HttpClientEngine) {
     ): ApiResult<T> =
         request(connection, path, deserializer) {
             method = HttpMethod.Post
-            // MultiPartFormDataContent は, 部分の並びを multipart/form-data の 1 つの体にまとめる
+            // MultiPartFormDataContent は, 部分の並びを multipart/form-data の 1 つの本文にまとめる
             // (区切りの文字は自動で決まり, Content-Type にも入る)
             setBody(MultiPartFormDataContent(parts))
             // この要求だけ待つ時間を変える (HttpTimeout の設定を要求ごとに上書きする書き方)
@@ -275,9 +275,9 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
-     * トークンを付ける要求 ([get], [post], [postForm]) の共通の入口. 送る前に宛先と経路を調べ, 通れば [send] に渡す.
+     * トークンを付ける要求 ([get], [post], [postForm]) の共通の入口. 送る前に宛先と経路を調べ, 問題が無ければ [send] に渡す.
      *
-     * @param configure メソッドと, 要求ごとの足し物 (問い合わせの値など) を決める. トークンのヘッダーはここで付ける.
+     * @param configure メソッドと, 要求ごとに追加する値 (問い合わせの値など) を決める. トークンのヘッダーはここで付ける.
      *   名前を `build` にしないのは, 受け手の `HttpRequestBuilder` が同じ名前の関数を持ち, 呼び間違えるため
      */
     private suspend fun <T> request(
@@ -286,10 +286,10 @@ class StudioApi(engine: HttpClientEngine) {
         deserializer: DeserializationStrategy<T>,
         configure: HttpRequestBuilder.() -> Unit,
     ): ApiResult<T> {
-        // 送る前に宛先とトークンの形をもう一度確かめる (ts.net の外にトークンを送らないため)
+        // 送る前に宛先とトークンの形をもう一度確認する (ts.net の外にトークンを送らないため)
         ConnectLink.problemOf(connection)?.let { return ApiResult.Failed(ApiProblem.BadConnection(it)) }
         // 経路の形が合わなければ送らない. ML-Studio も合わない識別子は段階を呼ばずに 404 にするので, 同じ 404 として返す
-        // (識別子は ML-Studio の答えから来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
+        // (識別子は ML-Studio の応答から来るので, `/`, `..`, `?`, `%` などで別の経路を呼ばせないため)
         if (!PATH.matches(path)) return ApiResult.Failed(ApiProblem.NotFound)
 
         return send(connection.url, path, deserializer) {
@@ -299,12 +299,12 @@ class StudioApi(engine: HttpClientEngine) {
     }
 
     /**
-     * [url] の ML-Studio の [path] に要求を送り, 答えを [deserializer] で読む. GET と POST (体なしと multipart) の全てがここを通る.
+     * [url] の ML-Studio の [path] に要求を送り, 応答を [deserializer] で読む. GET と POST (本文なしと multipart) の全てがここを通る.
      *
      * 宛先と経路の形は, 呼ぶ側 ([get], [pair]) が送る前に調べておく.
      * 転送に付いて行かないこと, 時間切れ, 本文の上限は, ここで作る client と [read] で扱う.
      *
-     * @param build 要求の中身 (メソッド, ヘッダー, 体) を決める. `HttpRequestBuilder.() -> Unit` は
+     * @param build 要求の中身 (メソッド, ヘッダー, 本文) を決める. `HttpRequestBuilder.() -> Unit` は
      *   「HttpRequestBuilder を this として中を動かす関数」の型で, 中では `method = ...` のように直に書ける
      */
     private suspend fun <T> send(
@@ -316,7 +316,7 @@ class StudioApi(engine: HttpClientEngine) {
         try {
             sendOrThrow(url, path, deserializer, build)
         } catch (e: IOException) {
-            // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた (Ktor の時間切れの例外も IOException の仲間).
+            // 名前を解決できない, 接続できない, 時間切れ, 本文の途中で切れた (Ktor の時間切れの例外も IOException の仲間).
             // 送った後の時間切れと, 送った後に切れた場合は, 届いている場合があるので, 送る前の失敗と別の理由にする
             ApiResult.Failed(
                 when {
@@ -328,7 +328,7 @@ class StudioApi(engine: HttpClientEngine) {
         }
 
     /**
-     * [send] と同じだが, 網の誤り (IOException) を受け止めずに呼んだ側へ投げる.
+     * [send] と同じだが, ネットワークの誤り (IOException) を受け止めずに呼んだ側へ投げる.
      * [pair] は, 送る前の失敗か送った後の失敗かを例外の種類で分けるので, こちらを使う.
      */
     private suspend fun <T> sendOrThrow(
@@ -337,16 +337,16 @@ class StudioApi(engine: HttpClientEngine) {
         deserializer: DeserializationStrategy<T>,
         build: HttpRequestBuilder.() -> Unit,
     ): ApiResult<T> =
-        // prepareRequest(...).execute { } は, 本文を読む前に答えを渡す形. client.get(...) などは本文を全て読んでから
+        // prepareRequest(...).execute { } は, 本文を読む前に応答を渡す形. client.get(...) などは本文を全て読んでから
         // 返すので, 大きな本文でも記憶に溜めてしまう. execute の中で上限の 1 つ先までだけを読み,
-        // 抜けたら残りを読まずに捨てる (思わない大きな答えで端末の記憶を食い潰さないため)
+        // 抜けたら残りを読まずに捨てる (想定外の大きな応答で端末のメモリを食い潰さないため)
         client.prepareRequest("$url$BASE_PATH$path", build).execute { response -> read(response, deserializer) }
 
     /**
-     * 網の誤り [e] が, 要求を送る前 (ML-Studio とつながる前) に起きた物か.
+     * ネットワークの誤り [e] が, 要求を送る前 (ML-Studio に接続する前) に起きたものか.
      *
-     * 名前が引けない, つながらない, つながるまでに時間切れ, の 3 つは何も送っていない.
-     * 他 (答えを待つ間の時間切れ, 途中で切れた) は, 送った後かもしれないので偽を返す.
+     * 名前を解決できない, 接続できない, 接続するまでに時間切れ, の 3 つは何も送っていない.
+     * 他 (応答を待つ間の時間切れ, 途中で切れた) は, 送った後かもしれないので偽を返す.
      * `is` は「この型 (かその仲間) か」を調べる書き方.
      */
     private fun failedBeforeSending(e: IOException): Boolean =
@@ -354,13 +354,13 @@ class StudioApi(engine: HttpClientEngine) {
             e is ConnectTimeoutException
 
     /**
-     * 網の誤り [e] が, 要求を送った後の時間切れ (答えを待つ時間切れか, 答えの途中で何も届かない時間切れ) か.
-     * つながるまでの時間切れ ([ConnectTimeoutException]) は含めない (何も送っていないため).
+     * ネットワークの誤り [e] が, 要求を送った後の時間切れ (応答を待つ時間切れか, 応答の途中で何も届かない時間切れ) か.
+     * 接続するまでの時間切れ ([ConnectTimeoutException]) は含めない (何も送っていないため).
      */
     private fun timedOutAfterSending(e: IOException): Boolean =
         e !is ConnectTimeoutException && (e is HttpRequestTimeoutException || e is SocketTimeoutException)
 
-    /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
+    /** 応答 [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
         val problem = when (val status = response.status.value) {
             // 成功のステータスコードは, 読む経路と学習を止める経路が 200, 写真の推論と学習のやり直しが 201 (新しく作成するため)
@@ -393,9 +393,9 @@ class StudioApi(engine: HttpClientEngine) {
         }
     }
 
-    // `companion object` はこの型に 1 つだけある物を置く所 (Java の static に当たる)
+    // `companion object` はこの型に 1 つだけあるものを置く所 (Java の static に当たる)
     companion object {
-        /** このアプリが使う API の版. */
+        /** このアプリが使う API のバージョン. */
         const val API_VERSION = 1
 
         /** スマホ用の API の頭. */
@@ -407,7 +407,7 @@ class StudioApi(engine: HttpClientEngine) {
         /** スマホ用のトークンを入れるヘッダー. */
         const val TOKEN_HEADER = "x-studio-token"
 
-        /** 答えの本文の大きさの上限 (64 KiB). `GET /info` の答えは 1 KiB にも満たない. */
+        /** 応答の本文の大きさの上限 (64 KiB). `GET /info` の応答は 1 KiB にも満たない. */
         const val MAX_BODY_BYTES = 64L * 1024
 
         /**
@@ -425,10 +425,10 @@ class StudioApi(engine: HttpClientEngine) {
 private val IDENTIFIER = Regex("^[A-Za-z0-9_-]{1,128}$")
 
 /**
- * 識別子 [id] が経路に入れてよい形か. 識別子は ML-Studio の答えから来るので, 経路を組み立てる所
+ * 識別子 [id] が経路に入れてよい形か. 識別子は ML-Studio の応答から来るので, 経路を作る所
  * ([trainingPath] など) で必ず調べ, `/`, `..`, `?`, `%` などで別の経路を呼ばせない.
  */
 fun isIdentifier(id: String): Boolean = IDENTIFIER.matches(id)
 
-/** 識別子 [id] が合えば経路 [path] (`"/problems/$id/results"` のように組んだ物) を, 合わなければ null (送らない) を返す. */
+/** 識別子 [id] が合えば経路 [path] (`"/problems/$id/results"` のように組んだもの) を, 合わなければ null (送らない) を返す. */
 internal inline fun identifiedPath(id: String, path: () -> String): String? = if (isIdentifier(id)) path() else null

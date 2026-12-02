@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- アプリの印の色. ランチャーの印の背景とショートカットの印の丸と穴で同じ色を使う -->
+    <!-- アプリのアイコンの色. 次の 3 か所で同じ色を使う: ランチャーのアイコンの背景, ショートカットのアイコンの丸, その穴 -->
     <color name="brand_indigo">#3F51B5</color>
-    <!-- 結果の元の実験の判定の印の色 (緑, 黄, 赤). 灰はテーマの色を使う. 暗い表示は values-night/colors.xml.
+    <!-- 結果の元の実験の判定アイコンの色 (緑, 黄, 赤). 灰はテーマの色を使う. 暗い表示は values-night/colors.xml.
          赤は端末の壁紙から作る色 (dynamic color) に任せず固定する (黄と見分けられる色にするため) -->
     <color name="verdict_good">#1B6E2D</color>
     <color name="verdict_unclear">#8A5A00</color>

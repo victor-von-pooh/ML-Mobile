@@ -20,12 +20,12 @@ import kotlinx.coroutines.flow.first
  * 結果の要約の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の推論の結果の一覧を読む.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
- * 読む仕組み (読んでいる間の印, 失敗しても前の一覧を残すこと) は [Loader] が持つ.
+ * 読む仕組み (読んでいる間のフラグ, 失敗しても前の一覧を残すこと) は [Loader] が持つ.
  *
- * @param openSnapshot 最後に読めた一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
+ * @param openSnapshot 最後に読めた一覧を読み書きする SnapshotSlot を作る処理 ([Loader] を見る). 既定は一覧のキャッシュを使わない.
  *   `load` を最後の引数にしてあるのは, `ResultsViewModel { ... }` と後ろの波括弧で渡せるようにするため
- * @param load 結果の一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
- *   単体テストでは決めた答えを返す処理を渡す
+ * @param load 結果の一覧を 1 回読む処理. アプリでは保存した接続先の ML-Studio に問い合わせ,
+ *   単体テストでは決めた応答を返す処理を渡す
  */
 class ResultsViewModel(
     openSnapshot: (suspend () -> SnapshotSlot<List<InferenceResult>>?)? = null,
@@ -33,10 +33,10 @@ class ResultsViewModel(
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, openSnapshot, load = load)
 
-    /** 結果の一覧を読む様子. 読めた物は新しい順の結果の並び. */
+    /** 結果の一覧を読む状態. 読めたデータは新しい順の結果の並び. */
     val state: StateFlow<Loadable<List<InferenceResult>>> = loader.state
 
-    /** 読み直す. */
+    /** 再読み込みする. */
     fun refresh() = loader.refresh()
 
     /**
@@ -49,7 +49,7 @@ class ResultsViewModel(
     }
 
     companion object {
-        /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
+        /** この ViewModel の作り方. コンテナから, 保存した接続先に問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {

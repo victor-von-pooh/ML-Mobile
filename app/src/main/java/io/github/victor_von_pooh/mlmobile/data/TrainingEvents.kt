@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  * 終わった学習のジョブ 1 つ (`GET /events` の `items` の 1 件).
  *
  * 状態は文字のまま受け取り, 読むときに [jobState] で型にする ([TrainingJob] と同じ考え).
- * 問題の名前は答えに含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から引く.
+ * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から引く.
  *
  * @property job ジョブの識別子
  * @property problem 問題の識別子. ML-Studio が分からなければ null
@@ -24,12 +24,12 @@ data class TrainingEvent(
     val state: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
 ) {
-    /** 状態を型にした物. */
+    /** 状態を型にしたもの. */
     val jobState: JobState get() = JobState.of(state)
 }
 
 /**
- * `GET /events` の答え.
+ * `GET /events` の応答.
  *
  * @property now ML-Studio が数えた「ここまでを読んだ」時刻. 次に問い合わせるときの `since` にする
  * @property items `since` より後に終わったジョブ. 終わった時刻の古い順
@@ -52,18 +52,18 @@ const val EVENTS_PATH = "/events"
 suspend fun StudioClient.fetchEvents(since: String): ApiResult<EventsResponse> =
     get(EVENTS_PATH, EventsResponse.serializer(), query = mapOf("since" to since))
 
-/** ML-Studio の名前と今の時刻を読む (`GET /info`). 知らせの最初の `since` に使う. */
+/** ML-Studio の名前と今の時刻を読む (`GET /info`). 通知の最初の `since` に使う. */
 suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
     get("/info", StudioInfo.serializer())
 
 /**
- * 知らせる学習の終わり 1 件.
+ * 通知する学習の終わり 1 件.
  *
- * @property job ジョブの識別子. 同じジョブの知らせを重ねないための印に使う
- * @property problemId 問題の識別子. 通知を押したときに選ぶ問題. 分からなければ null
+ * @property job ジョブの識別子. 同じジョブの通知を重ねないためのキーに使う
+ * @property problemId 問題の識別子. 通知をタップしたときに選ぶ問題. 分からなければ null
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
- * @property connection 知らせたときのつなぐ先の印 ([connectionKeyOf]). 通知を押したとき, 今のつなぐ先と違えば開かないために載せる. 分からなければ null
+ * @property connection 通知したときの接続先のキー ([connectionKeyOf]). 通知をタップしたとき, 今の接続先と違えば開かないために載せる. 分からなければ null
  * @property loss 完了した学習の最終エポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
  */
 data class FinishedTraining(
@@ -100,19 +100,19 @@ fun Curve.finalLoss(): FinalLoss? {
         ?.let { FinalLoss(validation = false, value = it.value, epoch = it.epoch) }
 }
 
-/** 知らせる状態か. 終わった 3 つだけ (動いている途中と, 知らない値は知らせない). */
+/** 通知する状態か. 終わった 3 つだけ (動いている途中と, 未知の値は通知しない). */
 val JobState.isFinished: Boolean
     get() = this == JobState.Completed || this == JobState.Stopped || this == JobState.Failed
 
 /** 1 回の確認の結果. 主にテストで何が起きたかを見るために返す. */
 sealed interface PollResult {
-    /** つなぐ先を覚えていない. 何もしない. */
+    /** 接続先を保存していない. 何もしない. */
     data object NoConnection : PollResult
 
-    /** 最初の回. 基準の時刻を覚えただけで, 知らせは出していない. */
+    /** 最初の回. 基準の時刻を保存しただけで, 通知は出していない. */
     data object Started : PollResult
 
-    /** 知らせを出さない時間帯の間. 問い合わせず, `since` も進めない (時間帯が終わった後の最初の確認でまとめて知らせる). */
+    /** 通知しない時間帯の間. 問い合わせず, `since` も進めない (時間帯が終わった後の最初の確認でまとめて通知する). */
     data object Quiet : PollResult
 
     /**
@@ -126,28 +126,28 @@ sealed interface PollResult {
 }
 
 /**
- * 学習の終わりを 1 回確認して, 終わったジョブを知らせる.
+ * 学習の終わりを 1 回確認して, 終わったジョブを通知する.
  *
- * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 知らせを出す部分 ([show]) は引数で受ける
- * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を出す物を渡す).
+ * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 通知を出す部分 ([show]) は引数で受ける
+ * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を出すものを渡す).
  * ML-Studio への問い合わせは [StudioClient] を通す (宛先の確認, 時間切れ, 本文の上限などを他の画面と同じにするため).
  *
- * 同じジョブを 2 度知らせない作り:
- * - ML-Studio は `since < finished_at <= now` のジョブだけを返し, 答えの `now` を次の `since` にすると重ならない
- * - 知らせた後に `since` を書く. 書く前に止まっても, 同じジョブの通知は同じ印 (ジョブの識別子) で出すので置き換わるだけで重ならない
+ * 同じジョブを 2 度通知しない作り:
+ * - ML-Studio は `since < finished_at <= now` のジョブだけを返し, 応答の `now` を次の `since` にすると重ならない
+ * - 通知した後に `since` を書く. 書く前に止まっても, 同じジョブの通知は同じタグ (ジョブの識別子) で出すので置き換わるだけで重ならない
  *
- * @param client 覚えたつなぐ先の ML-Studio に問い合わせる層
- * @param store つなぐ先と `since` の保存
- * @param kinds 知らせる終わりの種類を読む処理. 確認のたびに呼ぶ (設定を変えたらすぐ効くため).
- *   切った種類の終わりは知らせないが, `since` は今までどおり進める (入れ直したときに古い終わりをまとめて知らせないため)
- * @param quiet 今が知らせを出さない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
- *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で知らせる)
+ * @param client 保存した接続先の ML-Studio に問い合わせる層
+ * @param store 接続先と `since` の保存
+ * @param kinds 通知する終わりの種類を読む処理. 確認のたびに呼ぶ (設定を変えたらすぐ効くため).
+ *   オフにした種類の終わりは通知しないが, `since` は今までどおり進める (オンに戻したときに古い終わりをまとめて通知しないため)
+ * @param quiet 今が通知しない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
+ *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で通知する)
  * @param showWarnings 学習の警告を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
  *   警告の確認は完了の確認と同じ回で行い, 判定は [decideWarnings] が行う
  * @param showResults 新しい結果を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
  *   結果の確認は完了の確認と同じ回で行い, 判定は [decideResults] が行う.
  *   結果の一覧は問題ごとに取得するので, ML-Studio に全ての問題の新しい結果を返すエンドポイントがあれば, 1 回のリクエストにできる
- * @param show 終わった学習を知らせる処理. 1 つ目は 1 件ずつ知らせる分, 2 つ目は上限を超えて個別には知らせない件数
+ * @param show 終わった学習を通知する処理. 1 つ目は 1 件ずつ通知する分, 2 つ目は上限を超えて個別には通知しない件数
  *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
  */
 class TrainingEventsPoller(
@@ -160,17 +160,17 @@ class TrainingEventsPoller(
     private val show: (items: List<FinishedTraining>, overflow: Int) -> Unit,
 ) {
     /**
-     * 確認を 1 回行う. つながらない, 401 などの失敗は知らせずに [PollResult.Failed] で返す (次の回を待つ).
+     * 確認を 1 回行う. 接続できない, 401 などの失敗は通知せずに [PollResult.Failed] で返す (次の回を待つ).
      */
     suspend fun poll(): PollResult {
         // first は Flow の最初の値を 1 つだけ読む
         val connection = store.connection.first() ?: return PollResult.NoConnection
 
-        // since が無いのは最初の回 (つないだ直後と, つなぐ先を替えた後). 基準を決めるだけで知らせない
-        // (つなぐ前に終わった学習をまとめて知らせないため)
+        // since が無いのは最初の回 (接続した直後と, 接続先を替えた後). 基準を決めるだけで通知しない
+        // (接続する前に終わった学習をまとめて通知しないため)
         val since = store.eventsSince() ?: return start(connection)
 
-        // 知らせを出さない時間帯の間は何もしない. since を残すので, 間に終わった学習は時間帯の後の確認で読める
+        // 通知しない時間帯の間は何もしない. since を残すので, 間に終わった学習は時間帯の後の確認で読める
         if (quiet()) return PollResult.Quiet
 
         // 警告は完了の確認の失敗に引きずられないよう, 先に別に確認する.
@@ -201,25 +201,25 @@ class TrainingEventsPoller(
             }
         }
 
-        // 読んでいる間に別の ML-Studio へ切り替わっていたら, 答えは前の ML-Studio の since で読んだ物なので捨てる
-        // (別の ML-Studio の学習として知らせないため)
+        // 読んでいる間に別の ML-Studio へ切り替わっていたら, 応答は前の ML-Studio の since で読んだものなので捨てる
+        // (別の ML-Studio の学習として通知しないため)
         if (store.connection.first() != connection) return PollResult.NoConnection
 
-        // 知らせる種類だけに絞る. 「ほか N 件」も, 知らせる分だけで数える
+        // 通知する種類だけに絞る. 「ほか N 件」も, 通知する分だけで数える
         val allowed = kinds()
         val all = finishedOf(response.items, allowed)
-        // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ知らせ, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
+        // 新しい MAX_NOTIFICATIONS 件だけを 1 件ずつ通知し, 超えた古い分は件数だけ数えて 1 つにまとめる (取りこぼしを見えるように)
         val finished = all.takeLast(MAX_NOTIFICATIONS)
         val overflow = all.size - finished.size
         if (all.isNotEmpty()) {
             val named = finished.withNames(connectionKeyOf(connection.url))
-            // 曲線を読んでいる間につなぐ先が替わったら, 前の ML-Studio の学習なので知らせず, since も進めない.
+            // 曲線を読んでいる間に接続先が替わったら, 前の ML-Studio の学習なので通知せず, since も進めない.
             // 宛先だけを読んで比べる (トークンを復号せず, 読めなくても何も消さないため)
             if (store.activeUrl() != connection.url) return PollResult.NoConnection
             show(named, overflow)
         }
 
-        // now が無い答えは次の since にできない. 同じ since のまま次の回に読み直す
+        // now が無い応答は次の since にできない. 同じ since のまま次の回に再読み込みする
         response.now?.let { store.saveEventsSince(connection, it) }
         return PollResult.Checked(all.size, warned, newResults)
     }
@@ -227,8 +227,8 @@ class TrainingEventsPoller(
     /**
      * 新しい結果を 1 回確認して通知し, 通知した件数を返す.
      *
-     * 「新しい結果」のスイッチが切れている間は, 結果の一覧を取得しない. 保存した確認済みの結果は消す.
-     * オンに戻したときに, 切っていた間の結果をまとめて通知しないため (次の確認が初回になる).
+     * 「新しい結果」のスイッチがオフの間は, 結果の一覧を取得しない. 保存した確認済みの結果は消す.
+     * オンに戻したときに, オフにしていた間の結果をまとめて通知しないため (次の確認が初回になる).
      * 問題の一覧を取得できない, または全ての問題の結果を取得できなかったときは, 何も通知せず, 保存も変えない.
      * 取得している間に接続先が切り替わったときは, 前の ML-Studio の結果なので通知せず, 保存もしない.
      */
@@ -252,7 +252,7 @@ class TrainingEventsPoller(
             connection = connectionKeyOf(connection.url),
             complete = read.complete,
         )
-        // 通知した後に保存する. 保存する前に止まったときは, 次の確認で同じ通知を出す (tag が同じなので置き換わる)
+        // 通知した後に保存する. 保存する前に止まったときは, 次の確認で同じ通知を表示する (tag が同じなので置き換わる)
         if (decision.alerts.isNotEmpty()) showResults(decision.alerts)
         decision.seen?.let { store.saveResultsSeen(connection, it) }
         return decision.alerts.size
@@ -261,7 +261,7 @@ class TrainingEventsPoller(
     /**
      * 学習の警告を 1 回確認して通知し, 通知した件数を返す.
      *
-     * 「学習の警告」のスイッチが切れている間は, 動いている学習の一覧を読まない (ML-Studio の警告の判定は軽くないため).
+     * 「学習の警告」のスイッチがオフの間は, 動いている学習の一覧を読まない (ML-Studio の警告の判定は軽くないため).
      * 一覧を読めなかったときは, 何も通知せず, 保存した警告も変えない.
      * 読んでいる間に接続先が切り替わったときは, 前の ML-Studio の学習なので通知せず, 保存もしない.
      */
@@ -281,13 +281,13 @@ class TrainingEventsPoller(
             // 一部しか読めなかった回は, 一覧に無いジョブの保存を消さない
             partial = list.truncated || list.failed > 0,
         )
-        // 通知した後に保存する. 保存する前に止まったときは, 次の回で同じ通知を出す (tag が同じなので置き換わる)
+        // 通知した後に保存する. 保存する前に止まったときは, 次の回で同じ通知を表示する (tag が同じなので置き換わる)
         if (decision.alerts.isNotEmpty()) showWarnings(decision.alerts)
         store.saveWarningsNotified(connection, decision.notified)
         return decision.alerts.size
     }
 
-    /** 最初の回. `GET /info` の `now` を基準の `since` にして覚える. */
+    /** 最初の回. `GET /info` の `now` を基準の `since` にして保存する. */
     private suspend fun start(connection: Connection): PollResult =
         when (val result = client.fetchInfo()) {
             is ApiResult.Ok -> {
@@ -305,7 +305,7 @@ class TrainingEventsPoller(
         }
 
     /**
-     * 答えの中の, 知らせる終わり. 終わった 3 つの状態のうち [allowed] の種類だけを, 同じジョブは 1 度だけ.
+     * 応答の中の, 通知する終わり. 終わった 3 つの状態のうち [allowed] の種類だけを, 同じジョブは 1 度だけ.
      * 種類で絞ってから重ねを除く (同じジョブが 2 件あっても, 通知する方を落とさないため).
      */
     private fun finishedOf(items: List<TrainingEvent>, allowed: NotificationKinds): List<TrainingEvent> =
@@ -316,7 +316,7 @@ class TrainingEventsPoller(
     /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
     private suspend fun List<TrainingEvent>.withNames(connection: Int): List<FinishedTraining> {
         val names: Map<String, String?> = when (val result = client.fetchProblems()) {
-            // 名前が空の問題は null にする (画面は「-」を出す)
+            // 名前が空の問題は null にする (画面は「-」を表示する)
             is ApiResult.Ok -> result.value.associate { it.id to it.name?.takeUnless { name -> name.isBlank() } }
             is ApiResult.Failed -> emptyMap()
         }
@@ -340,7 +340,7 @@ class TrainingEventsPoller(
     }
 
     companion object {
-        /** 1 回に 1 件ずつ知らせる件数の上限. 超えた分は「ほか N 件」の 1 つにまとめる. */
+        /** 1 回に 1 件ずつ通知する件数の上限. 超えた分は「ほか N 件」の 1 つにまとめる. */
         const val MAX_NOTIFICATIONS = 10
     }
 }

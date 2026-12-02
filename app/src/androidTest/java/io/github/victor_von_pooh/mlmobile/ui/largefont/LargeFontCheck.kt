@@ -31,7 +31,7 @@ fun LargeFont(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) 
 
 const val LARGE_FONT_SCALE = 2f
 
-/** 押せる物の高さの下限 (dp). docs/DESIGN.md の読み上げと大きさの決まりと同じ値. */
+/** タップできる部品の高さの下限 (dp). docs/DESIGN.md の読み上げと大きさの決まりと同じ値. */
 private const val MIN_TOUCH_DP = 48
 
 private val hasTextLayout = SemanticsMatcher("テキストの配置結果を持つ") { it.config.contains(SemanticsActions.GetTextLayoutResult) }
@@ -40,20 +40,20 @@ private val hasTextLayout = SemanticsMatcher("テキストの配置結果を持�
 data class LargeFontReport(val problems: List<String>, val skipped: Int)
 
 /**
- * 今描いている画面が, 大きな文字で崩れていないかを調べ, 崩れている所を全てまとめて返す (落とさない). 調べる物は次の 5 つ.
+ * 今描いている画面が, 大きな文字で崩れていないかを調べ, 崩れている所を全てまとめて返す (落とさない). 調べる項目は次の 5 つ.
  * - 文が切れている. 高さが足りない文と, 1 行が文の幅を超える文 (`softWrap = false` や折り返せない長い語. `overflow = Clip`)
  *   が対象. 切れて省略する文 (`maxLines` を指定し `overflow = Ellipsis` にした文) だけは対象にしない (全文は読み上げが伝える).
  * - 文が, 画面 (その文を載せたウィンドウの幅) の横にはみ出している.
  * - スクロールする祖先を持たない文が, 親に切られて一部しか見えていない.
  * - 2 つの文が重なっている. 縦の重なりが, 短い方の 1 行の高さの 1 割を超えたら重なりとする.
- * - 押せる物の高さか幅が 48dp 未満.
+ * - タップできる部品の高さか幅が 48dp 未満.
  *
- * `TextLayoutResult.didOverflowWidth` は使わない. 文の入れ物が文の幅に縮んだだけでも真になる
- * (折り返す文の配置の幅は上限の幅で, 入れ物は一番長い行の幅になるため) ので, 切れていない文まで失敗にしてしまう.
- * 代わりに, 行の右端が入れ物の幅を超えているかで見る.
+ * `TextLayoutResult.didOverflowWidth` は使わない. 文のコンテナが文の幅に縮んだだけでも真になる
+ * (折り返す文の配置の幅は上限の幅で, コンテナは一番長い行の幅になるため) ので, 切れていない文まで失敗にしてしまう.
+ * 代わりに, 行の右端がコンテナの幅を超えているかで見る.
  *
- * 押せる物の判定は, 1 つずつ画面に出してから行い (画面に出す前は, 押せる物が取り直せないことがあるため),
- * 取り直せなかった物は数えて [LargeFontReport.skipped] に入れる. 押せる範囲の下限は高さも幅も 48dp.
+ * タップできる部品の判定は, 1 つずつ画面に表示してから行い (画面に表示する前は, タップできる部品を取り直せないことがあるため),
+ * 取り直せなかった部品は数えて [LargeFontReport.skipped] に入れる. タップできる範囲の下限は高さも幅も 48dp.
  */
 fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
     waitForIdle()
@@ -71,7 +71,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
         val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
-        // 右から左へ書く文は, はみ出しが左側に出るので, 左の端も見る
+        // 右から左へ書く文は, はみ出しが左側に起きるので, 左の端も見る
         val tooWide = (0 until result.lineCount).any { result.lineOverflowsSideways(it, node.size.width) }
         if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label (高さ=${result.didOverflowHeight} 横=$tooWide lines=${result.lineCount} 幅=${node.size.width})"
 
@@ -102,7 +102,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         }
     }
 
-    // 押せる物は 1 つずつ画面に出してから見る
+    // タップできる部品は 1 つずつ画面に表示してから見る
     var skipped = 0
     val clickableCount = onAllNodes(hasClickAction()).fetchSemanticsNodes().size
     for (index in 0 until clickableCount) {
@@ -110,7 +110,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         try {
             target.performScrollTo()
         } catch (_: Throwable) {
-            // スクロールする列の中に無い物は, そのままの位置で調べる
+            // スクロールする列の中に無い部品は, そのままの位置で調べる
         }
         val node = try {
             target.fetchSemanticsNode()
@@ -119,8 +119,8 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
             continue
         }
         val density = node.layoutInfo.density.density
-        // 押せる範囲 (touchBoundsInRoot) で見る. Compose は, 指の操作を受ける部品の押せる範囲を 48dp まで自動で広げるので,
-        // 広げられない物 (親に切られた物, 指の操作を持たず意味だけ持つ物) と, 広げても足りない物が見つかる
+        // タップできる範囲 (touchBoundsInRoot) で見る. Compose は, 指の操作を受ける部品のタップできる範囲を 48dp まで自動で広げるので,
+        // 広げられない部品 (親に切られた部品, 指の操作を持たず意味だけ持つ部品) と, 広げても足りない部品が見つかる
         val bounds = node.touchBoundsInRoot
         if (isTouchTargetTooSmall(bounds.width, bounds.height, density)) {
             failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
@@ -130,7 +130,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
     return LargeFontReport(failures.distinct(), skipped)
 }
 
-/** [largeFontReport] で崩れが 1 つでもあれば, 全ての場所をまとめて失敗にする. 調べなかった物の数も文に入れる. */
+/** [largeFontReport] で崩れが 1 つでもあれば, 全ての場所をまとめて失敗にする. 調べなかった部品の数も文に含める. */
 fun ComposeContentTestRule.assertFitsLargeFont() {
     val report = largeFontReport()
     if (report.problems.isNotEmpty() || report.skipped > 0) {
@@ -139,8 +139,8 @@ fun ComposeContentTestRule.assertFitsLargeFont() {
 }
 
 /**
- * 押せる範囲 ([widthPx] x [heightPx] px) が, 高さか幅のどちらかで 48dp 未満か. 1px の誤差は許す.
- * 実際の部品では Compose が押せる範囲を 48dp に広げるので, 小さな範囲を画面のテストで作れない. そのため値だけを判定する関数に分け, 単体で確かめる.
+ * タップできる範囲 ([widthPx] x [heightPx] px) が, 高さか幅のどちらかで 48dp 未満か. 1px の誤差は許す.
+ * 実際の部品では Compose がタップできる範囲を 48dp に広げるので, 小さな範囲を画面のテストで作れない. そのため値だけを判定する関数に分け, 単体で確認する.
  */
 internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Float): Boolean {
     val minPx = MIN_TOUCH_DP * density
@@ -148,8 +148,8 @@ internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Flo
 }
 
 /**
- * 行 [line] の文字が, 幅 [width] px の入れ物の外 (右か左) にはみ出しているか.
- * 行末の空白は, 折り返しの位置で幅の外に出てもよいので数えない (最後の空白でない文字の枠で見る).
+ * 行 [line] の文字が, 幅 [width] px のコンテナの外 (右か左) にはみ出しているか.
+ * 行末の空白は, 折り返しの位置で幅の外にはみ出してもよいので数えない (最後の空白でない文字の枠で見る).
  */
 private fun TextLayoutResult.lineOverflowsSideways(line: Int, width: Int): Boolean {
     val text = layoutInput.text.text

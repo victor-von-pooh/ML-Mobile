@@ -28,8 +28,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 写真で推論の画面のテスト. 通信もカメラもギャラリーも使わず, 決めた様子を渡して描きを確かめる.
- * (カメラとギャラリーは別のアプリの画面なので, 手元の端末で確かめる)
+ * 写真で推論の画面のテスト. 通信もカメラもギャラリーも使わず, 決めた状態を渡して描画を確認する.
+ * (カメラとギャラリーは別のアプリの画面なので, 手元の端末で確認する)
  */
 @RunWith(AndroidJUnit4::class)
 class PhotoScreenTest {
@@ -88,7 +88,7 @@ class PhotoScreenTest {
         // 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
         composeRule.onNodeWithText("種類: 既製のモデル").assertIsDisplayed()
-        // 選んでいなければ先頭のパッケージに印が付く
+        // 選んでいなければ先頭のパッケージに選択のマークが付く
         composeRule.onNodeWithText("図形の分類").assertIsSelected()
         composeRule.onNodeWithText("既製の分類").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
     }
@@ -118,11 +118,11 @@ class PhotoScreenTest {
     fun disablesButtonsWhileSending() {
         show(send = PhotoSend.Sending)
 
-        // 送っている間は押せず, 二重に送らない. 回る印と文で進みを知らせる
+        // 送っている間はタップできず, 二重に送らない. 回るアイコンと文で進捗を伝える
         composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
         composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
         composeRule.onNodeWithText("推論しています. 数十秒かかることがあります…").assertIsDisplayed()
-        // パッケージの選び直しも押せない
+        // パッケージの選び直しもタップできない
         composeRule.onNodeWithText("既製の分類").performClick()
         assertEquals(emptyList<String>(), selectedIds)
     }
@@ -141,15 +141,15 @@ class PhotoScreenTest {
 
         composeRule.onNodeWithText("推論の結果")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        // 種類と確からしさは割合でなく百分率. 読み上げは名前と値をつなげて読む
+        // 種類と確からしさは割合でなく百分率. 読み上げは名前と値を連結して読む
         // 百分率の文字は読み上げから外してあり, testTag で探す. 画面の高さに収まらない端末があるので, 下へ送ってから確認する
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true)[0].performScrollTo().assertIsDisplayed().assertTextEquals("87.3%")
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true)[1].performScrollTo().assertIsDisplayed().assertTextEquals("12.7%")
-        // 読み上げは名前と値をつなげて読む
+        // 読み上げは名前と値を連結して読む
         composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("四角 12.7%")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("丸の可能性が高いです").performScrollTo().assertIsDisplayed()
-        // 結果が出た後は次の写真を選べる
+        // 結果が表示された後は次の写真を選べる
         composeRule.onNodeWithText("写真を撮る").assertIsEnabled()
     }
 
@@ -204,7 +204,7 @@ class PhotoScreenTest {
 
     @Test
     fun explainsEachPhotoErrorWithoutRetry() {
-        // 同じ写真を送り直しても通らない理由は, 何が起きたかと何をするかの文だけで, 送り直すボタンを出さない
+        // 同じ写真を送り直しても成功しない理由は, 何が起きたかと何をするかの文だけで, 送り直すボタンを表示しない
         val cases = mapOf(
             ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください",
             ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください",

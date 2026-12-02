@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
+# 本物の ML-Studio を起動し, エミュレータの ML-Mobile から接続して 4 つのタブを確認する (CI の studio-e2e ジョブが使う).
 # サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 追加の問題も 3 つ作り, 問題は合計で 5 つにする. 追加の問題のうち 1 つには, 学習の警告のための学習を結び付ける (学習を持つ問題は 3 つ, 持たない問題は 2 つになる).
 # 学習は 5 本開始する. 1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習. 残りの 2 本は学習の警告のための学習.
 # 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, 損失が NaN になる学習と下がらない学習を 1 本ずつ開始する.
 # 赤の判定は, ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを実行する.
 # ML-Studio は scripts/studio-e2e-server.py が疑似端末の下で動かす. テストは, このサーバーの HTTP エンドポイントで ML-Studio の停止, 起動, 一時停止, 再開を要求する.
 #
-# 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
+# 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存をインストールしてある.
 #   STUDIO_DIR  ML-Studio の checkout の場所 (既定は ../studio)
 #   STUDIO_PORT ML-Studio の待ち受けのポート (既定は 8760)
 #   CONTROL_PORT 停止と起動を受け付けるサーバー (studio-e2e-server.py) のポート (既定は STUDIO_PORT + 1)
@@ -98,7 +98,7 @@ trap cleanup EXIT
 # JSON の応答 (標準入力) から値を読む. 式の d が応答 (例: json_get 'd["id"]')
 json_get() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
-# ML-Studio の API を呼び, 応答の本文を出す. 失敗したときは状態コードと本文 (理由) を出す (curl -f は理由を出さないため)
+# ML-Studio の API を呼び, 応答の本文を出力する. 失敗したときは状態コードと本文 (理由) を出力する (curl -f は理由を出力しないため)
 # 使い方: api メソッド パス [本文]
 api() {
   local out code
@@ -112,10 +112,10 @@ api() {
   cat "$out"
 }
 
-# ログの接続コードをマスクして出す (失敗したときの表示でも, 接続コードを残さない)
+# ログの接続コードをマスクして出力する (失敗したときの表示でも, 接続コードを残さない)
 mask_log() { sed -E 's/(code=)[A-Za-z0-9_-]+/\1***/g' "$LOG"; }
 
-# 接続コードは 5 分で切れるので, ML-Studio を起動する前にアプリとテストの APK を組み立てておく
+# 接続コードは 5 分で切れるので, ML-Studio を起動する前にアプリとテストの APK をビルドしておく
 ./gradlew assembleDebug assembleDebugAndroidTest
 
 # 学習はエミュレータと CPU を取り合わないよう 1 スレッドで動かす
@@ -155,9 +155,9 @@ start_studio() {
 
 start_studio || exit 1
 
-# 問題を作り, 学習のプロジェクト (ML-Dashboard の demo: 外のデータも重いライブラリも要らない, 2 本の渦巻きの分類) を結び付ける
+# 問題を作り, 学習のプロジェクト (ML-Dashboard の demo: 外のデータも重いライブラリも必要ない, 2 本の渦巻きの分類) を結び付ける
 # 結び付けは画面で書き出す手順の代わり. 問題ごとに demo を別のフォルダにコピーする (学習の出力が混ざらないため)
-# 使い方: create_problem_with_project サンプルの名前 プロジェクトの名前 (問題の ID とプロジェクトの ID を, 空白で区切って出す)
+# 使い方: create_problem_with_project サンプルの名前 プロジェクトの名前 (問題の ID とプロジェクトの ID を, 空白で区切って出力する)
 create_problem_with_project() {
   local created problem_id project_id
   created="$(api POST /problem/problems "{\"example\": \"$1\"}")"
@@ -353,7 +353,7 @@ PY
 
 # 要約 (brief) を持たない結果を作る. 写真のパッケージと同じ定義と重みで, 出力の形をベクトル (vector) にした推論パッケージを作る
 # ベクトルは列の出力でないので, 結果は要約を持たない (ML-Provide の briefs.py). 結果のタブでは, 要約の欄が「-」になる
-# 写真を受け付けるのは画像の分類だけなので, このパッケージは写真のタブに出ない
+# 写真を受け付けるのは画像の分類だけなので, このパッケージは写真のタブに表示されない
 # 使い方: create_vector_result 問題の ID
 create_vector_result() {
   local response bundle_id brief
@@ -372,18 +372,18 @@ create_vector_result() {
 
 # 学習を開始する. 使い方: start_job プロジェクトの ID リクエストの JSON
 start_job() { api POST "/train/projects/$1/jobs" "$2"; }
-# 一時的な API の失敗では止めず, 理由 (api が出す) を残して次の確認に進む
+# 一時的な API の失敗では止めず, 理由 (api が出力する) を残して次の確認に進む
 job_state() { api GET "/train/jobs/$1" | json_get 'd["state"]' || true; }
 
 # 動き続ける学習 (エポックが 10 万. テストが終わるまで動き続ける) を開始し, エポックが進み始めるのを待つ
-# テストの最後に画面から止め, 止まらなければスクリプトの終了時に止める (ジョブの ID を LONG_IDS に足す)
+# テストの最後に画面から止め, 止まらなければスクリプトの終了時に止める (ジョブの ID を LONG_IDS に追加する)
 start_long_job() {
   local long id epoch=0
   long="$(start_job "$1" '{"script": "train.py", "config_text": "trainer:\n  epochs: 100000\n"}')"
   id="$(printf '%s' "$long" | json_get 'd["id"]')"
   if [ -z "$id" ]; then echo "動き続ける学習を開始できませんでした: $long" >&2; return 1; fi
   LONG_IDS="$LONG_IDS $id"
-  # 進みが出てから画面を開く
+  # 進みが表示されてから画面を開く
   for _ in $(seq 1 60); do
     epoch="$(api GET "/train/jobs/$id" | json_get '(d.get("progress") or {}).get("epoch", 0)' || true)"
     epoch="${epoch:-0}"
@@ -394,7 +394,7 @@ start_long_job() {
 }
 
 # 学習の警告が付く 2 本の学習を開始し, 警告が付くまでエポックが進むのを待つ. 使い方: start_warning_jobs 問題の ID
-# 損失が下がらない警告は, 最良のエポック (1) の後に検証が 10 回要るので, 12 エポックまで待つ
+# 損失が下がらない警告は, 最良のエポック (1) の後に検証が 10 回必要なので, 12 エポックまで待つ
 start_warning_jobs() {
   local project_id script job id epoch
   project_id="$(link_project "$1" warning)" || return 1
@@ -460,7 +460,7 @@ start_warning_jobs "${EXTRA_IDS[0]}" || exit 1
 
 # 5 つの段階の状態を, ML-Studio の画面が使う段階ごとの API から取得する (問題のタブの状態と確認する)
 # 2 つの問題の分を取る (問題のタブには 2 つの問題の段階が並び, どちらの行かをテストが決めないため)
-# 使い方: stage_states 問題の ID (状態をカンマで区切って出す)
+# 使い方: stage_states 問題の ID (状態をカンマで区切って出力する)
 stage_states() {
   local stages="" stage state
   for stage in problem data model train infer; do
@@ -493,7 +493,7 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \
   "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null
 
-# 通ったことの確認 (接続コードの引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある)
+# 成功したことの確認 (接続コードの引数が渡らないとテストは何もせずスキップする. プロセスがクラッシュすると, 失敗のレポートだけが残ることもある)
 # StudioE2ETest が 1 件動き, 失敗もスキップも無いことを, レポートで確認する
 REPORT="$(find "$ROOT/app/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' | head -1)"
 if [ -z "$REPORT" ]; then echo "テストの報告がありません"; exit 1; fi

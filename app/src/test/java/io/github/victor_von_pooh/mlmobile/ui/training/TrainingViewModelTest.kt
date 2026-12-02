@@ -22,7 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** 学習の進捗の ViewModel (一覧, 選び, 止める操作) と曲線の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+/** 学習の進捗の ViewModel (一覧, 選び, 止める操作) と曲線の ViewModel を確認する. viewModelScope はテストのスレッドに差し替える. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingViewModelTest {
     @Before
@@ -92,7 +92,7 @@ class TrainingViewModelTest {
         now = 125_000L
         viewModel.refresh()
 
-        // 起点は ViewModel が覚えるので, 札を描き直しても (回転など) 戻らない. 失敗した読み直しでも変わらない
+        // 起点は ViewModel が保持するので, カードを描き直しても (回転など) 戻らない. 失敗した読み直しでも変わらない
         assertEquals(5_000L, viewModel.state.value.loadedAtMs)
         assertEquals(listOf(running), viewModel.state.value.value)
     }
@@ -140,13 +140,13 @@ class TrainingViewModelTest {
 
         assertEquals(listOf("j2"), requests)
         assertEquals(StopState(requestedJob = "j2"), viewModel.stop.value)
-        // 止めた後に一覧を読み直している
+        // 止めた後に一覧を再読み込みしている
         assertEquals("stopped", viewModel.state.value.value!!.single().state)
     }
 
     @Test
     fun stopDuringLoadReadsAgainAfterIt() = runTest {
-        // 読んでいる途中に止めても, 止めた後の様子をもう一度読む (読んでいる途中の答えは止める前かもしれない)
+        // 読んでいる途中に止めても, 止めた後の状態をもう一度読む (読んでいる途中の応答は止める前かもしれない)
         val gate = CompletableDeferred<Unit>()
         val answers = ArrayDeque(listOf(listOf(running), listOf(this@TrainingViewModelTest.stopped)))
         var loads = 0
@@ -243,7 +243,7 @@ class TrainingViewModelTest {
 
         assertEquals(listOf("j2"), requests)
         assertEquals(RerunState(startedFrom = "j2"), viewModel.rerun.value)
-        // 開始した後に読み直し, 新しいジョブが一覧に表示される
+        // 開始した後に再読み込みし, 新しいジョブが一覧に表示される
         assertEquals(2, viewModel.state.value.value!!.size)
     }
 
@@ -260,7 +260,7 @@ class TrainingViewModelTest {
         viewModel.rerun("j2")
 
         assertEquals(RerunState(problem = ApiProblem.TimedOut), viewModel.rerun.value)
-        // 時間切れでも Mac では学習が開始していることがあるので, 一覧を読み直す
+        // 時間切れでも Mac では学習が開始していることがあるので, 一覧を再読み込みする
         assertEquals(1, loads)
         viewModel.dismissRerunProblem()
         assertEquals(RerunState(), viewModel.rerun.value)
@@ -326,7 +326,7 @@ class TrainingViewModelTest {
     }
 }
 
-/** 全ての問題の実行中の学習の ViewModel を確かめる. */
+/** 全ての問題の実行中の学習の ViewModel を確認する. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunningJobsViewModelTest {
     @Before

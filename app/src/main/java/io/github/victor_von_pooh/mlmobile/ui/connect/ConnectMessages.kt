@@ -7,10 +7,10 @@ import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 
 /**
- * つながらなかった理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.
+ * 接続できなかった理由 [problem] を, 画面に表示する文 (何が起きたか + 何をするか) に振り分ける.
  *
- * `when` は [ConnectProblem] の仲間を全て書かないとコンパイルが通らないので,
- * 理由を足したときに文を書き忘れない.
+ * `when` は [ConnectProblem] のサブクラスを全て書かないとコンパイルできないので,
+ * 理由を追加したときに文を書き忘れない.
  */
 fun problemMessage(problem: ConnectProblem): Message =
     when (problem) {
@@ -36,7 +36,7 @@ fun problemMessage(problem: ConnectProblem): Message =
                     StudioApi.API_VERSION,
                 ),
             )
-        // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
+        // 番号は画面に表示しない (一般のアプリは番号を表示しないため). 番号と文の対応は docs/DESIGN.md の表にある
         is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
         ConnectProblem.SavedTokenUnreadable -> Message(R.string.problem_saved_token_unreadable)
@@ -45,17 +45,17 @@ fun problemMessage(problem: ConnectProblem): Message =
         ConnectProblem.CannotSaveToken -> Message(R.string.problem_cannot_save_token)
     }
 
-/** 画面に出す断った宛先の長さの上限. */
+/** 画面に表示する, 断った宛先の長さの上限. */
 const val MAX_SHOWN_URL_LENGTH = 80
 
 /**
- * 断った宛先 [url] を画面に出せる形にする.
+ * 断った宛先 [url] を画面に表示できる形にする.
  *
- * QR コードの中身は誰でも作れるので, 制御文字 (改行や文字の向きを変える印など) を外し,
- * 長い物は切り詰めて末尾に「…」を付ける (画面を崩したり, 別の文に見せかけたりさせないため).
+ * QR コードの中身は誰でも作れるので, 制御文字 (改行や文字の向きを変えるマークなど) を外し,
+ * 長いものは切り詰めて末尾に「…」を付ける (画面を崩したり, 別の文に見せかけたりさせないため).
  */
 fun displayable(url: String): String {
-    // Cc は制御文字, Cf は見えない書式の文字 (文字の向きを変える印など)
+    // Cc は制御文字, Cf は見えない書式の文字 (文字の向きを変えるマークなど)
     val visible = url.filterNot {
         Character.getType(it) == Character.CONTROL.toInt() || Character.getType(it) == Character.FORMAT.toInt()
     }
@@ -63,10 +63,10 @@ fun displayable(url: String): String {
 }
 
 /**
- * 「もう一度つなぐ」を出すか.
+ * 「もう一度接続する」を表示するか.
  *
  * QR コードの中身が合わないとき, 接続コードが使えないとき, トークンが合わないときは,
- * 同じ物で試し直しても同じ結果になるので出さない (QR コードを出し直して読み直す).
+ * 同じデータで試し直しても同じ結果になるので表示しない (QR コードを表示し直して, もう一度読み取る).
  */
 fun canRetry(problem: ConnectProblem): Boolean =
     when (problem) {
@@ -78,12 +78,12 @@ fun canRetry(problem: ConnectProblem): Boolean =
         ConnectProblem.CodeRejected,
         ConnectProblem.CodeTooLarge,
         ConnectProblem.PairInterrupted,
-        // 件数が減るまで同じ結果になる. 設定で不要な ML-Studio を消してから読み直す
+        // 件数が減るまで同じ結果になる. 設定で不要な ML-Studio を消してから再読み込みする
         ConnectProblem.StudioLimit,
         ConnectProblem.Unauthorized,
-        // 覚えた物は消えたので, 試し直さず QR コードを読み直す
+        // 保存したデータは消えたので, 試し直さず QR コードをもう一度読み取る
         ConnectProblem.SavedTokenUnreadable,
-        // 覚えた物は残っている. アプリを開き直せば読めるので, ここで試し直しても変わらない
+        // 保存したデータは残っている. アプリを開き直せば読めるので, ここで試し直しても変わらない
         ConnectProblem.SavedTokenTemporarilyUnreadable,
         -> false
         else -> true

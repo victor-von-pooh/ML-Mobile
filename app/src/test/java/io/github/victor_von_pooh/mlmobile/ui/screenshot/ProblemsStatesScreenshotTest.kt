@@ -21,8 +21,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 問題のタブのうち, `ProblemsScreenshotTest` に無い 2 つの画面を, 明るい表示と暗い表示で撮影するテスト.
  *
- * - 段階の行を開いて詳細を出した画面 (DEVICE_CHECK から外した, 段階の詳細の暗い表示の確認)
- * - つながらないときの最後に読めた一覧と帯 (同じく外した, 帯の暗い表示の確認)
+ * - 段階の行を開いて詳細を表示した画面 (DEVICE_CHECK から外した, 段階の詳細の暗い表示の確認)
+ * - 接続できないときの最後に読めた一覧と帯 (同じく外した, 帯の暗い表示の確認)
  *
  * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `ProblemsScreenTest` と同じダミーの問題を渡す.
  */

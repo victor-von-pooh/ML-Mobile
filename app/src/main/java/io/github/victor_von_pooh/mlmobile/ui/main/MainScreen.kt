@@ -119,12 +119,12 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * 下のタブ 1 つ分の決まり.
  *
- * `enum class` は決まった数の値だけを持つ型. タブの並びはこの順に出る.
+ * `enum class` は決まった数の値だけを持つ型. タブはこの順に並ぶ.
  *
  * @property route タブの行き先 (navigation/Routes.kt の [TabRoute] の仲間)
- * @property label 下のタブに出す短い名前
+ * @property label 下のタブに表示する短い名前
  * @property title タブの画面の見出し (画面の名前)
- * @property icon 下のタブの印
+ * @property icon 下のタブのアイコン
  */
 enum class MainTab(
     val route: TabRoute,
@@ -139,37 +139,37 @@ enum class MainTab(
 }
 
 /**
- * つながった後の画面. 上の帯 (アプリの名前と「ML-Studio との接続」) と下のタブを持ち, 間にタブの画面を出す.
+ * 接続した後の画面. 上の帯 (アプリの名前と「ML-Studio との接続」) と下のタブを持ち, 間にタブの画面を表示する.
  *
  * タブの間の移り変わりは, この画面の中の NavHost (中の行き先) で行う. 外の NavHost
  * (ML-Studio との接続とこの画面) と分けるのは, 上と下の帯をタブを移っても描き直さずに置いたままにするため.
  *
- * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブが選んだ問題の名前を出す.
+ * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブが選んだ問題の名前を表示する.
  *
- * 画面の幅 ([widthClass]) で並べ方を替える. 狭い幅 (縦の電話) は下のタブの帯を使い, 1 画面に 1 列を出す.
+ * 画面の幅 ([widthClass]) で並べ方を替える. 狭い幅 (縦の電話) は下のタブの帯を使い, 1 画面に 1 列を表示する.
  * 中くらいの幅 (横向きの電話など) は下の帯を左端の縦の帯 (NavigationRail) に替え, 広い幅 (大きなタブレット,
  * 開いた折りたたみ) はさらに結果のタブで一覧と詳細を, 学習のタブでジョブの一覧と曲線を左右に並べる.
  * 幅が変わっても, 選んだ問題や承知の上で見た状態は [MainViewModel] と行き先の履歴が持つので失われない.
  *
- * @param container 画面が使う物 (通信の層と保存). タブの画面の ViewModel の作り方に渡す
+ * @param container 画面が使うもの (通信の層と保存). タブの画面の ViewModel の作り方に渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき (上の帯の「ML-Studio との接続」と, トークンが合わないときの案内)
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
- * @param openRequests 通知を押して開いたときの要求の置き場. 要求が来たら, その問題を選んで学習のタブを開く
+ * @param openRequests 通知をタップして開いたときの要求の置き場. 要求が来たら, その問題を選んで学習のタブを開く
  * @param shortcutRequests アイコンの長押しのショートカットの要求の置き場. 要求が来たら, 選んでいる問題はそのままでそのタブを開く
- * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に覚えた問題. 今のつなぐ先の物だけ).
+ * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に保存した問題. 今の接続先のものだけ).
  *   戻す問題が無ければ null
- * @param currentConnection 今のつなぐ先の印 ([connectionKeyOf]). 通知の要求が別のつなぐ先の物かを見分ける. つないでいなければ null
+ * @param currentConnection 今の接続先のキー ([connectionKeyOf]). 通知の要求が別の接続先のものかを見分ける. 接続していなければ null
  * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
- *   画面のテストでは決まった名前を返す物を渡せる
+ *   画面のテストでは決まった名前を返すものを渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
- * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まった物を渡せる
- * @param mainViewModel タブの間で共有する様子. 既定では, この画面を出している行き先 (`MainRoute`) に結んだ物を
- *   Android から受け取る (タブを移っても, 画面を回しても同じ物). 画面のテストでは決まった物を渡せる
- * @param problemsViewModelFactory 問題のタブの ViewModel の作り方. 既定は [container] の通信の層で読む物.
- *   画面のテストでは決まった一覧を返す物を渡せる
+ * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まったものを渡せる
+ * @param mainViewModel タブの間で共有する状態. 既定では, この画面を表示している行き先 (`MainRoute`) に結んだものを
+ *   Android から受け取る (タブを移っても, 画面を回しても同じもの). 画面のテストでは決まったものを渡せる
+ * @param problemsViewModelFactory 問題のタブの ViewModel の作り方. 既定は [container] の通信の層で読むもの.
+ *   画面のテストでは決まった一覧を返すものを渡せる
  * @param trainingViewModelFactory 学習のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param runningJobsViewModelFactory 学習のタブの上の「実行中の学習」の ViewModel の作り方. 全ての問題の実行中の学習を読む.
- *   画面のテストでは決まった一覧を返す物を渡せる
+ *   画面のテストでは決まった一覧を返すものを渡せる
  * @param curveViewModelFactory 損失の曲線の ViewModel の作り方. 引数はジョブの識別子
  * @param resultsViewModelFactory 結果のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param photoViewModelFactory 写真のタブの ViewModel の作り方. 引数は選んだ問題の識別子
@@ -198,17 +198,17 @@ fun MainScreen(
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
 
-    // 通知を押して開いたときは, 通知の問題を選んで学習のタブへ移る.
+    // 通知をタップして開いたときは, 通知の問題を選んで学習のタブへ移る.
     // 通知にジョブの識別子があれば, そのジョブの曲線も開く.
     // 要求は処理したら空にする (同じ要求を繰り返さないため).
-    // 通知に名前が無ければ (名前の無い問題か, 通知を出すときに引けなかったとき) 問題の一覧から名前を引き,
-    // 引けなければ「-」を出す (識別子は人が読む名前でないため)
+    // 通知に名前が無ければ (名前の無い問題か, 通知を表示するときに引けなかったとき) 問題の一覧から名前を引き,
+    // 引けなければ「-」を表示する (識別子は人が読む名前でないため)
     val noName = stringResource(R.string.value_none)
     val openRequest by openRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
-        // 別のつなぐ先の通知は開かない (空にするだけ). 前の ML-Studio の問題とジョブを新しい ML-Studio で選ばないため
-        // 今のつなぐ先を読めなければ (端末の保存の失敗) null にする. 印の付いた要求は開かず空にし, アプリは落とさない
+        // 別の接続先の通知は開かない (空にするだけ). 前の ML-Studio の問題とジョブを新しい ML-Studio で選ばないため
+        // 今の接続先を読めなければ (端末の保存の失敗) null にする. 接続先のキーが付いた要求は開かず空にし, アプリは落とさない
         val current = try {
             currentConnection()
         } catch (e: CancellationException) {
@@ -227,7 +227,7 @@ fun MainScreen(
             mainViewModel.openResult(problem, request.resultId)
             navController.openTab(MainTab.Results)
         } else {
-            // ジョブの識別子があれば, 実行中の学習の 1 件を押したときと同じ `openJob` で, そのジョブの曲線も開く
+            // ジョブの識別子があれば, 実行中の学習の 1 件をタップしたときと同じ `openJob` で, そのジョブの曲線も開く
             if (request.jobId != null) mainViewModel.openJob(problem, request.jobId) else mainViewModel.select(problem)
             navController.openTab(MainTab.Training)
         }
@@ -235,12 +235,12 @@ fun MainScreen(
     }
 
     // ショートカットで開いたときは, タブを開く. 選んでいる問題は替えず, 空のとき (ランチャーが画面を作り直した後) だけ
-    // 端末に覚えた今のつなぐ先の問題を戻す. 戻せなければタブが選ぶ案内を出す
+    // 端末に保存した今の接続先の問題を戻す. 戻せなければタブが選ぶ案内を表示する
     val shortcutRequest by shortcutRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(shortcutRequest) {
         val target = shortcutRequest ?: return@LaunchedEffect
         if (mainViewModel.selected.value == null) {
-            // 覚えた問題を読めなくても (端末の保存や鍵の一時の失敗), タブは開く. 読めなければ戻さない (選ぶ案内が出る)
+            // 保存した問題を読めなくても (端末の保存や鍵の一時的な失敗), タブは開く. 読めなければ戻さない (選ぶ案内が表示される)
             val restored = try {
                 rememberedProblem()
             } catch (e: CancellationException) {
@@ -255,7 +255,7 @@ fun MainScreen(
     }
 
     // 結果のタブを離れたとき, 承知の上で見た状態を空にする (ML-Provide が別の結果に移ると戻すのと合わせるため).
-    // タブの様子は saveState で覚えるので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
+    // タブの状態は saveState で保存するので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
     // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
     val currentEntry by navController.currentBackStackEntryAsState()
     val onResultsTab = currentEntry?.destination.isResultsArea()
@@ -266,17 +266,17 @@ fun MainScreen(
     val photoHistoryFilter by mainViewModel.photoHistoryFilter.collectAsStateWithLifecycle()
     // 結果のタブの内から外へ移ったときだけ消す (画面を作り直した直後の最初の「外」では, 回転で残した記憶を消さない)
     var wasOnResults by remember { mutableStateOf(false) }
-    // 結果のタブの中で結果を選んだ直後か. 次に作る結果の行き先が一覧を読み直すかどうかを決める
+    // 結果のタブの中で結果を選んだ直後か. 次に作る結果の行き先が一覧を再読み込みするかどうかを決める
     val selectionSwitch = remember { OneShot() }
     LaunchedEffect(onResultsTab) {
         if (wasOnResults && !onResultsTab) mainViewModel.clearAcknowledged()
-        // 結果を選んだ印が使われないまま残らないようにする
+        // 結果を選んだフラグが使われないまま残らないようにする
         if (!onResultsTab) selectionSwitch.armed = false
         wasOnResults = onResultsTab
     }
     val useRail = widthClass.usesRail
-    // 結果の一覧を流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
-    // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を覚える
+    // 結果の一覧のスクロール位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
+    // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を保持する
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
     // 結果の詳細の「損失の曲線を開く」. 実行中の学習の 1 件をタップしたときと同じ openJob で, 学習のタブでその曲線を開く
     val openResultCurve: (SelectedProblem, String) -> Unit = { problem, job ->
@@ -294,7 +294,7 @@ fun MainScreen(
         if (useRail) MainTabRail(navController)
         Scaffold(
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            // 縦の帯が左の端 (切り欠きなど) を避けるので, 右の画面は左の余白を足さない (二重に空けないため)
+            // 縦の帯が左の端 (切り欠きなど) を避けるので, 右の画面は左の余白を追加しない (二重に空けないため)
             contentWindowInsets = if (useRail) {
                 WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
             } else {
@@ -307,7 +307,7 @@ fun MainScreen(
                     onOpenSettings = onOpenSettings,
                 )
             },
-            // 縦の帯を使う幅では下の帯は出さない
+            // 縦の帯を使う幅では下の帯は表示しない
             bottomBar = { if (!useRail) MainTabBar(navController) },
         ) { innerPadding ->
             NavHost(
@@ -315,8 +315,8 @@ fun MainScreen(
                 startDestination = ProblemsRoute,
                 // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
                 modifier = Modifier.padding(innerPadding),
-                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, この 2 つの間の移り変わりだけ動きを付けない
-                // (動かすと, 横に見えている一覧まで入れ替わって見えるため). 他のタブとの出入りは既定の淡い切り替えのまま
+                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, この 2 つの間の移り変わりだけアニメーションを付けない
+                // (動かすと, 横に見えている一覧まで入れ替わって見えるため). 他のタブとの出入りは既定のフェードのまま
                 enterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
                 exitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
                 popEnterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
@@ -324,7 +324,7 @@ fun MainScreen(
             ) {
                 composable<ProblemsRoute> {
                     // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
-                    // タブを移るときは様子を覚えるので, 戻ってきたときは前の一覧を出したまま読み直す
+                    // タブを移るときは状態を保存するので, 戻ってきたときは前の一覧を表示したまま再読み込みする
                     val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
                     ProblemsScreen(
                         viewModel = problemsViewModel,
@@ -335,21 +335,21 @@ fun MainScreen(
                     )
                 }
                 composable<TrainingRoute> {
-                    // 全ての問題の実行中の学習. 問題を選び替えても同じ物を使う (タブの行き先に結ぶ)
+                    // 全ての問題の実行中の学習. 問題を選び替えても同じものを使う (タブの行き先に結ぶ)
                     val runningJobs: RunningJobsViewModel = viewModel(factory = runningJobsViewModelFactory)
-                    // 「実行中の学習」の 1 件を押したら, その問題を選び, 学習のタブでそのジョブの曲線を開く
+                    // 「実行中の学習」の 1 件をタップしたら, その問題を選び, 学習のタブでそのジョブの曲線を開く
                     val openRunning: (RunningJob) -> Unit = { running ->
                         mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
                     }
                     val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
-                    // 学習のタブの上に通知の許可の部品を置く. 許されていれば何も出ない
+                    // 学習のタブの上に通知の許可の部品を置く. 許可されていれば何も表示されない
                     Column {
                         NotificationPermissionGate()
-                        // weight(1f) は, 上の部品が使った残りの高さを全て使う印 (学習の一覧が引いて読み直せる高さを持つため)
+                        // weight(1f) は, 上の部品が使った残りの高さを全て使う指定 (学習の一覧が引いて読み直せる高さを持つため)
                         Box(modifier = Modifier.weight(1f)) {
                             val problem = selected
                             if (problem == null) {
-                                // 問題を選んでいなければ, 問題のタブで選ぶ案内を出す
+                                // 問題を選んでいなければ, 問題のタブで選ぶ案内を表示する
                                 TrainingPlaceholder(runningJobs, openRunning, onOpenConnect)
                             } else {
                                 // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
@@ -395,7 +395,7 @@ fun MainScreen(
                                 factory = resultsViewModelFactory(problem.id),
                             )
                             val openDetail: (String) -> Unit = {
-                                // launchSingleTop は, 二度押しで同じ詳細を重ねないため
+                                // launchSingleTop は, 2 回タップしても同じ詳細を重ねないため
                                 selectionSwitch.armed = true
                                 navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
                             }
@@ -440,8 +440,8 @@ fun MainScreen(
                         }
                     }
                 }
-                // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, 流した位置も保たれる).
-                // 広い幅では一覧と並べて出す
+                // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, スクロール位置も保たれる).
+                // 広い幅では一覧と並べて表示する
                 composable<ResultDetailRoute> { entry ->
                     // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
                     val skipInitialRefresh = remember { selectionSwitch.take() }
@@ -458,7 +458,7 @@ fun MainScreen(
                                 runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
                             }
                             if (resultsEntry == null || route.problemId != problem.id) {
-                                // タブの様子を戻したときに, 開いた後で問題が替わっていた詳細は出さず, 一覧から始める
+                                // タブの状態を戻したときに, 開いた後で問題が替わっていた詳細は表示せず, 一覧から始める
                                 LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
                             } else {
                                 val resultsViewModel: ResultsViewModel = viewModel(
@@ -535,8 +535,8 @@ fun MainScreen(
 }
 
 /**
- * 1 度だけ使う印. [take] は印を返して消す.
- * 結果を選んだ直後に作る行き先が, 一覧を読み直さずに済むかを渡すのに使う (行き先の作られる時機は移り変わりの後に遅れるため,
+ * 1 度だけ使うフラグ. [take] はフラグを返して消す.
+ * 結果を選んだ直後に作る行き先が, 一覧を再読み込みせずに済むかを渡すのに使う (行き先の作られる時機は移り変わりの後に遅れるため,
  * 今どのタブにいるかでは決められない).
  */
 private class OneShot {
@@ -549,22 +549,22 @@ private class OneShot {
     }
 }
 
-/** 画面のテストが下の帯と左端の縦の帯のどちらが出ているかを見分ける目印. */
+/** 画面のテストが下の帯と左端の縦の帯のどちらが表示されているかを見分けるタグ. */
 internal const val TAB_BAR_TAG = "tab_bar"
 internal const val TAB_RAIL_TAG = "tab_rail"
 
-/** 行き先の移り変わりの淡い切り替えの長さ. NavHost の既定の長さと同じ. */
+/** 行き先の移り変わりのフェードの長さ. NavHost の既定の長さと同じ. */
 private const val NAV_FADE_MILLIS = 700
 
 
 /**
- * 上の帯. 名前, 「ML-Studio との接続」のボタン, 設定の印を並べる.
+ * 上の帯. 名前, 「ML-Studio との接続」のボタン, 設定のアイコンを並べる.
  *
  * 3 つが 1 行に収まらない幅 (文字を大きくした端末や狭い画面) では, ボタンを名前の下の行へ回す.
- * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定の印 (48dp) を足して決める
+ * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定のアイコン (48dp) を加えて決める
  * (文字の倍率だけで決めると, 幅の広い端末で無駄に回し, 狭い端末で回し損ねるため).
  * 下の行はシステムの帯と切り欠きの横の余白を避ける (横向きで切り欠きに隠れないため).
- * 読み上げの順は, 回しても「名前, 接続, 設定」のまま (`TopAppBar` は使わず, 全体を 1 つの `isTraversalGroup` にして, 名前, ボタン, 設定の印を直下に置き, 通しの `traversalIndex` を付ける.
+ * 読み上げの順は, 回しても「名前, 接続, 設定」のまま (`TopAppBar` は使わず, 全体を 1 つの `isTraversalGroup` にして, 名前, ボタン, 設定のアイコンを直下に置き, 通しの `traversalIndex` を付ける.
  * `TopAppBar` は中身を自分の group に入れるので, 下の行へ回したボタンが group の外になり, 順を保てないため).
  */
 @Composable
@@ -575,7 +575,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
     val density = LocalDensity.current
     val titleStyle = MaterialTheme.typography.titleLarge
     val buttonStyle = MaterialTheme.typography.labelLarge
-    // 横の余白. 名前の左 16dp, ボタンの内側の左右 12dp ずつ, 設定の印 48dp, 右の余白 4dp
+    // 横の余白. 名前の左 16dp, ボタンの内側の左右 12dp ずつ, 設定のアイコン 48dp, 右の余白 4dp
     val needed = with(density) {
         measurer.measure(appName, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
     } + 16.dp + 24.dp + 48.dp + 4.dp
@@ -586,7 +586,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
         val sides = TopAppBarDefaults.windowInsets.only(horizontal)
         (sides.getLeft(this, layoutDirection) + sides.getRight(this, layoutDirection)).toDp()
     }
-    // 上の帯の余白. 上は状態バー, 横は切り欠き. 縦の帯 (NavigationRail) を使う幅では, 左は縦の帯が避けるので右だけ
+    // 上の帯の余白. 上はステータスバー, 横は切り欠き. 縦の帯 (NavigationRail) を使う幅では, 左は縦の帯が避けるので右だけ
     val barInsets = if (useRail) {
         TopAppBarDefaults.windowInsets.only(WindowInsetsSides.End + WindowInsetsSides.Top)
     } else {
@@ -601,7 +601,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
         }
         // TopAppBar は使わない. TopAppBar は中身を自分の group (isTraversalGroup) に入れるので,
         // 下の行へ回したボタンが group の外になり, 読み上げの順を名前, 接続, 設定にできないため.
-        // 名前, ボタン, 設定の印を同じ group の直下に置き, 通しの traversalIndex を付ける
+        // 名前, ボタン, 設定のアイコンを同じ group の直下に置き, 通しの traversalIndex を付ける
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -626,7 +626,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
                         },
                 )
                 if (!stacked) openConnect()
-                // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                // IconButton は 48dp のタップできる大きさを持つ. アイコンだけなので読み上げの名前を付ける
                 IconButton(onClick = onOpenSettings, modifier = Modifier.padding(end = 4.dp).semantics { traversalIndex = 2f }) {
                     Icon(
                         painterResource(R.drawable.ic_settings),
@@ -646,7 +646,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
     }
 }
 
-/** 下のタブの帯. 今のタブに印を付け, 押したタブへ移る. */
+/** 下のタブの帯. 今のタブにマークを付け, タップしたタブへ移る. */
 @Composable
 private fun MainTabBar(navController: NavHostController) {
     // 今の行き先. 移るたびに新しい値になり, 帯を描き直す
@@ -658,7 +658,7 @@ private fun MainTabBar(navController: NavHostController) {
             NavigationBarItem(
                 selected = selected,
                 onClick = { navController.onTabClick(tab, selected) },
-                // 名前を下に出すので, 印の読み上げの名前は付けない (同じ名前を 2 度読ませないため)
+                // 名前を下に表示するので, アイコンの読み上げの名前は付けない (同じ名前を 2 度読ませないため)
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                 label = { Text(stringResource(tab.label)) },
             )
@@ -667,16 +667,16 @@ private fun MainTabBar(navController: NavHostController) {
 }
 
 /**
- * 左端の縦のタブの帯 (NavigationRail). 高さの低い画面 (横向きの電話など) で 4 つのタブが収まらないときは縦に流せる. 横向きの電話や大きな画面で, 下の帯の代わりに出す.
+ * 左端の縦のタブの帯 (NavigationRail). 高さの低い画面 (横向きの電話など) で 4 つのタブが収まらないときは縦にスクロールできる. 横向きの電話や大きな画面で, 下の帯の代わりに表示する.
  * 横向きでは高さが足りず, 下の帯が画面の高さを使ってしまうので, 縦に並べて高さを空ける.
- * 中身と押したときの動きは [MainTabBar] と同じ.
+ * 中身とタップしたときの動きは [MainTabBar] と同じ.
  */
 @Composable
 private fun MainTabRail(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG)) {
-        // 背景は画面の高さまで伸ばし, 項目の並びだけを縦に流せる. weight(1f) は帯の残りの高さを使う印
+        // 背景は画面の高さまで伸ばし, 項目の並びだけを縦にスクロールできる. weight(1f) は帯の残りの高さを使う指定
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -704,21 +704,21 @@ private fun NavDestination?.isInTab(tab: MainTab): Boolean =
         this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
     }
 
-/** タブの印を押したとき. 開いているタブをもう一度押すと, そのタブの最初の画面へ戻す (結果の詳細から一覧へ戻れるように). */
+/** タブのアイコンをタップしたとき. 開いているタブをもう一度タップすると, そのタブの最初の画面へ戻す (結果の詳細から一覧へ戻れるように). */
 private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
     if (selected) popBackStack(tab.route, inclusive = false) else openTab(tab)
 }
 
 /**
- * 広い幅の結果のタブ. 左に一覧, 右に選んだ結果の詳細を並べる. 結果を選んでいなければ右に案内を出す.
+ * 広い幅の結果のタブ. 左に一覧, 右に選んだ結果の詳細を並べる. 結果を選んでいなければ右に案内を表示する.
  *
- * 一覧は結果を選ぶたびに作り直さない. 選ぶと行き先が結果のタブから詳細に替わるが, 流した位置は [listScroll] で引き継ぐ.
+ * 一覧は結果を選ぶたびに作り直さない. 選ぶと行き先が結果のタブから詳細に替わるが, スクロール位置は [listScroll] で引き継ぐ.
  * 読み上げは左の一覧から右の詳細の順に進む (見出しの移動も同じ順).
  *
- * @param detailId 右に出す結果の識別子. 選んでいなければ null
+ * @param detailId 右に表示する結果の識別子. 選んでいなければ null
  * @param onOpenCurve 詳細の「損失の曲線を開く」をタップしたとき (ジョブの識別子)
- * @param listScroll 一覧の流した位置
- * @param skipInitialRefresh 一覧を最初に出すときの読み直しを省くか (結果のタブの中で結果を選んだときだけ true)
+ * @param listScroll 一覧のスクロール位置
+ * @param skipInitialRefresh 一覧を最初に表示するときの読み直しを省くか (結果のタブの中で結果を選んだときだけ true)
  */
 @Composable
 private fun ResultsPanes(
@@ -737,7 +737,7 @@ private fun ResultsPanes(
     listScroll: ScrollState,
     skipInitialRefresh: Boolean,
 ) {
-    // 絞り込みで右に出している結果が一覧から隠れたら, 右は案内に戻す (一覧に無い結果の詳細を出し続けないため).
+    // 絞り込みで右に表示している結果が一覧から隠れたら, 右は案内に戻す (一覧に無い結果の詳細を表示し続けないため).
     // 一覧がまだ読めていないあいだは, 詳細が自分で読むので隠さない
     val listState by viewModel.state.collectAsStateWithLifecycle()
     val shownDetailId = detailId?.takeUnless { id ->
@@ -745,7 +745,7 @@ private fun ResultsPanes(
         val result = loaded?.firstOrNull { it.id == id }
         result != null && !filter.matches(result)
     }
-    // 履歴も一覧へ戻す (戻る操作を押しても見た目が変わらない状態を作らないため)
+    // 履歴も一覧へ戻す (戻る操作をしても見た目が変わらない状態を作らないため)
     LaunchedEffect(detailId, shownDetailId) { if (detailId != null && shownDetailId == null) onDetailHidden() }
     Row(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
@@ -761,7 +761,7 @@ private fun ResultsPanes(
                 filter = filter,
                 onFilterChange = onFilterChange,
                 // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. 結果のタブの中の移り変わりでは読み直さず,
-                // 他のタブから入ったときは (詳細を選んだまま戻ったときも) 読み直す
+                // 他のタブから入ったときは (詳細を選んだまま戻ったときも) 再読み込みする
                 skipInitialRefresh = skipInitialRefresh,
             )
         }
@@ -777,7 +777,7 @@ private fun ResultsPanes(
                     problemId = problemId,
                     acknowledged = acknowledged,
                     onAcknowledge = onAcknowledge,
-                    // 一覧が横に見えているので「結果の一覧へ戻る」は出さない
+                    // 一覧が横に見えているので「結果の一覧へ戻る」は表示しない
                     showBack = false,
                     onBack = {},
                     onOpenConnect = onOpenConnect,
@@ -788,7 +788,7 @@ private fun ResultsPanes(
     }
 }
 
-/** 広い幅で結果を選んでいないときの, 右の欄. 見出しと案内を出す. */
+/** 広い幅で結果を選んでいないときの, 右の欄. 見出しと案内を表示する. */
 @Composable
 private fun ResultDetailPlaceholder() {
     Column(
@@ -814,21 +814,21 @@ private fun NavDestination?.isResultsArea(): Boolean =
 /**
  * タブ [tab] へ移る.
  *
- * タブを押すたびに履歴を積むと「戻る」でタブを逆にたどることになるので, 最初のタブより上の履歴を外す.
- * 外すときにタブの様子 (流した位置など) を覚え ([saveState]), 戻ってきたときに戻す ([restoreState]).
+ * タブをタップするたびに履歴を積むと「戻る」でタブを逆にたどることになるので, 最初のタブより上の履歴を外す.
+ * 外すときにタブの状態 (スクロール位置など) を保存し ([saveState]), 戻ってきたときに戻す ([restoreState]).
  */
 internal fun NavHostController.openTab(tab: MainTab) {
     navigate(tab.route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
-        // 今のタブをもう一度押しても, 同じ画面を重ねない
+        // 今のタブをもう一度タップしても, 同じ画面を重ねない
         launchSingleTop = true
         restoreState = true
     }
 }
 
 /**
- * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に出す.
- * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても出す. 見えるたびと引いたときに読み直す.
+ * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に表示する.
+ * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても表示する. 見えるたびと引いたときに再読み込みする.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -850,7 +850,7 @@ private fun TrainingPlaceholder(
 }
 
 /**
- * 選んだ問題が要るタブで, 問題を選んでいないときの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を出す.
+ * 選んだ問題が必要なタブで, 問題を選んでいないときの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を表示する.
  *
  * @param selected 問題のタブで選んだ問題
  */
@@ -876,8 +876,8 @@ private fun TabPlaceholder(tab: MainTab, selected: SelectedProblem?) {
 }
 
 /**
- * Android Studio で見た目を確かめるための下書き. アプリには出ない.
- * つながった後の画面の全体は通信の層と保存を作るので, 下書きでは問題を選んだ後のタブの画面だけを出す.
+ * Android Studio で見た目を確認するためのプレビュー. アプリには表示されない.
+ * 接続した後の画面の全体は通信の層と保存を作るので, プレビューでは問題を選んだ後のタブの画面だけを表示する.
  */
 @Preview(showBackground = true)
 @Composable
@@ -887,7 +887,7 @@ private fun TabPlaceholderPreview() {
     }
 }
 
-/** 覚えたつなぐ先の問題の一覧から, 識別子 [id] の問題の名前を引く. 読めない, 問題が無い, 名前が空のときは null. */
+/** 保存した接続先の問題の一覧から, 識別子 [id] の問題の名前を引く. 読めない, 問題が無い, 名前が空のときは null. */
 private suspend fun StudioClient.findProblemName(id: String): String? =
     (fetchProblems() as? ApiResult.Ok)?.value
         ?.firstOrNull { it.id == id }

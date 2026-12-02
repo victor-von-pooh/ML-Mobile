@@ -24,8 +24,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * クイック設定のタイルが開く Intent と, タイルの宣言を確かめる.
- * タイルの文は TileDisplayTest と TileTextTest が見る. 並べる操作, ロック画面で押したときの解除, 暗い表示は, 実機で確認する (docs/DEVICE_CHECK.md).
+ * クイック設定のタイルが開く Intent と, タイルの宣言を確認する.
+ * タイルの文は TileDisplayTest と TileTextTest が見る. 並べる操作, ロック画面でタップしたときの解除, 暗い表示は, 実機で確認する (docs/DEVICE_CHECK.md).
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingTileIntentTest {
@@ -60,7 +60,7 @@ class TrainingTileIntentTest {
 
     @Test
     fun mainActivityIsSingleTopSoOpenAppReceivesNewIntent() {
-        // singleTop でないと, アプリを開いたままタイルを押したとき, 画面が作り直されて選んでいる問題が消える
+        // singleTop でないと, アプリを開いたままタイルをタップしたとき, 画面が作り直されて選んでいる問題が消える
         val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
     }
@@ -74,7 +74,7 @@ class TrainingTileIntentTest {
         val tile = services.map { it.serviceInfo }.singleOrNull { it.name == TrainingTileService::class.java.name }
         assertNotNull(tile)
         tile!!
-        // System UI だけがつなげる
+        // System UI だけがバインドできる
         assertEquals(Manifest.permission.BIND_QUICK_SETTINGS_TILE, tile.permission)
         assertEquals(context.getString(R.string.tile_label), tile.loadLabel(context.packageManager).toString())
         assertFalse(tile.metaData.getBoolean("android.service.quicksettings.TOGGLEABLE_TILE", true))

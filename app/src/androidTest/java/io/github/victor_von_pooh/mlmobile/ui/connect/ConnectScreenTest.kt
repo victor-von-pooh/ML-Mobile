@@ -24,15 +24,15 @@ import org.junit.runner.RunWith
 /**
  * ML-Studio との接続の画面のテスト. 端末かエミュレータの上で動く (`./gradlew connectedDebugAndroidTest`).
  *
- * 描くだけの部品 (ConnectContent) に様子を渡し, 利用者に見える文で部品を探して確かめる.
- * カメラは使わず, 代わりに押すと決まった文字を「読んだ」とする部品を渡す.
+ * 描くだけの部品 (ConnectContent) に状態を渡し, 利用者に見える文で部品を探して確認する.
+ * カメラは使わず, 代わりにタップすると決まった文字を「読み取った」とする部品を渡す.
  */
 @RunWith(AndroidJUnit4::class)
 class ConnectScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** 押された操作の記録. */
+    /** タップされた操作の記録. */
     private val calls = mutableListOf<String>()
 
     private fun show(state: ConnectUiState) {
@@ -72,7 +72,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("QR コードを読み取る").performClick()
 
         assertEquals(listOf("scan"), calls)
-        // 覚えたつなぐ先が無いので「つなぐ先を削除」は出ない
+        // 保存した接続先が無いので「接続先を削除」は表示されない
         composeRule.onNodeWithText("接続先を削除").assertDoesNotExist()
     }
 
@@ -98,7 +98,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("接続しました").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
-        // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確かめる
+        // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確認する
         composeRule.onNode(hasText("Mac の名前") and hasText("-")).assertIsDisplayed()
         composeRule.onNodeWithText("http://mac.example.ts.net:8000").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
@@ -113,10 +113,10 @@ class ConnectScreenTest {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unauthorized), hasSaved = true))
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
-        // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
+        // 同じトークンで試し直しても同じなので「もう一度接続する」は表示せず, 読み直しを表示する
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
         composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
-        // つながっていないので, つながった後の画面へは進めない
+        // 接続していないので, 接続した後の画面へは進めない
         composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
     }
 
@@ -127,7 +127,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("QR コードに含まれる接続コードが使えません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Enter が効かないときは ML-Studio を起動し直してください", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
-        // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
+        // 使えない接続コードで試し直しても同じなので「もう一度接続する」は表示しない
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
     }
 

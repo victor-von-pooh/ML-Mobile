@@ -81,7 +81,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 4. A に切り替える. 「やめる」では何も変わらない. 「切り替える」で A の問題の一覧に替わり, 選んでいた問題は消える
  * 5. 今使っていない B を削除する. 「やめる」では何も消えず, 「削除する」で B が消えて A はそのまま
  * 6. B を追加し直し, もう一度 B の QR コードを読み取る. 同じ宛先は上書きになり, 件数は増えない
- * 7. 今使っている B を削除すると A に替わる. 最後の 1 件の A を削除すると, 接続の画面に「QR コードを読む」が表示される
+ * 7. 今使っている B を削除すると A に替わる. 最後の 1 件の A を削除すると, 接続の画面に「QR コードを読み取る」が表示される
  *
  * 上の流れの途中で, 切り替えた後の写真の履歴の消去と, ショートカットで開く学習のタブも確認する.
  * 写真の履歴は, 推論の代わりに履歴の保存先へ直接 1 件追加し, 切り替えた後に保存先が空になることを確認する (推論は StudioE2ETest で確認する).
@@ -89,7 +89,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 別のテストで, 次の 3 つを確認する.
  * - 切り替えた後のウィジェットと通知: 下の [widgetAndNotificationsFollowTheActiveStudioAfterSwitching] の KDoc に書く
  * - 5 件の上限: 同じ ML-Studio を別の名前 (studio-e2e-c.ts.net など) で追加して 5 件にし, 6 件目は上限のエラーになる. 切り替えた直後の Activity の再作成も確認する
- * - 接続の画面の「つなぐ先を削除」: 今使っている ML-Studio に接続できないとき (名前解決を失敗させる), もう一方に切り替わる. 接続の画面を開いたままショートカットを使った場合も確認する
+ * - 接続の画面の「接続先を削除」: 今使っている ML-Studio に接続できないとき (名前解決を失敗させる), もう一方に切り替わる. 接続の画面を開いたままショートカットを使った場合も確認する
  */
 @RunWith(AndroidJUnit4::class)
 class StudioMultiE2ETest {
@@ -243,7 +243,7 @@ class StudioMultiE2ETest {
         assertTrue("1 件に戻ったのに「切り替える」が表示されています", switchButtons().fetchSemanticsNodes().isEmpty())
         scrollToAndWaitDisplayed(hasText("新しい ML-Studio を追加"))
 
-        // 6. B を追加し直す (削除した後なので, 新しい 1 件として足される)
+        // 6. B を追加し直す (削除した後なので, 新しい 1 件として追加される)
         pair(HOST_B, portB, controlB)
         composeRule.waitUntil(LONG_WAIT) { rowUrls() == listOf(urlB, urlA) }
         assertTrue(isActiveRow(urlB))
@@ -266,7 +266,7 @@ class StudioMultiE2ETest {
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         assertTrue("B を削除した後に B の問題が残っています", !exists(problemB, substring = true))
 
-        // 7. 最後の 1 件の A を削除すると, 接続の画面に戻って「QR コードを読む」が表示される
+        // 7. 最後の 1 件の A を削除すると, 接続の画面に戻って「QR コードを読み取る」が表示される
         openSettings()
         scrollToAndWaitDisplayed(hasText(urlA))
         assertEquals(listOf(urlA), rowUrls())
@@ -332,7 +332,7 @@ class StudioMultiE2ETest {
         unreachable.add(HOST_B)
         okClient.connectionPool.evictAll()
 
-        // アプリを開くと B に接続できず, 接続の画面で止まる. 「つなぐ先を削除」が表示される
+        // アプリを開くと B に接続できず, 接続の画面で止まる. 「接続先を削除」が表示される
         showApp()
         waitForText("接続先を削除", timeoutMillis = LONG_WAIT)
 
@@ -350,7 +350,7 @@ class StudioMultiE2ETest {
         }
         assertTrue("接続の画面なのに別の画面に移っています", !moved)
 
-        // 6. 「つなぐ先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
+        // 6. 「接続先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
         composeRule.onNodeWithText("接続先を削除").performClick()
         // 案内は 1 つの文 (「…」を削除して, 「…」に接続しました). 接続できると画面が移るので, 1 つの確認で待つ
         composeRule.waitUntil(LONG_WAIT) {
@@ -554,7 +554,7 @@ class StudioMultiE2ETest {
         check(status is ConnectStatus.Connected) { "$host に接続できませんでした: $status" }
     }
 
-    /** [pair] と同じ手順で追加し, 終わった時点の接続の様子を返す (上限のエラーの確認に使う). */
+    /** [pair] と同じ手順で追加し, 終わった時点の接続の状態を返す (上限のエラーの確認に使う). */
     private fun pairStatus(host: String, port: String, control: String): ConnectStatus {
         val code = fetchCode(host, control)
         val link = "mlstudio://connect?v=2&url=http%3A%2F%2F$host%3A$port&code=$code"

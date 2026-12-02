@@ -56,23 +56,23 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * 結果の要約の画面 (下のタブ「結果」). ViewModel から様子を読み, 描くのは [ResultsContent] に任せる.
+ * 結果の要約の画面 (下のタブ「結果」). ViewModel から状態を読み, 描くのは [ResultsContent] に任せる.
  *
- * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に読み直す
+ * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に再読み込みする
  * (Mac で推論した結果を, 引かずに見られるようにするため).
  *
  * @param viewModel 結果の一覧を読む ViewModel
  * @param problemName 選んだ問題の名前
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
- * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
+ * @param acknowledged 「承知の上で結論を見る」をタップした結果の識別子の集まり (問題をまたぐ記憶は `MainViewModel` が持つ)
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」をタップしたとき
  * @param onOpenDetail 結果 (識別子) の詳細の画面を開くとき
  * @param filter 一覧の絞り込み (持ち主は `MainViewModel`. タブを離れても回転しても保つため)
  * @param onFilterChange 絞り込みを替えるとき
- * @param scrollState 一覧の流した位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
- * @param selectedId 詳細を並べて出しているときの, 右に出している結果の識別子 (一覧で強調する). 並べないときは null
+ * @param scrollState 一覧のスクロール位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
+ * @param selectedId 詳細を並べて表示しているときの, 右に表示している結果の識別子 (一覧で強調する). 並べないときは null
  * @param skipInitialRefresh この画面を作った直後の 1 回目の読み直しを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
- *   結果のタブの中の移り変わりなので読み直したくない. その 1 回だけ省き, アプリが前に戻ったときなど後の読み直しは行う
+ *   結果のタブの中の移り変わりなので再読み込みしたくない. その 1 回だけ省き, アプリが前に戻ったときなど後の再読み込みは行う
  */
 @Composable
 fun ResultsScreen(
@@ -115,20 +115,20 @@ fun ResultsScreen(
 }
 
 /**
- * 結果の要約の画面の中身. 見出し, 問題の名前, 読めなかったときの札, 結果の札の順に並べる.
+ * 結果の要約の画面の中身. 見出し, 問題の名前, 読めなかったときのカード, 結果のカードの順に並べる.
  * 結果が 1 つも無ければ, 推論の段階で推論するように案内する.
  *
- * @param state 結果の一覧を読む様子
+ * @param state 結果の一覧を読む状態
  * @param problemName 選んだ問題の名前
- * @param onRefresh 読み直すとき (引いたときと「もう一度読む」)
+ * @param onRefresh 再読み込みするとき (引いたときと「再読み込み」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
- * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
- * @param onOpenDetail 結果 (識別子) の「詳細を見る」を押したとき
- * @param filter 一覧の絞り込み. 最後に読めた一覧を出している間も使える
+ * @param acknowledged 「承知の上で結論を見る」をタップした結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」をタップしたとき
+ * @param onOpenDetail 結果 (識別子) の「詳細を見る」をタップしたとき
+ * @param filter 一覧の絞り込み. 最後に読めた一覧を表示している間も使える
  * @param onFilterChange 絞り込みを替えるとき
- * @param scrollState 一覧の流した位置
- * @param selectedId 右に詳細を出している結果の識別子. その札に枠と「選択中」を付ける. 無ければ null
+ * @param scrollState 一覧のスクロール位置
+ * @param selectedId 右に詳細を表示している結果の識別子. そのカードに枠と「選択中」を付ける. 無ければ null
  */
 @Composable
 fun ResultsContent(
@@ -186,11 +186,11 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. パッケージの名前, パッケージの種類, 作った時刻, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. パッケージの名前, パッケージの種類, 作成日時, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
- * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す. 控えを出す間も同じ).
- * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
- * (詳細は一覧を読めたときの物から出すので, 控えからは開けないため. 共有も詳細から行うので出ない).
+ * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
+ * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
+ * (詳細は一覧を読めたときのデータから表示するので, 一覧のキャッシュからは開けないため. 共有も詳細から行うので表示されない).
  */
 @Composable
 private fun ResultCard(
@@ -202,7 +202,7 @@ private fun ResultCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // 右に詳細を出している札は枠を太くする (色だけに頼らず「選択中」の文も出す)
+        // 右に詳細を表示しているカードは枠を太くする (色だけに頼らず「選択中」の文も表示する)
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
@@ -212,10 +212,10 @@ private fun ResultCard(
             val name = result.bundle?.takeUnless { it.isBlank() }
             val noneSpoken = stringResource(R.string.value_none_spoken)
             Text(
-                // 名前が空なら「-」を出し, 読み上げでは「なし」と読ませる
+                // 名前が空なら「-」を表示し, 読み上げでは「なし」と読ませる
                 text = name ?: stringResource(R.string.value_none),
                 style = MaterialTheme.typography.titleMedium,
-                // 見出しにして, 読み上げの見出しの移動で結果の札の間を飛べるようにする
+                // 見出しにして, 読み上げの見出しの移動で結果のカードの間を飛べるようにする
                 modifier = Modifier.semantics {
                     heading()
                     if (name == null) contentDescription = noneSpoken
@@ -231,10 +231,10 @@ private fun ResultCard(
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
-            // 札の全体を押せる物にすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
-            // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
-            // 読み上げにはパッケージの名前を添え, 札が複数あっても何の詳細か分かるようにする
-            // 名前が無い札は, 作った時刻を添えて見分けられるようにする (時刻も無ければ「なし」)
+            // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
+            // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上のタップできる大きさを保つ).
+            // 読み上げにはパッケージの名前を添え, カードが複数あっても何の詳細か分かるようにする
+            // 名前が無いカードは, 作成日時を添えて見分けられるようにする (時刻も無ければ「なし」)
             val showingSnapshot = LocalShowingSnapshot.current
             val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
             val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
@@ -250,9 +250,9 @@ private fun ResultCard(
 /**
  * 元の実験の判定 (画面では「学習の評価」). 項目名, 色のマーク, 見出しの文を並べる.
  * 灰で理由があれば, 次の行に別の文で表示する.
- * 色だけに頼らないため, 印の形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
+ * 色だけに頼らないため, マークの形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
  * 見出しの文でも示す. 項目名「学習の評価」は見出し (heading) にし, TalkBack の見出し移動で止まれるようにする.
- * 色の名前は画面の文に出さない (ML-Provide と同じ).
+ * 色の名前は画面の文に含めない (ML-Provide と同じ).
  */
 @Composable
 internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
@@ -269,7 +269,7 @@ internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = headline },
         ) {
-            // 印は読み上げない (見出しの文で読むため). contentDescription を null にする
+            // マークは読み上げない (見出しの文で読むため). contentDescription を null にする
             Icon(
                 painter = painterResource(experimentIcon(level)),
                 contentDescription = null,
@@ -278,14 +278,14 @@ internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
             )
             Text(text = headline, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         }
-        // 灰の理由は見出しとは別の文として次の行に出す
+        // 灰の理由は見出しとは別の文として次の行に表示する
         experimentGrayReason(verdict)?.let {
             Text(text = it, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
-/** 判定の段階ごとの印の絵. */
+/** 判定の段階ごとのマークの画像. */
 private fun experimentIcon(level: VerdictLevel): Int =
     when (level) {
         VerdictLevel.Good -> R.drawable.ic_verdict_good
@@ -294,7 +294,7 @@ private fun experimentIcon(level: VerdictLevel): Int =
         VerdictLevel.None -> R.drawable.ic_verdict_none
     }
 
-/** 判定の段階ごとの印の色. 緑, 黄, 赤は色のリソース (明るい表示と暗い表示で別の値), 灰はテーマの色. */
+/** 判定の段階ごとのマークの色. 緑, 黄, 赤は色のリソース (明るい表示と暗い表示で別の値), 灰はテーマの色. */
 @Composable
 private fun experimentColor(level: VerdictLevel): Color =
     when (level) {
@@ -304,12 +304,12 @@ private fun experimentColor(level: VerdictLevel): Color =
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [bundleName] はパッケージの名前 (無ければ null), [onShow] は押したとき. */
+/** 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] はパッケージの名前 (無ければ null), [onShow] はタップしたとき. */
 @Composable
 internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // 隠した理由の見出しと本文を 1 つにまとめて読む (隠していることとその理由を続けて伝えるため).
-        // heading() は, 読み上げの見出しの移動で止まれる印
+        // heading() は, 読み上げの見出しの移動で止まれる指定
         Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
             Text(
                 text = stringResource(R.string.results_held_title),
@@ -320,7 +320,7 @@ internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        // 札が複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
+        // カードが複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
         val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
         val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)
         OutlinedButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showSpoken }) {
@@ -391,10 +391,10 @@ private fun verdictText(brief: Brief): AnnotatedString? {
 }
 
 /**
- * 要約の 1 行. 項目の名前を上に小さく, 値をその下に出す (値は長い文なので, 横に並べない).
+ * 要約の 1 行. 項目の名前を上に小さく, 値をその下に表示する (値は長い文なので, 横に並べない).
  * [isHeading] が true なら項目名を見出し (heading) にし, 値は別の文として読み上げる.
  * false なら項目名と値を 1 つにつなげて読み上げる.
- * 値が無ければ「-」を出し, 読み上げでは「なし」と読ませる.
+ * 値が無ければ「-」を表示し, 読み上げでは「なし」と読ませる.
  */
 @Composable
 private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading: Boolean = false) {
@@ -424,7 +424,7 @@ private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading:
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun ResultsContentPreview() {

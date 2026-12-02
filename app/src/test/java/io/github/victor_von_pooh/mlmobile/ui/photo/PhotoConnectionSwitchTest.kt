@@ -27,8 +27,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * 本物の [ConnectionStore] で `switchTo` と `remove` によりつなぐ先が替わったとき, 送り始めた接続のまま送り,
- * 前の ML-Studio の結果を出さず履歴にも書かないことを確かめる (替えると [ConnectionStore] が履歴を全て消す).
+ * 本物の [ConnectionStore] で `switchTo` と `remove` により接続先が替わったとき, 送り始めた接続のまま送り,
+ * 前の ML-Studio の結果を表示せず履歴にも書かないことを確認する (替えると [ConnectionStore] が履歴を全て消す).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoConnectionSwitchTest {
@@ -85,7 +85,7 @@ class PhotoConnectionSwitchTest {
 
         vm.submit(ready)
 
-        // 送ったのは始めたときの接続. 替わった後の結果は出さず, 履歴も空
+        // 送ったのは始めたときの接続. 替わった後の結果は表示せず, 履歴も空
         assertEquals(listOf<Connection?>(home), uploadedWith)
         assertEquals(PhotoSend.Failed(ApiProblem.NoConnection), vm.send.value)
         assertTrue(history.observe("p1").first().isEmpty())

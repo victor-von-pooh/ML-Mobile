@@ -10,7 +10,7 @@ import androidx.window.core.layout.WindowSizeClass
  *
  * Android の決めた区分をそのまま使う.
  * 端末の種類でなく幅で分けるのは, 横向きや分割画面で同じ端末の幅が変わるため.
- * 高さの低い横向きの電話 (360dp から 411dp) でも幅の区分の作りのままにし, 帯と各列を縦に流せるようにして収める.
+ * 高さの低い横向きの電話 (360dp から 411dp) でも幅の区分の作りのままにし, 帯と各列を縦にスクロールできるようにして収める.
  */
 enum class WidthClass {
     Compact,

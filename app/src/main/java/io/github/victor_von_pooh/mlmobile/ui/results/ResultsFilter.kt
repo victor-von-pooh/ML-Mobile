@@ -5,8 +5,8 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 
 /**
- * 結果の一覧の絞り込み. 判定と種類のそれぞれで, 選んだ物のどれかに当たる結果だけを出す.
- * 判定と種類の両方を選んだときは, 両方に当たる結果だけを出す. 何も選ばなければ全ての結果を出す.
+ * 結果の一覧の絞り込み. 判定と種類のそれぞれで, 選んだもののどれかに当たる結果だけを表示する.
+ * 判定と種類の両方を選んだときは, 両方に当たる結果だけを表示する. 何も選ばなければ全ての結果を表示する.
  *
  * 判定は元の実験の判定の段階. 判定の項目が無い結果は [VerdictLevel.None] (判定なし) として数える.
  *
@@ -20,7 +20,7 @@ data class ResultsFilter(
     /** 何か選んでいるか. */
     val isActive: Boolean get() = levels.isNotEmpty() || kinds.isNotEmpty()
 
-    /** 判定 [level] の選びを入れ替える (選んでいれば外し, 選んでいなければ足す). */
+    /** 判定 [level] の選びを入れ替える (選んでいれば外し, 選んでいなければ追加する). */
     fun toggleLevel(level: VerdictLevel): ResultsFilter =
         copy(levels = if (level in levels) levels - level else levels + level)
 
@@ -44,7 +44,7 @@ val FILTER_LEVELS: List<VerdictLevel> =
     listOf(VerdictLevel.Good, VerdictLevel.Unclear, VerdictLevel.Bad, VerdictLevel.None)
 
 /**
- * 種類のチップに出す種類. [results] にある種類と, 今選んでいる種類を, 画像, 既製のモデル, 不明の順に並べる.
+ * 種類のチップに表示する種類. [results] にある種類と, 今選んでいる種類を, 画像, 既製のモデル, 不明の順に並べる.
  * 選んでいる種類を残すのは, 読み直しで一覧から消えても, 外す操作を見失わないため.
  */
 fun filterKinds(results: List<InferenceResult>, filter: ResultsFilter): List<BundleKind> {

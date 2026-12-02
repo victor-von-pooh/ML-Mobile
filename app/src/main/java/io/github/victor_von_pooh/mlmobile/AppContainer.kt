@@ -40,15 +40,15 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * アプリ全体で 1 つずつ使う物 (通信の層と保存) をまとめる箱.
+ * アプリ全体で 1 つずつ使うもの (通信の層と保存) をまとめるコンテナ.
  *
- * DI のライブラリの代わりに, この箱を手で作り, 画面には引数で渡す.
- * 画面の ViewModel の作り方 (factory) はこの箱を 1 つ受け取り, 要る物を中から取り出す
- * (使う物が増えても, factory と呼ぶ側の引数を増やさずに済むようにするため).
- * 箱は [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
+ * DI のライブラリの代わりに, このコンテナを手で作り, 画面には引数で渡す.
+ * 画面の ViewModel の作り方 (factory) はこのコンテナを 1 つ受け取り, 必要なものを中から取り出す
+ * (使うものが増えても, factory と呼ぶ側の引数を増やさずに済むようにするため).
+ * コンテナは [MLMobileApplication] が持つので, 画面の回転で Activity が作り直されても作り直されない.
  *
- * @param engine 通信の下の層. 既定は [defaultEngine]. 本物の ML-Studio につなぐ通しの確認 (androidTest の
- *   `StudioE2ETest`) だけが, 名前の引き方を替えた物を渡す
+ * @param engine 通信の下の層. 既定は [defaultEngine]. 本物の ML-Studio に接続する E2E のテスト (androidTest の
+ *   `StudioE2ETest`) だけが, 名前解決の仕方を替えたものを渡す
  */
 class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine()) {
     /** ML-Studio のスマホ用の API. 下の層は [engine] (既定は OkHttp). */
@@ -56,25 +56,25 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /**
      * 写真の推論の履歴 (結果と縮小画像). アプリの内部の保存場所 (`filesDir`) に置き, 他のアプリからは読めない.
-     * つなぐ先を消したときと替えたときは [connectionStore] が消す.
+     * 接続先を消したときと替えたときは [connectionStore] が消す.
      */
     val photoHistory = PhotoHistoryStore(File(context.filesDir, "photo-history"))
 
     /**
-     * 最後に読めた一覧 (問題, ジョブ, 結果) の控え. アプリの内部の保存場所 (`filesDir`) に置き, バックアップの規則で
-     * クラウドにも新しい端末にも写らない. つなぐ先を消したときと替えたときは [connectionStore] が消す.
+     * 最後に読めた一覧 (問題, ジョブ, 結果) のキャッシュ. アプリの内部の保存場所 (`filesDir`) に置き, バックアップの規則で
+     * クラウドにも新しい端末にも写らない. 接続先を消したときと替えたときは [connectionStore] が消す.
      */
     val snapshotStore = SnapshotStore(File(context.filesDir, "snapshots"))
 
     /**
-     * つなぐ先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
-     * つなぐ先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴と一覧の控えも消す.
+     * 接続先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
+     * 接続先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴と一覧のキャッシュも消す.
      */
     val connectionStore = ConnectionStore(
         context.connectionDataStore,
         KeystoreTokenCipher(),
         onForget = {
-            // 前の ML-Studio のために預かった要求は, 切り替えた先で効かせない
+            // 前の ML-Studio のために保持した要求は, 切り替えた先で効かせない
             trainingOpenRequests.clear()
             shortcutRequests.clear()
             try {
@@ -82,66 +82,66 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 履歴を消せなくても, つなぐ先を消す流れは止めない
+                // 履歴を消せなくても, 接続先を消す流れは止めない
             }
             try {
                 snapshotStore.clearAll()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 控えを消せなくても, つなぐ先を消す流れは止めない (控えはつなぐ先ごとに分けてあるので, 別の ML-Studio には出ない)
+                // キャッシュを消せなくても, 接続先を消す流れは止めない (キャッシュは接続先ごとに分けてあるので, 別の ML-Studio には表示されない)
             }
         },
     )
 
-    /** 接続コードの交換で伝えるスマホの名前を読む物. */
+    /** 接続コードの交換で伝えるスマホの名前を読むもの. */
     val deviceNameReader = DeviceNameReader.create(context.contentResolver)
 
-    /** 覚えたつなぐ先の ML-Studio に問い合わせる層. つながった後の画面が使う. */
+    /** 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面が使う. */
     val studioClient = StudioClient(connectionStore, studioApi)
 
     /**
-     * 一覧の控えの出し入れ口を作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.
-     * 呼ぶと, そのときに覚えているつなぐ先の控えの出し入れ口を作る (つなぐ先が無ければ null). 出し入れ口は, つなぐ先が替わった後は書かず読まない.
+     * 一覧のキャッシュのスロットを作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.
+     * 呼ぶと, そのときに保存している接続先のキャッシュのスロットを作る (接続先が無ければ null). スロットは, 接続先が替わった後は書かず読まない.
      *
-     * @param name 控えの名前 ([SnapshotStore] の名前)
+     * @param name キャッシュの名前 ([SnapshotStore] の名前)
      * @param item 一覧の 1 件の型の serializer
      */
     fun <T> snapshotAccess(name: String, item: KSerializer<T>): suspend () -> SnapshotSlot<List<T>>? {
         val serializer = ListSerializer(item)
         return {
             connectionStore.connection.first()?.let { connection ->
-                // 読み込みの本体 (StudioClient) は接続を別に読むので, 間につなぎ替えると新しい ML-Studio の答えが
-                // 古い置き場に入りうる. 書く前と読む前に, つなぐ先がまだ同じかを見て, 替わっていたら何もしない
+                // 読み込みの本体 (StudioClient) は接続を別に読むので, 間に接続を切り替えると新しい ML-Studio の応答が
+                // 古い置き場に入りうる. 書く前と読む前に, 接続先がまだ同じかを見て, 替わっていたら何もしない
                 snapshotStore.slot(connection.url, name, serializer)
                     .onlyWhile { connectionStore.connection.first()?.url == connection.url }
             }
         }
     }
 
-    /** 設定 (学習の終わりの知らせの有無と確認の間隔) の保存. */
+    /** 設定 (学習の終わりの通知の有無と確認の間隔) の保存. */
     val settingsStore = SettingsStore(context.settingsDataStore)
 
     /** 学習の終わりの確認の仕事の登録の入口. */
     val eventsScheduler: TrainingEventsScheduler = WorkTrainingEventsScheduler(context)
 
-    /** 設定の画面に出すアプリの版 (`versionName`). 読めなければ null. */
+    /** 設定の画面に表示するアプリのバージョン (`versionName`). 読めなければ null. */
     val versionName: String? = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     }.getOrNull()
 
-    /** 通知を押して開いたときの「この問題の学習を見せる」要求の置き場. [MainActivity] が預け, つながった後の画面が受ける. */
+    /** 通知をタップして開いたときの「この問題の学習を見せる」要求の置き場. [MainActivity] が渡し, 接続した後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
 
     /** アプリのアイコンを長押ししたショートカットの「このタブを開く」要求の置き場. 流れは [trainingOpenRequests] と同じ. */
     val shortcutRequests = ShortcutRequests()
 
-    /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の様子) の保存. */
+    /** ホーム画面のウィジェットが描く値 (選んだ問題と最後に読んだ学習の状態) の保存. */
     val widgetStore = WidgetStore(context.widgetDataStore)
 
     /**
-     * ウィジェットの学習の様子を読み直して描き直す物. ウィジェット専用の定期の仕事, ウィジェットの更新のボタン,
-     * アプリで問題を選んだとき, つなぐ先が変わったときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
+     * ウィジェットの学習の状態を再読み込みして描き直すもの. ウィジェット専用の定期の仕事, ウィジェットの更新のボタン,
+     * アプリで問題を選んだとき, 接続先が変わったときが呼ぶ. 範囲 (scope) はアプリの寿命と同じで, 1 つの失敗が他に響かないよう SupervisorJob にする.
      */
     val widgetUpdater = TrainingWidgetUpdater(
         client = studioClient,
@@ -157,7 +157,7 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
  * 通信の下の層の既定. OkHttp を使う.
  *
  * Ktor の側に加えて OkHttp の側でも転送 (3xx) に付いて行かないようにする
- * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方で切る).
+ * (トークンを付けたまま ts.net の外へ送らないため. 片方の設定が変わっても止まるように両方でオフにする).
  */
 fun defaultEngine(): HttpClientEngine =
     OkHttp.create {
@@ -168,10 +168,10 @@ fun defaultEngine(): HttpClientEngine =
     }
 
 /**
- * アプリの始まりに 1 度だけ作られる物. AndroidManifest.xml の `android:name` で指す.
+ * アプリの始まりに 1 度だけ作られるもの. AndroidManifest.xml の `android:name` で指す.
  *
  * Activity は画面の回転などで作り直されるが, Application はアプリの間ずっと 1 つなので,
- * 使い回す物 ([AppContainer]) をここに持たせる.
+ * 使い回すもの ([AppContainer]) をここに持たせる.
  */
 class MLMobileApplication : Application() {
     // by lazy は最初に使うときに 1 度だけ作る書き方
@@ -179,12 +179,12 @@ class MLMobileApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // 前の起動で縮める前に終わって残った, 撮った写真を消す
+        // 前の起動で縮小する前に終わって残った, 撮った写真を消す
         PhotoCapture.clear(this)
-        // 通知のチャネルを作る (作ってあれば何も起きない). 通知の許可を求める前に作ると, 端末の設定に項目が出る
+        // 通知のチャネルを作る (作ってあれば何も起きない). 通知の許可を求める前に作ると, 端末の設定に項目が表示される
         TrainingNotifier.createChannel(this)
-        // 学習の終わりの確認を, 覚えた設定で登録する. DataStore の読み出しは糸を止めない書き方 (suspend) なので,
-        // 画面を描く糸の外で動かす. 既にある仕事はそのまま使う (開くたびに次の確認までの時間が最初からにならないため)
+        // 学習の終わりの確認を, 保存した設定で登録する. DataStore の読み出しはスレッドを止めない書き方 (suspend) なので,
+        // 画面を描くスレッドの外で動かす. 既にある仕事はそのまま使う (開くたびに次の確認までの時間が最初からにならないため)
         val container = container
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             val settings = container.settingsStore.snapshot()
@@ -193,7 +193,7 @@ class MLMobileApplication : Application() {
             } else {
                 container.eventsScheduler.cancel()
             }
-            // ウィジェットが置かれていれば, 読み直しの仕事を登録する (既にあればそのまま). 前の版で置いたウィジェットは
+            // ウィジェットが置かれていれば, 読み直しの仕事を登録する (既にあればそのまま). 前のバージョンで置いたウィジェットは
             // onEnabled が呼ばれないので, その備え
             if (container.widgetUpdater.hasWidget()) TrainingWidgetScheduler.setEnabled(this@MLMobileApplication, enabled = true)
         }

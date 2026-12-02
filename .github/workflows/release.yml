@@ -1,14 +1,14 @@
 name: Release
 
-# v1.2.3 の形のタグを push すると, 署名した APK を組み立てて GitHub Release に上げる.
+# v1.2.3 の形のタグを push すると, 署名した APK をビルドして GitHub Release にアップロードする.
 # workflow_dispatch (手で動かす) では「4 つの secrets が登録されているか」の確認だけを動かす.
-# ブランチのコードに署名の鍵を見せないため, 鍵を使う step は全てタグのときだけ動く
+# ブランチのコードに署名の鍵を渡さないため, 鍵を使う step は全てタグのときだけ動く
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
 
-# Release を作るのに contents: write が要る. この workflow だけに付ける (ci.yml は読むだけ)
+# Release を作るのに contents: write が必要. この workflow だけに付ける (ci.yml は読むだけ)
 permissions:
   contents: write
 
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # 鍵が無いまま組み立てると署名の無い APK が出来てしまうので, 先に止める
+      # 鍵が無いままビルドすると署名の無い APK が出来てしまうので, 先に止める
       - name: 署名の鍵が登録されているか確認する
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -42,8 +42,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         if: github.ref_type == 'tag'
 
-      # v1.2.3 の形だけを受け付け, 版の名前と番号を決める (番号は major*10000 + minor*100 + patch)
-      - name: タグから版を決める
+      # v1.2.3 の形だけを受け付け, バージョン名とバージョン番号を決める (番号は major*10000 + minor*100 + patch)
+      - name: タグからバージョンを決める
         if: github.ref_type == 'tag'
         id: version
         run: |
@@ -54,11 +54,11 @@ jobs:
           # 先頭が 0 の数 (v1.02.3 など) を 8 進と読まないよう 10# を付ける
           major=$((10#${BASH_REMATCH[1]})); minor=$((10#${BASH_REMATCH[2]})); patch=$((10#${BASH_REMATCH[3]}))
           if [ "$major" -eq 0 ] && [ "$minor" -eq 0 ] && [ "$patch" -eq 0 ]; then
-            echo "::error::v0.0.0 は版の番号が 0 になるため使えません"
+            echo "::error::v0.0.0 はバージョン番号が 0 になるため使えません"
             exit 1
           fi
           if [ "$minor" -gt 99 ] || [ "$patch" -gt 99 ]; then
-            echo "::error::minor と patch は 99 以下にしてください (版の番号が重ならないため)"
+            echo "::error::minor と patch は 99 以下にしてください (バージョン番号が重ならないため)"
             exit 1
           fi
           echo "name=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
@@ -66,7 +66,7 @@ jobs:
 
       # 署名に使う鍵の保存先は $RUNNER_TEMP/release.keystore. 実行の間だけある一時ファイルで, 最後の step で消す.
       # ANDROID_KEYSTORE_PATH を全ての step に入れると, テストの step の Gradle も署名の設定を求めて止まるため,
-      # 組み立ての step にだけ渡す
+      # ビルドの step にだけ渡す
       - name: 署名の鍵を一時ファイルに戻す
         if: github.ref_type == 'tag'
         env:
@@ -80,7 +80,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: ./gradlew verifyRoborazziDebug
 
-      - name: release の APK を組み立てる
+      - name: release の APK をビルドする
         if: github.ref_type == 'tag'
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore

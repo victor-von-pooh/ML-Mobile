@@ -41,8 +41,8 @@ import java.net.ConnectException
 /**
  * ML-Studio との接続の画面の動き (ViewModel) を調べる.
  *
- * viewModelScope は画面の糸 (Dispatchers.Main) で動くが, JVM のテストには画面の糸が無い.
- * そこで Dispatchers.setMain でテストの糸に差し替え, runTest の時計 (仮の時間) で進める.
+ * viewModelScope は画面のスレッド (Dispatchers.Main) で動くが, JVM のテストには画面のスレッドが無い.
+ * そこで Dispatchers.setMain でテストのスレッドに差し替え, runTest の時計 (仮の時間) で進める.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModelTest {
@@ -54,7 +54,7 @@ class ConnectViewModelTest {
     private val pairJson = """{"token": "$token"}"""
 
     /**
-     * 名前の読み出しを, テストの時間に従う糸で動かす ConnectViewModel を作る
+     * 名前の読み出しを, テストの時間に従うスレッドで動かす ConnectViewModel を作る
      * (本物の `Dispatchers.IO` だと `advanceUntilIdle` が待たないため).
      */
     private fun viewModelOf(
@@ -145,7 +145,7 @@ class ConnectViewModelTest {
 
     @Test
     fun doesNotSaveWhenInfoIsRefused() = runTest {
-        // 交換できても, /info が読めなければ覚えない
+        // 交換できても, /info が読めなければ保存しない
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(
             store,
@@ -161,7 +161,7 @@ class ConnectViewModelTest {
 
     @Test
     fun retriesWithReceivedTokenAfterPairing() = runTest {
-        // 交換の後に /info が届かなかったら, 「もう一度つなぐ」は受け取ったトークンで /info だけを読み直す
+        // 交換の後に /info が届かなかったら, 「もう一度接続する」は受け取ったトークンで /info だけを再読み込みする
         // (接続コードは 1 回で使えなくなるため)
         var infoReachable = false
         // MockEngine の requestHistory は投げた (届かなかった) 要求を残さないので, 送った経路を自分で記録する
@@ -187,7 +187,7 @@ class ConnectViewModelTest {
 
     @Test
     fun retriesPairingWhenItDidNotReach() = runTest {
-        // 交換の要求を送る前に失敗したとき (つながらない) は, 同じ接続コードの交換からやり直す
+        // 交換の要求を送る前に失敗したとき (接続できない) は, 同じ接続コードの交換からやり直す
         var pairReachable = false
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
@@ -209,7 +209,7 @@ class ConnectViewModelTest {
 
     @Test
     fun doesNotRetryPairingAfterSending() = runTest {
-        // 送った後に切れたときは, 接続コードが消えたかもしれないので「もう一度つなぐ」で交換し直さない
+        // 送った後に切れたときは, 接続コードが消えたかもしれないので「もう一度接続する」で交換し直さない
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
@@ -240,7 +240,7 @@ class ConnectViewModelTest {
 
     @Test
     fun forgetStopsChecking() = runTest {
-        // ML-Studio の答えを止めておき, 答える前に「つなぐ先を消す」を押す
+        // ML-Studio の応答を止めておき, 応答する前に「接続先を削除」をタップする
         val answer = CompletableDeferred<Unit>()
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(
@@ -258,7 +258,7 @@ class ConnectViewModelTest {
         answer.complete(Unit)
         advanceUntilIdle()
 
-        // 止めた問い合わせの答えで「つながりました」にならず, 覚えもしない
+        // 止めた問い合わせの応答で「接続しました」にならず, 保存もしない
         assertEquals(ConnectStatus.NoConnection, viewModel.state.value.status)
         assertNull(store.connection.first())
     }
@@ -275,7 +275,7 @@ class ConnectViewModelTest {
 
         assertEquals(Connection(url, token), store.connection.first())
         assertEquals(listOf(url, "http://lab.example.ts.net:8000"), store.studios.first().map { it.url })
-        // 名前は ML-Studio の /info の名前を覚える
+        // 名前は ML-Studio の /info の名前を保存する
         assertEquals("ML-Studio", store.studios.first().first().name)
     }
 
@@ -309,7 +309,7 @@ class ConnectViewModelTest {
 
         assertEquals("http://lab.example.ts.net:8000", store.connection.first()?.url)
         assertEquals("ML-Studio", (viewModel.state.value.status as ConnectStatus.Connected).info.name)
-        // 替わったことを案内に出す (名前が無い先は宛先)
+        // 替わったことを案内に表示する (名前が無い接続先は宛先)
         assertEquals(ForgetNotice("ML-Studio", "http://lab.example.ts.net:8000"), viewModel.state.value.forgetNotice)
     }
 
@@ -326,7 +326,7 @@ class ConnectViewModelTest {
 
     @Test
     fun opensMainOnlyWhenSavedConnectsOnStart() = runTest {
-        // アプリを開いて覚えたつなぐ先でつながったら, つながった後の画面へ進む
+        // アプリを開いて保存した接続先に接続できたら, 接続した後の画面へ進む
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection(url, token))
         val viewModel = viewModelOf(store, api { request -> studio(request) })
@@ -334,10 +334,10 @@ class ConnectViewModelTest {
 
         assertTrue(viewModel.state.value.restored)
         assertTrue(shouldOpenMain(viewModel.state.value, autoOpen = true))
-        // つながった後の画面から戻ってきたときは進まない
+        // 接続した後の画面から戻ってきたときは進まない
         assertFalse(shouldOpenMain(viewModel.state.value, autoOpen = false))
 
-        // QR コードを読み直してつながったときは, ML-Studio の名前を見せるために進まない
+        // QR コードをもう一度読み取って接続できたときは, ML-Studio の名前を見せるために進まない
         viewModel.onScanned(link)
         advanceUntilIdle()
 
@@ -358,7 +358,7 @@ class ConnectViewModelTest {
 
     @Test
     fun clearsSavedOutsideTailscale() = runTest {
-        // 覚えた値が書き換わって ts.net の外を指していたら, 送らずに消す
+        // 保存した値が書き換わって ts.net の外を指していたら, 送らずに消す
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         store.save(Connection("http://evil.example.com:8000", token))
         val engine = mockEngine { json(infoJson) }
@@ -376,7 +376,7 @@ class ConnectViewModelTest {
 
     @Test
     fun asksToReopenTheAppWhenSavedTokenIsTemporarilyUnreadable() = runTest {
-        // 一時の不具合で読めないときは, 消さず, 何も覚えていないのとは別の案内を出す
+        // 一時の不具合で読めないときは, 消さず, 何も保存していないのとは別の案内を表示する
         val cipher = FakeTokenCipher()
         val store = ConnectionStore(MemoryDataStore(), cipher)
         store.save(Connection(url, token))
@@ -388,14 +388,14 @@ class ConnectViewModelTest {
 
         assertEquals(ConnectStatus.Failed(ConnectProblem.SavedTokenTemporarilyUnreadable), viewModel.state.value.status)
         assertEquals(0, engine.requestHistory.size)
-        // 覚えた物は消えていない
+        // 保存した値は消えていない
         cipher.decryptFailsTemporarily = false
         assertEquals(Connection(url, token), store.connection.first())
     }
 
     @Test
     fun asksToScanAgainWhenSavedTokenCannotBeRead() = runTest {
-        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み取り直す案内を出す
+        // 鍵が無くなって保存したトークンを復号できないときは, 消して, QR コードをもう一度読み取る案内を表示する
         val cipher = FakeTokenCipher()
         val store = ConnectionStore(MemoryDataStore(), cipher)
         store.save(Connection(url, token))
@@ -422,7 +422,7 @@ class ConnectViewModelTest {
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
 
-        // 鍵が戻った後に QR コードを読み取り直す
+        // 鍵が戻った後に QR コードをもう一度読み取る
         cipher.keyLost = false
         viewModel.onScanned(link)
         advanceUntilIdle()
@@ -434,7 +434,7 @@ class ConnectViewModelTest {
 
     @Test
     fun failsWhenTheTokenCannotBeEncrypted() = runTest {
-        // 暗号にできないときは, つながっても覚えられない. つながったことにはしない
+        // 暗号にできないときは, 接続できても保存できない. 接続できたことにはしない
         val cipher = FakeTokenCipher().apply { failEncrypt = true }
         val store = ConnectionStore(MemoryDataStore(), cipher)
         val viewModel = viewModelOf(store, api { request -> studio(request) })
@@ -446,7 +446,7 @@ class ConnectViewModelTest {
         assertEquals(ConnectStatus.Failed(ConnectProblem.CannotSaveToken), viewModel.state.value.status)
         assertNull(store.connection.first())
 
-        // 直った後の「もう一度つなぐ」で覚えられる
+        // 直った後の「もう一度接続する」で保存できる
         cipher.failEncrypt = false
         viewModel.retry()
         advanceUntilIdle()
@@ -454,7 +454,7 @@ class ConnectViewModelTest {
         assertEquals(Connection(url, token), store.connection.first())
     }
 
-    /** テストの時計で動く MockEngine (網の答えを待つ間も仮の時間で進めるため). */
+    /** テストの時計で動く MockEngine (ネットワークの応答を待つ間も仮の時間で進めるため). */
     private fun TestScope.mockEngine(handler: MockRequestHandler) = MockEngine(
         MockEngineConfig().apply {
             dispatcher = UnconfinedTestDispatcher(testScheduler)
@@ -465,9 +465,9 @@ class ConnectViewModelTest {
     private fun TestScope.api(handler: MockRequestHandler) = StudioApi(mockEngine(handler))
 
     /**
-     * ML-Studio の見本. 経路で答えを分け, `POST /pair` には [pair], `GET /info` には [info] で答える.
+     * ML-Studio の見本. 経路で応答を分け, `POST /pair` には [pair], `GET /info` には [info] で応答する.
      *
-     * 引数の既定は, 交換できて /info も読める答え. 片方だけ変えたいときは名前を付けて渡す.
+     * 引数の既定は, 交換できて /info も読める応答. 片方だけ変えたいときは名前を付けて渡す.
      */
     private suspend fun MockRequestHandleScope.studio(
         request: HttpRequestData,

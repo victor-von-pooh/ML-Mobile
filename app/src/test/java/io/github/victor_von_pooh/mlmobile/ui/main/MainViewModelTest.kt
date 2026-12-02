@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** タブの間で共有する様子 (選んだ問題) を確かめる. */
+/** タブの間で共有する状態 (選んだ問題) を確認する. */
 class MainViewModelTest {
     @Test
     fun startsWithoutSelection() {

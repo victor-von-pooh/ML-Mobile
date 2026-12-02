@@ -15,19 +15,19 @@ import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsScreen
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
 
 /**
- * 外の行き先 (ML-Studio との接続, つながった後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
+ * 外の行き先 (ML-Studio との接続, 接続した後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
  *
- * ML-Studio との接続の画面と, つながった後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
- * もう片方を履歴から外す (つなぐ先を消した後に「戻る」で古いつなぐ先の画面に戻らないため).
+ * ML-Studio との接続の画面と, 接続した後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
+ * もう片方を履歴から外す (接続先を消した後に「戻る」で古い接続先の画面に戻らないため).
  * どちらの画面でも「戻る」はアプリを閉じる.
  *
- * @param container 画面が使う物 (通信の層と保存). 画面の ViewModel の作り方に渡す
+ * @param container 画面が使うもの (通信の層と保存). 画面の ViewModel の作り方に渡す
  */
 @Composable
 fun MLMobileNavHost(container: AppContainer) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = ConnectRoute()) {
-        // composable<型> は, その型の行き先に来たときに出す画面を決める
+        // composable<型> は, その型の行き先に来たときに表示する画面を決める
         composable<ConnectRoute> { backStackEntry ->
             // 行き先の引数は toRoute で型のまま取り出す
             val route: ConnectRoute = backStackEntry.toRoute()
@@ -53,9 +53,9 @@ fun MLMobileNavHost(container: AppContainer) {
                 viewModel = viewModel,
                 versionName = container.versionName,
                 onBack = navController::popBackStack,
-                // 最後の 1 件を削除したら, 設定とつながった後の画面を履歴から外して接続の画面へ移る
+                // 最後の 1 件を削除したら, 設定と接続した後の画面を履歴から外して接続の画面へ移る
                 onDisconnected = navController::openConnect,
-                // 切り替えたら, 新しいつなぐ先につなぎ直してつながった後の画面を開き直す (選んだ問題などを引き継がない)
+                // 切り替えたら, 新しい接続先に接続し直して接続した後の画面を開き直す (選んだ問題などを引き継がない)
                 onSwitched = navController::openConnectAndOpen,
                 onAddStudio = navController::openConnectToScan,
             )
@@ -63,7 +63,7 @@ fun MLMobileNavHost(container: AppContainer) {
     }
 }
 
-/** つながった後の画面へ移り, ML-Studio との接続の画面を履歴から外す. */
+/** 接続した後の画面へ移り, ML-Studio との接続の画面を履歴から外す. */
 internal fun NavController.openMain() {
     navigate(MainRoute) {
         // popUpTo<型> は, その型の行き先まで履歴を戻す. inclusive = true でその行き先も外す
@@ -72,10 +72,10 @@ internal fun NavController.openMain() {
 }
 
 /**
- * ML-Studio との接続の画面へ移り, つながった後の画面を履歴から外す.
+ * ML-Studio との接続の画面へ移り, 接続した後の画面を履歴から外す.
  *
- * 移った先では, 覚えたつなぐ先につながってもすぐには戻さない (つなぐ先を見直したり消したりしに来たため).
- * 新しい ViewModel が覚えたつなぐ先を問い合わせ直すので, トークンが合わない (401) ときはその理由が出る.
+ * 移った先では, 保存した接続先に接続できてもすぐには戻さない (接続先を見直したり消したりしに来たため).
+ * 新しい ViewModel が保存した接続先を問い合わせ直すので, トークンが合わない (401) ときはその理由が表示される.
  */
 internal fun NavController.openConnect() {
     navigate(ConnectRoute(autoOpen = false)) {
@@ -84,8 +84,8 @@ internal fun NavController.openConnect() {
 }
 
 /**
- * 切り替えたつなぐ先につなぎ直し, つながったらつながった後の画面へ進む.
- * つながった後の画面を履歴から外すので, 選んだ問題や承知の記憶は新しい画面で空から始まる.
+ * 切り替えた接続先に接続し直し, 接続できたら接続した後の画面へ進む.
+ * 接続した後の画面を履歴から外すので, 選んだ問題や承知の記憶は新しい画面で空から始まる.
  */
 internal fun NavController.openConnectAndOpen() {
     navigate(ConnectRoute(autoOpen = true)) {
@@ -93,7 +93,7 @@ internal fun NavController.openConnectAndOpen() {
     }
 }
 
-/** 新しい ML-Studio を追加するため, QR コードを読む接続の画面へ移る (つながった後の画面は履歴から外す). */
+/** 新しい ML-Studio を追加するため, QR コードを読み取る接続の画面へ移る (接続した後の画面は履歴から外す). */
 internal fun NavController.openConnectToScan() {
     navigate(ConnectRoute(autoOpen = false, scan = true)) {
         popUpTo<MainRoute> { inclusive = true }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 判定が黄の印 (三角の中の !) (Material Icons. Apache License 2.0). 色は使う側が付ける (tint) -->
+<!-- 判定が黄のアイコン (三角の中の !) (Material Icons. Apache License 2.0). 色は使う側が付ける (tint) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

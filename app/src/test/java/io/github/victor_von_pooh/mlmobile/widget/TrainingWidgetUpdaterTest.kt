@@ -24,7 +24,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ウィジェットの読み直し ([TrainingWidgetUpdater]) の, 忘れる条件と, 選び替えの競合を確かめる. */
+/** ウィジェットの読み直し ([TrainingWidgetUpdater]) の, 忘れる条件と, 選び替えの競合を確認する. */
 class TrainingWidgetUpdaterTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
     private val other = Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345")
@@ -56,7 +56,7 @@ class TrainingWidgetUpdaterTest {
 
     @Test
     fun tileReloadReadsEvenWithoutWidget() = runTest {
-        // クイック設定のタイルは, ウィジェットが無くても読み直して覚える. 描き直すウィジェットは無い
+        // クイック設定のタイルは, ウィジェットが無くても再読み込みして保存する. 描き直すウィジェットは無い
         val f = Fixture(trainingJson)
         val updater = f.updater(backgroundScope, placed = false)
         f.connectionStore.save(connection)
@@ -72,7 +72,7 @@ class TrainingWidgetUpdaterTest {
 
     @Test
     fun tileReloadFinishesEvenIfCallerIsCancelled() = runTest {
-        // クイック設定をすぐ閉じて待つ側が取り消されても, 読んだ様子は覚える
+        // クイック設定をすぐ閉じて待つ側が取り消されても, 読んだ状態は保存する
         val f = Fixture(trainingJson)
         val updater = f.updater(backgroundScope, placed = false)
         f.connectionStore.save(connection)
@@ -102,14 +102,14 @@ class TrainingWidgetUpdaterTest {
         first.await()
         assertEquals(1, f.requested.size)
 
-        // 終わった後は新しく読み直す
+        // 終わった後は新しく再読み込みする
         updater.reloadForTile().await()
         assertEquals(2, f.requested.size)
     }
 
     @Test
     fun tileReloadRedrawsPlacedWidget() = runTest {
-        // ウィジェットが置かれていれば, タイルと同じ様子に描き直す
+        // ウィジェットが置かれていれば, タイルと同じ状態に描き直す
         val f = Fixture(trainingJson)
         val updater = f.updater(backgroundScope)
         f.connectionStore.save(connection)
@@ -214,7 +214,7 @@ class TrainingWidgetUpdaterTest {
         f.connectionStore.save(connection)
         assertTrue(updater.load()?.state is WidgetState.Job)
 
-        // 問題を選ばないまま, つなぐ先を替える. 読めなくても前のつなぐ先の 1 件は残らない
+        // 問題を選ばないまま, 接続先を替える. 読めなくても前の接続先の 1 件は残らない
         f.connectionStore.save(other)
         f.status = HttpStatusCode.BadGateway
         val snapshot = updater.load()!!
@@ -227,7 +227,7 @@ class TrainingWidgetUpdaterTest {
         val f = Fixture(runningJson)
         val updater = f.updater(backgroundScope)
         f.connectionStore.save(connection)
-        // 読んでいる間につなぐ先が替わった
+        // 読んでいる間に接続先が替わった
         f.onRequest = { f.connectionStore.save(other) }
         updater.load()
 
@@ -305,7 +305,7 @@ class TrainingWidgetUpdaterTest {
         updater.load()
 
         val failing = Fixture("{}", HttpStatusCode.BadGateway)
-        // 同じ保存で, 失敗する網に替えた読み直しをする
+        // 同じ保存で, 失敗するネットワークに替えた読み直しをする
         val updater2 = TrainingWidgetUpdater(
             client = StudioClient(f.connectionStore, StudioApi(failing.engine)),
             connectionStore = f.connectionStore,
@@ -331,7 +331,7 @@ class TrainingWidgetUpdaterTest {
         f.widgetStore.saveProblem(problem)
         updater.load()
 
-        // Keystore の一時の失敗: connection は null を流すが, つなぐ先は消えていない
+        // Keystore の一時の失敗: connection は null を流すが, 接続先は消えていない
         f.cipher.decryptFailsTemporarily = true
         val requestsBefore = f.requested.size
         updater.refresh()
@@ -430,7 +430,7 @@ class TrainingWidgetUpdaterTest {
 
     @Test
     fun watchKeepsProblemWhenOnlyTokenChanges() = runTest {
-        // 同じ接続先でトークンだけ更新されたときは, 読み直しはするが問題は削除しない. 問題を削除するかどうかは, 接続先だけで決まる.
+        // 同じ接続先でトークンだけ更新されたときは, 再読み込みはするが問題は削除しない. 問題を削除するかどうかは, 接続先だけで決まる.
         val f = Fixture(trainingJson)
         f.connectionStore.save(connection)
         val problem = selectedProblemOf(connection)
@@ -475,7 +475,7 @@ class TrainingWidgetUpdaterTest {
         f.connectionStore.save(Connection(connection.url, "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"))
         f.awaitRedraws(2)
 
-        // 同じ接続先なので, 前の様子は削除されない. 読み直しで実行中の学習が 0 件でも, 前の様子が残る
+        // 同じ接続先なので, 前の状態は削除されない. 読み直しで実行中の学習が 0 件でも, 前の状態が残る
         assertEquals(job, f.widgetStore.snapshot()?.state)
     }
 }

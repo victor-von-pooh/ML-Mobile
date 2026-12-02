@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 学習の進捗を扱う 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) で, 送り方と応答の読み方を確認する. */
+/** 学習の進捗の 3 つの経路 (ジョブの一覧, 曲線, 止める) の応答の読み方と送り方を確認する. */
 class TrainingTest {
     private val jobsJson = """
         {"items": [
@@ -51,7 +51,7 @@ class TrainingTest {
         assertTrue(running.canStop)
         assertEquals(EpochProgress(3.0, 20.0), running.epoch)
         assertEquals(125.5, running.elapsedSec!!, 0.0)
-        // null の値は null のまま読む (画面は「-」を出す)
+        // null の値は null のまま読む (画面は「-」を表示する)
         assertNull(running.remainingSec)
         assertNull(running.finishedAt)
     }
@@ -61,7 +61,7 @@ class TrainingTest {
         val jobs = (call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
 
         assertEquals(JobState.Unknown, jobs[1].jobState)
-        // 状態が分からないジョブにも止める操作を出す. 状態が無い (null) ジョブも同じ扱い
+        // 状態が分からないジョブにも止める操作を表示する. 状態が無い (null) ジョブも同じ扱い
         assertTrue(jobs[1].canStop)
         assertTrue(TrainingJob(job = "j", state = null).canStop)
         assertEquals(JobState.Unknown, TrainingJob(job = "j").jobState)
@@ -80,7 +80,7 @@ class TrainingTest {
             "RUNNING" to JobState.Unknown,
         )
         values.forEach { (value, state) -> assertEquals(value, state, JobState.of(value)) }
-        // 後の処理中は保存の途中なので止める操作を出さない
+        // 後の処理中は保存の途中なので止める操作を表示しない
         assertFalse(TrainingJob(job = "j", state = "finishing").canStop)
     }
 
@@ -188,7 +188,7 @@ class TrainingTest {
             return StudioClient(store, StudioApi(MockEngine { throw error })).rerunJob("j2")
         }
 
-        // 送る前の失敗 (つながらない) は, 学習を開始していない
+        // 送る前の失敗 (接続できない) は, 学習を開始していない
         assertEquals(ApiResult.Failed(ApiProblem.Unreachable), rerunWith(java.net.ConnectException("つながらない")))
         // 送った後に切れた場合と時間切れは, ML-Studio に届いている場合がある
         assertEquals(ApiResult.Failed(ApiProblem.LostAfterSending), rerunWith(java.io.IOException("途中で切れた")))

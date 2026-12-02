@@ -28,7 +28,7 @@ class KeystoreTokenCipherTest {
         val sealed = cipher.encrypt("secret-token")
 
         assertEquals("secret-token", cipher.decrypt(sealed))
-        // 暗号文にトークンの文字がそのまま出ていない
+        // 暗号文にトークンの文字がそのまま含まれていない
         assertFalse(String(sealed.cipherText).contains("secret-token"))
     }
 
@@ -53,7 +53,7 @@ class KeystoreTokenCipherTest {
     fun treatsAMalformedStoredValueAsPermanent() {
         val sealed = cipher.encrypt("secret-token")
 
-        // 鍵は読めたが, 暗号文が短すぎる / IV の長さが合わない (保存した値が壊れている). 読み直しても同じ
+        // 鍵は読めたが, 暗号文が短すぎる / IV の長さが合わない (保存した値が壊れている). もう一度読んでも同じ
         val shortCipherText = assertThrows(TokenCipherException::class.java) {
             cipher.decrypt(SealedToken(sealed.iv, byteArrayOf(1, 2, 3)))
         }
@@ -71,13 +71,13 @@ class KeystoreTokenCipherTest {
         deleteKey()
 
         assertThrows(TokenCipherException::class.java) { cipher.decrypt(sealed) }
-        // 復号が鍵を作り直してしまうと, 後で別の鍵で読めなくなるので, 作り直さないことも確かめる
+        // 復号が鍵を作り直してしまうと, 後で別の鍵で読めなくなるので, 作り直さないことも確認する
         assertFalse(KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(alias))
     }
 
     @Test
     fun concurrentFirstUseCreatesOnlyOneKey() {
-        // 鍵が無い状態で, 複数の糸が同時に暗号にする. lock が無いと別々の鍵ができ, 先の暗号文が読めなくなる
+        // 鍵が無い状態で, 複数のスレッドが同時に暗号にする. lock が無いと別々の鍵ができ, 先の暗号文が読めなくなる
         deleteKey()
         val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
         try {

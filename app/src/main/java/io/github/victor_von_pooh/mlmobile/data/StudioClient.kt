@@ -5,12 +5,12 @@ import io.ktor.http.content.PartData
 import kotlinx.serialization.DeserializationStrategy
 
 /**
- * 覚えたつなぐ先の ML-Studio に問い合わせる層. つながった後の画面 (問題, 学習, 結果, 写真) はここを通して ML-Studio を読む.
+ * 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面 (問題, 学習, 結果, 写真) はここを通して ML-Studio を読む.
  *
- * ML-Studio との接続の画面は, まだ覚えていないつなぐ先を試すので [StudioApi] を直に使う.
- * 他の画面は覚えた物を使うので, つなぐ先を読み出す手間をここにまとめ, 画面ごとに書かずに済むようにする.
+ * ML-Studio との接続の画面は, まだ保存していない接続先を試すので [StudioApi] を直に使う.
+ * 他の画面は保存したものを使うので, 接続先を読み出す手間をここにまとめ, 画面ごとに書かずに済むようにする.
  *
- * @param store つなぐ先の保存
+ * @param store 接続先の保存
  * @param api ML-Studio のスマホ用の API
  */
 class StudioClient(
@@ -18,9 +18,9 @@ class StudioClient(
     private val api: StudioApi,
 ) {
     /**
-     * 覚えたつなぐ先の ML-Studio の [path] を GET で読む. 覚えていなければ送らずに [ApiProblem.NoConnection] を返す.
+     * 保存した接続先の ML-Studio の [path] を GET で読む. 保存していなければ送らずに [ApiProblem.NoConnection] を返す.
      *
-     * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, ML-Studio のスマホ用の API に限った物.
+     * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, ML-Studio のスマホ用の API に限ったもの.
      */
     suspend fun <T> get(
         path: String,
@@ -33,7 +33,7 @@ class StudioClient(
     }
 
     /**
-     * 保存した接続先の ML-Studio の [path] を, リクエストボディなしの POST で呼ぶ (学習を止める, やり直すなど). 保存していなければ送らずに
+     * 保存した接続先の ML-Studio の [path] を本文なしの POST で呼ぶ (学習を止めるなど). 保存していなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.post] と同じ.
      */
     suspend fun <T> post(
@@ -46,7 +46,7 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先の ML-Studio の [path] へ multipart の本文を POST で送る. 覚えていなければ送らずに
+     * 保存した接続先の ML-Studio の [path] へ multipart の本文を POST で送る. 保存していなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.postForm] と同じ.
      */
     suspend fun <T> postForm(
@@ -60,8 +60,8 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先を読み直さず, 渡した [connection] へ multipart の本文を POST で送る (写真の推論).
-     * 送り始めるときにとった接続で最後まで送り, 縮めている間や待っている間につなぐ先が替わっても,
+     * 保存した接続先を読み直さず, 渡した [connection] へ multipart の本文を POST で送る (写真の推論).
+     * 送り始めるときにとった接続で最後まで送り, 縮小している間や待っている間に接続先が替わっても,
      * 別の ML-Studio へ写真が届かないようにするため.
      */
     suspend fun <T> postForm(

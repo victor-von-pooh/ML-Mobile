@@ -21,7 +21,7 @@ class CurveViewTest {
         assertEquals(setOf("train/loss"), one.hidden)
         // 2 つ目を隠す操作は無視する
         assertEquals(one, one.toggled("valid/loss", names))
-        // 隠した系列はもう一度押すと戻る
+        // 隠した系列はもう一度タップすると戻る
         assertTrue(one.toggled("train/loss", names).hidden.isEmpty())
     }
 
@@ -38,7 +38,7 @@ class CurveViewTest {
         val view = CurveView().zoomed(2.0, focus = 11.0, full = full)
         assertEquals(6.0 to 16.0, view.window)
         assertFalse(view.follow)
-        // 端でさらに拡大しても外へ出ない
+        // 端でさらに拡大しても範囲の外へはみ出さない
         val edge = CurveView().zoomed(4.0, focus = 1.0, full = full)
         assertEquals(1.0 to 6.0, edge.window)
         // 右端を中心にすると右端に付く
@@ -193,7 +193,7 @@ class CurveViewTest {
     fun sliceKeepsOnlyPointsNearWindow() {
         val epochs = (1..10).map { it.toDouble() }
         assertEquals(listOf(3.0, 4.0, 5.0, 6.0, 7.0), sliceForWindow(epochs, 4.0 to 6.0) { it })
-        // 端では範囲の外へ出ない
+        // 端では範囲の外へはみ出さない
         assertEquals(listOf(1.0, 2.0, 3.0), sliceForWindow(epochs, 1.0 to 2.0) { it })
         // 範囲の中に点が無ければ, またぐ 2 点
         assertEquals(listOf(4.0, 5.0), sliceForWindow(epochs, 4.2 to 4.8) { it })

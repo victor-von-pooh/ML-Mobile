@@ -19,14 +19,14 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 
 /**
- * カメラの映像を出し, 写った QR コードを読む. 読めたら中身の文字を [onScanned] に 1 度だけ渡す.
+ * カメラの映像を表示し, 写った QR コードを読み取る. 読めたら中身の文字を [onScanned] に 1 度だけ渡す.
  *
  * カメラの許可がある前提で使う ([CameraPermissionGate] の中に置く).
  *
  * 仕組み:
- * - CameraX の [LifecycleCameraController] が, 画面の寿命 (前に出た, 裏に回った) に合わせてカメラを開け閉めする
- * - 映像を出す部品 [PreviewView] は Compose でなく昔の View の部品なので, [AndroidView] で Compose の中に置く
- * - 映像の 1 こまごとに ML Kit のバーコードの読み手に渡す ([MlKitAnalyzer] がその橋渡しをする)
+ * - CameraX の [LifecycleCameraController] が, 画面のライフサイクル (前面に来た, バックグラウンドに回った) に合わせてカメラを開閉する
+ * - 映像を表示するコンポーネント [PreviewView] は Compose でなく従来の View なので, [AndroidView] で Compose の中に置く
+ * - 映像の 1 フレームごとに ML Kit のバーコードスキャナーに渡す ([MlKitAnalyzer] がその橋渡しをする)
  */
 @Composable
 fun QrScanner(
@@ -35,7 +35,7 @@ fun QrScanner(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    // 描き直しで onScanned が変わっても, 映像の処理は作り直さずに新しい物を呼ぶ
+    // 再描画で onScanned が変わっても, 映像の処理は作り直さずに新しい onScanned を呼ぶ
     val currentOnScanned = rememberUpdatedState(onScanned)
 
     val controller = remember {
@@ -45,7 +45,7 @@ fun QrScanner(
         }
     }
 
-    // DisposableEffect は, 部品が出たときに始め, 消えるときに onDispose で片付ける組
+    // DisposableEffect は, コンポーネントが表示されたときに始め, 消えるときに onDispose で片付ける
     DisposableEffect(lifecycleOwner) {
         // QR コードだけを探す (他の形のバーコードを探さない方が速い)
         val scanner = BarcodeScanning.getClient(
@@ -53,7 +53,7 @@ fun QrScanner(
                 .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
                 .build(),
         )
-        // 結果を受け取る糸は画面の糸 (main). 読めた後も次のこまは流れてくるので, 1 度だけ渡す
+        // 結果はメインスレッドで受け取る. 読めた後も次のフレームが流れてくるので, 1 度だけ渡す
         val mainExecutor = ContextCompat.getMainExecutor(context)
         var done = false
         val analyzer = MlKitAnalyzer(

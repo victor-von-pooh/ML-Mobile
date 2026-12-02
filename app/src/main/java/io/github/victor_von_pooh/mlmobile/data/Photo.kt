@@ -20,7 +20,7 @@ data class PhotoBundle(
     val name: String? = null,
     val kind: String? = null,
 ) {
-    /** パッケージの種類を型にした物 (結果のタブと同じ型と同じ名前を使う). */
+    /** パッケージの種類を型にしたもの (結果のタブと同じ型と同じ名前を使う). */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }
 
@@ -28,7 +28,7 @@ data class PhotoBundle(
  * 推論の結果の 1 つの種類と, その確からしさ.
  *
  * @property name 種類の名前
- * @property probability 確からしさ. 0 から 1 の割合 (画面には百分率で出す)
+ * @property probability 確からしさ. 0 から 1 の割合 (画面には百分率で表示する)
  */
 @Serializable
 data class PhotoClass(
@@ -37,11 +37,11 @@ data class PhotoClass(
 )
 
 /**
- * 写真の推論の結果 (`POST /bundles/{bundle}/photo` の答え).
+ * 写真の推論の結果 (`POST /bundles/{bundle}/photo` の応答).
  *
  * @property id 結果の識別子
  * @property bundle パッケージの名前
- * @property createdAt 結果を作った時刻
+ * @property createdAt 結果の作成日時
  * @property classes 種類ごとの確からしさ. ML-Studio が大きい順に 5 つまでに並べて返す
  * @property conclusion 結論の文. 無ければ空か null
  */
@@ -61,8 +61,8 @@ fun photoBundlesPath(problem: String): String? = identifiedPath(problem) { "/pro
 fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bundle/photo" }
 
 /**
- * 写真の送信から答えまでを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
- * 写真を送る時間などの余裕 30 秒を足す (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
+ * 写真の送信から応答までを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
+ * 写真を送る時間などの余裕 30 秒を追加する (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
  */
 const val PHOTO_TIMEOUT_MILLIS = 150_000L
 
@@ -86,9 +86,9 @@ suspend fun StudioClient.uploadPhoto(bundle: String, jpeg: ByteArray): ApiResult
  * 写真を送る multipart の部分の並び. ML-Studio は部分 `photo` だけを読み, 他は無視する.
  *
  * ML-Studio は「ファイル名を持つ部分」だけをファイルとして受け取るので, 名前 `photo.jpg` を付ける
- * (名前自体は読まれない). 種類は ML-Studio が中身の頭の印で決めるので `Content-Type` は参考だが, 正しい値を付ける.
+ * (名前自体は読まれない). 種類は ML-Studio が中身の先頭のバイト (JPEG なら FF D8 FF) で決めるので `Content-Type` は参考だが, 正しい値を付ける.
  *
- * `formData { }` は, 部分を `append` で足して `List<PartData>` を作る Ktor の道具.
+ * `formData { }` は, 部分を `append` で追加して `List<PartData>` を作る Ktor の道具.
  */
 fun photoParts(jpeg: ByteArray): List<PartData> =
     formData {
@@ -103,8 +103,8 @@ fun photoParts(jpeg: ByteArray): List<PartData> =
     }
 
 /**
- * JPEG の写真 [jpeg] を, 渡した接続 [connection] でパッケージ [bundle] に送る. 覚えたつなぐ先を読み直さない
- * (送り始めたときの接続のまま送り, 途中でつなぐ先が替わっても別の ML-Studio へ届けないため).
+ * JPEG の写真 [jpeg] を, 渡した接続 [connection] でパッケージ [bundle] に送る. 保存した接続先を読み直さない
+ * (送り始めたときの接続のまま送り, 途中で接続先が替わっても別の ML-Studio へ届けないため).
  */
 suspend fun StudioClient.uploadPhoto(connection: Connection, bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =
     postForm(connection, photoPath(bundle) ?: return ApiResult.Failed(ApiProblem.NotFound), photoParts(jpeg), PhotoPrediction.serializer(), PHOTO_TIMEOUT_MILLIS)

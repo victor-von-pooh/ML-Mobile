@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** クイック設定のタイルの文の振り分けと, 読み直すかの決め方を確かめる. */
+/** クイック設定のタイルの文の振り分けと, 再読み込みするかの決め方を確認する. */
 class TileTextTest {
     private val id = "a1b2c3d4e5f6"
     private val name = "解約の引き止め"
@@ -75,7 +75,7 @@ class TileTextTest {
     fun statesWithoutJob() {
         val notConnected = tileTextOf(snapshot(WidgetState.NotConnected))
         assertEquals(Message(R.string.tile_not_connected), notConnected.status)
-        // 読み上げでは「未接続」でなく, 何につないでいないかを言う
+        // 読み上げでは「未接続」でなく, 何に接続していないかを言う
         assertEquals(Message(R.string.widget_not_connected_compact), notConnected.statusSpoken)
         assertFalse(notConnected.active)
 
@@ -128,13 +128,13 @@ class TileTextTest {
         assertFalse(needsTileReload(saved, nowMillis = 1_000L))
         assertFalse(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS - 1))
         assertTrue(needsTileReload(saved, nowMillis = 1_000L + TILE_STALE_MILLIS))
-        // 端末の時計を戻したときは古さを測れないので読み直す
+        // 端末の時計を戻したときは古さを測れないので再読み込みする
         assertTrue(needsTileReload(saved, nowMillis = 0L))
     }
 
     @Test
     fun alwaysReloadsWhenNotConnected() {
-        // 通信せずに済み, つなぎ直した後の様子をすぐ出せる
+        // 通信せずに済み, 接続し直した後の状態をすぐ表示できる
         assertTrue(needsTileReload(snapshot(WidgetState.NotConnected), nowMillis = 1_000L))
     }
 

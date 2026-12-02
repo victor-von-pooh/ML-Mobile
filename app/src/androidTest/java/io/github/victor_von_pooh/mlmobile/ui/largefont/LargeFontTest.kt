@@ -71,8 +71,8 @@ import org.junit.runner.RunWith
 
 /**
  * 端末の文字の大きさを最大 (fontScale 2.0) にしたときの各画面のテスト.
- * 文が切れる, 横にはみ出す, 重なる, 押せる物が 48dp 未満になる, のどれも起きないことを [assertFitsLargeFont] で調べ,
- * 大事な文が出ていることも確かめる. 画面ごとの描き方は, 通常の大きさのテストと同じ部品に様子を渡して作る.
+ * 文が切れる, 横にはみ出す, 重なる, タップできる部品が 48dp 未満になる, のどれも起きないことを [assertFitsLargeFont] で調べ,
+ * 大事な文が表示されていることも確認する. 画面ごとの描き方は, 通常の大きさのテストと同じ部品に状態を渡して作る.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontTest {
@@ -245,7 +245,7 @@ class LargeFontTest {
         }
 
         composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
-        // 欄は縦に並べるだけで, 画面の外のカードは描かれないことがある. 文があることだけを確かめる
+        // 欄は縦に並べるだけで, 画面の外のカードは描かれないことがある. 文があることだけを確認する
         composeRule.onNodeWithText("損失が下がっていません").assertExists()
         composeRule.assertFitsLargeFont()
     }
@@ -415,7 +415,7 @@ class LargeFontTest {
 
         composeRule.onNodeWithText("丸 87.3%").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
-        // 履歴の詳細の窓
+        // 履歴の詳細のダイアログ
         composeRule.onNodeWithText("丸 87.3%").performClick()
         composeRule.onNodeWithText("履歴の詳細").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
@@ -468,7 +468,7 @@ class LargeFontTest {
 
     private val TOP_BAR_ORDER = listOf("ML-Mobile", "ML-Studio との接続", "設定を開く")
 
-    /** 上の帯の 3 つの部品を読み上げる順 (traversalIndex の小さい順) の名前. 3 つが同じ group の直下にあることも確かめる. */
+    /** 上の帯の 3 つの部品を読み上げる順 (traversalIndex の小さい順) の名前. 3 つが同じ group の直下にあることも確認する. */
     private fun topBarReadingOrder(): List<String> {
         val nodes = composeRule.onAllNodes(
             androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex),

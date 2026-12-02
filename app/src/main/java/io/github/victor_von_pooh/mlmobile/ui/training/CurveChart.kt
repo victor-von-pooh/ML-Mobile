@@ -73,18 +73,18 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /**
- * 損失の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを足さない理由は docs/DESIGN.md).
+ * 損失の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを追加しない理由は docs/DESIGN.md).
  *
  * 見え方 ([CurveView]) は呼ぶ側が持つ. 画面を回して曲線の置き場所が変わっても見え方が消えないようにするため.
  *
- * - 系列ごとに色と線の形 (実線, 破線, 点線) を変える. 系列のボタン (`FilterChip`) が凡例を兼ね, 押すと表示と非表示を切り替える.
+ * - 系列ごとに色と線の形 (実線, 破線, 点線) を変える. 系列のボタン (`FilterChip`) が凡例を兼ね, タップすると表示と非表示を切り替える.
  *   最後の 1 つは隠せない. 隠した系列は名前に取り消し線を付ける (色だけに頼らないため)
- * - 二本の指を開閉すると横 (エポック) を拡大し, 横にドラッグすると動かし, ダブルタップで全体に戻る. 縦は見えている範囲の値に合わせる.
+ * - ピンチ操作で横 (エポック) を拡大・縮小し, 横にドラッグすると動かし, ダブルタップで全体に戻る. 縦は見えている範囲の値に合わせる.
  *   同じ操作をボタンでもできる (TalkBack の操作をジェスチャーだけにしないため)
  * - 指を置くか長押しすると, 一番近いエポックの値を表示する. TalkBack では曲線の操作から前後のエポックの値を読める
  * - 絵は読み上げでは見えないので, 表示中の系列ごとの最新の値と最初の値を文にして絵の説明 (`contentDescription`) に入れる
  *
- * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線がまだありません」を出す.
+ * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線はまだありません」を表示する.
  *
  * @param curve ML-Studio から読んだ曲線
  * @param view 曲線の見え方
@@ -113,7 +113,7 @@ fun CurveChart(
         )
     }
     val drawn = remember(styled) { styled.map { it.series } }
-    // 画面に出す名前. 系列を区別する名前 (隠す状態を覚える名前) とは別に持つ
+    // 画面に表示する名前. 系列を区別する名前 (隠す状態を保存する名前) とは別に持つ
     val labels = remember(styled) { styled.associate { it.series.name to it.label } }
     val styles = remember(styled) { styled.associate { it.series.name to LineStyle(it.color, it.dash) } }
     val otherNames = remember(styled) { styled.filter { it.other }.map { it.series.name }.toSet() }
@@ -123,7 +123,7 @@ fun CurveChart(
     }
 
     val names = remember(drawn) { drawn.map { it.name } }
-    // 読み直しで全ての系列が隠れた状態になったときは, 絵と同じく全てを出す
+    // 読み直しで全ての系列が隠れた状態になったときは, 絵と同じく全てを表示する
     val current = view.normalized(names)
     val shown = remember(drawn, current.hidden) { visibleSeries(drawn, current.hidden) }
     val full = remember(drawn) { fullEpochRange(drawn) }
@@ -163,11 +163,11 @@ fun CurveChart(
     val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
     var edge by remember { mutableStateOf<EdgeEvent?>(null) }
     var edgeNotice by remember { mutableStateOf("") }
-    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を通す
+    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を適用する
     fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
     fun moveSelection(step: Int) {
-        // 端かどうかは, 動かす時点の最新の見え方で決める (知らせが実際の動きとずれないように).
-        // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, 知らせもその中で 1 度だけ出る
+        // 端かどうかは, 動かす時点の最新の見え方で決める (読み上げる案内が実際の動きとずれないように).
+        // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, 案内もその中で 1 度だけ出る
         update {
             val now = it.selectedIn(window)
             if (isAtEdge(shown, window, now, step)) {
@@ -176,7 +176,7 @@ fun CurveChart(
             it.copy(selected = adjacentEpoch(shown, window, now, step))
         }
     }
-    // 端の知らせは, 曲線とは別の見えない liveRegion のノードに入れる.
+    // 端の案内は, 曲線とは別の見えない liveRegion のノードに入れる.
     // 同じ文が続けて入ると, 変化として読まれないことがある.
     // そのため出来事が来るたびに, いったん空にして EDGE_NOTICE_GAP_MS だけ待ってから入れる.
     // 待つのは, Compose が意味の変化を約 100ms ごとにまとめて比べ, 短い間の「文, 空, 文」を変化なしと見なすため.
@@ -247,7 +247,7 @@ fun CurveChart(
                     if (edgeNotice.isNotEmpty()) contentDescription = edgeNotice
                 },
             )
-            // 文字が大きいときは曲線に重ねず, 曲線の下に出す (曲線の高さに収まらず切れるため)
+            // 文字が大きいときは曲線に重ねず, 曲線の下に表示する (曲線の高さに収まらず切れるため)
             if (!readoutBelow) {
                 selected?.let { epoch ->
                     ValueReadout(
@@ -270,7 +270,7 @@ fun CurveChart(
             }
         }
         if (zoomable) {
-            // 見ている範囲の文. 全体を見ているときも出し, ボタンの位置が動かないようにする
+            // 見ている範囲の文. 全体を見ているときも表示し, ボタンの位置が動かないようにする
             Text(
                 text = windowText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -293,7 +293,7 @@ fun CurveChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // 系列のボタン. 凡例 (線の見本と名前) を兼ね, 押すと表示と非表示を切り替える
+        // 系列のボタン. 凡例 (線の見本と名前) を兼ね, タップすると表示と非表示を切り替える
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -307,7 +307,7 @@ fun CurveChart(
                     color = colors[style.color % colors.size],
                     index = style.dash,
                     shown = isShown,
-                    // 最後の 1 つは押せない (何も無い絵では何を見ているのか分からないため)
+                    // 最後の 1 つはタップできない (何も無い絵では何を見ているのか分からないため)
                     last = isShown && shownCount == 1,
                     onClick = { update { it.toggled(series.name, names) } },
                 )
@@ -318,17 +318,17 @@ fun CurveChart(
 
 /**
  * 端でそれ以上動けなかった出来事. データクラスにせず参照で比べるので, 同じ端に続けて着いても別の出来事になり,
- * `LaunchedEffect` が毎回やり直される. データクラスにすると, 値が同じ出来事が変化なしと見なされて知らせが出なくなる.
+ * `LaunchedEffect` が毎回やり直される. データクラスにすると, 値が同じ出来事が変化なしと見なされて読み上げられなくなる.
  */
 private class EdgeEvent(val epoch: Double?, val text: String)
 
-/** 端の知らせを入れる見えない liveRegion のノードの testTag. */
+/** 端の案内を入れる見えない liveRegion のノードの testTag. */
 internal const val EDGE_NOTICE_TAG = "curve_edge_notice"
 
-/** 端の知らせを空にしてから入れ直すまでの待ち (ミリ秒). Compose が意味の変化をまとめて比べる間隔 (約 100ms) より長くする. */
+/** 端の案内を空にしてから入れ直すまでの待ち (ミリ秒). Compose が意味の変化をまとめて比べる間隔 (約 100ms) より長くする. */
 internal const val EDGE_NOTICE_GAP_MS = 150L
 
-/** 見え方を自分で覚える版. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
+/** 見え方を自分で保持するオーバーロード. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */
 @Composable
 fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null, compare: CurveCompare? = null) {
     var view by rememberSaveable(stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
@@ -350,7 +350,7 @@ private fun rememberTouchExploration(): Boolean {
 
 /**
  * 系列のボタン 1 つ. 線の見本 (グラフと同じ色と線の形), 名前, 表示中かどうか (選んだ状態と, 隠したら取り消し線) を持つ.
- * [last] のときは押せず, 読み上げで理由を伝える.
+ * [last] のときはタップできず, 読み上げで理由を伝える.
  */
 @Composable
 private fun SeriesButton(name: String, color: Color, index: Int, shown: Boolean, last: Boolean, onClick: () -> Unit) {
@@ -385,12 +385,12 @@ private fun SeriesButton(name: String, color: Color, index: Int, shown: Boolean,
                 )
             }
         },
-        // 高さは 32dp でも, 押せる範囲は 48dp になる (Material 3 の最小の押せる大きさ)
+        // 高さは 32dp でも, タップできる範囲は 48dp になる (Material 3 の最小のタップできる大きさ)
         modifier = Modifier.semantics { stateDescription = state },
     )
 }
 
-/** 拡大の操作のボタン. 押せる範囲は 48dp 以上. 動かすボタンと「全体を見る」は拡大しているときだけ出す. */
+/** 拡大の操作のボタン. タップできる範囲は 48dp 以上. 動かすボタンと「全体を見る」は拡大しているときだけ表示する. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ZoomButtons(
@@ -420,7 +420,7 @@ private fun ZoomButtons(
 
 /**
  * 値の表示. 値を見ているエポックと, 表示中の系列ごとの値を並べる.
- * そのエポックに点が無い系列は「点なし」と出す. TalkBack では 1 まとまりで読ませる. 閉じるボタンの押せる範囲は 48dp 以上.
+ * そのエポックに点が無い系列は「点なし」と表示する. TalkBack では 1 まとまりで読ませる. 閉じるボタンのタップできる範囲は 48dp 以上.
  */
 @Composable
 private fun ValueReadout(
@@ -467,7 +467,7 @@ private fun ValueReadout(
 
 /**
  * 系列の番号 [index] に当たる線の形. 0 番は実線, 1 番は破線, 2 番は点線, 3 番からは繰り返す.
- * `PathEffect` は線の描き方 (切れ目の入れ方) を決める物で, null は実線.
+ * `PathEffect` は線の描き方 (切れ目の入れ方) を決めるもので, null は実線.
  */
 private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0f): PathEffect? {
     val intervals = when (index % 3) {
@@ -481,7 +481,7 @@ private fun DrawScope.dashFor(index: Int, startX: Float = 0f, anchorX: Float = 0
 }
 
 // 絵の中で線を描く長方形の余白. 左は縦の目盛りの文字, 下は横の目盛りの文字の分を空ける.
-// 文字を大きくしたときは目盛りの文字も大きくなるので, 左と下の余白を文字の倍率に合わせて広げる (1 倍未満では縮めない)
+// 文字を大きくしたときは目盛りの文字も大きくなるので, 左と下の余白を文字の倍率に合わせて広げる (1 倍未満では縮小しない)
 private val PLOT_LEFT = 56.dp
 private val PLOT_BOTTOM = 24.dp
 private val PLOT_TOP = 8.dp
@@ -500,7 +500,7 @@ internal fun plotLeftFor(fontScale: Float): Dp = PLOT_LEFT * fontScale.coerceAtL
 /** 倍率 [fontScale] のときの, 絵の下の余白 (横の目盛りの文字の高さ). */
 internal fun plotBottomFor(fontScale: Float): Dp = PLOT_BOTTOM * fontScale.coerceAtLeast(1f)
 
-/** 倍率 [fontScale] のときの絵の高さ. 下の余白が増えた分だけ足し, 線を描く高さが縮まないようにする. */
+/** 倍率 [fontScale] のときの絵の高さ. 下の余白が増えた分だけ加え, 線を描く高さが小さくならないようにする. */
 internal fun chartHeightFor(fontScale: Float): Dp = BASE_CHART_HEIGHT + PLOT_BOTTOM * (fontScale.coerceAtLeast(1f) - 1f)
 
 /** 倍率 [fontScale] のときの線を描く高さ (絵の高さから上と下の余白を引いた値). 倍率によらず同じになる. */
@@ -508,7 +508,7 @@ internal fun plotHeightFor(fontScale: Float): Dp = chartHeightFor(fontScale) - P
 
 private val BASE_CHART_HEIGHT = 220.dp
 
-/** 値の表示を曲線に重ねられる, 文字の倍率の上限. これより大きいときは曲線の下に出す. */
+/** 値の表示を曲線に重ねられる, 文字の倍率の上限. これより大きいときは曲線の下に表示する. */
 internal const val READOUT_OVERLAY_MAX_FONT_SCALE = 1.3f
 
 /**
@@ -518,9 +518,9 @@ internal const val READOUT_OVERLAY_MAX_FONT_SCALE = 1.3f
  * 指の操作もここで受ける. 受け取るのは横の動き (二本の指の開閉と横のドラッグ) だけで, 縦の動きは親の縦スクロールに任せる.
  *
  * @param series 描く (表示中の) 系列
- * @param styles 系列の名前ごとの色と線の形の番号 (隠した系列があっても他の系列の見た目が変わらないように, 全体の中で決めた物)
+ * @param styles 系列の名前ごとの色と線の形の番号 (隠した系列があっても他の系列の見た目が変わらないように, 全体の中で決めたもの)
  * @param window 見せるエポックの範囲
- * @param selected 値を表示しているエポック. null なら出さない
+ * @param selected 値を表示しているエポック. null なら表示しない
  * @param onZoom 拡大の操作. 幅を 1 / 倍率にし, 指定したエポックを画面の同じ位置に保つ
  * @param onPan 横に動かす操作. ずらすエポックの数
  * @param onReset 全体に戻す操作 (ダブルタップ)
@@ -552,7 +552,7 @@ private fun LineChart(
     }
     // 縦の範囲は見えている範囲の値に合わせる
     val yRange = remember(series, window) { valueRange(series, window) }
-    // 指の操作の中では, 描き直しのたびに変わる値を最新の物で読む (操作の途中で作り直さないため)
+    // 指の操作の中では, 描き直しのたびに変わる値を最新のもので読む (操作の途中で作り直さないため)
     val currentWindow by rememberUpdatedState(window)
     val currentZoom by rememberUpdatedState(onZoom)
     val currentPan by rememberUpdatedState(onPan)
@@ -763,10 +763,10 @@ internal fun dashPhase(offset: Float, period: Float): Float {
     return if (rest < 0f) rest + period else rest
 }
 
-/** 点に丸い印を描く上限. これを超えるほど点が多い曲線は線だけにする (印で線が潰れないように). */
+/** 点に丸いマークを描く上限. これを超えるほど点が多い曲線は線だけにする (マークで線が潰れないように). */
 private const val MAX_MARKERS = 30
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun CurveChartPreview() {

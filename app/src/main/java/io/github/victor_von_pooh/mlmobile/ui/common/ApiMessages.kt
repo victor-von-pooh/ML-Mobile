@@ -5,10 +5,10 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 
 /**
- * 画面に出す文の材料. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
+ * 画面に表示する文の材料. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
  *
- * 文そのものでなく番号を返すのは, 文を引くには Android の Context が要り,
- * この振り分けを JVM の単体テストで確かめられるようにするため.
+ * 文そのものでなく番号を返すのは, 文を引くには Android の Context が必要で,
+ * この振り分けを JVM の単体テストで確認できるようにするため.
  */
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
 
@@ -17,9 +17,9 @@ fun Message.resolve(context: android.content.Context): String =
     context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())
 
 /**
- * ML-Studio への問い合わせが失敗した理由 [problem] を, 画面に出す文 (何が起きたか + 何をするか) に振り分ける.
+ * ML-Studio への問い合わせが失敗した理由 [problem] を, 画面に表示する文 (何が起きたか + 何をするか) に振り分ける.
  *
- * つながった後の全ての画面がこの 1 つを使う (同じ失敗を画面ごとに違う言い方で出さないため).
+ * 接続後の全ての画面がこの 1 つを使う (同じ失敗を画面ごとに違う言い方で表示しないため).
  * ML-Studio との接続の画面と同じ失敗は, 同じ文を使う.
  */
 fun apiProblemMessage(problem: ApiProblem): Message =
@@ -31,7 +31,7 @@ fun apiProblemMessage(problem: ApiProblem): Message =
         ApiProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut -> Message(R.string.problem_unreachable)
         ApiProblem.NotFound -> Message(R.string.api_problem_not_found)
-        // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
+        // 番号は画面に表示しない (一般のアプリは番号を表示しないため). 番号と文の対応は docs/DESIGN.md の表にある
         is ApiProblem.ServerError -> Message(R.string.api_problem_server_error)
         is ApiProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ApiProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)

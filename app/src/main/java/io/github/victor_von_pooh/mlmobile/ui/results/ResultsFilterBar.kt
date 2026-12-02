@@ -30,15 +30,15 @@ import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 
 /**
  * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
- * 種類のチップは, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ出す.
- * 絞り込んでいる間は「N 件のうち M 件を出しています」を出し, 0 件のときは案内と「絞り込みを外す」を出す.
+ * 種類のチップは, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ表示する.
+ * 絞り込んでいる間は「N 件のうち M 件を表示しています」を表示し, 0 件のときは案内と「絞り込みを外す」を表示する.
  *
- * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として出す. チップを押して件数が変わったことを読み上げで知らせるため
+ * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として表示する. チップをタップして件数が変わったことを読み上げで伝えるため
  * (後から現れる部品に liveRegion を付けても読まれないことがある). 「絞り込みを外す」のボタンは入れ物の外に置く.
  * 組の名前は見出しとして読ませる. 種類のチップは, 読み上げでは「種類: 画像」のように読ませる.
- * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. 押せる大きさは 48dp 以上が保たれる.
- * 選択中のチップにはチェックのアイコンも出す (背景色の差だけでは見分けにくいため). 種類のチップは先頭に, 判定のチップは末尾に出す.
- * 判定のチップには色の印に加えて文字を出す (色だけに頼らないため).
+ * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. タップできる大きさは 48dp 以上が保たれる.
+ * 選択中のチップにはチェックのアイコンも表示する (背景色の差だけでは見分けにくいため). 種類のチップは先頭に, 判定のチップは末尾に表示する.
+ * 判定のチップには色のマークに加えて文字を表示する (色だけに頼らないため).
  *
  * @param results 絞り込む前の一覧
  * @param shownCount 絞り込みに当たる結果の数
@@ -63,7 +63,7 @@ internal fun ResultsFilterBar(
                     onClick = { onFilterChange(filter.toggleLevel(level)) },
                     label = { Text(stringResource(filterLevelLabel(level))) },
                     leadingIcon = {
-                        // 印は文字の補い. 読み上げは文字で行うので読ませない
+                        // マークは文字の補い. 読み上げは文字で行うので読ませない
                         Icon(
                             painter = painterResource(filterLevelIcon(level)),
                             contentDescription = null,
@@ -71,7 +71,7 @@ internal fun ResultsFilterBar(
                             modifier = Modifier.size(FilterChipDefaults.IconSize),
                         )
                     },
-                    // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを出す
+                    // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを表示する
                     trailingIcon = if (level in filter.levels) { { SelectedChipIcon() } } else null,
                 )
             }
@@ -98,7 +98,7 @@ internal fun ResultsFilterBar(
                 }
             }
         }
-        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
+        // 件数の変化を伝える入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
         Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             if (filter.isActive) {
                 Text(
@@ -130,7 +130,7 @@ internal fun FilterGroupLabel(@StringRes label: Int) {
     )
 }
 
-/** 判定のチップの文字. チップの言葉は結果の札の既定の見出し (「比べる相手を上回りました」など) に対応させる. */
+/** 判定のチップの文字. チップの言葉は結果のカードの既定の見出し (「比べる相手を上回りました」など) に対応させる. */
 @StringRes
 fun filterLevelLabel(level: VerdictLevel): Int =
     when (level) {

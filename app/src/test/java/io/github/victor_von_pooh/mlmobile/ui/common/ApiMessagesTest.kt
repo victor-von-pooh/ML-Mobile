@@ -8,7 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.toConnectProblem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** ML-Studio を読めなかった理由から, 画面の文と次の手への振り分けを確かめる. */
+/** ML-Studio を読めなかった理由から, 画面の文と次の手への振り分けを確認する. */
 class ApiMessagesTest {
     private val all = listOf(
         ApiProblem.NoConnection,
@@ -41,7 +41,7 @@ class ApiMessagesTest {
 
     @Test
     fun sendsToConnectOnlyWhenRetryCannotHelp() {
-        // つなぐ先が無い, 形が合わない, トークンが合わない (401) は, ML-Studio との接続の画面へ案内する
+        // 接続先が無い, 形が合わない, トークンが合わない (401) は, ML-Studio との接続の画面へ案内する
         assertEquals(
             listOf(true, true, true, false, false, false, false, false, false),
             all.map { it.needsConnect },

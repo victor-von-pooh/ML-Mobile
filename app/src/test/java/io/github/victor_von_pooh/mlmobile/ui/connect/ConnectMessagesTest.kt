@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** つながらなかった理由から画面の文への振り分けを確かめる. */
+/** 接続できなかった理由から画面の文への振り分けを確認する. */
 class ConnectMessagesTest {
     @Test
     fun sortsProblemsIntoMessages() {
@@ -46,14 +46,14 @@ class ConnectMessagesTest {
 
     @Test
     fun makesRefusedAddressDisplayable() {
-        // 改行, 文字の向きを変える印 (U+202E) を外す
+        // 改行, 文字の向きを変える制御文字 (U+202E) を外す
         assertEquals("http://a.example.com:1", displayable("http://a.\nexample\u202E.com:1"))
-        // 長い物は切り詰めて「…」を付ける
+        // 長いものは切り詰めて「…」を付ける
         val long = "http://" + "a".repeat(200)
         val shown = displayable(long)
         assertEquals(MAX_SHOWN_URL_LENGTH + 1, shown.length)
         assertTrue(shown.endsWith("…"))
-        // 振り分けでも切り詰めた物を使う
+        // 振り分けでも切り詰めたものを使う
         assertEquals(
             Message(R.string.problem_not_tailscale_address, listOf(shown)),
             problemMessage(ConnectProblem.NotTailscaleAddress(long)),
@@ -62,10 +62,10 @@ class ConnectMessagesTest {
 
     @Test
     fun offersRetryOnlyForShellProblems() {
-        // QR コードの中身かトークンが合わないときは, 試し直しても同じなので「もう一度つなぐ」を出さない
+        // QR コードの中身かトークンが合わないときは, 試し直しても同じなので「もう一度接続する」を表示しない
         assertFalse(canRetry(ConnectProblem.NotConnectLink))
         assertFalse(canRetry(ConnectProblem.OldLink))
-        // 接続コードが使えないときは, QR コードを出し直して読み直す
+        // 接続コードが使えないときは, QR コードを表示し直して, もう一度読み取る
         assertFalse(canRetry(ConnectProblem.CodeRejected))
         assertFalse(canRetry(ConnectProblem.CodeTooLarge))
         // 送った後に切れたときは, 接続コードが消えたかもしれないので試し直さない
@@ -74,7 +74,7 @@ class ConnectMessagesTest {
         assertTrue(canRetry(ConnectProblem.Unreachable))
         assertFalse(canRetry(ConnectProblem.Unauthorized))
         assertTrue(canRetry(ConnectProblem.TooManyFailures))
-        // 覚えた物は消えているので QR コードを読み取り直す. 覚えられなかったときは同じトークンで試し直せる
+        // 保存した値は消えているので QR コードをもう一度読み取る. 保存できなかったときは同じトークンで試し直せる
         assertFalse(canRetry(ConnectProblem.SavedTokenUnreadable))
         assertFalse(canRetry(ConnectProblem.SavedTokenTemporarilyUnreadable))
         assertTrue(canRetry(ConnectProblem.CannotSaveToken))

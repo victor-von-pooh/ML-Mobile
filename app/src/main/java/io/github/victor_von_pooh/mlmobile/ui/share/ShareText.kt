@@ -5,10 +5,10 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.ui.photo.percentText
 
-// 他のアプリへ共有する文を作る関数. Android に依存しない純粋な関数にして, JVM の単体テストで確かめられるようにする.
-// 文の部品は strings.xml から引く関数 [Words] で受ける.
+// 他のアプリへ共有する文を作る関数. Android に依存しない純粋な関数にして, JVM の単体テストで確認できるようにする.
+// 文の要素は strings.xml から引く関数 [Words] で受ける.
 //
-// 共有の文に入れない物 (理由は docs/DESIGN.md の「結果の共有」):
+// 共有の文に入れない項目 (理由は docs/DESIGN.md の「結果の共有」):
 // - トークン, 接続先の URL, 結果や履歴の識別子 (他のアプリや相手に渡る文に, 接続や内部の手がかりを混ぜないため)
 // - 写真と縮小画像 (撮った写真は端末の外に出さない決まりのため)
 // - 判定が赤で隠している間の結論
@@ -20,7 +20,7 @@ typealias Words = (id: Int, args: List<String>) -> String
 private const val NONE = "-"
 
 /**
- * 共有の文の長さの上限 (文字数). 長すぎる文は共有の窓へ渡すときに失敗することがある (Binder の受け渡しの上限のため)
+ * 共有の文の長さの上限 (文字数). 長すぎる文は共有シートへ渡すときに失敗することがある (Binder の受け渡しの上限のため)
  * ので, 上限を超えたら切って「…」を付ける. 結果の文の項目は 1 つで数百字までなので, 通常は届かない.
  */
 const val SHARE_MAX_CHARS = 4000
@@ -55,12 +55,12 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  * 受け取った人には画面の「赤」や「結論」の隠しは見えないので, 色の語は使わず, 文に載っていない要約を名指しにする.
  * 学習の評価の行は隠さない. 学習の評価は, 要約を省く文や「要約: -」の前に置く.
  *
- * @param words 文の部品を引く関数
+ * @param words 文の要素を引く関数
  * @param bundleName パッケージの名前. 無ければ null (「-」)
  * @param problemName 問題の名前 (貼った先で何の問題の結果か分かるように入れる). 無ければ null (「-」)
  * @param kind 種類の名前 (「画像」など)
  * @param time 時刻の文字. 無ければ null (「-」)
- * @param experimentHeadline 元の実験の判定の見出し. 判定が無ければ null (行を出さない)
+ * @param experimentHeadline 元の実験の判定の見出し. 判定が無ければ null (行を含めない)
  * @param decided 要約の「決めたこと」. 要約が無ければ null
  * @param verdictText 要約の「この結果」の文. 無ければ null
  * @param next 要約の「次にすること」. 無ければ null
@@ -85,7 +85,7 @@ fun resultShareText(
     add(words.text(R.string.share_kind, kind))
     add(words.text(R.string.share_created, time.orNone()))
     val training = experimentHeadline?.let { words.text(R.string.share_experiment, it.orNone()) }
-    // 要約の 3 項目が全て無いときは, 要約が無いのと同じに扱う (隠す物も無いので注記も要らない)
+    // 要約の 3 項目が全て無いときは, 要約が無いのと同じに扱う (隠す項目も無いので注記も不要)
     val hasContent = hasBrief && listOf(decided, verdictText, next).any { !it.isNullOrBlank() }
     when {
         !hasContent -> {
@@ -107,13 +107,13 @@ fun resultShareText(
 
 /**
  * 写真の推論の結果の共有の文. パッケージの名前, 時刻, 確からしさの高い種類 (上位 [SHARE_TOP_CLASSES] まで, 百分率), 結論の順.
- * 結論が無いか空なら結論の行を出さない. 写真と縮小画像は含めない.
+ * 結論が無いか空なら結論の行を含めない. 写真と縮小画像は含めない.
  *
  * @param bundleName パッケージの名前. 無ければ null (「-」)
  * @param problemName 問題の名前. 無ければ null (「-」)
  * @param time 推論した時刻の文字. 無ければ null (「-」)
  * @param classes 種類と確からしさ (大きい順)
- * @param conclusion 結論. 無いか空白だけなら出さない
+ * @param conclusion 結論. 無いか空白だけなら含めない
  */
 fun photoShareText(
     words: Words,

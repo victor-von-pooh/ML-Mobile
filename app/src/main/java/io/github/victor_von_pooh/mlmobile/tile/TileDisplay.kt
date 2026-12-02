@@ -7,16 +7,16 @@ import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import kotlinx.coroutines.Deferred
 
 /**
- * タイルに実際に出す文字列. [tileTextOf] で決めた文を, Context で文字列にしたもの.
+ * タイルに実際に表示する文字列. [tileTextOf] で決めた文を, Context で文字列にしたもの.
  *
  * TileService は, システムがバインドするまで `qsTile` が null で, テストで動かせない.
- * そこで, タイルに出す値はここまでで作り, [TrainingTileService] は受け取った値をタイルに反映するだけにする.
+ * そこで, タイルに表示する値はここまでで作り, [TrainingTileService] は受け取った値をタイルに反映するだけにする.
  * 問題名はどこにも入らない (ロック画面からも見えるため).
  *
  * @property label 見出し
- * @property subtitle 2 行目の文 (API の名前は subtitle). 前の状態を出しているときは「(古い)」が付く
+ * @property subtitle 2 行目の文 (API の名前は subtitle). 前の状態を表示しているときは「(古い)」が付く
  * @property spoken 読み上げの状態. 失敗の 1 文があれば続く
- * @property active タイルを明るく出すか
+ * @property active タイルを明るく表示するか
  */
 data class TileDisplay(
     val label: String,
@@ -28,7 +28,7 @@ data class TileDisplay(
     val combinedDescription: String get() = "$label. $spoken"
 }
 
-/** 保存してある状態 [snapshot] から, タイルに出す文字列を作る. */
+/** 保存してある状態 [snapshot] から, タイルに表示する文字列を作る. */
 fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     val text = tileTextOf(snapshot)
     val status = text.status.resolve(context)
@@ -37,7 +37,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     val spoken = listOfNotNull(statusSpoken, text.notice?.resolve(context)).joinToString(". ")
     return TileDisplay(
         label = context.getString(R.string.tile_label),
-        // 前の状態を出しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
+        // 前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
         subtitle = if (text.notice != null) context.getString(R.string.widget_compact_stale, status) else status,
         spoken = spoken,
         active = text.active,
@@ -45,7 +45,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
 }
 
 /**
- * タイルを開いたときの流れ. 保存してある状態をすぐ表示し, 再取得が要るときだけ再取得して表示を更新する.
+ * タイルを開いたときの流れ. 保存してある状態をすぐ表示し, 再取得が必要なときだけ再取得して表示を更新する.
  *
  * @param readRemembered 保存してある状態を読む
  * @param reload 再取得する. 実行中の再取得があれば使い回す

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ショートカット「学習」の印. 下のタブと同じ印 (Material Icons. Apache License 2.0) を, アプリの印の色の丸の上に白で置く.
-     ランチャーは色を替えないので, 白一色の下のタブの印は明るい背景で見えず, 丸ごと描く -->
+<!-- ショートカット「学習」のアイコン. 下のタブと同じアイコン (Material Icons. Apache License 2.0) を, アプリのアイコンの色の丸の上に白で置く.
+     ランチャーは色を替えないので, 白一色の下のタブのアイコンは明るい背景で見えず, 丸ごと描く -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

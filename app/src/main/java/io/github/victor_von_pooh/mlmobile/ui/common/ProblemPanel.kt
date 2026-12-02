@@ -24,21 +24,21 @@ import io.github.victor_von_pooh.mlmobile.data.needsConnect
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * ML-Studio を読めなかったときの札. つながった後の全ての画面が, 読めなかったときにこれを出す.
+ * ML-Studio を読めなかったときのカード. 接続後の全ての画面が, 読めなかったときにこれを表示する.
  *
- * 何が起きたかと何をするかの文に加えて, 次の手のボタンを 1 つ出す.
- * - つなぐ先を読み直すべき理由 (トークンが合わない 401 など) なら「ML-Studio との接続を開く」
- *   (同じつなぐ先で読み直しても同じ結果になるため)
- * - 他の理由 (つながらない, 429, 5xx など) なら「もう一度読む」 (少し待てば読めることがあるため)
- * - 読み直しても同じ結果になる理由で [onRetry] が null なら, ボタンを出さない
- *   (写真の推論で, 大きすぎるなど, 同じ写真を送り直しても通らない理由. 利用者は別の写真を選ぶ)
+ * 何が起きたかと何をするかの文に加えて, 次の手のボタンを 1 つ表示する.
+ * - QR コードをもう一度読み取るべき理由 (トークンが合わない 401 など) なら「ML-Studio との接続を開く」
+ *   (同じ接続先で再読み込みしても同じ結果になるため)
+ * - 他の理由 (接続できない, 429, 5xx など) なら「再読み込み」 (少し待てば読めることがあるため)
+ * - 再読み込みしても同じ結果になる理由で [onRetry] が null なら, ボタンを表示しない
+ *   (写真の推論で, 大きすぎるなど, 同じ写真を送り直しても成功しない理由. 利用者は別の写真を選ぶ)
  *
  * @param problem 読めなかった理由
- * @param onRetry 「もう一度読む」を押したとき. null ならボタンを出さない
- * @param onOpenConnect 「ML-Studio との接続を開く」を押したとき
- * @param message 画面に出す文. 既定は理由 [problem] の共通の文. 経路ごとに言い方が違う理由
+ * @param onRetry 「再読み込み」をタップしたとき. null ならボタンを表示しない
+ * @param onOpenConnect 「ML-Studio との接続を開く」をタップしたとき
+ * @param message 画面に表示する文. 既定は理由 [problem] の共通の文. 経路ごとに言い方が違う理由
  *   (学習を止める操作の 409 など) は, 呼ぶ側が別の文を渡す
- * @param retryLabel 読み直すボタンの文の番号. 既定は「もう一度読む」. 写真を送り直す画面は「もう一度送る」を渡す
+ * @param retryLabel 再読み込みするボタンの文の番号. 既定は「再読み込み」. 写真を送り直す画面は「もう一度送る」を渡す
  */
 @Composable
 fun ProblemPanel(
@@ -58,12 +58,12 @@ fun ProblemPanel(
 }
 
 /**
- * 失敗の文と, 次の手のボタン (あれば 1 つ) を出す札. [ProblemPanel] の見た目の本体で,
- * ML-Studio の答えでない失敗 (写真を縮められなかったなど) もこの見た目で出す.
+ * 失敗の文と, 次の手のボタン (あれば 1 つ) を表示するカード. [ProblemPanel] の見た目の本体で,
+ * ML-Studio の応答でない失敗 (写真を縮小できなかったなど) もこの見た目で表示する.
  *
- * @param message 画面に出す文
- * @param buttonLabel ボタンの文の番号. null ならボタンを出さない
- * @param onButton ボタンを押したとき. [buttonLabel] が null なら使わない
+ * @param message 画面に表示する文
+ * @param buttonLabel ボタンの文の番号. null ならボタンを表示しない
+ * @param onButton ボタンをタップしたとき. [buttonLabel] が null なら使わない
  */
 @Composable
 fun MessagePanel(
@@ -86,7 +86,7 @@ fun MessagePanel(
             Text(
                 // *message.args.toTypedArray() は, 並びを 1 つずつの引数に広げて渡す書き方
                 text = stringResource(message.id, *message.args.toTypedArray()),
-                // 読めなかったことを読み上げで知らせる
+                // 読めなかったことを読み上げで伝える
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (buttonLabel != null) {
@@ -98,7 +98,7 @@ fun MessagePanel(
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun ProblemPanelPreview() {

@@ -1,5 +1,5 @@
-# 使う道具と版の一覧 (version catalog).
-# 版はこのファイルだけに書き, build.gradle.kts からは libs.xxx の名前で引く.
+# 使う道具とバージョンの一覧 (version catalog).
+# バージョンはこのファイルだけに書き, build.gradle.kts からは libs.xxx の名前で引く.
 
 [versions]
 # 組み立ての道具
@@ -64,7 +64,7 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 # 画面のテストで行き先の履歴を確かめる道具 (TestNavHostController)
 androidx-navigation-testing = { group = "androidx.navigation", name = "navigation-testing", version.ref = "navigationCompose" }
 
-# Compose の部品は BOM (版をそろえた一覧) で版を決めるので, 個々には版を書かない
+# Compose の部品は BOM (バージョンをそろえた一覧) でバージョンを決めるので, 個々にはバージョンを書かない
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
@@ -72,7 +72,7 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-# 画面の幅の区分 (Compact, Medium, Expanded) を求める. 版は BOM が決める
+# 画面の幅の区分 (Compact, Medium, Expanded) を求める. バージョンは BOM が決める
 androidx-compose-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
@@ -93,7 +93,7 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "camerax" }
-# 読む仕組みをアプリの中に持つ版 (bundled). Google Play 開発者サービスから後で取りに行く版と違い, 入れてすぐ動く
+# 読む仕組みをアプリの中に持つバージョン (bundled). Google Play 開発者サービスから後で取りに行くバージョンと違い, 入れてすぐ動く
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
 
 # 決まった間隔の仕事. アプリが閉じていても Android が頃合いを見て動かす
@@ -104,7 +104,7 @@ androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidge
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
 androidx-glance-appwidget-testing = { group = "androidx.glance", name = "glance-appwidget-testing", version.ref = "glance" }
 
-# 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末の版に縛られるので, 版を自分で選べるこちらを使う
+# 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末のバージョンに縛られるので, バージョンを自分で選べるこちらを使う
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 # CameraX (camera-video) と media3 が持ち込む, 脆弱性のある古い Guava を避けるための下限. constraints は app/build.gradle.kts に書いた
@@ -140,7 +140,7 @@ lint-tool-constraints = ["bouncycastle-bcprov", "bouncycastle-bcpkix", "bouncyca
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 # AGP 9 は Kotlin を組み込みで扱うので, kotlin-android のプラグインは使わない.
-# Compose のコンパイラと kotlinx.serialization のプラグインは Kotlin と同じ版にする
+# Compose のコンパイラと kotlinx.serialization のプラグインは Kotlin と同じバージョンにする
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 # スクリーンショットを撮影して比較する Gradle のプラグイン (recordRoborazziDebug と verifyRoborazziDebug のタスクを足す)

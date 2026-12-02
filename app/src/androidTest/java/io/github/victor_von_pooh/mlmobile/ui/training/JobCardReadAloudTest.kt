@@ -92,7 +92,7 @@ class JobCardReadAloudTest {
     }
 
     /**
-     * 読み上げの順に並べた名前のうち, [text] を含む名前の数. 1 つの名前の中で何回出るかは数えない.
+     * 読み上げの順に並べた名前のうち, [text] を含む名前の数. 1 つの名前の中で何回現れるかは数えない.
      * 警告が別の要素として 2 回目に読み上げられていないかを確認する.
      */
     private fun spokenCountContaining(text: String): Int = composeRule.talkBackOrderOfAll().count { it.contains(text) }
@@ -174,7 +174,7 @@ class JobCardReadAloudTest {
         val config = bar.fetchSemanticsNode().config
         assertEquals("60%", config.getOrNull(SemanticsProperties.StateDescription))
         assertEquals(0.6f, config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current)
-        // エポックの数は別の行が読み上げるので, 棒は文を持たない
+        // エポックの数は別の行が読み上げるので, 進捗バーは文を持たない
         assertEquals(emptyList<String>(), bar.fetchSemanticsNode().descriptions())
         assertEquals(emptyList<String>(), bar.fetchSemanticsNode().texts())
     }

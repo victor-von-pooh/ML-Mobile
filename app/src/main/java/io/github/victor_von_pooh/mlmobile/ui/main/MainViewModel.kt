@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * 選んだ問題. 学習, 結果, 写真のタブはこの問題の名前を出す.
+ * 選んだ問題. 学習, 結果, 写真のタブはこの問題の名前を表示する.
  *
- * 名前も持ち回す (学習の進み具合などの答えは問題の名前を持たないので, 問題のタブで読んだ名前を他のタブで出すため).
+ * 名前も持ち回す (学習の進捗などの応答は問題の名前を持たないので, 問題のタブで読んだ名前を他のタブで表示するため).
  *
  * @property id 問題の識別子
- * @property name 画面に出す問題の名前
+ * @property name 画面に表示する問題の名前
  */
 data class SelectedProblem(val id: String, val name: String) {
     companion object {
@@ -32,17 +32,17 @@ data class SelectedProblem(val id: String, val name: String) {
 }
 
 /**
- * つながった後の画面の全てのタブが共有する様子 (今は選んだ問題だけ).
+ * 接続した後の画面の全てのタブが共有する状態 (今は選んだ問題だけ).
  *
- * つながった後の画面の行き先 (`MainRoute`) に 1 つだけ作られ, タブを移っても同じ物を使う
- * (各タブの画面の ViewModel はタブの行き先ごとに作られるので, タブの間で値を渡すにはその外側の物に持たせる).
- * ML-Studio との接続の画面に移ると行き先ごと消えるので, 選んだ問題も消える (つなぐ先が替わると問題も替わるため).
+ * 接続した後の画面の行き先 (`MainRoute`) に 1 つだけ作られ, タブを移っても同じものを使う
+ * (各タブの画面の ViewModel はタブの行き先ごとに作られるので, タブの間で値を渡すにはその外側のものに持たせる).
+ * ML-Studio との接続の画面に移ると行き先ごと消えるので, 選んだ問題も消える (接続先が替わると問題も替わるため).
  *
- * 選んだ問題は [SavedStateHandle] に書く. SavedStateHandle は, 画面の回転に加えて, 裏に回ったアプリを
- * Android が記憶のために止めて開き直したときにも値を戻してくれる置き場 (書けるのは文字や数などの小さな値だけ).
+ * 選んだ問題は [SavedStateHandle] に書く. SavedStateHandle は, 画面の回転に加えて, バックグラウンドに回ったアプリを
+ * Android がメモリを空けるために止めて開き直したときにも値を戻してくれる保存先 (書けるのは文字や数などの小さな値だけ).
  *
- * @param savedState 画面の行き先ごとの小さな値の置き場. 作り方 [factory] が Android から受け取って渡す
- * @param onSelected 問題を選んだときに呼ぶ処理. ホーム画面のウィジェットが選んだ問題を読めるよう, 端末に覚えるのに使う
+ * @param savedState 画面の行き先ごとの小さな値の保存先. 作り方 [factory] が Android から受け取って渡す
+ * @param onSelected 問題を選んだときに呼ぶ処理. ホーム画面のウィジェットが選んだ問題を読めるよう, 端末に保存するのに使う
  */
 class MainViewModel(
     private val savedState: SavedStateHandle,
@@ -56,15 +56,15 @@ class MainViewModel(
     private val _acknowledged = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * 結果の「承知の上で結論を見る」を押した結果の識別子の集まり (結果の一覧と詳細が共有する).
+     * 結果の「承知の上で結論を見る」をタップした結果の識別子の集まり (結果の一覧と詳細が共有する).
      *
-     * 結果のタブの ViewModel は問題ごとに作られ, 並びの変わりで古い物が残りうるので, 承知の記憶は
+     * 結果のタブの ViewModel は問題ごとに作られ, 並びの変わりで古いものが残りうるので, 承知の記憶は
      * 問題をまたいで 1 か所のここに置き, 結果のタブを離れるときと問題を替えるときに全て消す.
      * 画面の回転では保たれる. 端末には保存しない.
      */
     val acknowledged: StateFlow<Set<String>> = _acknowledged.asStateFlow()
 
-    /** 結果 [id] の「承知の上で結論を見る」を押したことを覚える. */
+    /** 結果 [id] の「承知の上で結論を見る」をタップしたことを保持する. */
     fun acknowledge(id: String) {
         _acknowledged.update { it + id }
     }
@@ -104,7 +104,7 @@ class MainViewModel(
 
     /**
      * 学習のタブで曲線を開くジョブの識別子. 開く要求が無ければ null.
-     * 「実行中の学習」で 1 件を押したとき [openJob] が置き, 学習のタブが受けたら [consumeRequestedJob] で空にする.
+     * 「実行中の学習」で 1 件をタップしたとき [openJob] が置き, 学習のタブが受けたら [consumeRequestedJob] で空にする.
      * 別の問題を選んだときも空にする.
      */
     val requestedJob: StateFlow<String?> = _requestedJob.asStateFlow()
@@ -127,7 +127,7 @@ class MainViewModel(
         _requestedJob.value = job
     }
 
-    /** ジョブ [job] の要求を受けたことを知らせて空にする. 別のジョブの要求に替わっていたら残す. */
+    /** 学習のタブがジョブ [job] の要求を受け取ったときに呼び, 空にする. 別のジョブの要求に替わっていたら残す. */
     fun consumeRequestedJob(job: String) {
         _requestedJob.update { if (it == job) null else it }
     }
@@ -158,12 +158,12 @@ class MainViewModel(
             clearAcknowledged()
             _resultsFilter.value = ResultsFilter()
             _photoHistoryFilter.value = PhotoHistoryFilter()
-            // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
+            // 前の問題のために置いた「曲線を開く要求」を, 別の問題の画面で開かない
             _requestedJob.value = null
             _requestedFromResult.value = false
             _requestedResult.value = null
         }
-        // SavedStateHandle は `handle[鍵] = 値` で書く
+        // SavedStateHandle は `handle[キー] = 値` で書く
         savedState[KEY_ID] = problem.id
         savedState[KEY_NAME] = problem.name
         _selected.value = problem
@@ -182,9 +182,9 @@ class MainViewModel(
         if (found.displayName != current.name) select(SelectedProblem.of(found))
     }
 
-    /** 置き場から選んだ問題を読み戻す. 書いていなければ null. */
+    /** 保存先から選んだ問題を読み戻す. 書いていなければ null. */
     private fun restore(): SelectedProblem? {
-        // get<型>(鍵) は置き場の値を読む. 書いていなければ null
+        // get<型>(キー) は保存先の値を読む. 書いていなければ null
         val id = savedState.get<String>(KEY_ID) ?: return null
         val name = savedState.get<String>(KEY_NAME) ?: id
         return SelectedProblem(id, name)
@@ -197,8 +197,8 @@ class MainViewModel(
         /**
          * この ViewModel の作り方.
          *
-         * `createSavedStateHandle()` は, 作る ViewModel の行き先に結んだ置き場を Android から受け取る.
-         * 箱 (AppContainer) は引数でなく, Android から受け取る Application から取る (選んだ問題をウィジェットに渡すためだけに使うので,
+         * `createSavedStateHandle()` は, 作る ViewModel の行き先に結んだ保存先を Android から受け取る.
+         * コンテナ (AppContainer) は引数でなく, Android から受け取る Application から取る (選んだ問題をウィジェットに渡すためだけに使うので,
          * 画面の呼び出し側の引数を増やさない).
          */
         val factory: ViewModelProvider.Factory = viewModelFactory {

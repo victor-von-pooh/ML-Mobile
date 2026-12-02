@@ -20,13 +20,13 @@ import kotlinx.coroutines.flow.first
 /**
  * 学習の完了と学習の警告を確認する WorkManager の定期処理. 設定した間隔 (既定は 15 分) ごとに 1 回動く.
  *
- * WorkManager は, アプリが閉じていても Android が決めた頃合いに仕事を動かす道具. 外のサーバーを通す通知を使わずに,
+ * WorkManager は, アプリが閉じていても Android が決めた頃合いに仕事を動かす仕組み. 外のサーバーを通す通知を使わずに,
  * 端末から ML-Studio を見に行くために使う. 動く時刻は Android の省電力で数分ずれることがある.
- * 実際の確認は [TrainingEventsPoller] が行い, この仕事は道具 (通信の層, 保存, 通知) をつないで呼ぶだけ.
+ * 実際の確認は [TrainingEventsPoller] が行い, この仕事は部品 (通信の層, 保存, 通知) を組み合わせて呼ぶだけ.
  */
 class TrainingEventsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        // WorkManager は Application の中で仕事を作る. アプリの箱 (通信の層と保存) は Application が持つ
+        // WorkManager は Application の中で仕事を作る. アプリのコンテナ (通信の層と保存) は Application が持つ
         val container = (applicationContext as MLMobileApplication).container
         val poller = trainingEventsPollerOf(applicationContext, container)
         try {
@@ -35,7 +35,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
             // 仕事が取り消されたとき (条件を外れたなど) は, そのまま取り消しを伝える
             throw e
         } catch (_: Exception) {
-            // 予期しない失敗も知らせず次の回を待つ
+            // 予期しない失敗も投げ直さず, 次の回を待つ
         }
         // 失敗でも success を返す. retry を返すと間隔を空けて繰り返し呼ばれるが, 定期の仕事は次の回が来るのでそれで足りる
         return Result.success()
@@ -43,7 +43,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
 }
 
 /**
- * 通信、保存、通知の依存をつないだ [TrainingEventsPoller] を作る.
+ * 通信、保存、通知の依存を組み合わせた [TrainingEventsPoller] を作る.
  * ワーカーとテストが同じ作り方を使う.
  *
  * @param now 現在時刻を返す関数. 通知を出さない時間帯かどうかの判定に使う. 既定は端末の現在時刻で、テストでは決めた時刻を渡す
@@ -75,7 +75,7 @@ interface TrainingEventsScheduler {
     /**
      * 確認を [interval] ごとに登録する.
      *
-     * @param replace 真なら, 既に登録した仕事を [interval] の物に入れ替える (設定を変えたとき).
+     * @param replace 真なら, 既に登録した仕事を [interval] のものに入れ替える (設定を変えたとき).
      *   偽なら, 既にあればそのまま使う (アプリを開くたびに次の確認までの時間が最初からにならないため)
      */
     fun schedule(interval: CheckInterval, replace: Boolean)

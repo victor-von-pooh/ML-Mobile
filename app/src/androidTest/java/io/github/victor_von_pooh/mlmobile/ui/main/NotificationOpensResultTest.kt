@@ -24,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 新しい結果の通知をタップしたとき, 結果のタブでその結果の詳細が開くことを確かめる. */
+/** 新しい結果の通知をタップしたとき, 結果のタブでその結果の詳細が開くことを確認する. */
 @RunWith(AndroidJUnit4::class)
 class NotificationOpensResultTest {
     @get:Rule

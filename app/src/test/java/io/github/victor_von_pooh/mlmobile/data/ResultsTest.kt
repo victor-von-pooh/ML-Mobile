@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 結果の要約の経路 (`GET /problems/{problem}/results`) の答えの読み方と送り方を確かめる. */
+/** 結果の要約の経路 (`GET /problems/{problem}/results`) の応答の読み方と送り方を確認する. */
 class ResultsTest {
     private val resultsJson = """
         {"items": [
@@ -71,7 +71,7 @@ class ResultsTest {
     fun readsUnknownVerdictAndKindWithoutFailing() = runTest {
         val results = (call(body = resultsJson) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
 
-        // 知らない値でも一覧の全体は読め, 型は「知らない値」になる
+        // 未知の値でも一覧の全体は読め, 型は「未知の値」になる
         assertEquals(BundleKind.Unrecognized, results[2].bundleKind)
         assertNull(results[2].createdAt)
         assertEquals(Verdict.Unrecognized, results[2].brief!!.verdictType)

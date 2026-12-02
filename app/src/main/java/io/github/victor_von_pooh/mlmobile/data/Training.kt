@@ -5,9 +5,9 @@ import kotlinx.serialization.Serializable
 
 /**
  * 学習のジョブの状態. 値は ML-Studio の学習・評価の段階のジョブの状態 (`state`) と同じ 6 つと,
- * 知らない値の [Unknown].
+ * 未知の値の [Unknown].
  *
- * @property value 答えの JSON の中の値. [Unknown] は答えに出ない
+ * @property value 応答の JSON の中の値. [Unknown] は応答に含まれない
  */
 enum class JobState(val value: String?) {
     /** 学習の途中. */
@@ -25,12 +25,12 @@ enum class JobState(val value: String?) {
     /** 失敗. */
     Failed("failed"),
 
-    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリが知らない値. 画面では「未完了」. */
+    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリにとって未知の値. 画面では「未完了」. */
     Unknown(null),
     ;
 
     companion object {
-        /** 答えの値 [value] に当たる状態. 知らない値は v1 の中で足されることがあるので [Unknown] にする. */
+        /** 応答の値 [value] に当たる状態. 未知の値は v1 の中で追加されることがあるので [Unknown] にする. */
         fun of(value: String?): JobState = entries.firstOrNull { it.value == value } ?: Unknown
     }
 }
@@ -38,7 +38,7 @@ enum class JobState(val value: String?) {
 /**
  * 動いている学習の警告 (一覧の `warning`). 損失がおかしいときに ML-Studio が付ける.
  *
- * @property value 答えの JSON の中の値
+ * @property value 応答の JSON の中の値
  */
 enum class TrainingWarning(val value: String) {
     /** 警告なし. 判定しなかったときも. */
@@ -52,13 +52,13 @@ enum class TrainingWarning(val value: String) {
     ;
 
     companion object {
-        /** 答えの値 [value] に当たる警告. 無い値と知らない値 (v1 の中で足されることがある) は [None]. */
+        /** 応答の値 [value] に当たる警告. 無い値と未知の値 (v1 の中で追加されることがある) は [None]. */
         fun of(value: String?): TrainingWarning = entries.firstOrNull { it.value == value } ?: None
     }
 }
 
 /**
- * ジョブのエポックの進み. 動いている間は進み, 終わった後は実験の値.
+ * ジョブのエポックの進捗. 動いている間は進み, 終わった後は実験の値.
  *
  * 数は小数で受け取る (ML-Studio は数を小数で返すことがあるため). どちらも分からなければ null.
  */
@@ -72,15 +72,15 @@ data class EpochProgress(
  * 学習のジョブ 1 つ (`GET /problems/{problem}/training` の 1 件).
  *
  * 状態は文字のまま受け取り, 読むときに [jobState] で型にする
- * (知らない値でも JSON を読む所で落とさず, 1 つのジョブだけを「不明」と出すため).
+ * (未知の値でも JSON を読む所で落とさず, 1 つのジョブだけを「不明」と表示するため).
  *
  * @property job ジョブの識別子. 曲線と止める操作の経路に入れる
  * @property state 状態の値 (`running`, `completed` など). 無ければ null (「未完了」と同じに扱う)
  * @property startedAt 起動した時刻. 無ければ null
  * @property finishedAt 終わった時刻. 動いている間は null
- * @property epoch エポックの進み. 無ければ null
+ * @property epoch エポックの進捗. 無ければ null
  * @property elapsedSec 経過の秒. 無ければ null
- * @property remainingSec 残りの秒の目安. 出せなければ null
+ * @property remainingSec 残りの秒の目安. 求められなければ null
  * @property warning 警告の値 (`none`, `loss_not_finite`, `loss_stalled`). 無ければ null (警告が無い古い ML-Studio. `none` と同じに扱う)
  */
 @Serializable
@@ -94,14 +94,14 @@ data class TrainingJob(
     @SerialName("remaining_sec") val remainingSec: Double? = null,
     val warning: String? = null,
 ) {
-    /** 状態を型にした物. */
+    /** 状態を型にしたもの. */
     val jobState: JobState get() = JobState.of(state)
 
-    /** 警告を型にしたもの. 知らない値は [TrainingWarning.None]. */
+    /** 警告を型にしたもの. 未知の値は [TrainingWarning.None]. */
     val trainingWarning: TrainingWarning get() = TrainingWarning.of(warning)
 
     /**
-     * 止める操作を出すジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める要求を通す).
+     * 止める操作を表示するジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める要求を受け付ける).
      * 後の処理中は保存の途中なので止めない.
      */
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
@@ -115,7 +115,7 @@ data class TrainingJob(
 
     /**
      * 終わったジョブか (完了, 中断, 失敗). 状態が分からなくても終わった時刻があれば終わったとみなす.
-     * 札は, 終わったジョブには「掛かった時間」と終わった時刻を, 動いているジョブには「経過時間」を出す.
+     * カードは, 終わったジョブには「所要時間」と終わった時刻を, 動いているジョブには「経過時間」を表示する.
      */
     val isFinished: Boolean
         get() = when (jobState) {
@@ -131,7 +131,7 @@ data class CurvePoint(val epoch: Double, val value: Double)
 /**
  * 曲線の 1 本の系列 (`train/loss` など).
  *
- * ML-Studio は点を `[エポック, 値]` の組で返す. 組の長さが合わない物と, 数でない値 (NaN, 無限大) の物は読み飛ばす
+ * ML-Studio は点を `[エポック, 値]` の組で返す. 組の長さが合わないものと, 数でない値 (NaN, 無限大) のものは読み飛ばす
  * (形の崩れた 1 点で曲線の全体を読めなくしないため).
  *
  * @property name 系列の名前 (実験の指標の列の名前)
@@ -161,7 +161,7 @@ data class CurveSeries(
  * ジョブの損失の曲線 (`GET /jobs/{job}/curve`).
  *
  * @property x 横の軸の名前 (今は `epoch` だけ)
- * @property monitor 実験が見張る指標の名前. 無ければ null
+ * @property monitor 実験が監視する指標の名前. 無ければ null
  * @property series 系列の並び. 実験がまだ無いジョブは空
  */
 @Serializable
@@ -206,7 +206,7 @@ suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
  * ジョブ [job] に, エポックの区切りで止めるよう要求する. 返るのは要求した後のジョブ 1 件.
  *
  * 要求した直後は状態がまだ `running` のことがある (止まるのはエポックの区切りの後). 止まったかは
- * 呼んだ側が一覧を読み直して確かめる.
+ * 呼んだ側が一覧を再読み込みして確認する.
  */
 suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
     post(stopPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer())
@@ -214,7 +214,7 @@ suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
 /**
  * 終わったジョブ [job] と同じ設定で, 新しい学習を 1 つ開始する. 返るのは開始した新しいジョブ 1 件.
  *
- * 新しいジョブが一覧に表示されるかは, 呼び出し側が読み直して確認する. 応答を [RERUN_TIMEOUT_MILLIS] まで待つ.
+ * 新しいジョブが一覧に表示されるかは, 呼び出し側が再読み込みして確認する. 応答を [RERUN_TIMEOUT_MILLIS] まで待つ.
  */
 suspend fun StudioClient.rerunJob(job: String): ApiResult<TrainingJob> =
     post(rerunPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer(), RERUN_TIMEOUT_MILLIS)

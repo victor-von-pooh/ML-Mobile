@@ -14,13 +14,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 結果の値から画面の文への振り分けを確かめる. */
+/** 結果の値から画面の文への振り分けを確認する. */
 class ResultsLabelsTest {
     @Test
     fun namesBundleKinds() {
         assertEquals(Message(R.string.kind_image), bundleKindMessage(BundleKind.Image))
         assertEquals(Message(R.string.kind_ready), bundleKindMessage(BundleKind.Ready))
-        // 種類が無いか知らない値は「不明」
+        // 種類が無いか未知の値は「不明」
         assertEquals(Message(R.string.kind_unknown), bundleKindMessage(BundleKind.Unrecognized))
     }
 
@@ -29,13 +29,13 @@ class ResultsLabelsTest {
         assertEquals(R.string.verdict_reliable, verdictName(Verdict.Reliable))
         assertEquals(R.string.verdict_unreliable, verdictName(Verdict.Unreliable))
         assertEquals(R.string.verdict_unknown, verdictName(Verdict.Unknown))
-        // 知らない値も「確認できません」と出す
+        // 未知の値も「確認できません」と表示する
         assertEquals(R.string.verdict_unknown, verdictName(Verdict.Unrecognized))
     }
 
     @Test
     fun formatsTimeOrNone() {
-        // 時差の無い時刻は書かれたまま出す
+        // 時差の無い時刻は書かれたまま表示する
         assertEquals(Message(R.string.training_time, listOf("11/30 21:05")), timeMessage("2026-11-30T21:05:00"))
         assertEquals(Message(R.string.value_none), timeMessage(null))
         assertEquals(Message(R.string.value_none), timeMessage("昨日"))
@@ -62,7 +62,7 @@ class ResultsLabelsTest {
     fun usesStageHeadlineOnlyForColoredLevels() {
         assertEquals(true, usesReasonAsHeadline(ExperimentVerdict("bad", "見出し")))
         assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("bad", null)))
-        // 灰は段階の文があっても見出しにしない (理由として次の行に出す)
+        // 灰は段階の文があっても見出しにしない (理由として次の行に表示する)
         assertEquals(false, usesReasonAsHeadline(ExperimentVerdict(null, "この実験は判定に使う数を記録していません")))
         assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("excellent", "新しい段階")))
     }

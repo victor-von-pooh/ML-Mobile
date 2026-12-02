@@ -26,12 +26,12 @@ import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 
 /**
- * 外の行き先 (ML-Studio との接続と, つながった後の画面) の移り方を確かめる.
+ * 外の行き先 (ML-Studio との接続と, 接続した後の画面) の移り方を確認する.
  *
  * TestNavHostController は, 行き先の履歴をテストから読める navController.
- * 本物の画面は ML-Studio に問い合わせるので, 行き先ごとに文字だけを出す画面を結び, 移り方 (openMain, openConnect など) だけを確かめる.
- * つなぐ先を切り替えたときと削除したときに `MainViewModel` が作り直され, 結果の絞り込みが外れることも確かめる.
- * 本物の `MLMobileNavHost` の持ち主と, 設定の画面からの配線 (`onSwitched` など) は確かめない.
+ * 本物の画面は ML-Studio に問い合わせるので, 行き先ごとに文字だけを表示する画面を結び, 移り方 (openMain, openConnect など) だけを確認する.
+ * 接続先を切り替えたときと削除したときに `MainViewModel` が作り直され, 結果の絞り込みが外れることも確認する.
+ * 本物の `MLMobileNavHost` の持ち主と, 設定の画面からの配線 (`onSwitched` など) は確認しない.
  */
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
@@ -43,7 +43,7 @@ class NavigationTest {
     private fun show() {
         composeRule.setContent {
             navController = TestNavHostController(LocalContext.current).apply {
-                // Compose の画面を行き先にする仕組みを足す (本物の NavHost は自分で足す)
+                // Compose の画面を行き先にする仕組みを追加する (本物の NavHost は自分で追加する)
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             NavHost(navController = navController, startDestination = ConnectRoute()) {
@@ -75,7 +75,7 @@ class NavigationTest {
         composeRule.onNodeWithText("接続の画面").assertIsDisplayed()
         val entry = navController.currentBackStackEntry!!
         assertTrue(entry.destination.hasRoute<ConnectRoute>())
-        // つながった後の画面から来たときは, つながってもすぐには戻さない
+        // 接続した後の画面から来たときは, 接続できてもすぐには戻さない
         assertEquals(ConnectRoute(autoOpen = false), entry.toRoute<ConnectRoute>())
         assertNull(navController.previousBackStackEntry)
     }
@@ -110,10 +110,10 @@ class NavigationTest {
         composeRule.runOnIdle { before.setResultsFilter(ResultsFilter(levels = setOf(VerdictLevel.Bad))) }
         composeRule.runOnIdle { navController.navigate(SettingsRoute) }
 
-        // 設定から, つながった後の画面を外して接続の画面へ移る
+        // 設定から, 接続した後の画面を外して接続の画面へ移る
         composeRule.runOnIdle { navController.leave() }
         composeRule.onNodeWithText("接続の画面").assertIsDisplayed()
-        // つなぎ直してつながった後の画面を開き直す
+        // 接続し直して, 接続した後の画面を開き直す
         composeRule.runOnIdle { navController.openMain() }
 
         composeRule.onNodeWithText("接続した後の画面").assertIsDisplayed()

@@ -8,7 +8,7 @@ import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
 import io.github.victor_von_pooh.mlmobile.ui.share.words
 
 /**
- * 結果 [result] を他のアプリへ共有する文. 画面に出ている内容に合わせ, 判定が赤で結論を隠している間
+ * 結果 [result] を他のアプリへ共有する文. 画面に表示されている内容に合わせ, 判定が赤で結論を隠している間
  * ([acknowledged] が偽) は要約を入れない ([resultShareText]).
  *
  * 画面と同じ振り分け ([bundleKindMessage], [fullTimeMessage], [verdictName]) で文にする.

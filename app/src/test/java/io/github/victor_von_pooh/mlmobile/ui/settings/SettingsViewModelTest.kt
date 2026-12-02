@@ -54,7 +54,7 @@ class SettingsViewModelTest {
 
     @Before
     fun setUp() {
-        // viewModelScope は Dispatchers.Main を使うので, 単体テストでは糸に頼らない物に替える
+        // viewModelScope は Dispatchers.Main を使うので, 単体テストではスレッドに頼らないものに替える
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
@@ -121,7 +121,7 @@ class SettingsViewModelTest {
 
         viewModel.setCheckInterval(CheckInterval.Minutes30)
 
-        // 知らせを切っている間は仕事を入れない. 値だけ覚え, 入れたときに使う
+        // 通知をオフにしている間は仕事を登録しない. 値だけ保存し, オンにしたときに使う
         assertTrue(scheduler.calls.isEmpty())
         assertEquals(CheckInterval.Minutes30, settings.checkInterval.first())
     }
@@ -135,7 +135,7 @@ class SettingsViewModelTest {
         viewModel.setQuietEnd(6 * 60)
         viewModel.setQuietEnabled(true)
 
-        // 確認のたびに設定を読むので, 仕事は入れ直さない
+        // 確認のたびに設定を読むので, 仕事は登録し直さない
         assertTrue(scheduler.calls.isEmpty())
         assertEquals(QuietHours(true, 22 * 60 + 30, 6 * 60), viewModel.state.first { it.quietHours.enabled }.quietHours)
         assertEquals(QuietHours(true, 22 * 60 + 30, 6 * 60), SettingsStore(dataStore).quietHours.first())
@@ -151,7 +151,7 @@ class SettingsViewModelTest {
 
     @Test
     fun outOfRangeSavedQuietMinutesFallBackToDefaultOnRead() = runTest {
-        // 保存の関数を通さず, DataStore に範囲の外の値を直に書く (書き換わった, 壊れたファイル)
+        // 保存の関数を使わず, DataStore に範囲の外の値を直に書く (書き換わった, 壊れたファイル)
         dataStore.edit {
             it[booleanPreferencesKey("quiet_enabled")] = true
             it[intPreferencesKey("quiet_start_minute")] = 99999
@@ -173,7 +173,7 @@ class SettingsViewModelTest {
         settings.setNotificationsEnabled(false)
         settings.setCheckInterval(CheckInterval.Minutes30)
 
-        // アプリを開き直すと, 同じファイルから新しい保存の物を作る
+        // アプリを開き直すと, 同じファイルから新しい保存のインスタンスを作る
         val reopened = SettingsStore(dataStore).snapshot()
 
         assertEquals(SettingsStore.Snapshot(false, CheckInterval.Minutes30), reopened)
@@ -254,7 +254,7 @@ class SettingsViewModelTest {
         viewModel.switchTo(home.url) { switched++ }
         viewModel.switchTo(home.url) { switched++ }
 
-        // 成功のあとは画面を移るので押せないままにし, 2 度目は受けない
+        // 成功のあとは画面を移るのでタップできないままにし, 2 度目は受けない
         assertEquals(1, switched)
     }
 
@@ -278,7 +278,7 @@ class SettingsViewModelTest {
         viewModel.setNotificationsEnabled(true)
         viewModel.setNotificationsEnabled(false)
 
-        // 押した順に 1 つずつ処理するので, 最後の操作 (切る) が最後に残る
+        // タップした順に 1 つずつ処理するので, 最後の操作 (オフ) が最後に残る
         assertEquals(listOf("cancel", "schedule(15, replace=true)", "cancel"), scheduler.calls)
         assertFalse(settings.notificationsEnabled.first())
     }
@@ -292,7 +292,7 @@ class SettingsViewModelTest {
 
         viewModel.setNotificationsEnabled(true)
 
-        // 切っていた間に終わった学習をまとめて知らせないよう, 次の確認を最初の回にする
+        // オフにしていた間に終わった学習をまとめて通知しないよう, 次の確認を最初の回にする
         assertNull(connections.eventsSince())
     }
 
@@ -400,7 +400,7 @@ class SettingsViewModelTest {
         viewModel.setNotifyFailed(false)
 
         assertEquals(NotificationKinds(completed = true, stopped = false, failed = false, warning = true, results = true), settings.notificationKinds.first())
-        // 全ての種類を切っても確認の仕事は止めない (since を進め続けるため)
+        // 全ての種類をオフにしても確認の仕事は止めない (since を進め続けるため)
         viewModel.setNotifyCompleted(false)
         viewModel.setNotifyWarning(false)
         viewModel.setNotifyResults(false)

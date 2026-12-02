@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 覚えたつなぐ先の ML-Studio に問い合わせる層を確かめる. */
+/** 保存した接続先の ML-Studio に問い合わせる層を確認する. */
 class StudioClientTest {
     @Serializable
     private data class Item(val id: String)

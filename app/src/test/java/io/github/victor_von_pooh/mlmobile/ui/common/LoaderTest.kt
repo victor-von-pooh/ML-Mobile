@@ -15,9 +15,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ML-Studio から読む様子の移り変わりを確かめる.
+ * ML-Studio から読む状態の移り変わりを確認する.
  *
- * 答えを CompletableDeferred (後から値を入れる箱) で止めておき, 読んでいる途中の様子も確かめる.
+ * 応答を CompletableDeferred (後から値を入れるオブジェクト) で止めておき, 読んでいる途中の状態も確認する.
  * runCurrent は, 今動ける処理だけを進めるテストの道具.
  */
 class LoaderTest {
@@ -32,7 +32,7 @@ class LoaderTest {
             answers.removeFirst()
         }
 
-        // 初めて読む間は, 読めた物が無く読んでいる途中
+        // 初めて読む間は, 読めたデータが無く読んでいる途中
         loader.refresh()
         runCurrent()
         assertEquals(Loadable<String>(loading = true), loader.state.value)
@@ -40,7 +40,7 @@ class LoaderTest {
         runCurrent()
         assertEquals(Loadable(value = "一覧"), loader.state.value)
 
-        // 読み直しが失敗しても, 前に読めた物は残す
+        // 読み直しが失敗しても, 前に読めたデータは残す
         gate = CompletableDeferred()
         loader.refresh()
         runCurrent()
@@ -101,7 +101,7 @@ class LoaderTest {
             ApiResult.Ok(calls)
         }
 
-        // 読んでいる途中に引いて読み直しても, 問い合わせを重ねない
+        // 読んでいる途中に引いて再読み込みしても, 問い合わせを重ねない
         loader.refresh()
         runCurrent()
         loader.refresh()
@@ -114,7 +114,7 @@ class LoaderTest {
 
     @Test
     fun turnsUnexpectedExceptionIntoUnreachable() = runTest {
-        // 読む処理が思わない例外を投げても落ちず, 読み込み中の印を消して「もう一度読む」を出せる理由にする
+        // 読む処理が思わない例外を投げても落ちず, 読み込み中のフラグを消して「再読み込み」を表示できる理由にする
         val loader = Loader<String>(backgroundScope) { error("思わない誤り") }
 
         loader.refresh()
@@ -125,7 +125,7 @@ class LoaderTest {
 
     @Test
     fun clearsLoadingWhenCancelled() = runTest {
-        // 画面を閉じて読み込みが止められても, 読み込み中の印は残さない
+        // 画面を閉じて読み込みが止められても, 読み込み中のフラグは残さない
         val scope = CoroutineScope(coroutineContext + Job())
         val loader = Loader<String>(scope) { awaitCancellation() }
 
@@ -160,7 +160,7 @@ class LoaderTest {
             runCurrent()
             assertEquals(oldSnapshot, loader.state.value.snapshot)
         }
-        // つなぐ先を読み直すべき理由, 読む物が無い, 読めない答えでは, 控えを出さない
+        // QR コードをもう一度読み取るべき理由, 読むデータが無い, 読めない応答では, 一覧のキャッシュを表示しない
         val hidden = listOf(
             ApiProblem.Unauthorized, ApiProblem.NoConnection, ApiProblem.TooManyFailures,
             ApiProblem.NotFound, ApiProblem.UnreadableBody, ApiProblem.UnexpectedStatus(302),
@@ -190,7 +190,7 @@ class LoaderTest {
 
         loader.refresh()
         runCurrent()
-        // 読めたら控えは新しい一覧になり, 画面の様子から控えは消える
+        // 読めたらキャッシュは新しい一覧になり, 画面の状態からキャッシュは消える
         assertEquals(Loadable(value = listOf("新しい一覧")), loader.state.value)
         assertEquals(listOf("新しい一覧"), slot.saved!!.value)
     }
@@ -208,7 +208,7 @@ class LoaderTest {
         loader.refresh()
         runCurrent()
 
-        // 読めた物が画面に残っているので, 控えは読まない
+        // 読めたデータが画面に残っているので, 一覧のキャッシュは読まない
         assertEquals(Loadable(value = listOf("一覧"), problem = ApiProblem.Unreachable), loader.state.value)
         assertEquals(0, slot.restores)
     }

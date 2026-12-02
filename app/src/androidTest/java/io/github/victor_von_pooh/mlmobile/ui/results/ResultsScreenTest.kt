@@ -81,11 +81,11 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
-        // 種類の語は絞り込みのチップにも出るので, 札の側は項目の名前とのつながりで確かめる
+        // 種類の語は絞り込みのチップにも表示されるので, カードの側は項目の名前との連結で確認する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30").assertIsDisplayed()
-        // 項目の名前の文字は読み上げでは値とつなげて読むので, 名前と値のつながりで確かめる
+        // 項目の名前の文字は読み上げでは値と連結して読むので, 名前と値の連結で確認する
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 判定の言葉の後ろに, 理由の続きが同じ文で続く
@@ -101,7 +101,7 @@ class ResultsScreenTest {
         // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い欄も同じ
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("作成日時 なし")).assertIsDisplayed()
-        // パッケージの種類が読めれば, 読み上げは名前と値をつなげる
+        // パッケージの種類が読めれば, 読み上げは名前と値を連結する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
     }
 
@@ -115,7 +115,7 @@ class ResultsScreenTest {
 
         composeRule.onNode(hasContentDescription("推論パッケージの種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
-        // 知らない判定は「確認できません」と出す
+        // 知らない判定は「確認できません」と表示する
         composeRule.onNodeWithText("確認できません").assertIsDisplayed()
         composeRule.onNodeWithText("次へ").assertIsDisplayed()
     }
@@ -178,7 +178,7 @@ class ResultsScreenTest {
         },
     )
 
-    /** 承知の上で見た結果の集まりを持つ, 画面の下に置く入れ物 (アプリでは ViewModel が持つ). */
+    /** 承知の上で見た結果の集まりを持つ, 画面の下に置くコンテナ (アプリでは ViewModel が持つ). */
     private fun showWithAcknowledge(results: MutableState<List<InferenceResult>>) {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(emptySet<String>()) }
@@ -207,15 +207,15 @@ class ResultsScreenTest {
             ),
         )
 
-        // 読み上げは判定の見出しの文. 項目の名前「学習の評価」は別の見出しで読む. 色の名前は画面の文に出さない
+        // 読み上げは判定の見出しの文. 項目の名前「学習の評価」は別の見出しで読む. 色の名前は画面の文に含めない
         composeRule.onNode(hasContentDescription("比べる相手を上回りました")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("差があるとは言えません")).assertIsDisplayed()
-        // 知らない段階は灰と同じ. 見出しは「判定できません」で, 段階の文は次の行に別の文で出す
+        // 知らない段階は灰と同じ. 見出しは「判定できません」で, 段階の文は次の行に別の文で表示する
         composeRule.onNode(hasContentDescription("判定できません")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("新しい段階の文").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("灰", substring = true).assertDoesNotExist()
-        // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も出さない
+        // 緑, 黄, 灰は要約を隠さず, 「承知の上で結論を見る」も表示しない
         composeRule.onNodeWithText("決めた g").assertIsDisplayed()
         composeRule.onNodeWithText("決めた u").assertIsDisplayed()
         // 画面の高さに収まらないので, 下へ送ってから確認する
@@ -250,7 +250,7 @@ class ResultsScreenTest {
     fun omitsVerdictLineWhenAbsent() {
         showContent(Loadable(value = listOf(withBrief)))
 
-        // 判定が無い結果の札は, 学習の評価の見出しを出さない (残る 1 つは絞り込みの組の名前)
+        // 判定が無い結果のカードは, 学習の評価の見出しを表示しない (残る 1 つは絞り込みの組の名前)
         composeRule.onAllNodes(hasText("学習の評価")).assertCountEquals(1)
     }
 
@@ -258,7 +258,7 @@ class ResultsScreenTest {
     fun hidesBriefForRedUntilAcknowledged() {
         showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
 
-        // 判定の見出しは隠さず, 要約の全体を隠して案内を出す
+        // 判定の見出しは隠さず, 要約の全体を隠して案内を表示する
         composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました"))
             .assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません")
@@ -273,15 +273,15 @@ class ResultsScreenTest {
     fun readsHeldBriefAndButtonForScreenReader() {
         showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
 
-        // 隠していることと理由は 1 つの見出しとして読み, ボタンは押せる物として読む
+        // 隠していることと理由は 1 つの見出しとして読み, ボタンはタップできる部品として読む
         composeRule.onNode(hasText("結論を出していません", substring = true))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
-            // 読み上げにはパッケージの名前を添える (札が複数あっても何の結論か分かるため)
+            // 読み上げにはパッケージの名前を添える (カードが複数あっても何の結論か分かるため)
             .assert(hasContentDescription("承知の上で結論を見る: パッケージ v"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        // 結果の札の名前は見出し
+        // 結果のカードの名前は見出し
         composeRule.onNodeWithText("パッケージ v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -367,14 +367,14 @@ class ResultsScreenTest {
             ),
         )
 
-        // 誤りの文, 帯, 控えの中身が一緒に出る
+        // 誤りの文, 帯, 一覧のキャッシュの中身が一緒に表示される
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText(bannerText).assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 値の無い欄は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
-        // 控えからは詳細 (と共有) を開かせない
+        // 一覧のキャッシュからは詳細 (と共有) を開かせない
         composeRule.onAllNodesWithText("詳細を見る").assertCountEquals(0)
         composeRule.onNodeWithText("接続するまで結果の詳細は開けません").assertIsDisplayed()
     }
@@ -388,7 +388,7 @@ class ResultsScreenTest {
             ),
         )
 
-        // 控えでも, 赤の判定の結論は隠したまま
+        // 一覧のキャッシュでも, 赤の判定の結論は隠したまま
         composeRule.onNodeWithText(bannerText).assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
         composeRule.onNodeWithText("決めた v").assertDoesNotExist()
@@ -410,7 +410,7 @@ class ResultsScreenTest {
             }
         }
 
-        // 出たときに読み上げる帯 (liveRegion)
+        // 表示されたときに読み上げる帯 (liveRegion)
         composeRule.onNode(
             hasText(bannerText) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
         ).assertIsDisplayed()
@@ -429,7 +429,7 @@ class ResultsScreenTest {
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
 
-    /** 絞り込みを持つ画面を出す. 持ち主は MainViewModel だが, ここでは記憶で持つ. */
+    /** 絞り込みを持つ画面を表示する. 持ち主は MainViewModel だが, ここでは remember で持つ. */
     private fun showFilterable(results: List<InferenceResult>, initial: ResultsFilter = ResultsFilter()) {
         composeRule.setContent {
             MLMobileTheme {
@@ -446,7 +446,7 @@ class ResultsScreenTest {
         }
     }
 
-    /** 絞り込みのチップ. 札の中の同じ文字 (種類など) と区別するため, 押せる物に絞る. */
+    /** 絞り込みのチップ. カードの中の同じ文字 (種類など) と区別するため, タップできる部品に絞る. */
     private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
 
     private val filterTargets = listOf(
@@ -537,7 +537,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
 
-        // 「上回る」を足すと, 画像のうち「上回る」か「下回る」の結果が出る. 既製のモデルは出ない
+        // 「上回る」を追加すると, 画像のうち「上回る」か「下回る」の結果が表示される. 既製のモデルは表示されない
         chip("上回る").performScrollTo().performClick()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
@@ -605,7 +605,7 @@ class ResultsScreenTest {
         chip("下回る").performClick()
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
-        // 赤で隠す決まりは控えでも同じ
+        // 赤で隠す決まりは一覧のキャッシュでも同じ
         composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
         composeRule.onNodeWithText("決めた r").assertDoesNotExist()
     }

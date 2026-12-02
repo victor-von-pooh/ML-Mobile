@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 学習の警告が, 実行中の学習のカードと学習のジョブのカードに, アイコンと文で出ること, 読み上げられることを確かめる. */
+/** 学習の警告が, 実行中の学習のカードと学習のジョブのカードに, アイコンと文で表示されること, 読み上げられることを確認する. */
 @RunWith(AndroidJUnit4::class)
 class TrainingWarningScreenTest {
     @get:Rule

@@ -46,10 +46,10 @@ import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * ML-Studio との接続の画面. ViewModel から様子を読み, 描くのは [ConnectContent] に任せる.
+ * ML-Studio との接続の画面. ViewModel から状態を読み, 描画は [ConnectContent] に任せる.
  *
- * 画面を「様子を読む部品」と「受け取った様子を描くだけの部品」に分けるのは,
- * 描く部品を ViewModel なしで画面のテストや下書き (Preview) で動かせるようにするため.
+ * 画面を「状態を読むコンポーネント」と「受け取った状態を描画するだけのコンポーネント」に分けるのは,
+ * 描画するコンポーネントを ViewModel なしで画面のテストやプレビュー (Preview) で動かせるようにするため.
  */
 @Composable
 fun ConnectScreen(
@@ -59,18 +59,18 @@ fun ConnectScreen(
     modifier: Modifier = Modifier,
     startScanning: Boolean = false,
 ) {
-    // collectAsStateWithLifecycle は, 画面が裏に回っている間は読むのを止める (電池を使わないため)
+    // collectAsStateWithLifecycle は, 画面がバックグラウンドにある間は読むのを止める (電池を使わないため)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openNow = shouldOpenMain(state, autoOpen)
-    // rememberUpdatedState は, 描き直しで渡された最新の onOpenMain を下の LaunchedEffect の中から読めるようにする
+    // rememberUpdatedState は, 再描画で渡された最新の onOpenMain を下の LaunchedEffect の中から読めるようにする
     val currentOnOpenMain by rememberUpdatedState(onOpenMain)
-    // LaunchedEffect は, 鍵 (ここでは openNow) が変わったときに中の処理を 1 度だけ動かす.
-    // 画面を描く途中で画面を移ると描き直しのたびに移ろうとするので, 移る操作は描く処理の外に出す
+    // LaunchedEffect は, キー (ここでは openNow) が変わったときに中の処理を 1 度だけ動かす.
+    // 描画の途中で画面を移ると再描画のたびに移ろうとするので, 移る操作は描画の処理の外に置く
     LaunchedEffect(openNow) {
         if (openNow) currentOnOpenMain()
     }
-    // 設定の「新しい ML-Studio を追加」から来たときは, 開いてすぐ QR コードを読み始める.
-    // 回転や「やめる」の後に読み直さないよう, 1 度使ったら印を倒す (回転では保たれる)
+    // 設定の「新しい ML-Studio を追加」から来たときは, 開いてすぐ QR コードを読み取り始める.
+    // 回転や「やめる」の後に読み直さないよう, 1 度使ったらフラグを下ろす (回転では保持される)
     var pendingScan by rememberSaveable { mutableStateOf(startScanning) }
     LaunchedEffect(pendingScan) {
         if (pendingScan) {
@@ -93,7 +93,7 @@ fun ConnectScreen(
 /**
  * ML-Studio との接続の画面の中身.
  *
- * @param scanner QR コードを読む部品. 既定はカメラ. 画面のテストではカメラの代わりの部品を渡す
+ * @param scanner QR コードを読み取るコンポーネント. 既定はカメラ. 画面のテストではカメラの代わりのコンポーネントを渡す
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,10 +140,10 @@ fun ConnectContent(
 }
 
 /**
- * カメラで QR コードを読む部品 (許可を求める所から).
+ * カメラで QR コードを読み取るコンポーネント (許可を求める所から).
  *
- * @param permissionGate カメラの許可を求めてから中身を出す部品. 画面のテストでは許可の窓を出さない物を渡す
- * @param qrScanner 映像を出して QR コードを読む部品. 画面のテストではカメラを使わない物を渡す
+ * @param permissionGate カメラの許可を求めてから中身を表示するコンポーネント. 画面のテストでは許可のダイアログを表示しないものを渡す
+ * @param qrScanner 映像を表示して QR コードを読み取るコンポーネント. 画面のテストではカメラを使わないものを渡す
  */
 @Composable
 internal fun CameraScanner(
@@ -165,7 +165,7 @@ internal fun CameraScanner(
                 .padding(16.dp)
                 .semantics { heading() },
         )
-        // 許可を断られた画面は, 残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが押し出されるため)
+        // 許可を断られた画面は, 残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが画面の外に押し出されるため)
         permissionGate(onCancel, Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 text = stringResource(R.string.scan_guide),
@@ -190,7 +190,7 @@ internal fun CameraScanner(
     }
 }
 
-/** カメラで読んでいないときの中身. 様子ごとに出す物を変える. */
+/** カメラで読んでいないときの中身. 状態ごとに表示する項目を変える. */
 @Composable
 private fun ConnectBody(
     state: ConnectUiState,
@@ -213,7 +213,7 @@ private fun ConnectBody(
             modifier = Modifier.semantics { heading() },
         )
 
-        // 消した ML-Studio の代わりに別の ML-Studio につないだ案内. 読み上げでも知らせる
+        // 削除した ML-Studio の代わりに別の ML-Studio に接続した案内. 読み上げでも伝える
         state.forgetNotice?.let { notice ->
             Text(
                 stringResource(R.string.connect_forget_notice, notice.removed, notice.next),
@@ -222,7 +222,7 @@ private fun ConnectBody(
             )
         }
 
-        // 様子の変わりを読み上げで知らせる. 後から出る部品でなく, 常に在る入れ物に liveRegion を付ける
+        // 状態の変化を読み上げで伝える. 後から表示されるコンポーネントでなく, 常にあるコンテナに liveRegion を付ける
         Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             when (val status = state.status) {
                 ConnectStatus.Loading -> Progress(stringResource(R.string.connect_loading))
@@ -233,7 +233,7 @@ private fun ConnectBody(
             }
         }
 
-        // 問い合わせの途中は押せる物を出さない (同じ問い合わせを重ねないため)
+        // 問い合わせの途中はタップできる項目を表示しない (同じ問い合わせを重ねないため)
         val busy = state.status == ConnectStatus.Loading || state.status == ConnectStatus.Checking
         if (!busy) {
             if (state.status is ConnectStatus.Connected) {
@@ -264,7 +264,7 @@ private fun ConnectBody(
     }
 }
 
-/** 待っている間の印と文. */
+/** 待っている間のインジケーターと文. */
 @Composable
 private fun Progress(text: String) {
     Row(
@@ -276,7 +276,7 @@ private fun Progress(text: String) {
     }
 }
 
-/** つながったときの札. ML-Studio の名前と版を出す. */
+/** 接続できたときのカード. ML-Studio の名前とバージョンを表示する. */
 @Composable
 private fun ConnectedCard(info: StudioInfo, url: String?) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -296,7 +296,7 @@ private fun ConnectedCard(info: StudioInfo, url: String?) {
     }
 }
 
-/** 名前と値の 1 行. 値が無いときは「-」を出す. */
+/** 名前と値の 1 行. 値が無いときは「-」を表示する. */
 @Composable
 private fun InfoRow(label: String, value: String?) {
     // 読み上げで「名前, ML-Studio」のように名前と値を 1 つにまとめて読む
@@ -310,7 +310,7 @@ private fun InfoRow(label: String, value: String?) {
     }
 }
 
-/** つながらなかったときの札. 何が起きたかと次の手を出す. */
+/** 接続できなかったときのカード. 何が起きたかと次の操作を表示する. */
 @Composable
 private fun ProblemCard(problem: ConnectProblem) {
     val message = problemMessage(problem)
@@ -329,7 +329,7 @@ private fun ProblemCard(problem: ConnectProblem) {
     }
 }
 
-/** Android Studio で画面の見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で画面の見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun ConnectContentPreview() {

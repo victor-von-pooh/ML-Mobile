@@ -71,23 +71,23 @@ import io.github.victor_von_pooh.mlmobile.ui.share.words
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 
 /**
- * 写真で推論の画面. ViewModel から様子を読み, 描くのは [PhotoContent] に任せる.
+ * 写真で推論の画面. ViewModel から状態を読み, 描画は [PhotoContent] に任せる.
  *
- * この関数は, Android の窓口 (カメラのアプリ, ギャラリー, 写真を開く口) とつなぐ役を受け持つ.
- * 描く部品を ViewModel と Android の窓口なしで画面のテストや下書きで動かせるよう, 描く側とは分けてある.
+ * この関数は, Android の API (カメラのアプリ, ギャラリー, 写真を開く ContentResolver) との連携を受け持つ.
+ * 描画するコンポーネントを ViewModel と Android の API なしで画面のテストやプレビューで動かせるよう, 描画する側とは分けてある.
  *
- * 写真を得る道は 2 つ.
- * - ギャラリー: Android の Photo Picker (`PickMultipleVisualMedia`). アプリが写真の置き場全体を読む許可を持たず,
- *   利用者が選んだ写真 (最大 [PhotoViewModel.MAX_PHOTOS] 枚) だけを一時に受け取る. 許可の窓は出ない
+ * 写真を得る方法は 2 つ.
+ * - ギャラリー: Android の Photo Picker (`PickMultipleVisualMedia`). アプリがストレージ全体を読む許可を持たず,
+ *   利用者が選んだ写真 (最大 [PhotoViewModel.MAX_PHOTOS] 枚) だけを一時的に受け取る. 許可のダイアログは表示されない
  * - カメラ: 端末のカメラのアプリに撮ってもらう (`TakePicture`). カメラの許可を宣言しているアプリは,
- *   許可の無いままカメラのアプリを呼ぶと落ちるので, ML-Studio との接続の画面と同じ [CameraPermissionGate] で
+ *   許可の無いままカメラのアプリを呼ぶとクラッシュするので, ML-Studio との接続の画面と同じ [CameraPermissionGate] で
  *   先に聞く
  *
  * @param viewModel この問題の写真で推論の ViewModel
  * @param problemName 選んだ問題の名前
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param historyFilter 履歴の絞り込みの値と替える呼び出しの組 (持ち主は `MainViewModel`). null なら画面の中で持つ (回転では残す)
+ * @param historyFilter 履歴の絞り込みの値と替える呼び出しの組 (保持するのは `MainViewModel`). null なら画面の中で保持する (回転では残す)
  */
 @Composable
 fun PhotoScreen(
@@ -98,7 +98,7 @@ fun PhotoScreen(
     problemId: String? = null,
     historyFilter: PhotoHistoryFilterState? = null,
 ) {
-    // 絞り込みを外から渡されないときは, この画面の中で持つ
+    // 絞り込みを外から渡されないときは, この画面の中で保持する
     var ownFilter by rememberSaveable(stateSaver = PhotoHistoryFilterSaver) { mutableStateOf(PhotoHistoryFilter()) }
     val filterState = historyFilter ?: PhotoHistoryFilterState(ownFilter) { ownFilter = it }
     // collectAsStateWithLifecycle は, 画面が見えている間だけ Flow の最新の値を Compose の状態として受け取る
@@ -110,10 +110,10 @@ fun PhotoScreen(
     // 履歴に残す問題の名前を ViewModel に伝える (問題の名前は画面が知っているため)
     LaunchedEffect(problemName) { viewModel.updateProblemName(problemName) }
 
-    // 画面が前に出るたびにパッケージの一覧を読み直す. カメラやギャラリーから戻ったときにも起きる (読み直しは重ならない)
+    // 画面が前面に来るたびにパッケージの一覧を再読み込みする. カメラやギャラリーから戻ったときにも起きる (再読み込みは重ならない)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    // 写真を開く窓口. applicationContext から取るので, 画面が閉じた後まで Activity を持ち続けない
+    // 写真を開く ContentResolver. applicationContext から取るので, 画面が閉じた後まで Activity を保持し続けない
     val context = LocalContext.current
     val resolver = context.applicationContext.contentResolver
 
@@ -131,9 +131,9 @@ fun PhotoScreen(
         }
     }
 
-    // カメラの許可を聞く流れを出しているか. 回転で消えないよう rememberSaveable (画面の回転をまたいで残る値) に置く
+    // カメラの許可を聞く流れを表示しているか. 回転で消えないよう rememberSaveable (画面の回転をまたいで残る値) に置く
     var askingCamera by rememberSaveable { mutableStateOf(false) }
-    // 撮る写真の書き込み先の名前. カメラのアプリが前に出ている間に, こちらのアプリが Android に止められて
+    // 撮る写真の書き込み先の名前. カメラのアプリが前面にある間に, こちらのアプリが Android に止められて
     // 作り直されても結果を受け取れるよう, これも rememberSaveable に置く
     var captureName by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -147,11 +147,11 @@ fun PhotoScreen(
                     try {
                         PhotoReader.prepare(resolver, file.toUri())
                     } finally {
-                        // 撮った写真は縮めたら要らない (端末の cache に残さないため)
+                        // 撮った写真は縮小したら不要 (端末の cache に残さないため)
                         file.delete()
                     }
                 }
-                // 受け付けなかったとき (縮めている最中など) は縮める処理が動かないので, ここで消す
+                // 受け付けなかったとき (縮小している最中など) は縮小の処理が動かないので, ここで消す
                 if (!accepted) file.delete()
             } else {
                 file.delete()
@@ -189,7 +189,7 @@ fun PhotoScreen(
             if (askingCamera) {
                 CameraPermissionGate(onCancel = { askingCamera = false }) {
                     // 許可がそろったときに 1 度だけ, カメラのアプリを開く. 開いたらこの流れは終える
-                    // (カメラの窓口 `camera` はこの部品の外で作ってあるので, 流れを消しても結果を受け取れる)
+                    // (カメラのランチャー `camera` はこのコンポーネントの外で作ってあるので, 流れを消しても結果を受け取れる)
                     LaunchedEffect(Unit) {
                         val name = PhotoCapture.newName(context)
                         captureName = name
@@ -208,22 +208,22 @@ fun PhotoScreen(
 }
 
 /**
- * 写真で推論の画面の中身. 見出し, 問題の名前, パッケージの選び方, 写真を得るボタン, 送っている様子か結果の順に並べる.
+ * 写真で推論の画面の中身. 見出し, 問題の名前, パッケージの選び方, 写真を得るボタン, 送っている状態か結果の順に並べる.
  *
- * @param bundles 写真を受け付けるパッケージの一覧を読む様子
+ * @param bundles 写真を受け付けるパッケージの一覧を読む状態
  * @param selectedBundle 利用者が選んだパッケージの識別子. 無い (または一覧に無い) ときは一覧の先頭を使う
- * @param send 写真を送る流れの様子
+ * @param send 写真を送る流れの状態
  * @param problemName 選んだ問題の名前
- * @param onRefresh 一覧を読み直すとき (引いたときと「もう一度読む」)
+ * @param onRefresh 一覧を再読み込みするとき (引いたときと「再読み込み」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param onSelectBundle パッケージ (識別子) を選んだとき
- * @param onTakePhoto 「写真を撮る」を押したとき
- * @param onPickPhoto 「ギャラリーから選ぶ」を押したとき
- * @param onResend 「もう一度送る」を押したとき
- * @param onCancelBatch まとめて送っている途中で「やめる」を押したとき
- * @param cameraGate カメラの許可を聞く流れを出す場所. ボタンの下に置く
+ * @param onTakePhoto 「写真を撮る」をタップしたとき
+ * @param onPickPhoto 「ギャラリーから選ぶ」をタップしたとき
+ * @param onResend 「もう一度送る」をタップしたとき
+ * @param onCancelBatch まとめて送っている途中で「やめる」をタップしたとき
+ * @param cameraGate カメラの許可を聞く流れを表示する場所. ボタンの下に置く
  * @param history 今の問題の履歴 (新しい順)
- * @param historyLimit 問題ごとに残す履歴の件数の上限 (注意書きに出す)
+ * @param historyLimit 問題ごとに残す履歴の件数の上限 (注意書きに表示する)
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
  * @param onDeleteHistory 履歴を 1 件消すとき (識別子)
  * @param onClearHistory 今の問題の履歴を全て消すとき
@@ -285,7 +285,7 @@ fun PhotoContent(
             val busy = send.busy
             Text(stringResource(R.string.photo_hint, PhotoViewModel.MAX_PHOTOS))
             BundleChoice(list, chosen, enabled = !busy, onSelect = onSelectBundle)
-            // 縮めている間と送っている間はボタンを押せなくし, 二重に送らない
+            // 縮小している間と送っている間はボタンをタップできなくし, 二重に送らない
             val canStart = chosen != null && !busy
             Button(onClick = onTakePhoto, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.photo_take))
@@ -294,11 +294,11 @@ fun PhotoContent(
                 Text(stringResource(R.string.photo_pick))
             }
             cameraGate()
-            // 常に在る入れ物に liveRegion を付ける (後から出る部品に付けると読まれないことがあるため)
+            // 常にあるコンテナに liveRegion を付ける (後から表示されるコンポーネントに付けると読まれないことがあるため)
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 SendStatus(send = send, problemName = problemName, problemId = problemId, onOpenConnect = onOpenConnect, onResend = onResend)
             }
-            // まとめて送った一覧は読み上げの知らせの外に置く (1 枚ごとに一覧の全体を読み直させないため)
+            // まとめて送った一覧は読み上げで伝える領域の外に置く (1 枚ごとに一覧の全体を読み直させないため)
             if (send is PhotoSend.Batch) {
                 BatchResults(send.batch, problemName, problemId, onCancel = onCancelBatch, onOpenConnect = onOpenConnect)
             }
@@ -306,7 +306,7 @@ fun PhotoContent(
     }
 }
 
-/** パッケージを 1 つ選ぶ並び. 名前と種類を出し, 選んだ物に印を付ける. */
+/** パッケージを 1 つ選ぶリスト. 名前と種類を表示し, 選んだ項目にマークを付ける. */
 @Composable
 private fun BundleChoice(
     bundles: List<PhotoBundle>,
@@ -334,7 +334,7 @@ private fun BundleChoice(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 行の全体を押せる物にする (小さい丸だけを狙わせないため). 役割を RadioButton にして読み上げる
+                    // 行の全体をタップできるようにする (小さい丸だけを狙わせないため). 役割を RadioButton にして読み上げる
                     .selectable(
                         selected = bundle.id == chosen,
                         enabled = enabled,
@@ -342,11 +342,11 @@ private fun BundleChoice(
                         onClick = { onSelect(bundle.id) },
                     )
                     .semantics { contentDescription = spoken }
-                    // 押せる所は 48dp 以上にする (小さい丸の行でも押しやすくするため)
+                    // タップできる範囲は 48dp 以上にする (小さい丸の行でもタップしやすくするため)
                     .heightIn(min = 48.dp)
                     .padding(vertical = 4.dp),
             ) {
-                // onClick を null にして, 押す操作は行の側で受ける (同じ操作を二重に受けないため)
+                // onClick を null にして, タップは行の側で受ける (同じ操作を二重に受けないため)
                 RadioButton(selected = bundle.id == chosen, onClick = null, enabled = enabled)
                 Column {
                     Text(text = name, style = MaterialTheme.typography.bodyLarge)
@@ -361,7 +361,7 @@ private fun BundleChoice(
     }
 }
 
-/** 送る流れの様子. 何もしていなければ何も出さない. */
+/** 送る流れの状態. 何もしていなければ何も表示しない. */
 @Composable
 private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?, onOpenConnect: () -> Unit, onResend: () -> Unit) {
     when (send) {
@@ -373,7 +373,7 @@ private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?,
         is PhotoSend.Rejected -> MessagePanel(prepareFailureMessage(send.failure))
         is PhotoSend.Failed -> ProblemPanel(
             problem = send.problem,
-            // 送り直して通る理由だけ「もう一度送る」を出す. 写真やパッケージの問題は別のを選んでもらう
+            // 送り直して成功しうる理由のときだけ「もう一度送る」を表示する. 写真やパッケージの問題は別のを選んでもらう
             onRetry = if (canResend(send.problem)) onResend else null,
             onOpenConnect = onOpenConnect,
             message = photoProblemMessage(send.problem),
@@ -382,7 +382,7 @@ private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?,
     }
 }
 
-/** 回る印と文. 読み上げの知らせは, 呼ぶ側の常に在る入れ物 (liveRegion) が受け持つ. */
+/** 回るインジケーターと文. 読み上げで伝える処理は, 呼ぶ側の常にあるコンテナ (liveRegion) が受け持つ. */
 @Composable
 private fun Progress(messageId: Int) {
     Row(
@@ -395,8 +395,8 @@ private fun Progress(messageId: Int) {
 }
 
 /**
- * 推論の結果の札. パッケージの名前, 確からしさの高い種類 (百分率), 結論の文を出す.
- * 結論が空なら結論の行は出さない.
+ * 推論の結果のカード. パッケージの名前, 確からしさの高い種類 (百分率), 結論の文を表示する.
+ * 結論が空なら結論の行は表示しない.
  */
 @Composable
 private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?, problemName: String, problemId: String?) {
@@ -442,7 +442,7 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
     }
 }
 
-/** 結論の文. 見出しの文字と本文を 1 つにつなげずに並べる. */
+/** 結論の文. 見出しの文字と本文を 1 つに連結せずに並べる. */
 @Composable
 internal fun ColumnScope.ConclusionLines(conclusion: String) {
     Text(
@@ -454,7 +454,7 @@ internal fun ColumnScope.ConclusionLines(conclusion: String) {
 }
 
 /**
- * 種類 1 つの行. 名前, 百分率, 割合の棒を出す. 棒は読み上げず, 「犬 87.3%」の形でまとめて読む
+ * 種類 1 つの行. 名前, 百分率, 割合の棒を表示する. 棒は読み上げず, 「犬 87.3%」の形でまとめて読む
  * (数を文字で持つので, 棒の長さだけで伝わる情報を作らないため).
  */
 @Composable

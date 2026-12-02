@@ -18,8 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * ショートカットの Intent で MainActivity を開いたときの預け方と, 宣言したショートカットの中身を確かめる.
- * タブが開くところまでは MainScreenTest が見る (ここで開く Activity は, つなぐ先が無いので接続の画面で止まる).
+ * ショートカットの Intent で MainActivity を開いたときの渡し方と, 宣言したショートカットの中身を確認する.
+ * タブが開くところまでは MainScreenTest が見る (ここで開く Activity は, 接続先が無いので接続の画面で止まる).
  */
 @RunWith(AndroidJUnit4::class)
 class ShortcutIntentTest {
@@ -56,7 +56,7 @@ class ShortcutIntentTest {
 
     @Test
     fun shortcutDoesNotCarryProblemFromExtras() {
-        // 外から問題の識別子を載せられても, ショートカットは読まない (問題は今選んでいる物のまま)
+        // 外から問題の識別子を載せられても, ショートカットは読まない (問題は今選んでいるもののまま)
         container.shortcutRequests.consume(ShortcutTarget.Photo)
         launch(ShortcutTarget.Photo) {
             putExtra(TrainingNotifier.EXTRA_PROBLEM_ID, "a1b2c3d4e5f6")
@@ -72,7 +72,7 @@ class ShortcutIntentTest {
         try {
             launch(ShortcutTarget.Photo).use { scenario ->
                 container.shortcutRequests.consume(ShortcutTarget.Photo)
-                // アプリを開いたまま, もう一度ショートカットを押すと, 開いている MainActivity の onNewIntent に Intent が届く
+                // アプリを開いたまま, もう一度ショートカットをタップすると, 開いている MainActivity の onNewIntent に Intent が届く
                 val intent = Intent(context, MainActivity::class.java).apply { action = ShortcutTarget.Training.action }
                 var startIntent: Intent? = null
                 scenario.onActivity { activity ->

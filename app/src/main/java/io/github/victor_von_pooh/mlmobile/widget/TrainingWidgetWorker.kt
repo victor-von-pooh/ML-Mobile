@@ -12,9 +12,9 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import java.util.concurrent.TimeUnit
 
 /**
- * ウィジェットの学習の様子を 15 分ごとに読み直す WorkManager の仕事.
+ * ウィジェットの学習の状態を 15 分ごとに再読み込みする WorkManager の仕事.
  *
- * 学習の終わりの通知の仕事 (`TrainingEventsWorker`) とは別にしてある. 通知を切っても (その仕事が取り消されても)
+ * 学習の終わりの通知の仕事 (`TrainingEventsWorker`) とは別にしてある. 通知をオフにしても (その仕事が取り消されても)
  * ウィジェットは新しくなり, 逆にウィジェットが無ければこの仕事も無いので, 片方の設定がもう片方に響かない.
  * 読み直しの失敗は [TrainingWidgetUpdater] が捨てるので, 常に成功で終える (定期の仕事は次の回が来る).
  */
@@ -40,7 +40,7 @@ object TrainingWidgetScheduler {
 
     /**
      * 仕事を [enabled] なら登録し, そうでなければ取り消す.
-     * 登録は `KEEP` なので, 既にあれば今の物をそのまま使う (間隔が最初からにならないため).
+     * 登録は `KEEP` なので, 既にあれば今のものをそのまま使う (間隔が最初からにならないため).
      */
     fun setEnabled(context: Context, enabled: Boolean) {
         val manager = WorkManager.getInstance(context)

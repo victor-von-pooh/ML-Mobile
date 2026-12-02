@@ -18,9 +18,9 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * 問題の一覧と進捗の画面の ViewModel を確かめる.
+ * 問題の一覧と進捗の画面の ViewModel を確認する.
  *
- * viewModelScope は画面の糸 (Dispatchers.Main) で動くので, テストの糸に差し替える.
+ * viewModelScope は画面のスレッド (Dispatchers.Main) で動くので, テストのスレッドに差し替える.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProblemsViewModelTest {

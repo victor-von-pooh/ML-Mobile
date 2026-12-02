@@ -22,13 +22,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * ウィジェットの学習の様子を読んで覚え, 描き直させる.
+ * ウィジェットの学習の状態を読んで保存し, 描き直させる.
  *
  * 呼ぶのは 5 か所. ウィジェット専用の定期の仕事 ([TrainingWidgetWorker]), 更新のボタン, クイック設定のタイル ([reloadForTile]),
- * アプリで問題を選んだとき ([onProblemSelected]), つなぐ先が変わったとき ([watchConnection]).
+ * アプリで問題を選んだとき ([onProblemSelected]), 接続先が変わったとき ([watchConnection]).
  * どの呼び出しも例外でアプリを落とさない (キャンセル以外の失敗は捨てて, 次の機会を待つ).
  *
- * @param scope アプリの寿命と同じ範囲. 画面から呼ばれる処理と, つなぐ先の見張りを走らせる
+ * @param scope アプリの寿命と同じ範囲. 画面から呼ばれる処理と, 接続先の監視を走らせる
  * @param isPlaced ウィジェットがホーム画面に置かれているか
  * @param redraw ウィジェットを描き直す
  * @param now 今の時刻 (エポックミリ秒). 単体テストで差し替える
@@ -42,7 +42,7 @@ class TrainingWidgetUpdater(
     private val redraw: suspend () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** 読むのを 1 つずつにする鍵 (更新ボタンの連打や, 続けて選び替えたときに通信を重ねないため). */
+    /** 読むのを 1 つずつにするロック (更新ボタンの連打や, 続けて選び替えたときに通信を重ねないため). */
     private val loading = Mutex()
 
     /** ウィジェットがホーム画面に置かれているか. 調べられなければ false. */
@@ -56,13 +56,13 @@ class TrainingWidgetUpdater(
         }
 
     /**
-     * 学習の様子を読み直して覚え, ウィジェットを描き直す.
+     * 学習の状態を再読み込みして保存し, ウィジェットを描き直す.
      * ウィジェットが 1 つも置かれていなければ何もしない (使っていない端末で通信を増やさないため).
      */
     suspend fun refresh() {
         safely {
             if (!isPlaced()) {
-                // 置かれていない間も, つなぐ先が変わっていれば古い問題と様子を忘れる (後で置いたときに出さないため)
+                // 置かれていない間も, 接続先が変わっていれば古い問題と状態を忘れる (後で置いたときに表示しないため)
                 forgetStale()
                 return@safely
             }
@@ -72,13 +72,13 @@ class TrainingWidgetUpdater(
     }
 
     /**
-     * 学習の様子を読んで覚え, その様子を返す. 描き直しは呼ぶ側が行う.
+     * 学習の状態を読んで保存し, その状態を返す. 描き直しは呼ぶ側が行う.
      *
-     * つなぐ先が無いか, 問題を選んだときと別の物に替わっていれば, 覚えた問題を忘れる.
-     * 読めなかったときは, 同じ問題の前の様子を残す ([mergeSnapshot]).
-     * 読んでいる間に問題が選び替わったときは, 前の問題の様子を覚えない ([WidgetStore.saveSnapshot]).
+     * 接続先が無いか, 問題を選んだときと別のものに替わっていれば, 保存した問題を忘れる.
+     * 読めなかったときは, 同じ問題の前の状態を残す ([mergeSnapshot]).
+     * 読んでいる間に問題が選び替わったときは, 前の問題の状態を保存しない ([WidgetStore.saveSnapshot]).
      *
-     * @return 覚えた様子. 失敗したときは覚えてある様子 (まだ無ければ null)
+     * @return 保存した状態. 失敗したときは保存してある状態 (まだ無ければ null)
      */
     suspend fun load(): WidgetSnapshot? =
         try {
@@ -90,16 +90,16 @@ class TrainingWidgetUpdater(
         }
 
     /**
-     * クイック設定のタイルから要求された読み直し. 学習の様子を読んで覚え, ウィジェットが置かれていれば描き直す
-     * (タイルとウィジェットで違う様子を出さないため). ウィジェットが無くても読む点が [refresh] と違う.
+     * クイック設定のタイルから要求された読み直し. 学習の状態を読んで保存し, ウィジェットが置かれていれば描き直す
+     * (タイルとウィジェットで違う状態を表示しないため). ウィジェットが無くても読む点が [refresh] と違う.
      *
-     * 読み直しは, アプリが動いている間続く処理 (アプリ全体の CoroutineScope である [scope]) として走らせ, 呼ぶ側は待つだけにする.
-     * クイック設定をすぐ閉じて待つ側が取り消されても, 読んだ様子は最後まで覚えるため (次に開いたときに使える).
+     * 再読み込みは, アプリが動いている間続く処理 (アプリ全体の CoroutineScope である [scope]) として走らせ, 呼ぶ側は待つだけにする.
+     * クイック設定をすぐ閉じて待つ側が取り消されても, 読んだ状態は最後まで保存するため (次に開いたときに使える).
      *
      * 前の読み直しがまだ走っていれば, 新しく始めずにそれを返す. ML-Studio が止まっているときに,
      * クイック設定を開き直すたびに待ちの長い通信が溜まらないようにするため.
      *
-     * @return 覚えた様子. 失敗したときは覚えてある様子 (まだ無ければ null)
+     * @return 保存した状態. 失敗したときは保存してある状態 (まだ無ければ null)
      */
     @Synchronized
     fun reloadForTile(): Deferred<WidgetSnapshot?> {
@@ -116,9 +116,9 @@ class TrainingWidgetUpdater(
     private var tileReload: Deferred<WidgetSnapshot?>? = null
 
     /**
-     * つなぐ先が本当に無いか, 問題を選んだときと別の宛先に替わっていれば, 覚えた問題と様子を忘れる. 通信はしない.
+     * 接続先が本当に無いか, 問題を選んだときと別の宛先に替わっていれば, 保存した問題と状態を忘れる. 通信はしない.
      *
-     * つなぐ先を読めないだけ (Keystore の一時の失敗) のときは忘れない. [ConnectionStore.connection] はそのときも
+     * 接続先を読めないだけ (Keystore の一時の失敗) のときは忘れない. [ConnectionStore.connection] はそのときも
      * null を流すので, [ConnectionStore.hasUnreadableSaved] で「無い」と区別する (接続が戻ったときに問題を選び直させないため).
      */
     private suspend fun forgetStale() {
@@ -133,14 +133,14 @@ class TrainingWidgetUpdater(
             if (problem.connection != key) store.clear()
             return
         }
-        // 問題を選んでいないときの実行中の 1 件は, 読んだときと別のつなぐ先なら忘れる (前の ML-Studio の問題を出さないため)
+        // 問題を選んでいないときの実行中の 1 件は, 読んだときと別の接続先なら忘れる (前の ML-Studio の問題を表示しないため)
         val job = store.snapshot()?.state as? WidgetState.Job
         if (job?.jobId != null && job.connection != key) store.clearSnapshot()
     }
 
     private suspend fun loadLocked(): WidgetSnapshot? {
         val connection = connectionStore.connection.first()
-        // 今は読めないだけのつなぐ先 (一時の失敗) は, 通信も保存もせず, 覚えてある様子をそのまま返す
+        // 今は読めないだけの接続先 (一時の失敗) は, 通信も保存もせず, 保存してある状態をそのまま返す
         if (connection == null && connectionStore.hasUnreadableSaved()) return store.snapshot()
         forgetStale()
         val problem = store.problem()
@@ -155,8 +155,8 @@ class TrainingWidgetUpdater(
         } else {
             mergeSnapshot(previous, fresh, now())
         }
-        // 問題が選び替わるか, 読んでいる間につなぐ先が替わっていたら書かれない.
-        // そのときは新しい読み直しが走っているので, 覚えてある様子を返す
+        // 問題が選び替わるか, 読んでいる間に接続先が替わっていたら書かれない.
+        // そのときは新しい読み直しが走っているので, 保存してある状態を返す
         val stillCurrent: suspend () -> Boolean = {
             connectionStore.connection.first()?.let { connectionKeyOf(it.url) } == key
         }
@@ -174,7 +174,7 @@ class TrainingWidgetUpdater(
     }
 
     /**
-     * アプリで問題を選んだとき, 覚えてウィジェットも読み直す. 選ぶ画面を待たせないよう, 別の範囲で走らせる.
+     * アプリで問題を選んだとき, 保存してウィジェットも再読み込みする. 選ぶ画面を待たせないよう, 別の範囲で走らせる.
      * 同じ問題 (名前も同じ) を選び直したときは何もしない.
      */
     fun onProblemSelected(problem: SelectedProblem) {
@@ -190,10 +190,10 @@ class TrainingWidgetUpdater(
     }
 
     /**
-     * つなぐ先の変わり (消した, 別の ML-Studio に替えた, トークンだけ替わった, 最初に読んだ) を見張り, 変わるたびに読み直して描き直す.
-     * 見張りの印は宛先とトークンの両方から作る (値そのものは覚えない). 同じ宛先で QR コードを読み直しただけでも,
-     * すぐ読み直せるため. 覚えた問題を忘れる判断は宛先だけで行う ([forgetStale]).
-     * 「つなぐ先を削除」も設定の削除も切り替えも今使う件の宛先かトークンを変えるので, この見張りが 1 か所で受ける.
+     * 接続先の変わり (消した, 別の ML-Studio に替えた, トークンだけ替わった, 最初に読んだ) を監視し, 変わるたびに再読み込みして描き直す.
+     * 監視に使うキーは宛先とトークンの両方から作る (値そのものは保存しない). 同じ宛先で QR コードをもう一度読み取っただけでも,
+     * すぐ読み直せるため. 保存した問題を忘れる判断は宛先だけで行う ([forgetStale]).
+     * 「接続先を削除」も設定の削除も切り替えも今使う件の宛先かトークンを変えるので, この監視が 1 か所で受ける.
      * 呼び出しはアプリの始まりに 1 度だけ.
      */
     fun watchConnection() {
@@ -201,7 +201,7 @@ class TrainingWidgetUpdater(
             connectionStore.connection
                 .map { it?.let { connection -> "${connection.url}\n${connection.token}".hashCode() } }
                 .distinctUntilChanged()
-                // DataStore の読み出しの失敗 (IOException, CorruptionException) でアプリを落とさない. 見張りは止まるが, 他の道は残る
+                // DataStore の読み出しの失敗 (IOException, CorruptionException) でアプリを落とさない. 監視は止まるが, 他の経路は残る
                 .catch { }
                 .collect { refresh() }
         }
@@ -214,7 +214,7 @@ class TrainingWidgetUpdater(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // 次の更新の機会に読み直す
+            // 次の更新の機会に再読み込みする
         }
     }
 }

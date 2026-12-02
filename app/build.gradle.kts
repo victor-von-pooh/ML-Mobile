@@ -9,7 +9,7 @@ plugins {
 android {
     // コードの置き場 (R クラスの名前) とアプリの ID は同じにしている
     namespace = "io.github.victor_von_pooh.mlmobile"
-    // 今の安定版の Android 17 (API 37) で組み立てる. Compose の今の版は 37.1 以上を求めるので, 小さい版 (minor) まで書く
+    // 今の安定版の Android 17 (API 37) で組み立てる. Compose の今のバージョンは 37.1 以上を求めるので, 小さいバージョン (minor) まで書く
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -49,7 +49,7 @@ android {
     buildTypes {
         release {
             signingConfig = releaseSigning
-            // 配る版 (Release の workflow が組み立てる版) を縮める設定. 今は縮めない
+            // 配布するビルド (Release の workflow が組み立てるビルド) を縮める設定. 今は縮めない
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -77,7 +77,7 @@ android {
     lint {
         // 誤りが 1 つでもあれば組み立てを止める. 警告は報告に出すだけ
         abortOnError = true
-        // ライブラリの新しい版の知らせは, 版を上げる作業でまとめて見る
+        // ライブラリの新しいバージョンの通知は, バージョンを上げる作業でまとめて見る
         disable += "GradleDependency"
         disable += "NewerVersionAvailable"
         disable += "AndroidGradlePluginVersion"
@@ -107,7 +107,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     // 画面の幅の区分 (縦の電話は Compact, 小さなタブレットは Medium, 横向きの電話と大きなタブレットは Expanded) で並べ方を切り替える
     implementation(libs.androidx.compose.material3.adaptive)
-    // 画面の下書き (Preview) を Android Studio で見るための道具. debug の版だけに入れる
+    // 画面の下書き (Preview) を Android Studio で見るための道具. debug ビルドだけに入れる
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // 非同期 (コルーチンと Flow) と JSON
@@ -172,7 +172,7 @@ dependencies {
     androidTestImplementation(libs.androidx.glance.appwidget.testing)
     // 行き先の履歴を確かめる navController (TestNavHostController)
     androidTestImplementation(libs.androidx.navigation.testing)
-    // 画面のテストが空の Activity を立てるための manifest. debug の版だけに入れる
+    // 画面のテストが空の Activity を立てるための manifest. debug ビルドだけに入れる
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 

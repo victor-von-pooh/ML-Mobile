@@ -2,8 +2,8 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import kotlin.math.roundToInt
 
-// 写真を送る前に縮める決まりのうち, Android の部品 (Bitmap など) を使わない計算の部分.
-// 計算だけを分けておくと JVM の単体テストで確かめられる (Bitmap を使う部分は PhotoReader.kt).
+// 写真を送る前に縮小する決まりのうち, Android の部品 (Bitmap など) を使わない計算の部分.
+// 計算だけを分けておくと JVM の単体テストで確認できる (Bitmap を使う部分は PhotoReader.kt).
 
 /** 送る写真の上限の決まり. ML-Studio の決まり (docs/DESIGN.md の「写真」) と合わせる. */
 object PhotoLimits {
@@ -13,12 +13,12 @@ object PhotoLimits {
      */
     const val MAX_BYTES = 10_000_000
 
-    /** 画素数の上限. ML-Studio は 4000 万画素を超えると断る. 縮めた後はこれよりずっと小さい. */
+    /** 画素数の上限. ML-Studio は 4000 万画素を超えると断る. 縮小した後はこれよりずっと小さい. */
     const val MAX_PIXELS = 40_000_000L
 }
 
 /**
- * 縮め方の 1 回の試し. 長い辺を [maxSide] 画素までにして, JPEG の画質 [quality] (0 から 100) で書く.
+ * 縮小を 1 回試すときの設定. 長い辺を [maxSide] 画素までにして, JPEG の画質 [quality] (0 から 100) で書く.
  *
  * @property maxSide 長い辺の上限 (画素)
  * @property quality JPEG の画質
@@ -26,10 +26,10 @@ object PhotoLimits {
 data class ShrinkAttempt(val maxSide: Int, val quality: Int)
 
 /**
- * 縮め方の試しの並び. 先に出る物ほど細かい. 最初の試し (長い辺 2048 画素, 画質 90) で 10 MB に収まるのが普通で,
+ * 縮小を試す設定の並び. 先に試すものほど細かい. 最初の試し (長い辺 2048 画素, 画質 90) で 10 MB に収まるのが普通で,
  * 収まらなければ画質を下げ, それでも収まらなければ長い辺を半分にして続ける.
  *
- * 長い辺の最大の 2048 画素は, 分類のモデルが入力を数百画素に縮めて読むため, これ以上の細かさが推論に効かないことと,
+ * 長い辺の最大の 2048 画素は, 分類のモデルが入力を数百画素に縮小して読むため, これ以上の細かさが推論に効かないことと,
  * 画素数の上限 (4000 万) に余裕を持って収まること (2048 の 2 乗でも約 420 万) から決めた.
  */
 val shrinkAttempts: List<ShrinkAttempt> =
@@ -42,7 +42,7 @@ data class PixelSize(val width: Int, val height: Int) {
 }
 
 /**
- * 大きさ ([width], [height]) の画像を, 長い辺が [maxSide] 以下に収まるように縮めた大きさ. 縦横の比は保ち,
+ * 大きさ ([width], [height]) の画像を, 長い辺が [maxSide] 以下に収まるように縮小した大きさ. 縦横の比は保ち,
  * 小さい画像は大きくしない. 辺は 1 画素より小さくならない.
  */
 fun fitSize(width: Int, height: Int, maxSide: Int): PixelSize {
@@ -56,9 +56,9 @@ fun fitSize(width: Int, height: Int, maxSide: Int): PixelSize {
 }
 
 /**
- * 画像を読むときの縮め率 (`BitmapFactory.Options.inSampleSize`). 2 のべきで, 読んだ後の長い辺が [maxSide] 以上に
+ * 画像を読むときの縮小率 (`BitmapFactory.Options.inSampleSize`). 2 のべきで, 読んだ後の長い辺が [maxSide] 以上に
  * 残る最大の値. 大きな写真 (5000 万画素など) を全部の細かさで読むと記憶を食い潰すので, 読む時点で粗くする.
- * この後の細かい縮めは [fitSize] で行うので, ここでは目標より小さくしない (荒すぎて画質を落とさないため).
+ * この後の細かい縮小は [fitSize] で行うので, ここでは目標より小さくしない (荒すぎて画質を落とさないため).
  */
 fun sampleSizeFor(width: Int, height: Int, maxSide: Int): Int {
     val longSide = maxOf(width, height)
@@ -83,7 +83,7 @@ data class OrientationFix(val rotation: Int, val flipHorizontal: Boolean) {
  * EXIF の向きの値 [orientation] から, 直し方を求める.
  *
  * カメラは写真の画素を端末の向きに関わらず同じ並びで書き, 向きを EXIF (写真の付属の情報) の値 1 から 8 に残す.
- * 向きを直さずに送ると, 縦に撮った写真が横倒しのまま推論に渡る. 1 と知らない値は直さない.
+ * 向きを直さずに送ると, 縦に撮った写真が横倒しのまま推論に渡る. 1 と未知の値は直さない.
  */
 fun orientationFix(orientation: Int): OrientationFix =
     when (orientation) {

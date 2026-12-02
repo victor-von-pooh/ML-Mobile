@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 通知の許可を求める部品の見た目を, 許可の窓や設定に頼らずに確かめる. */
+/** 通知の許可を求める部品の見た目を, 許可のダイアログや設定に頼らずに確認する. */
 @RunWith(AndroidJUnit4::class)
 class NotificationPermissionTest {
     @get:Rule
@@ -38,9 +38,9 @@ class NotificationPermissionTest {
     fun askShowsReasonAndRequestsOnlyWhenPressed() {
         show(NotificationAccess.Ask)
 
-        // 理由を先に書き, 押されたときだけ許可の窓を出す (開いただけでは出さない)
+        // 理由を先に書き, タップされたときだけ許可のダイアログを表示する (開いただけでは表示しない)
         composeRule.onNodeWithText("学習が終わったときに通知します", substring = true).assertIsDisplayed()
-        // 許可していない間に終わった学習は後から出ないことも案内する
+        // 許可していない間に終わった学習は後から通知されないことも案内する
         composeRule.onNodeWithText("後から通知できません", substring = true).assertIsDisplayed()
         assertEquals(0, requested)
 

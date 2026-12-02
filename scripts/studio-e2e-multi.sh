@@ -8,7 +8,7 @@
 # そのためテストは, 必要なときに studio-e2e-server.py の制御用のポートへ HTTP で要求し, 新しい接続コードを取得する.
 # 通知の確認では, A の学習をテストが任意のタイミングで完了させる. A の問題に学習のプロジェクトを結び付け, 制御用のポートの /train で数エポックの学習を実行する.
 #
-# 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
+# 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存をインストールしてある.
 #   STUDIO_DIR     ML-Studio の checkout の場所 (既定は ../studio)
 #   MULTI_PORT     A の ML-Studio のポート (既定は 8770). B はその次
 #   MULTI_CONTROL  A の制御用のポート (接続コードを再発行する. 既定は 8780). B はその次

@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 結果の一覧の絞り込みを確かめる. */
+/** 結果の一覧の絞り込みを確認する. */
 class ResultsFilterTest {
     private fun result(id: String, kind: String?, level: String?, noVerdict: Boolean = false) = InferenceResult(
         id = id,

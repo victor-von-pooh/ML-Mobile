@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 上の帯「設定」の印 (歯車) (Material Icons. Apache License 2.0). 色は使う側 (Icon) が決める -->
+<!-- 上の帯「設定」のアイコン (歯車) (Material Icons. Apache License 2.0). 色は使う側 (Icon) が決める -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

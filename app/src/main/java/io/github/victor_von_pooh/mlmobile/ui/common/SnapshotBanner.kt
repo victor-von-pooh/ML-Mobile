@@ -21,23 +21,23 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * いま出している一覧が, ML-Studio から読めた物でなく最後に読めた物の控えか.
+ * いま表示している一覧が, ML-Studio から読めたデータでなく, 最後に読めた一覧を保存したものか.
  *
- * 控えの中では, ML-Studio に何かを要求する操作 (学習を止める), 控えに無い物を読む操作 (曲線, 結果の詳細と共有) を出さない.
+ * 一覧のキャッシュの表示中は, ML-Studio に何かを要求する操作 (学習を止める) と, キャッシュに無いデータを読む操作 (曲線, 結果の詳細と共有) を表示しない.
  * 画面の中身を描く部品が, 引数を増やさずにこれを見て操作を隠せるよう, 値の受け渡しの仕組み
  * (CompositionLocal. 親から子へ引数を通さずに値を渡す Compose の仕組み) で渡す. 既定は偽.
  */
 val LocalShowingSnapshot = compositionLocalOf { false }
 
 /**
- * 控えを出していることを知らせる帯. 「11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります」.
+ * 一覧のキャッシュを表示していることを伝える帯. 「11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます」.
  *
  * 読み上げでは, 帯が表示されたときに 1 度だけ読み上げる (一覧を読み込めなかったときのエラーのカードと同じ).
  * 色は, エラーのカード (赤系) と区別できる落ち着いた色 (テーマの secondaryContainer と onSecondaryContainer) にする.
  * 読み込めなかった理由はエラーのカードが伝え, 帯は「古いかもしれない」ことだけを伝えるので, 色で区別する.
  *
- * @param savedAt 控えを作った時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
- * @param note 帯に添える 1 文 (控えの中で使えない操作の案内など). 無ければ出さない
+ * @param savedAt 一覧を保存した時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
+ * @param note 帯に添える 1 文 (一覧のキャッシュの表示中に使えない操作の案内など). 無ければ表示しない
  */
 @Composable
 fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String? = null) {
@@ -49,7 +49,7 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String?
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
-        // 2 つの文を 1 つにまとめて, 出たときに続けて読み上げる
+        // 2 つの文を 1 つにまとめて, 表示されたときに続けて読み上げる
         Column(
             modifier = Modifier
                 .padding(16.dp)
@@ -68,7 +68,7 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String?
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun SnapshotBannerPreview() {

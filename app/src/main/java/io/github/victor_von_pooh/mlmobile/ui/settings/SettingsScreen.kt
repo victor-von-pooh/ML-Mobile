@@ -62,7 +62,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
-/** 確認の間隔の選択肢に出す文. */
+/** 確認の間隔の選択肢に表示する文. */
 @StringRes
 internal fun intervalLabel(interval: CheckInterval): Int =
     when (interval) {
@@ -84,7 +84,7 @@ internal fun NotificationKinds.isOn(kind: NotificationKind): Boolean =
         NotificationKind.Results -> results
     }
 
-/** 終わりの種類のスイッチに出す文. */
+/** 終わりの種類のスイッチに表示する文. */
 @StringRes
 internal fun kindLabel(kind: NotificationKind): Int =
     when (kind) {
@@ -96,16 +96,16 @@ internal fun kindLabel(kind: NotificationKind): Int =
     }
 
 /**
- * 設定の画面. 上の帯 (戻る) と中身 [SettingsContent] を持つ.
+ * 設定の画面. 上の帯 (戻る) と中身 [SettingsContent] からなる.
  *
  * @param viewModel 設定の画面の動き
- * @param versionName 画面に出すアプリの版. 読めなければ null (「-」を出す)
+ * @param versionName 画面に表示するアプリのバージョン. 読めなければ null (「-」を表示する)
  * @param onBack 戻る操作 (上の帯の矢印) のとき
- * @param onDisconnected 覚えた最後の ML-Studio を消し終えたとき (ML-Studio との接続の画面へ移る)
- * @param onSwitched つなぐ先を切り替え終えたとき (新しいつなぐ先につなぎ直す画面へ移る)
- * @param onAddStudio 「新しい ML-Studio を追加」を押したとき (QR コードを読む画面へ移る)
- * @param permissionContent 知らせを入れているときに, スイッチの下へ出す通知の許可の案内.
- *   既定は学習のタブと同じ部品 (許されていれば何も出ない). 画面のテストでは端末に頼らない物に替えられる
+ * @param onDisconnected 保存した最後の ML-Studio を削除し終えたとき (ML-Studio との接続の画面へ移る)
+ * @param onSwitched 接続先を切り替え終えたとき (新しい接続先に接続し直す画面へ移る)
+ * @param onAddStudio 「新しい ML-Studio を追加」をタップしたとき (QR コードを読み取る画面へ移る)
+ * @param permissionContent 通知をオンにしているときに, スイッチの下へ表示する通知の許可の案内.
+ *   既定は学習のタブと同じコンポーネント (許可されていれば何も表示されない). 画面のテストでは端末に頼らないものに替えられる
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +126,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    // IconButton は 48dp の押せる大きさを持つ. 印だけなので読み上げの名前を付ける
+                    // IconButton は 48dp のタップできる大きさを持つ. アイコンだけなので読み上げの名前を付ける
                     IconButton(onClick = onBack) {
                         Icon(
                             painterResource(R.drawable.ic_arrow_back),
@@ -164,7 +164,7 @@ fun SettingsScreen(
 }
 
 /**
- * 設定の中身. 様子 [state] を受けて描くだけで, 値の保存や仕事の登録は呼ぶ側が渡す関数で行う
+ * 設定の中身. 状態 [state] を受けて描画するだけで, 値の保存やジョブの登録は呼ぶ側が渡す関数で行う
  * (端末に頼らず画面のテストで動かせるようにするため).
  */
 @Composable
@@ -183,15 +183,15 @@ fun SettingsContent(
     onQuietStartChange: (Int) -> Unit = {},
     onQuietEndChange: (Int) -> Unit = {},
 ) {
-    // 保存した値を読み終えるまでは何も出さない (初めの値を見せて, すぐ替わらないようにするため)
+    // 保存した値を読み終えるまでは何も表示しない (初めの値を見せて, すぐ替わらないようにするため)
     if (!state.loaded) return
 
-    // 削除の確認の窓を出している ML-Studio の宛先 (出していなければ null). 画面の回転では出したままにする
+    // 削除の確認のダイアログを表示している ML-Studio の宛先 (表示していなければ null). 画面の回転では表示したままにする
     var confirmingRemove by rememberSaveable { mutableStateOf<String?>(null) }
-    // 切り替えの確認の窓を出している ML-Studio の宛先 (出していなければ null)
+    // 切り替えの確認のダイアログを表示している ML-Studio の宛先 (表示していなければ null)
     var confirmingSwitch by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // 時刻を選ぶ窓を出している側 (出していなければ null). 画面の回転では出したままにする
+    // 時刻を選ぶダイアログを表示している側 (表示していなければ null). 画面の回転では表示したままにする
     var pickingQuiet by rememberSaveable { mutableStateOf<QuietEdge?>(null) }
 
     Column(
@@ -201,7 +201,7 @@ fun SettingsContent(
             .padding(vertical = 8.dp),
     ) {
         SectionHeading(R.string.settings_section_notifications)
-        // 行の全体を押せる物 (toggleable) にし, スイッチ自体は押せない見た目だけの物にする.
+        // 行の全体をタップできる項目 (toggleable) にし, スイッチ自体はタップできない見た目だけのものにする.
         // Role.Switch を付けると, 読み上げで「スイッチ, オン」のように状態が分かる
         Row(
             modifier = Modifier
@@ -226,10 +226,10 @@ fun SettingsContent(
             }
             Switch(checked = state.notificationsEnabled, onCheckedChange = null)
         }
-        // 知らせを入れているのに通知が許されていないときだけ, 許可の案内が出る
+        // 通知をオンにしているのに通知が許可されていないときだけ, 許可の案内が表示される
         if (state.notificationsEnabled) permissionContent()
-        // 終わり方ごとのスイッチ. 全体の知らせの子だと分かるよう, 補足を置き, 左の余白を深くする.
-        // 全体の知らせが切れている間は押せない (値は覚えたまま)
+        // 終わり方ごとのスイッチ. 全体の通知の子だと分かるよう, 補足を置き, 左の余白を深くする.
+        // 全体の通知がオフの間はタップできない (値は保存したまま)
         Text(
             stringResource(R.string.settings_kinds_summary),
             style = MaterialTheme.typography.bodyMedium,
@@ -244,7 +244,7 @@ fun SettingsContent(
                 onChange = { onKindsChange(kind, it) },
             )
         }
-        // 全ての種類が切れているときだけ, 確認は続くことを伝える (全体のスイッチを切ると確認も止まる)
+        // 全ての種類がオフのときだけ, 確認は続くことを伝える (全体のスイッチをオフにすると確認も止まる)
         if (state.notificationsEnabled && NotificationKind.entries.none { state.kinds.isOn(it) }) {
             Text(
                 stringResource(R.string.settings_kinds_all_off),
@@ -284,7 +284,7 @@ fun SettingsContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 行の全体で押すので, ラジオボタン自体は見た目だけ (onClick を null にする)
+                    // 行の全体でタップするので, ラジオボタン自体は見た目だけ (onClick を null にする)
                     RadioButton(selected = state.checkInterval == interval, onClick = null)
                     Text(label, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -337,7 +337,7 @@ fun SettingsContent(
                         },
                     ),
                     color = MaterialTheme.colorScheme.error,
-                    // 出たときに読み上げで知らせる
+                    // 表示されたときに読み上げで伝える
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -403,7 +403,7 @@ fun SettingsContent(
 
     val removing = state.studios.firstOrNull { it.url == confirmingRemove }
     if (removing != null) {
-        // AlertDialog は確認の窓. 窓の外を押したり「戻る」を押したりしたら onDismissRequest が呼ばれる
+        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」を押したりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmingRemove = null },
             title = { Text(stringResource(R.string.settings_remove_title)) },
@@ -433,8 +433,8 @@ fun SettingsContent(
 }
 
 /**
- * 覚えた ML-Studio 1 件の行. 名前と宛先を上に, 「切り替える」(今使っていない件だけ) と「削除」を下に出す.
- * 名前と宛先は 1 つにつなげて読み上げる. 押す物の読み上げには ML-Studio の名前を含める (同じ文字のボタンが並ぶため).
+ * 保存した ML-Studio 1 件の行. 名前と宛先を上に, 「切り替える」(今使っていない件だけ) と「削除」を下に表示する.
+ * 名前と宛先は 1 つに連結して読み上げる. ボタンの読み上げには ML-Studio の名前を含める (同じ文字のボタンが並ぶため).
  */
 @Composable
 private fun StudioItem(studio: SavedStudio, enabled: Boolean, onSwitch: () -> Unit, onRemove: () -> Unit) {
@@ -475,8 +475,8 @@ private fun StudioItem(studio: SavedStudio, enabled: Boolean, onSwitch: () -> Un
 }
 
 /**
- * 終わりの種類 1 つのスイッチの行. 行の全体を押せる物にし (48dp 以上), 読み上げで「スイッチ, オン」と状態が分かる.
- * [enabled] が偽のときは押せず, 読み上げも「無効」になる.
+ * 終わりの種類 1 つのスイッチの行. 行の全体をタップできる項目にし (48dp 以上), 読み上げで「スイッチ, オン」と状態が分かる.
+ * [enabled] が偽のときはタップできず, 読み上げも「無効」になる.
  */
 @Composable
 private fun KindSwitch(kind: NotificationKind, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
@@ -507,7 +507,7 @@ enum class QuietEdge { Start, End }
 private fun quietEdgeLabel(edge: QuietEdge): Int =
     if (edge == QuietEdge.Start) R.string.settings_quiet_start else R.string.settings_quiet_end
 
-/** 知らせを出さない時間帯の区切り. 使うスイッチと, 使うときだけ始まりと終わりの時刻の行を出す. */
+/** 通知しない時間帯のセクション. 使うスイッチと, 使うときだけ始まりと終わりの時刻の行を表示する. */
 @Composable
 private fun QuietHoursSection(quiet: QuietHours, onEnabledChange: (Boolean) -> Unit, onPick: (QuietEdge) -> Unit) {
     SectionHeading(R.string.settings_section_quiet)
@@ -576,14 +576,14 @@ private fun QuietHoursSection(quiet: QuietHours, onEnabledChange: (Boolean) -> U
 }
 
 /**
- * 時刻を選ぶ窓. Material 3 の TimePicker (24 時間表示) を使う. 画面が小さい向きや文字が大きいときも
+ * 時刻を選ぶダイアログ. Material 3 の TimePicker (24 時間表示) を使う. 画面が小さい向きや文字が大きいときも
  * 切れないよう, 中身を流せるようにする.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuietTimeDialog(edge: QuietEdge, initialMinute: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     val pickerState = rememberTimePickerState(initialHour = initialMinute / 60, initialMinute = initialMinute % 60, is24Hour = true)
-    // 時計の盤は TalkBack で操作しにくいことがあるので, 数字の入力 (TimeInput) に切り替えられるようにする. 回転でも残す
+    // 時計のダイヤルは TalkBack で操作しにくいことがあるので, 数字の入力 (TimeInput) に切り替えられるようにする. 回転でも残す
     var inputMode by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -591,7 +591,7 @@ private fun QuietTimeDialog(edge: QuietEdge, initialMinute: Int, onDismiss: () -
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (inputMode) TimeInput(state = pickerState) else TimePicker(state = pickerState)
-                // TextButton は 48dp の押せる大きさを持つ. 文が切り替え先を表すので, 読み上げでも切り替え先が分かる
+                // TextButton は 48dp のタップできる大きさを持つ. 文が切り替え先を表すので, 読み上げでも切り替え先が分かる
                 TextButton(onClick = { inputMode = !inputMode }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(if (inputMode) R.string.settings_quiet_to_dial else R.string.settings_quiet_to_input))
                 }
@@ -606,7 +606,7 @@ private fun QuietTimeDialog(edge: QuietEdge, initialMinute: Int, onDismiss: () -
     )
 }
 
-/** 設定の区切りの見出し. 読み上げの見出しの移動 (heading) で飛べる. */
+/** 設定のセクションの見出し. 読み上げの見出しの移動 (heading) で飛べる. */
 @Composable
 private fun SectionHeading(@StringRes text: Int) {
     Text(
@@ -619,7 +619,7 @@ private fun SectionHeading(@StringRes text: Int) {
     )
 }
 
-/** Android Studio で見た目を確認するための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun SettingsContentPreview() {

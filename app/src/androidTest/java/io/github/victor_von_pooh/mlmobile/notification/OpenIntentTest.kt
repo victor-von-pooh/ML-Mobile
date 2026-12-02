@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 通知を押したときの Intent に, 問題とジョブの識別子とつなぐ先の印が載ることを確かめる. */
+/** 通知をタップしたときの Intent に, 問題とジョブの識別子と接続先のタグが載ることを確認する. */
 @RunWith(AndroidJUnit4::class)
 class OpenIntentTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -32,7 +32,7 @@ class OpenIntentTest {
         val b = openIntentOf(context, FinishedTraining("job-b", "p1", null, JobState.Completed))
         val same = openIntentOf(context, FinishedTraining("job-a", "p1", null, JobState.Failed))
 
-        // PendingIntent は filterEquals で同じ物か決まる. ジョブが違えば別の預かり証になる
+        // PendingIntent は filterEquals で同じものか決まる. ジョブが違えば別の PendingIntent になる
         assertFalse(a.filterEquals(b))
         assertEquals(true, a.filterEquals(same))
     }

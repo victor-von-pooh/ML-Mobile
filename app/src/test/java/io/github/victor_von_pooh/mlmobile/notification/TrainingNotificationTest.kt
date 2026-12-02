@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 通知の文の振り分けと, 通知を押したときの要求の作り方・預け方を確かめる. */
+/** 通知の文の振り分けと, 通知をタップしたときの要求の作り方・渡し方を確認する. */
 class TrainingNotificationTest {
     @Test
     fun titleForEachFinishedState() {
@@ -51,7 +51,7 @@ class TrainingNotificationTest {
             assertNull(finishedTitle(state))
             assertFalse(state.isFinished)
         }
-        // 題のある状態と, 知らせる状態は同じ
+        // タイトルのある状態と, 通知する状態は同じ
         for (state in JobState.entries) assertEquals(state.isFinished, finishedTitle(state) != null)
         assertTrue(JobState.Completed.isFinished)
     }
@@ -64,7 +64,7 @@ class TrainingNotificationTest {
         )
         assertEquals(TrainingOpenRequest("a1b2c3d4e5f6", null), trainingOpenRequestOf("a1b2c3d4e5f6", null))
         assertEquals(TrainingOpenRequest("a1b2c3d4e5f6", null), trainingOpenRequestOf("a1b2c3d4e5f6", "   "))
-        // 長すぎる名前は 80 字で切る
+        // 長すぎる名前は 80 字で切り詰める
         assertEquals(80, trainingOpenRequestOf("a1", "あ".repeat(500))!!.problemName!!.length)
     }
 
@@ -78,7 +78,7 @@ class TrainingNotificationTest {
 
     @Test
     fun requestWithoutJobIdOpensOnlyTab() {
-        // 前の版の通知はジョブの識別子を持たない. 問題だけの要求になる
+        // 前のバージョンの通知はジョブの識別子を持たない. 問題だけの要求になる
         assertEquals(TrainingOpenRequest("a1", "名前", null), trainingOpenRequestOf("a1", "名前"))
         assertNull(trainingOpenRequestOf("a1", "名前", null)!!.jobId)
     }
@@ -135,10 +135,10 @@ class TrainingNotificationTest {
     fun requestOfOtherConnectionIsNotForCurrentOne() {
         val request = trainingOpenRequestOf("p1", "A", "j1", connection = 111)
         assertTrue(request!!.isFor(111))
-        // 切り替えた先 (印が違う) や, つないでいないときは受けない
+        // 切り替えた先 (タグが違う) や, 接続していないときは受けない
         assertFalse(request.isFor(222))
         assertFalse(request.isFor(null))
-        // 印の無い要求 (ウィジェットなど) はつなぐ先を問わない
+        // タグの無い要求 (ウィジェットなど) は接続先を問わない
         assertTrue(TrainingOpenRequest("p1", "A").isFor(222))
     }
 

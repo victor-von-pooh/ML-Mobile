@@ -17,9 +17,9 @@ import java.time.ZoneId
 import java.util.Locale
 
 // ジョブの値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
-// (JVM の単体テストで振り分けを確かめられるようにするため. ui/problems/ProblemLabels.kt と同じ考え).
+// (JVM の単体テストで振り分けを確認できるようにするため. ui/problems/ProblemLabels.kt と同じ考え).
 
-/** ジョブの状態の名前. ML-Studio の画面と同じ語 (知らない値は「不明」). */
+/** ジョブの状態の名前. ML-Studio の画面と同じ語 (未知の値は「不明」). */
 @StringRes
 fun jobStateName(state: JobState): Int =
     when (state) {
@@ -32,25 +32,25 @@ fun jobStateName(state: JobState): Int =
     }
 
 /**
- * エポックの進み [epoch] の文. 「3 / 20」の形. 今のエポックが分からなければ「-」,
- * 全体が分からなければ今のエポックだけを出す.
+ * エポックの進捗 [epoch] の文. 「3 / 20」の形. 今のエポックが分からなければ「-」,
+ * 全体が分からなければ今のエポックだけの文にする.
  */
 fun epochMessage(epoch: EpochProgress?): Message {
     val current = epoch?.current ?: return Message(R.string.value_none)
-    // 全体が 0 以下, 有限でない, 今のエポックより小さいときは分からないのと同じ (「3 / 0」を出さないため)
+    // 全体が 0 以下, 有限でない, 今のエポックより小さいときは分からないのと同じ (「3 / 0」を表示しないため)
     val total = epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
         ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
     return Message(R.string.training_epoch_of, listOf(current.toWhole(), total.toWhole()))
 }
 
-/** 小数で来たエポックの数を整数に丸める (エポックは数えるので, 小数点以下は出さない). */
+/** 小数で来たエポックの数を整数に丸める (エポックは数えるので, 小数点以下は表示しない). */
 private fun Double.toWhole(): Int = Math.round(this).toInt()
 
 /**
  * 秒 [seconds] を「1 分 5 秒」のような文にする. 分からなければ (null) 「-」.
  *
  * 1 分に満たなければ秒だけ, 1 時間に満たなければ分と秒, 以上は時間と分 (小さい単位は切り捨てる).
- * 負の値は 0 秒として出す.
+ * 負の値は 0 秒として扱う.
  */
 fun durationMessage(seconds: Double?): Message {
     if (seconds == null) return Message(R.string.value_none)
@@ -65,7 +65,7 @@ fun durationMessage(seconds: Double?): Message {
 /**
  * 動いているジョブの経過の秒を, 読み込んだ時刻 [loadedAtMs] から今 [nowMs] までの分だけ進める
  * (どちらも端末が起きてからのミリ秒. 時計の種類は [TrainingViewModel] の `clock` を見る).
- * 読み込んだ [elapsedSec] は読み込んだ時点の値なので, 次に読み込むまでの間を札の側で足す.
+ * 読み込んだ [elapsedSec] は読み込んだ時点の値なので, 次に読み込むまでの間をカードの側で加える.
  * 経過の秒が無いか有限でなければ null. 今が読み込んだ時刻より前なら進めない.
  */
 fun liveElapsedSec(elapsedSec: Double?, loadedAtMs: Long, nowMs: Long): Double? {
@@ -74,7 +74,7 @@ fun liveElapsedSec(elapsedSec: Double?, loadedAtMs: Long, nowMs: Long): Double? 
 }
 
 /**
- * 経過時間と掛かった時間 [seconds] の文. 分の単位で出す (経過時間は 1 分ごとにしか更新しないため, 掛かった時間もそろえる).
+ * 経過時間と所要時間 [seconds] の文. 分の単位で表示する (経過時間は 1 分ごとにしか更新しないため, 所要時間もそろえる).
  * 1 分に満たなければ「1 分未満」, 1 時間に満たなければ「12 分」, 以上は「1 時間 5 分」. 分からなければ「-」.
  */
 fun elapsedMessage(seconds: Double?): Message {
@@ -88,14 +88,14 @@ fun elapsedMessage(seconds: Double?): Message {
 }
 
 /**
- * 終わったジョブの掛かった時間 (秒). ML-Studio が実験に書いた時間 (`elapsed_sec`) を使い,
- * 無いか 0 以下なら, 開始時刻から終了時刻までを数える. どちらも出せなければ null (画面は「-」).
+ * 終わったジョブの所要時間 (秒). ML-Studio が実験に書いた時間 (`elapsed_sec`) を使い,
+ * 無いか 0 以下なら, 開始時刻から終了時刻までを数える. どちらも求められなければ null (画面は「-」).
  */
 fun takenSec(job: TrainingJob, zone: ZoneId = ZoneId.systemDefault()): Double? =
     job.elapsedSec?.takeIf { it.isFinite() && it > 0.0 } ?: secondsBetween(job.startedAt, job.finishedAt, zone)
 
 /**
- * 動いているジョブの経過時間の表示が次に変わるまでのミリ秒. 札ごとの分の境目のうち一番近い物 (画面で 1 つの時計にまとめるため).
+ * 動いているジョブの経過時間の表示が次に変わるまでのミリ秒. カードごとの分の境目のうち一番近いもの (画面で 1 つの時計にまとめるため).
  * 動いているジョブが無いか, 経過の秒が無いときは null (時計を動かさない).
  * 境目の直前に起きて同じ表示を繰り返さないよう, 最低 1 秒は待つ.
  */
@@ -117,7 +117,7 @@ private fun usableTotal(epoch: EpochProgress?): Double? {
     return epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
 }
 
-/** エポックの進みの割合 (0 から 1). 今のエポックか全体が分からなければ null (棒を出さない). */
+/** エポックの進捗の割合 (0 から 1). 今のエポックか全体が分からなければ null (進捗バーを表示しない). */
 fun epochFraction(epoch: EpochProgress?): Float? {
     val total = usableTotal(epoch) ?: return null
     val current = epoch?.current ?: return null
@@ -125,18 +125,18 @@ fun epochFraction(epoch: EpochProgress?): Float? {
     return (current / total).toFloat().coerceIn(0f, 1f)
 }
 
-/** 進みの棒の読み上げの文「60%」. 数の行が「12 / 20」と読むので, 棒は割合だけを読む. 棒を出さないときは null. */
+/** 進捗バーの読み上げの文「60%」. 数の行が「12 / 20」と読むので, バーは割合だけを読む. バーを表示しないときは null. */
 fun epochProgressMessage(epoch: EpochProgress?): Message? {
     val fraction = epochFraction(epoch) ?: return null
     return Message(R.string.training_epoch_progress_description, listOf(Math.round(fraction * 100)))
 }
 
 /**
- * 学習を止める操作が失敗した理由 [problem] の文. 読む操作とは言い方が違う物 (止められない 409, ジョブが無い 404)
+ * 学習を止める操作が失敗した理由 [problem] の文. 読む操作とは言い方が違うもの (止められない 409, ジョブが無い 404)
  * だけを分け, 他は [apiProblemMessage] と同じ.
  *
  * 409 は 3 つの場合 (もう終わっている, 後の処理中, 段階が止められなかった) をまとめて 1 つの文にする
- * (ML-Studio の文を出さず, アプリの言い方をそろえるため).
+ * (ML-Studio の文を表示せず, アプリの言い方をそろえるため).
  */
 fun stopProblemMessage(problem: ApiProblem): Message =
     when {
@@ -151,7 +151,7 @@ fun stopProblemMessage(problem: ApiProblem): Message =
  *
  * 409 は 3 つの場合 (ジョブがまだ終わっていない, 学習の環境の準備中, 同じジョブのやり直しの処理中) をまとめて 1 つの文にする.
  * 5xx (ML-Studio は学習・評価の段階が応答しないと 502), 送った後の時間切れ, 送った後に接続が切れた場合, 読めない本文のときは,
- * Mac で学習が開始している場合がある. 開始したかを区別できないので, 一覧を読み直して, 新しい学習が無いときだけやり直すよう伝える
+ * Mac で学習が開始している場合がある. 開始したかを区別できないので, 一覧を再読み込みして, 新しい学習が無いときだけやり直すよう伝える
  * (学習を二重に開始しないため).
  */
 fun rerunProblemMessage(problem: ApiProblem): Message =
@@ -183,7 +183,7 @@ fun formatValue(value: Double): String {
     }
 }
 
-/** グラフの横のエポック [epoch] の文字. 整数なら整数で, 小数なら小数 1 桁で出す. */
+/** グラフの横のエポック [epoch] の文字. 整数なら整数で, 小数なら小数 1 桁にする. */
 fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
@@ -222,8 +222,8 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null, label: 
 }
 
 /**
- * 系列 [name] を画面に出す日本語の名前の, strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
- * 知らない名前は null (呼ぶ側が値のまま出す. 系列が増えても名前が空にならないようにするため).
+ * 系列 [name] を画面に表示する日本語の名前の, strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
+ * 未知の名前は null (呼ぶ側が値のまま表示する. 系列が増えても名前が空にならないようにするため).
  */
 @StringRes
 fun curveSeriesLabelRes(name: String): Int? =
@@ -233,6 +233,6 @@ fun curveSeriesLabelRes(name: String): Int? =
         else -> null
     }
 
-/** 系列の名前 [name] を画面に出す名前にする. 知らない名前は値のまま返す. */
+/** 系列の名前 [name] を画面に表示する名前にする. 未知の名前は値のまま返す. */
 fun curveSeriesLabel(resources: Resources, name: String): String =
     curveSeriesLabelRes(name)?.let { resources.getString(it) } ?: name

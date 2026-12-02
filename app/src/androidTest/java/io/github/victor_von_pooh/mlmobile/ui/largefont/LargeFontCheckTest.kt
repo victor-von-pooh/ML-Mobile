@@ -47,7 +47,7 @@ class LargeFontCheckTest {
 
     @Test
     fun findsRightToLeftTextCutSideways() {
-        // アラビア文字の文は右から左へ書くので, はみ出しは左側に出る
+        // アラビア文字の文は右から左へ書くので, はみ出しは左側に起きる
         assertFound(
             "文が切れている",
             problemsOf {
@@ -119,7 +119,7 @@ class LargeFontCheckTest {
 
     @Test
     fun passesWrappingText() {
-        // 折り返す文は, 入れ物が一番長い行の幅に縮んでも切れていない (didOverflowWidth の誤検出が出ないこと)
+        // 折り返す文は, コンテナが一番長い行の幅に縮んでも切れていない (didOverflowWidth の誤検出が起きないこと)
         assertEquals(emptyList<String>(), problemsOf { Text("長い文を折り返して何行かで出します".repeat(3), modifier = Modifier.width(200.dp)) })
     }
 

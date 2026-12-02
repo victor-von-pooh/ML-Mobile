@@ -112,7 +112,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { showWith(it, widthClass, mainViewModel) }
     }
 
-    /** 問題の札を探す条件. 一覧は非同期で出るので, 使う前に waitUntilCount で待つ. */
+    /** 問題のカードを探す条件. 一覧は非同期で表示されるので, 使う前に waitUntilCount で待つ. */
     private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
 
     private fun openResultsTab() {
@@ -128,7 +128,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNode(hasTestTag(TAB_BAR_TAG)).assertIsDisplayed()
         composeRule.onAllNodes(hasTestTag(TAB_RAIL_TAG)).assertCountEquals(0)
 
-        // 詳細を開くと一覧と入れ替わり, 「結果の一覧へ戻る」が出る
+        // 詳細を開くと一覧と入れ替わり, 「結果の一覧へ戻る」が表示される
         openResultsTab()
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -160,12 +160,12 @@ class MainScreenAdaptiveTest {
         composeRule.onNode(hasTestTag(TAB_RAIL_TAG)).assertIsDisplayed()
         composeRule.onAllNodes(hasTestTag(TAB_BAR_TAG)).assertCountEquals(0)
 
-        // 結果を選ぶ前は, 右に案内を出す
+        // 結果を選ぶ前は, 右に案内を表示する
         openResultsTab()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
 
-        // 選ぶと, 一覧を残したまま右に詳細が出る. 赤の判定の結論は隠れたまま
+        // 選ぶと, 一覧を残したまま右に詳細が表示される. 赤の判定の結論は隠れたまま
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細")
             .assertIsDisplayed()
@@ -197,7 +197,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.recreate()
         show(WidthClass.Expanded)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        // 作り直した後は一覧を読み直すので, 結論が 2 か所に出るのを待つ
+        // 作り直した後は一覧を再読み込みするので, 結論が 2 か所に表示されるのを待つ
         composeRule.waitUntilCount(hasText("解約を見分けます"), 2)
         composeRule.onAllNodesWithText("解約を見分けます").assertCountEquals(2)
 
@@ -294,13 +294,13 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
-        // 結果の一覧は非同期で出るので, 札が出るのを待つ
+        // 結果の一覧は非同期で表示されるので, カードが表示されるのを待つ
         composeRule.waitUntilCount(hasText("文字の分類"))
         composeRule.onNodeWithText("文字の分類").assertIsDisplayed()
         composeRule.waitForIdle()
         val afterOpen = loads.get()
 
-        // 2 件続けて選んでも読み直さない. 選んだ札には「選択中」が付く
+        // 2 件続けて選んでも読み直さない. 選んだカードには「選択中」が付く
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.clickDetail("文字の分類")
@@ -308,7 +308,7 @@ class MainScreenAdaptiveTest {
         composeRule.waitForIdle()
         assertEquals(afterOpen, loads.get())
 
-        // 戻る操作を 1 回押すと一覧 (詳細を選ぶ前) に戻る
+        // 戻る操作を 1 回行うと一覧 (詳細を選ぶ前) に戻る
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
@@ -335,8 +335,8 @@ class MainScreenAdaptiveTest {
                 }
             }
         }
-        // 見えている物を座標で押す (見えない, 他の物に覆われている配置の不具合を隠さないため)
-        // (密度を 1 にしているので, 窓の余白 (上と下の帯) も dp 扱いになり, テストの領域は実機より狭い. そのため一覧は流して見る)
+        // 見えている部品を座標でタップする (見えない, 他の部品に覆われている配置の不具合を隠さないため)
+        // (密度を 1 にしているので, ウィンドウの余白 (上と下の帯) も dp 扱いになり, テストの領域は実機より狭い. そのため一覧はスクロールして見る)
         composeRule.waitUntilCount(problemCard)
         composeRule.onNode(problemCard)
             .performScrollTo()
@@ -346,9 +346,9 @@ class MainScreenAdaptiveTest {
         composeRule.waitUntilCount(hasContentDescription("詳細を見る: 解約の予測"))
         composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        // 一覧は札まで流してあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)
+        // 一覧はカードまでスクロールしてあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)
         composeRule.onNodeWithText("結果の要約").assertExists()
-        // 縦の帯が流せるので, 一番下のタブにも届く
+        // 縦の帯がスクロールできるので, 一番下のタブにも届く
         composeRule.onNodeWithText("写真").performScrollTo().assertIsDisplayed()
     }
 
@@ -377,7 +377,7 @@ class MainScreenAdaptiveTest {
         composeRule.waitForIdle()
         val beforeLeaving = loads.get()
 
-        // 詳細を選んだまま他のタブへ出て戻ると, 詳細が戻り, 一覧を読み直す
+        // 詳細を選んだまま他のタブへ移って戻ると, 詳細が戻り, 一覧を再読み込みする
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()

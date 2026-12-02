@@ -16,8 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 通知の Intent で MainActivity を開いたとき, つなぐ先の印 (`EXTRA_CONNECTION`) を読む分岐を確かめる.
- * ここで開く Activity は, つなぐ先が無いので接続の画面で止まり, 預けた要求がそのまま残る.
+ * 通知の Intent で MainActivity を開いたとき, 接続先のタグ (`EXTRA_CONNECTION`) を読む分岐を確認する.
+ * ここで開く Activity は, 接続先が無いので接続の画面で止まり, 渡した要求がそのまま残る.
  */
 @RunWith(AndroidJUnit4::class)
 class OpenRequestIntentTest {
@@ -50,7 +50,7 @@ class OpenRequestIntentTest {
     fun requestIgnoresConnectionExtraThatIsNotInt() {
         launch { putExtra(TrainingNotifier.EXTRA_CONNECTION, "x") }.use {
             assertNotNull(requests.request.value)
-            // Int でない印は読まない (印が無い要求と同じ)
+            // Int でないタグは読まない (タグが無い要求と同じ)
             assertNull(requests.request.value?.connection)
         }
     }

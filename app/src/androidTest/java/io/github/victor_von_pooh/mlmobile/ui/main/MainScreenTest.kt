@@ -53,7 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
-/** つながった後の画面 (上の帯と下のタブ) のテスト. */
+/** 接続した後の画面 (上の帯と下のタブ) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class MainScreenTest {
     @get:Rule
@@ -63,7 +63,7 @@ class MainScreenTest {
     private var openedConnect = 0
     private var openedSettings = 0
 
-    /** 画面が使う物. 覚えたつなぐ先が無ければ, 問題のタブは「つなぐ先がありません」を出す. */
+    /** 画面が使うオブジェクト. 保存した接続先が無ければ, 問題のタブは「接続先がありません」を表示する. */
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
 
     private fun show(
@@ -108,7 +108,7 @@ class MainScreenTest {
     fun switchesTabs() {
         show()
 
-        // タブを押すと, その画面の見出しが出て, 押したタブに印が付く
+        // タブをタップすると, その画面の見出しが表示され, タップしたタブが選択の状態になる
         val tabs = listOf(
             "学習" to "学習の進捗",
             "結果" to "結果の要約",
@@ -127,7 +127,7 @@ class MainScreenTest {
 
     @Test
     fun everyTabHasScreen() {
-        // MainTab の全ての行き先が NavHost に結んであり, 各タブの見出しが出る.
+        // MainTab の全ての行き先が NavHost に結んであり, 各タブの見出しが表示される.
         // 移った後の「戻る」の先は最初のタブだけ (タブを逆にたどらない)
         lateinit var navController: TestNavHostController
         composeRule.setContent {
@@ -163,7 +163,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("学習").performClick()
         composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
 
-        // 問題のタブで選んだ問題 (ここでは ViewModel に直に選ばせる) を, 他のタブが名前で出す
+        // 問題のタブで選んだ問題 (ここでは ViewModel に直に選ばせる) を, 他のタブが名前で表示する
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
         for (tab in listOf("学習", "結果", "写真")) {
             composeRule.onNodeWithText(tab).performClick()
@@ -178,7 +178,7 @@ class MainScreenTest {
         show(mainViewModel, requests)
         composeRule.onNodeWithText("問題").assertIsSelected()
 
-        // 通知を押したときの要求. 問題を選んで学習のタブへ移り, 要求は空になる
+        // 通知をタップしたときの要求. 問題を選んで学習のタブへ移り, 要求は空になる
         val request = TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め")
         composeRule.runOnIdle { requests.post(request) }
 
@@ -195,7 +195,7 @@ class MainScreenTest {
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(mainViewModel, shortcutRequests = requests)
 
-        // 問題を選んでいなければ, 開いたタブが問題のタブで選ぶ案内を出す
+        // 問題を選んでいなければ, 開いたタブが問題のタブで選ぶ案内を表示する
         composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
         composeRule.onNodeWithText("写真").assertIsSelected()
         composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
@@ -217,7 +217,7 @@ class MainScreenTest {
         show(mainViewModel, shortcutRequests = requests)
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
 
-        // 「学習」と「写真」のショートカットは, どちらも選んでいた問題の名前を出して開く
+        // 「学習」と「写真」のショートカットは, どちらも選んでいた問題の名前を表示して開く
         for ((target, tab) in listOf(ShortcutTarget.Training to "学習", ShortcutTarget.Photo to "写真")) {
             composeRule.runOnIdle { requests.post(target) }
             composeRule.waitUntil(5_000) { requests.request.value == null }
@@ -236,7 +236,7 @@ class MainScreenTest {
             rememberedProblem = { SelectedProblem("a1b2c3d4e5f6", "解約の引き止め") },
         )
 
-        // ランチャーが画面を作り直した後 (選んでいる問題が空) は, 覚えた問題を戻して開く
+        // ランチャーが画面を作り直した後 (選んでいる問題が空) は, 保存した問題を戻して開く
         composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
         composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
         composeRule.onNodeWithText("写真").assertIsSelected()
@@ -261,7 +261,7 @@ class MainScreenTest {
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(mainViewModel, requests)
 
-        // 切り替える前の ML-Studio の通知 (つなぐ先の印が今と違う) は, 問題を選ばず学習のタブも開かずに空にする
+        // 切り替える前の ML-Studio の通知 (接続先のタグが今と違う) は, 問題を選ばず学習のタブも開かずに空にする
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY + 1)) }
 
         composeRule.waitUntil(5_000) { requests.request.value == null }
@@ -275,7 +275,7 @@ class MainScreenTest {
     fun dropsNotificationRequestWhenCurrentConnectionCannotBeRead() {
         val requests = TrainingOpenRequests()
         val mainViewModel = MainViewModel(SavedStateHandle())
-        // 今のつなぐ先を読むときに保存の失敗が起きても, アプリは落ちず, 印の付いた要求は開かずに空にする
+        // 今の接続先を読むときに保存の失敗が起きても, アプリは落ちず, タグの付いた要求は開かずに空にする
         show(mainViewModel, requests, currentConnection = { throw java.io.IOException("読めない") })
 
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", "解約の引き止め", connection = CONNECTION_KEY)) }
@@ -318,18 +318,18 @@ class MainScreenTest {
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("a1b2c3d4e5f6", null)) }
 
         composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
-        // 識別子は名前として出さない
+        // 識別子は名前として表示しない
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "-"), mainViewModel.selected.value)
     }
 
-    /** 決まった一覧を返す問題のタブの ViewModel の作り方 (ML-Studio につながずに札を押すため). */
+    /** 決まった一覧を返す問題のタブの ViewModel の作り方 (ML-Studio に接続せずにカードをタップするため). */
     private val fakeProblems = viewModelFactory {
         initializer {
             ProblemsViewModel { ApiResult.Ok(listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))) }
         }
     }
 
-    /** 問題の札を探す条件. 一覧は非同期で出るので, 押す前に waitUntilCount で待つ. */
+    /** 問題のカードを探す条件. 一覧は非同期で表示されるので, タップする前に waitUntilCount で待つ. */
     private val problemCard = hasText("解約の引き止め", substring = true) and hasClickAction()
 
     private fun clickProblemCard() {
@@ -337,7 +337,7 @@ class MainScreenTest {
         composeRule.onNode(problemCard).clickCardHeader()
     }
 
-    /** 結論を隠している帯のボタン「承知の上で結論を見る」を押す. 結果の一覧か詳細が出るまで待ってから押す. */
+    /** 結論を隠している帯のボタン「承知の上で結論を見る」をタップする. 結果の一覧か詳細が表示されるまで待ってからタップする. */
     private fun clickAcknowledge() {
         val button = hasText("承知の上で結論を見る")
         composeRule.waitUntilCount(button)
@@ -345,8 +345,8 @@ class MainScreenTest {
     }
 
     /**
-     * Activity [activity] に, 決まった一覧を読むつながった後の画面を載せる.
-     * 選んだ問題の ViewModel は既定のまま Activity から受け取る (作り直しの後も残るかを確かめるため).
+     * Activity [activity] に, 決まった一覧を読む, 接続した後の画面を載せる.
+     * 選んだ問題の ViewModel は既定のまま Activity から受け取る (作り直しの後も残るかを確認するため).
      */
     private fun showWithProblems(activity: ComponentActivity) {
         activity.setContent {
@@ -360,7 +360,7 @@ class MainScreenTest {
     fun selectsProblemByCardAndShowsItInOtherTabs() {
         composeRule.activityRule.scenario.onActivity(::showWithProblems)
 
-        // 問題の札を押して選ぶ
+        // 問題のカードをタップして選ぶ
         clickProblemCard()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
@@ -419,11 +419,11 @@ class MainScreenTest {
         composeRule.waitUntilOrReport("結果のタブを開いても, 1 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 1 }
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
 
-        // 他のタブへ移って戻ると, 読み直す
+        // 他のタブへ移って戻ると, 再読み込みする
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.waitUntilOrReport("結果のタブを開き直しても, 2 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 2 }
-        // 余計な読み直しが無いことも確かめる
+        // 余計な再読み込みが無いことも確認する
         composeRule.waitForIdle()
         assertEquals(2, loads.get())
     }
@@ -459,7 +459,7 @@ class MainScreenTest {
             }
         }
 
-        // 問題を選ぶ前は選ぶ案内を出し, パッケージは読まない
+        // 問題を選ぶ前は選ぶ案内を表示し, パッケージは読まない
         composeRule.onNodeWithText("写真").performClick()
         composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
         assertTrue(loadedFor.isEmpty())
@@ -510,7 +510,7 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
         composeRule.waitUntil(5_000) { "p1" in loadedFor }
 
-        // 学習のタブを開いたまま問題を選び替えても (通知から別の問題へ移る場合), 別の問題のジョブを読み直す
+        // 学習のタブを開いたまま問題を選び替えても (通知から別の問題へ移る場合), 別の問題のジョブを再読み込みする
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
         composeRule.waitUntil(5_000) { "p2" in loadedFor }
     }
@@ -575,14 +575,14 @@ class MainScreenTest {
         clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
 
-        // 札の「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
+        // カードの「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
 
-        // 詳細で結論を見ると, 戻った一覧でも出ている
+        // 詳細で結論を見ると, 戻った一覧でも表示されている
         clickAcknowledge()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").performClick()
@@ -658,7 +658,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
         composeRule.onNodeWithText("結果").performClick()
 
-        // 作り直した後は一覧を読み直すので, 結論が出るのを待つ
+        // 作り直した後は一覧を再読み込みするので, 結論が表示されるのを待つ
         composeRule.waitUntilCount(hasText("解約を見分けます"))
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
@@ -687,7 +687,7 @@ class MainScreenTest {
     fun opensSettingsFromGearIcon() {
         show()
 
-        // 歯車は印だけなので, 読み上げの名前 (contentDescription) で探す
+        // 歯車はアイコンだけなので, 読み上げの名前 (contentDescription) で探す
         composeRule.onNodeWithContentDescription("設定を開く").performClick()
 
         assertEquals(1, openedSettings)
@@ -762,7 +762,7 @@ class MainScreenTest {
     }
 
     private companion object {
-        /** 画面のテストで今のつなぐ先とする印. */
+        /** 画面のテストで今の接続先とするタグ. */
         const val CONNECTION_KEY = 111
     }
 }
