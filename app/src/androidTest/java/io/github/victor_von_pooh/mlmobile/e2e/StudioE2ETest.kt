@@ -97,8 +97,9 @@ import java.util.concurrent.TimeUnit
  * 一時停止の後に初めて開いた学習と結果のタブには, 帯と保存した一覧のカードが表示される.
  * このとき「学習を止める」と「詳細を見る」は表示されない. 再開すると帯が消える.
  * 1 度読めたタブは, 一時停止すると前の一覧が残ってエラーが追加され, 帯は付かない.
- * 最後に, 設定で今の ML-Studio を削除して, 新しい接続コードで再接続する. その後に ML-Studio が応答しない状態で初めて開いた
- * 学習と結果のタブには, 帯と前の一覧は表示されず, エラーだけが表示される (削除のときに保存した一覧を全て消すため).
+ * 最後に, 設定で今の ML-Studio を削除して, 新しい接続コードで再接続する.
+ * その後, ML-Studio を一時停止して, 学習と結果のタブを初めて開く.
+ * この 2 つのタブには, エラーだけが表示され, 帯と前の一覧は表示されない (削除するときに, 保存した一覧も全て削除されるため).
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -480,8 +481,8 @@ class StudioE2ETest {
         waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER, substring = true) }
         // 実行中の学習の欄も, 帯が消えてカードをタップできる
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
-        // 欄のエラーが消えるのを待つ (次の手順の「エラーが表示される」が, ここで残った古いエラーで先に通らないように)
-        waitOrReport("実行中の学習の欄のエラーが消えませんでした", 60_000) {
+        // 欄のエラーが表示されなくなるのを待つ (次の手順の「エラーが表示される」が, ここで残った古いエラーで先に成功しないように)
+        waitOrReport("実行中の学習の欄のエラーが表示されなくなりませんでした", 60_000) {
             !inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))
         }
 
@@ -499,6 +500,7 @@ class StudioE2ETest {
         // 使用済みの接続コードは拒否されるので, 起動し直して得た新しい接続コードを使う
         openSettings()
         waitForText("接続先")
+        // ML-Studio は 1 つだけなので, 先頭の「削除」が今の接続先
         composeRule.onAllNodes(hasText("削除") and hasClickAction())[0].performScrollTo().performClick()
         waitUntilDisplayed("この ML-Studio を削除しますか")
         composeRule.onNode(hasText("削除する") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
@@ -513,18 +515,21 @@ class StudioE2ETest {
         waitForProblemList()
 
         // 30. 再接続した後, まだ開いていない学習と結果のタブを, ML-Studio が応答しない状態で初めて開く. エラーだけが表示され, 帯と一覧は表示されない
-        // 削除のときに保存した一覧も全て消えているため. 再接続の後の問題のタブは一覧を読めているので, 帯が付くのはタブを初めて開いたときだけ
+        // 削除するときに, 保存した一覧も全て削除されているため
+        // 再接続した後は問題のタブの一覧を読めているので, そのタブを更新しても帯は付かない
         selectProblem(otherProblem)
         controlStudio("pause")
         openTab("学習", "学習の進み具合")
-        waitOrReport("学習のタブにエラーが表示されませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
-        assertNoSnapshotBanner()
+        // 実行中の学習の欄のエラーで先に通らないよう, 学習のジョブの欄 (タブ本体) のエラーを待つ
+        waitOrReport("学習のタブ本体にエラーが表示されませんでした", 60_000) { hasErrorBelowJobsTop() }
         assertStaysAbsent("学習を止める", "実行中")
+        // 遅れて付く帯も検出するため, 3 秒待った後に確認する
+        assertNoSnapshotBanner()
         selectProblem(PROBLEM_NAME)
         openTab("結果", "結果の要約")
         waitOrReport("結果のタブにエラーが表示されませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
-        assertNoSnapshotBanner()
         assertStaysAbsent("詳細を見る")
+        assertNoSnapshotBanner()
         // 後のテストのために ML-Studio を再開する
         controlStudio("resume")
     }
@@ -853,6 +858,13 @@ class StudioE2ETest {
         return composeRule.onAllNodes(matcher).fetchSemanticsNodes()
             .map { it.positionInRoot.y }
             .filter { it > top && it < bottom }
+    }
+
+    /** 学習のジョブの欄の上端より下に, 接続できないエラーがあるか (実行中の学習の欄のエラーは含まない). */
+    private fun hasErrorBelowJobsTop(): Boolean {
+        val top = jobsTop() ?: return false
+        return composeRule.onAllNodes(hasText(UNREACHABLE_MESSAGE, substring = true)).fetchSemanticsNodes()
+            .any { it.positionInRoot.y > top }
     }
 
     /** 欄の中に, [matcher] に合うノードがあるか. */
