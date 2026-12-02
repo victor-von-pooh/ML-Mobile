@@ -3,6 +3,9 @@ package io.github.victor_von_pooh.mlmobile.e2e
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
@@ -21,6 +25,8 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -39,8 +45,10 @@ import java.net.InetAddress
  * 許す (network_security_config) ので, 名前は QR コードと同じ [STUDIO_HOST] のまま, 名前の引き方だけを
  * このテストで `10.0.2.2` に替える. アプリの設定や接続先の検査は緩めない.
  *
- * 学習と推論は回さない. 学習のタブと結果のタブと写真のタブは, 問題を作っただけの ML-Studio の「まだ無い」
- * 状態の一覧が, 誤りを出さずに出ることを見る (本物の学習は重く, 写真の推論の通しは手元の Pixel 8 で確認する).
+ * スクリプトは問題に学習のプロジェクト (ML-Dashboard の demo) を結び付け, 数エポックで終わる学習と, 動き続ける
+ * 学習を 1 本ずつ始めておく. 学習のタブはこの 2 本を見て, 曲線, エポックの進み, 「学習を止める」を通す.
+ * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを見る
+ * (写真の推論の通しは手元の Pixel 8 で確認する).
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -109,10 +117,53 @@ class StudioE2ETest {
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
         composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
 
-        // 4. 学習のタブ: 選んだ問題の名前と, 学習がまだ無い案内
+        // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
+        val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
+        val expectedStates = checkNotNull(args.getString("studioStages")).split(",")
+        assertEquals(stageNames.size, expectedStates.size)
+        stageNames.zip(expectedStates).forEach { (stage, expected) ->
+            assertEquals(stage, STATE_NAMES.getValue(expected), stageRowTexts(stage)[1])
+        }
+
+        // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
-        waitForText("この問題の学習はまだありません", substring = true)
         composeRule.onNodeWithText("問題: $PROBLEM_NAME").assertIsDisplayed()
+        waitUntilJobCard("完了")
+        waitUntilJobCard("実行中")
+
+        // 6. 終わった学習を押すと, 状態とエポックが出て, 損失の曲線がグラフで出る
+        jobCard("完了").performScrollTo().performClick()
+        composeRule.waitUntil(30_000) { exists("損失の曲線") }
+        composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("学習の損失").assertExists()
+        assertTrue(jobCardTexts("完了").contains("3 / 3"))
+
+        // 7. 動き続ける学習は「実行中」で, 読み直すたびにエポックが進む
+        var epoch = runningEpoch()
+        repeat(2) {
+            val before = epoch
+            composeRule.waitUntil(30_000) {
+                refresh()
+                runningEpoch() > before
+            }
+            epoch = runningEpoch()
+        }
+
+        // 8. 「学習を止める」を押すと確認の窓が出て, 「やめる」では何も起きず学習は動き続ける
+        composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
+        composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
+        composeRule.onNodeWithText("やめる").performClick()
+        composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
+        jobCard("実行中").assertExists()
+
+        // 9. もう一度「学習を止める」を押して「止める」を押すと頼んだ旨が出て, 読み直すとジョブが「中断」になる
+        composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
+        composeRule.onNodeWithText("止める").performClick()
+        waitForText("止めるように頼みました", substring = true)
+        composeRule.waitUntil(60_000) {
+            refresh()
+            hasJobCard("中断")
+        }
 
         // 5. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
@@ -142,6 +193,50 @@ class StudioE2ETest {
         composeRule.onNodeWithText(tab).assertIsSelected()
     }
 
+    /**
+     * 画面を読み直す (読み直しの完了は待たない. 呼ぶ側が条件で待つ).
+     *
+     * 引いて読み直す操作は, 読み上げの操作「もう一度読む」と同じ読み直しを呼ぶ. 引く操作はこのテストの画面で
+     * 効かなかったので, 同じ読み直しの「もう一度読む」を呼ぶ.
+     */
+    private fun refresh() {
+        val label = "もう一度読む"
+        val node = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNodes()
+            .first { node -> node.config[SemanticsActions.CustomActions].any { it.label == label } }
+        val action = node.config[SemanticsActions.CustomActions].first { it.label == label }
+        composeRule.runOnUiThread { action.action() }
+        composeRule.waitForIdle()
+    }
+
+    /** 状態 [state] のジョブの札. 押せる札は中の文を 1 つにまとめるので, 状態の名前を含む押せる物で探す. */
+    private fun jobCard(state: String) = composeRule.onAllNodes(jobCardMatcher(state))[0]
+
+    private fun hasJobCard(state: String): Boolean =
+        composeRule.onAllNodes(jobCardMatcher(state)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun jobCardMatcher(state: String) = hasText(state) and hasClickAction()
+
+    private fun waitUntilJobCard(state: String) {
+        composeRule.waitUntil(30_000) { hasJobCard(state) }
+    }
+
+    private fun jobCardTexts(state: String): List<String> =
+        jobCard(state).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+    /** 動き続ける学習の札のエポック (「12 / 100000」の 12). 出ていなければ 0. */
+    private fun runningEpoch(): Int =
+        if (!hasJobCard("実行中")) {
+            0 // 読み直している間は札が消えることがある
+        } else {
+            jobCardTexts("実行中").firstNotNullOfOrNull { EPOCH_PATTERN.matchEntire(it)?.groupValues?.get(1)?.toInt() } ?: 0
+        }
+
+    /** 段階 [stage] の行の中の文を, 読み上げの順に並べた物 (段階の名前, 状態の名前, ...). */
+    private fun stageRowTexts(stage: String): List<String> =
+        composeRule.onAllNodes(hasText(stage, substring = true) and hasClickAction())[0]
+            .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
     private companion object {
         /** QR コードに載る宛先の名前 (`--mobile-host` に渡す名前と同じ). */
         const val STUDIO_HOST = "studio-e2e.ts.net"
@@ -151,5 +246,18 @@ class StudioE2ETest {
 
         /** `scripts/studio-e2e.sh` が作る見本の問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"
+
+        /** ML-Studio の段階の状態の鍵と, アプリが出す状態の名前. */
+        val STATE_NAMES = mapOf(
+            "skip" to "不要",
+            "blocked" to "前提が不足",
+            "running" to "実行中",
+            "stale" to "古い",
+            "done" to "済み",
+            "none" to "未着手",
+        )
+
+        /** 動き続ける学習 (エポック 10 万) の札のエポックの文. */
+        val EPOCH_PATTERN = Regex("""(\d+) / 100000""")
     }
 }
