@@ -41,6 +41,7 @@ class TrainingAnnouncementTest {
 
     private val state = mutableStateOf(Loadable<List<TrainingJob>>(value = listOf(running)))
     private val stop = mutableStateOf(StopState())
+    private val rerun = mutableStateOf(RerunState())
 
     private fun show() {
         composeRule.setContent {
@@ -53,6 +54,7 @@ class TrainingAnnouncementTest {
                     stop = stop.value,
                     onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
                     onDismissStopProblem = {}, onOpenConnect = {},
+                    rerun = rerun.value,
                 )
             }
         }
@@ -114,5 +116,19 @@ class TrainingAnnouncementTest {
             listOf("止めるよう要求しました. エポックの区切りで止まります"),
             composeRule.liveRegionAnnouncements(),
         )
+    }
+
+    @Test
+    fun rerunStartIsAnnouncedOnceFromAlwaysPresentContainer() {
+        state.value = Loadable(value = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0))))
+        show()
+        // やり直す前は, liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
+        composeRule.onNodeWithText("同じ設定でやり直す").assert(!hasLiveRegionSelfOrAncestor)
+        assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
+
+        rerun.value = RerunState(startedFrom = "j2")
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("新しい学習を開始しました"), composeRule.liveRegionAnnouncements())
     }
 }

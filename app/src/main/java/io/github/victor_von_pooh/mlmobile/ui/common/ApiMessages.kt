@@ -29,7 +29,7 @@ fun apiProblemMessage(problem: ApiProblem): Message =
         ApiProblem.Unauthorized -> Message(R.string.api_problem_unauthorized)
         // 429 は ML-Studio との接続の画面と同じ文 (ML-Studio も 429 の文を 1 つにしている)
         ApiProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
-        ApiProblem.Unreachable, ApiProblem.TimedOut -> Message(R.string.problem_unreachable)
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut -> Message(R.string.problem_unreachable)
         ApiProblem.NotFound -> Message(R.string.api_problem_not_found)
         // 番号は画面に出さない (一般のアプリは番号を出さないため). 番号と文の対応は docs/DESIGN.md の表にある
         is ApiProblem.ServerError -> Message(R.string.api_problem_server_error)

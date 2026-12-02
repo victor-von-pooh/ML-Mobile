@@ -107,6 +107,22 @@ class TrainingLabelsTest {
     }
 
     @Test
+    fun mapsRerunProblemsToMessages() {
+        assertEquals(Message(R.string.training_rerun_conflict), rerunProblemMessage(ApiProblem.UnexpectedStatus(409)))
+        assertEquals(Message(R.string.training_rerun_refused), rerunProblemMessage(ApiProblem.UnexpectedStatus(400)))
+        assertEquals(Message(R.string.training_stop_not_found), rerunProblemMessage(ApiProblem.NotFound))
+        // 届いた後の失敗は, 開始したか分からないことを伝える
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.ServerError(502)))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.TimedOut))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.UnreadableBody))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.LostAfterSending))
+        // 送る前の接続の失敗と, 他は読む操作と同じ文
+        assertEquals(apiProblemMessage(ApiProblem.Unreachable), rerunProblemMessage(ApiProblem.Unreachable))
+        assertEquals(apiProblemMessage(ApiProblem.Unauthorized), rerunProblemMessage(ApiProblem.Unauthorized))
+        assertEquals(apiProblemMessage(ApiProblem.NoConnection), rerunProblemMessage(ApiProblem.NoConnection))
+    }
+
+    @Test
     fun advancesElapsedByTimeSinceLoad() {
         assertEquals(125.0, liveElapsedSec(125.0, 1_000L, 1_000L)!!, 0.0)
         assertEquals(185.0, liveElapsedSec(125.0, 1_000L, 61_000L)!!, 0.0)

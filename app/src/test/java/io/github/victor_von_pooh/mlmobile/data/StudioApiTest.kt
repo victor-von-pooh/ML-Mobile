@@ -352,7 +352,12 @@ class StudioApiTest {
     fun getReportsUnreachableAndUnreadable() = runTest {
         assertEquals(
             ApiResult.Failed(ApiProblem.Unreachable),
-            api { throw IOException("接続できない") }.get(connection, "/problems", Item.serializer()),
+            api { throw java.net.ConnectException("接続できない") }.get(connection, "/problems", Item.serializer()),
+        )
+        // 送る前の失敗と見分けられない網の失敗は, 送った後に切れたものとして扱う (届いている場合があるため)
+        assertEquals(
+            ApiResult.Failed(ApiProblem.LostAfterSending),
+            api { throw IOException("途中で切れた") }.get(connection, "/problems", Item.serializer()),
         )
         assertEquals(
             ApiResult.Failed(ApiProblem.UnreadableBody),
