@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -117,27 +118,43 @@ class FilterChipsReadAloudTest {
         composeRule.onNodeWithText("下回る").assertExists()
     }
 
-    /** 選択中のチップのアイコンの数. アイコンはチップの中に入っているので, マージ前のセマンティクスツリー (useUnmergedTree) で数える. */
+    /** 選択中のチップに出ているアイコンの数を返す. アイコンはチップの子要素なので, 統合前のセマンティクスツリー (useUnmergedTree) で数える. */
     private fun selectedIconCount() =
         composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun assertChipHasCheck(text: String, expected: Boolean) {
+        val matcher = hasClickAction() and hasAnyDescendant(hasText(text)) and hasAnyDescendant(hasTestTag(SELECTED_CHIP_ICON_TAG))
+        val count = composeRule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().size
+        assertEquals(if (expected) 1 else 0, count)
+    }
 
     @Test
     fun selectedChipsShowCheckIconAndUnselectedChipsDoNot() {
         show()
         assertEquals(0, selectedIconCount())
+        assertChipHasCheck("上回る", false)
+        assertChipHasCheck("画像", false)
 
-        // 判定のチップ. 先頭のアイコンは判定の意味を持つので, チェックは末尾に出る
+        // 判定のチップは先頭のアイコンが判定を表すので, チェックは末尾に出る
         chip("上回る").performClick()
         assertEquals(1, selectedIconCount())
+        assertChipHasCheck("上回る", true)
+        assertChipHasCheck("下回る", false)
+        assertChipHasCheck("画像", false)
 
         // 種類のチップ
         chip("画像").performClick()
         assertEquals(2, selectedIconCount())
+        assertChipHasCheck("画像", true)
+        assertChipHasCheck("既製のモデル", false)
 
         // 選択を外すとアイコンも消える
         chip("上回る").performClick()
         assertEquals(1, selectedIconCount())
+        assertChipHasCheck("上回る", false)
+        assertChipHasCheck("画像", true)
         chip("画像").performClick()
         assertEquals(0, selectedIconCount())
+        assertChipHasCheck("画像", false)
     }
 }

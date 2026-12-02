@@ -71,7 +71,7 @@ class ResultsScreenshotTest {
         problem = ApiProblem.Unreachable,
         snapshot = Snapshot(results, "2026-11-30T21:05:00"),
     )
-    private val levelSelected = ResultsFilter(levels = setOf(VerdictLevel.Bad, VerdictLevel.Good), kinds = setOf(BundleKind.Image))
+    private val filterSelected = ResultsFilter(levels = setOf(VerdictLevel.Bad, VerdictLevel.Good), kinds = setOf(BundleKind.Image))
 
     @Test
     fun light() = capture("results_light", darkTheme = false, state = live)
@@ -80,10 +80,10 @@ class ResultsScreenshotTest {
     fun dark() = capture("results_dark", darkTheme = true, state = live)
 
     @Test
-    fun filteredLight() = capture("results_filtered_light", darkTheme = false, state = live, filter = levelSelected)
+    fun filteredLight() = capture("results_filtered_light", darkTheme = false, state = live, filter = filterSelected)
 
     @Test
-    fun filteredDark() = capture("results_filtered_dark", darkTheme = true, state = live, filter = levelSelected)
+    fun filteredDark() = capture("results_filtered_dark", darkTheme = true, state = live, filter = filterSelected)
 
     @Test
     fun snapshotLight() = capture("results_snapshot_light", darkTheme = false, state = snapshot)

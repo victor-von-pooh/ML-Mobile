@@ -71,7 +71,7 @@ internal fun ResultsFilterBar(
                             modifier = Modifier.size(FilterChipDefaults.IconSize),
                         )
                     },
-                    // 先頭のアイコンは判定の意味を持つので置き換えず, 選択中のときだけ末尾にチェックを出す
+                    // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを出す
                     trailingIcon = if (level in filter.levels) { { SelectedChipIcon() } } else null,
                 )
             }
