@@ -219,6 +219,7 @@ Tailscale を切る代わりに, テストが ML-Studio を停止します. 問�
 - 経過時間が変わっても読み上げが割り込まないこと: `JobCardReadAloudTest` の `elapsedTimeChangingDoesNotInterrupt`
 - 状態の名前が, 状態が変わったときだけ読み上げられること: `JobCardReadAloudTest` の `announcesStateNameOnlyWhenTheStateChanges`
 - 段階の行が, 名前, 状態, 理由の 1 行を 1 つのボタンとして読み上げ, 「閉じています」の状態が付き, 48dp 以上であること. 開くと「開いています」になること: `ProblemsScreenTest` の `stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp`, `opensAndClosesStageDetail`
+- 本物の ML-Studio で, 赤の判定の結果がある問題を選ぶと, 結果のタブの札で結論が隠れ, 学習の評価の見出しと「承知の上で結論を見る」が出ること. 「詳細を見る」でも結論は隠れたままで, 「承知の上で結論を見る」を押すと結論が開くこと (手順 2 から 4): `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 回転しても, 赤の結論が開いたままであること: `MainScreenTest` の `keepsAcknowledgedRedBriefAfterRecreate`
 - 詳細を開いて戻ると, 一覧のスクロール位置が保たれること: `ResultsFilterNavigationTest` の `keepsScrollPositionAfterReturningFromDetail`
 - 絞り込みのチップの並びと, 判定グループの見出しが出ること. 種類が 1 つしか無い一覧では, 種類グループが出ないこと: `ResultsScreenTest` の `filterChipsShowTextAndKindsOnlyWhenTwoOrMore`, `hidesKindChipsWhenOnlyOneKind`
@@ -446,6 +447,7 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
 - 古い ML-Studio (`warning` が無い) では何も出ないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
 - 一覧とジョブのカードに、アイコンと文で警告が出て、「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`、`jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
+- 本物の ML-Studio で、損失が NaN になる学習と損失が下がらない学習のジョブのカードに、2 つの警告が出ること。警告の通知が出て、もう一度確認しても同じ警告を通知しないこと: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 新しい結果が 1 件増えたら通知が 1 件出て、題が「新しい結果があります」、本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
 - 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
@@ -756,6 +758,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 - ML-Studio を再開して「もう一度読む」を実行すると, 帯が消えて「詳細を見る」が表示されること. 学習のタブに「学習を止める」が戻り, 実行中の学習の欄のカードをタップできること
 - もう一度一時停止して再取得すると, 1 度読めた学習のタブにはエラーが表示され, 前の一覧が残り, 帯は付かないこと
 - 設定で今の ML-Studio を削除して接続の画面に移り, ML-Studio を起動し直して得た新しい接続コードで再接続すると, 一覧が表示されること
+- 赤の判定の結果がある問題に切り替えて結果のタブを初めて開くと, 保存した赤の札が表示され, 結論は隠れたまま「承知の上で結論を見る」が表示されること (手順 7)
 - 再接続の後, ML-Studio を一時停止して, まだ開いていない学習と結果のタブを初めて開くと, エラーだけが表示されること. 帯と前の一覧は表示されないこと
 
 ## 14. クイック設定のタイル

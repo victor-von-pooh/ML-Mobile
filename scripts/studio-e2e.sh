@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブを通す (CI の studio-e2e ジョブが使う).
 # サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 学習を持たない問題も 3 つ作り, 問題は合計で 5 つにする.
-# 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習). その後にテストを通す.
+# 学習は 3 本開始する (1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習).
+# 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, 損失が NaN になる学習と下がらない学習を 1 本ずつ開始する.
+# 赤の判定は, ラベルを入れ替えた本物の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを通す.
 # ML-Studio は scripts/studio-e2e-server.py が疑似端末の下で動かす. テストは, このサーバーの HTTP エンドポイントで ML-Studio の停止, 起動, 一時停止, 再開を要求する.
 #
 # 前提: エミュレータが起動済みで, ML-Studio のリポジトリを submodule ごと checkout し, backend の依存を入れてある.
@@ -24,8 +26,14 @@ HOST_NAME="studio-e2e.ts.net"
 PROBLEM="解約の引き止め"
 OTHER_PROBLEM="総菜を作る量"
 PHOTO_BUNDLE="明るさの分類"
-# 学習を持たない追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 5 つになる
+# 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 5 つになる
+# 1 つ目には学習の警告を出す学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
+# 2 つの問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
 EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)")
+WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
+BAD_PROBLEM="${EXTRA_EXAMPLES[2]}"
+BAD_BUNDLE="ラベルを入れ替えた明るさの分類"
+VECTOR_BUNDLE="明るさの出力の値"
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
@@ -148,10 +156,18 @@ start_studio || exit 1
 # 結び付けは画面で書き出す手順の代わり. 問題ごとに demo を別のフォルダにコピーする (学習の出力が混ざらないため)
 # 使い方: create_problem_with_project サンプルの名前 プロジェクトの名前 (問題の ID とプロジェクトの ID を, 空白で区切って出す)
 create_problem_with_project() {
-  local created problem_id project project_yaml project_id
+  local created problem_id project_id
   created="$(api POST /problem/problems "{\"example\": \"$1\"}")"
   problem_id="$(printf '%s' "$created" | json_get 'd["id"]')"
   if [ -z "$problem_id" ]; then echo "問題の ID を取得できませんでした: $created" >&2; return 1; fi
+  project_id="$(link_project "$problem_id" "$2")" || return 1
+  echo "$problem_id $project_id"
+}
+
+# 作った問題に, demo のコピーの学習のプロジェクトを結び付ける. プロジェクトは $WORK/project-<プロジェクトの名前> に置く
+# 使い方: link_project 問題の ID プロジェクトの名前 (プロジェクトの ID を出す)
+link_project() {
+  local problem_id="$1" project project_yaml project_id
   project="$WORK/project-$2"
   cp -R "$STUDIO_DIR/ML-Dashboard/demo" "$project"
   # 結び付けは, ML-Pathfinder の problem.yaml の project (path, dataset, model_spec) の形に頼っている
@@ -175,7 +191,7 @@ PY
     "{\"path\": \"$project\", \"name\": \"$2\", \"python\": \"$STUDIO_DIR/backend/.venv/bin/python\"}" >/dev/null
   project_id="$(api POST "/train/problems/$problem_id/project" | json_get 'd["id"]')"
   if [ -z "$project_id" ]; then echo "学習のプロジェクトを問題に結び付けられませんでした" >&2; return 1; fi
-  echo "$problem_id $project_id"
+  echo "$project_id"
 }
 
 # 写真を受け付ける推論パッケージ (画像の分類) を作り, 問題に結び付ける
@@ -230,6 +246,126 @@ PY
   fi
 }
 
+# 赤の判定 (比べる相手を明らかに下回った) の結果を作る. 先に create_photo_bundle でデータセットとモデルの定義を作っておく
+# ML-Found の Trainer で, 学習用のラベルをわざと入れ替えた本物の小さな学習をする. 実験の中に run.json と重み (final_model.pt) が残る
+# 学習の後に, 正しいラベルのテスト用の画像 (20 枚) で, 正解の数と「いつも一番多い答え」の正解の数を数える
+# 数は evaluations/trivial_test.json に書く (ML-Dashboard の判定が読む. ML-Dashboard の docs/DESIGN.md の「結果の良し悪しの判定」)
+# 入れ替えたラベルで学んだモデルは, ほぼ全てを間違えるので, 判定は赤 (bad) になる. 乱数は全て固定する
+# 実験の重みから推論パッケージを作り, 画像 1 枚を推論して結果を作る. ML-Provide は重みの場所から実験をたどって判定を添える
+# 使い方: create_bad_result 問題の ID
+create_bad_result() {
+  local bad="$WORK/bad" run response bundle_id level
+  mkdir -p "$bad/configs/default" "$bad/configs/experiment"
+  cat >"$bad/configs/default/train.yaml" <<'YAML'
+experiment:
+  name: swapped
+  seed: 0
+  device: cpu
+optimizer:
+  name: Adam
+  params:
+    lr: 0.05
+trainer:
+  epochs: 20
+  monitor: valid/loss
+  mode: min
+YAML
+  echo '{}' >"$bad/configs/experiment/train.yaml"
+  # 実験の場所は, 標準出力 (ML-Found の表示が混ざる) でなくファイルで受け取る
+  (cd "$bad" && "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/photo/spec.yaml" "$bad/run-dir" \
+    >"$LOG_DIR/bad-train.log" 2>&1 <<'PY'
+import sys
+
+import numpy as np
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+import yaml
+from ml_found import Trainer, load_project_config, save_evaluation, start_experiment
+from ml_modelcontrol import build_model
+
+
+def images(count: int, seed: int) -> tuple[torch.Tensor, torch.Tensor]:
+    # 明るい画像 (ラベル 1) と暗い画像 (ラベル 0) を同じ数ずつ作る. 画素は 0 から 1
+    rng = np.random.default_rng(seed)
+    labels = np.arange(count) % 2
+    base = np.where(labels == 1, 200, 50)[:, None, None, None]
+    pixels = np.clip(base + rng.normal(0, 10, (count, 3, 8, 8)), 0, 255) / 255
+    return torch.tensor(pixels, dtype=torch.float32), torch.tensor(labels)
+
+
+def step(model: nn.Module, batch: tuple, phase: str) -> dict:
+    # 1 つの出力のモデルは, 出力 (logits) のテンソルを返す
+    x, y = batch
+    return {"loss": nn.functional.cross_entropy(model(x), y)}
+
+
+cfg, diff = load_project_config(".", argv=[])
+experiment = start_experiment(cfg, diff, ".")
+spec = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+model = build_model(spec, seed=0)
+x_train, y_train = images(40, 1)
+x_valid, y_valid = images(10, 2)
+# わざと悪いデータ: 学習用と検証用のラベルを入れ替える
+swapped = lambda y: 1 - y
+torch.manual_seed(0)
+train = DataLoader(TensorDataset(x_train, swapped(y_train)), batch_size=8, shuffle=True)
+valid = DataLoader(TensorDataset(x_valid, swapped(y_valid)), batch_size=8)
+Trainer(model, experiment, step).fit(train, valid)
+
+# テスト用は正しいラベルで数える. 一番多い答えは学習用 (入れ替えたラベル) で一番多いクラス
+x_test, y_test = images(20, 3)
+model.eval()
+with torch.no_grad():
+    predicted = model(x_test).argmax(dim=1)
+majority = int(torch.bincount(swapped(y_train)).argmax())
+save_evaluation(
+    experiment, "trivial_test", {
+        "rows": len(y_test), "correct": int((predicted == y_test).sum()),
+        "trivial_correct": int((y_test == majority).sum()), "trivial_answer": majority
+    }, split="test", baseline="いつも一番多いクラス",
+    description="テスト用の画像で, いつも一番多いクラスを返す場合と比べる数 (studio-e2e の赤の判定)"
+)
+open(sys.argv[2], "w", encoding="utf-8").write(str(experiment.run_dir))
+PY
+  ) || { echo "ラベルを入れ替えた学習が失敗しました" >&2; cat "$LOG_DIR/bad-train.log" >&2; return 1; }
+  run="$(cat "$bad/run-dir")"
+  if [ ! -f "$run/final_model.pt" ] || [ ! -f "$run/evaluations/trivial_test.json" ]; then
+    echo "ラベルを入れ替えた学習の重みか判定の数がありません: $run" >&2
+    return 1
+  fi
+  response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
+    "{\"name\": \"$BAD_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$run/final_model.pt\", \"problem\": \"$1\"}")" || return 1
+  bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
+  if [ -z "$bundle_id" ]; then echo "赤の判定のパッケージを作れませんでした: $response" >&2; return 1; fi
+  response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
+    "{\"source\": \"$WORK/photo/raw/light/0.png\"}")" || return 1
+  level="$(printf '%s' "$response" | json_get '(d.get("experiment_verdict") or {}).get("level")')"
+  if [ "$level" != "bad" ]; then
+    echo "赤の判定の結果になりませんでした (判定: $level): $response" >&2
+    return 1
+  fi
+}
+
+# 要約 (brief) を持たない結果を作る. 写真のパッケージと同じ定義と重みで, 出力の形をベクトル (vector) にした推論パッケージを作る
+# ベクトルは列の出力でないので, 結果は要約を持たない (ML-Provide の briefs.py). 結果のタブでは, 要約の欄が「-」になる
+# 写真を受け付けるのは画像の分類だけなので, このパッケージは写真のタブに出ない
+# 使い方: create_vector_result 問題の ID
+create_vector_result() {
+  local response bundle_id brief
+  response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
+    "{\"name\": \"$VECTOR_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$WORK/photo/weights.pt\", \"form\": \"vector\", \"problem\": \"$1\"}")" || return 1
+  bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
+  if [ -z "$bundle_id" ]; then echo "要約を持たないパッケージを作れませんでした: $response" >&2; return 1; fi
+  response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
+    "{\"source\": \"$WORK/photo/raw/dark/0.png\"}")" || return 1
+  brief="$(printf '%s' "$response" | json_get 'd.get("brief")')"
+  if [ "$brief" != "None" ]; then
+    echo "要約を持たない結果になりませんでした (要約: $brief): $response" >&2
+    return 1
+  fi
+}
+
 # 学習を開始する. 使い方: start_job プロジェクトの ID リクエストの JSON
 start_job() { api POST "/train/projects/$1/jobs" "$2"; }
 # 一時的な API の失敗では止めず, 理由 (api が出す) を残して次の確認に進む
@@ -253,6 +389,29 @@ start_long_job() {
   if [ "$epoch" = 0 ]; then echo "動き続ける学習が 60 秒たってもエポックが進みませんでした" >&2; mask_log >&2; return 1; fi
 }
 
+# 学習の警告を出す 2 本の学習を開始し, 警告が出るまでエポックが進むのを待つ. 使い方: start_warning_jobs 問題の ID
+# 損失が下がらない警告は, 最良のエポック (1) の後に検証が 10 回要るので, 12 エポックまで待つ
+start_warning_jobs() {
+  local project_id script job id epoch
+  project_id="$(link_project "$1" warning)" || return 1
+  for script in train_nan.py train_stalled.py; do
+    cp "$ROOT/scripts/studio-e2e-warning-train.py" "$WORK/project-warning/$script"
+  done
+  for script in train_nan.py train_stalled.py; do
+    job="$(start_job "$project_id" "{\"script\": \"$script\"}")"
+    id="$(printf '%s' "$job" | json_get 'd["id"]')"
+    if [ -z "$id" ]; then echo "$script を開始できませんでした: $job" >&2; return 1; fi
+    LONG_IDS="$LONG_IDS $id"
+    epoch=0
+    for _ in $(seq 1 90); do
+      epoch="$(api GET "/train/jobs/$id" | json_get '(d.get("progress") or {}).get("epoch", 0)' || true)"
+      if [ "${epoch:-0}" -ge 12 ]; then break; fi
+      sleep 1
+    done
+    if [ "${epoch:-0}" -lt 12 ]; then echo "$script のエポックが 90 秒で 12 まで進みませんでした" >&2; return 1; fi
+  done
+}
+
 # サンプルの問題を 2 つ作り, 学習のプロジェクトを結び付ける
 # 1 つ目は問題と学習のタブに, 2 つ目は実行中の学習の欄 (2 つの問題の学習が並ぶ) に使う. 画面と同じ API で, ML-Studio の画面のトークンを使う
 API="http://127.0.0.1:$PORT/api"
@@ -270,6 +429,10 @@ done
 
 # 1 つ目の問題に, 写真を受け付けるパッケージを結び付ける (写真のタブで使う)
 create_photo_bundle "$PROBLEM_ID" || exit 1
+# 3 つ目の追加の問題に, 赤の判定の結果を結び付ける (結果のタブの赤の判定で使う)
+create_bad_result "${EXTRA_IDS[2]}" || exit 1
+# 同じ問題に, 要約を持たない結果も作る (結果のタブの「-」の欄で使う). 赤の結果より後に作るので, 一覧の先頭になる
+create_vector_result "${EXTRA_IDS[2]}" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
 SHORT="$(start_job "$PROJECT_ID" '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
@@ -283,6 +446,11 @@ if [ "$(job_state "$SHORT_ID")" != "completed" ]; then echo "短い学習が 120
 start_long_job "$PROJECT_ID"
 # 2 つ目の問題でも, 動き続ける学習を開始する
 start_long_job "$OTHER_PROJECT_ID"
+
+# 1 つ目の追加の問題に学習のプロジェクトを結び付け, 学習の警告を出す 2 本の学習を開始する
+# train_nan.py は損失が NaN になり, train_stalled.py は損失が下がらない (中身は scripts/studio-e2e-warning-train.py)
+# どちらも止めるまで動き続けるので, ジョブの ID を LONG_IDS に足して, 終了時に止める
+start_warning_jobs "${EXTRA_IDS[0]}" || exit 1
 
 # 5 つの段階の状態を, ML-Studio の画面が使う段階ごとの API から取得する (問題のタブの状態と確認する)
 # 2 つの問題の分を取る (問題のタブには 2 つの問題の段階が並び, どちらの行かをテストが決めないため)
@@ -313,6 +481,8 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioControlPort=$CONTROL_PORT" \
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
+  "$PREFIX.studioBadBundle=$BAD_BUNDLE" \
+  "$PREFIX.studioVectorBundle=$VECTOR_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \
   "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null
