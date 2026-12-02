@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
  *
  * ML-Studio は [MockEngine] のモックに替える.
  * [trainingEventsPollerOf] はワーカーと同じ作り方の Poller で, これをそのまま動かす.
- * 表示された通知は NotificationManager の `activeNotifications` から読む.
+ * 表示された通知は NotificationManager の `activeNotifications` から読む. Android が自動で足すグループのサマリーは数えない ([shown]).
  * 通知を出さない時間帯の判定に使う時刻は, `now` として渡せる.
  * 通知の権限ダイアログ, ロック画面での見え方, WorkManager の実行間隔は実機で確認する (docs/DEVICE_CHECK.md).
  */
@@ -147,13 +147,25 @@ class TrainingNotificationTest {
         trainingEventsPollerOf(context, container) { now }.poll()
     }
 
+    /**
+     * アプリが出した通知を返す.
+     *
+     * グループを指定しない通知がいくつか並ぶと, Android はそれらを自動でグループにまとめる.
+     * そのとき, システムがグループのサマリーの通知 (tag は `ranker_group`) を 1 件足す.
+     * API 35 のエミュレータでは 3 件の通知で起き, サマリーは 200 ms ほど後に `activeNotifications` に加わる.
+     * このアプリはサマリーを出さないので, `FLAG_GROUP_SUMMARY` の付いた通知を除いて数える.
+     * 除かないと, サマリーより先に読めたかどうかで件数が 1 つずれる.
+     */
+    private fun shown(): List<StatusBarNotification> =
+        manager.activeNotifications.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
+
     /** 通知が [count] 件になるまで最大 5 秒待ち、そのときの通知を返す (遅いエミュレータで読み出しが先になるのを避けるため). */
     private fun awaitShown(count: Int): List<StatusBarNotification> {
         val deadline = System.currentTimeMillis() + 5_000
-        var notes = manager.activeNotifications.toList()
+        var notes = shown()
         while (notes.size != count && System.currentTimeMillis() < deadline) {
             Thread.sleep(100)
-            notes = manager.activeNotifications.toList()
+            notes = shown()
         }
         return notes
     }
@@ -306,7 +318,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Quiet, poll(LocalTime.of(23, 30)))
         assertEquals(PollResult.Quiet, poll(LocalTime.of(3, 0)))
         assertEquals(PollResult.Quiet, poll(LocalTime.of(6, 59)))
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(0, shown().size)
 
         // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて出る
         assertEquals(PollResult.Checked(2), poll(LocalTime.of(7, 0)))
@@ -321,7 +333,7 @@ class TrainingNotificationTest {
         events = (1..12).map { Event("job-$it", "stopped") }
 
         assertEquals(PollResult.Quiet, poll(LocalTime.of(2, 0)))
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(0, shown().size)
 
         assertEquals(PollResult.Checked(12), poll(LocalTime.of(8, 0)))
         // 10 件は 1 件ずつ, 残りの 2 件は「ほか 2 件」の 1 つにまとまる
@@ -354,7 +366,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertTrue(refused >= 2)
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(0, shown().size)
 
         // 接続が戻ると、同じ学習の通知が 1 件だけ出る (さっき出なかったのは, 接続できなかったためだと分かる)
         reachable = true
@@ -381,7 +393,7 @@ class TrainingNotificationTest {
             Event("job-c", "failed", problem = "p2", finishedAt = "2026-12-01T10:30:00+09:00"),
         )
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(0, shown().size)
 
         // 戻ると 3 件がそろって出る (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度出ない
         reachable = true
@@ -406,7 +418,7 @@ class TrainingNotificationTest {
         acceptedToken = "new-token"
         assertEquals(PollResult.Failed(ApiProblem.Unauthorized), poll())
         assertTrue(refused >= 1)
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(0, shown().size)
 
         // QR コードを読み直して新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
         // 401 の間に終わった job-a の通知が、読み直した後の確認で出る
