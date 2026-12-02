@@ -1,7 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -23,12 +25,21 @@ fun MLMobileTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme -> dynamicDarkColorScheme(context)
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
+    val colorScheme = appColorScheme(darkTheme, dynamicColor, LocalContext.current)
+    MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
+/**
+ * [MLMobileTheme] が使う配色を選ぶ. 配色の分岐を, 画面を描かずにテストできるよう切り出している.
+ *
+ * @param context dynamic color の配色を作るときだけ使う. [dynamicColor] が false なら null でよい
+ */
+internal fun appColorScheme(darkTheme: Boolean, dynamicColor: Boolean, context: Context? = null): ColorScheme {
+    val dynamic = dynamicColor && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    return when {
+        dynamic && darkTheme -> dynamicDarkColorScheme(context!!)
+        dynamic -> dynamicLightColorScheme(context!!)
         darkTheme -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
 }
