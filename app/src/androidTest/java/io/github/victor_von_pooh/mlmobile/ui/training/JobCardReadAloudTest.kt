@@ -24,6 +24,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.largefont.talkBackOrderOfAll
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,13 +47,13 @@ class JobCardReadAloudTest {
         epoch = EpochProgress(12.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
     )
 
-    private fun show(jobs: Loadable<List<TrainingJob>>, nowMs: Long = 0L) {
+    private fun show(jobs: Loadable<List<TrainingJob>>, nowMs: Long = 0L, selectedJob: String? = null) {
         composeRule.setContent {
             MLMobileTheme {
                 TrainingContent(
                     state = jobs,
                     problemName = "解約の引き止め",
-                    selectedJob = null,
+                    selectedJob = selectedJob,
                     curve = Loadable(value = Curve()),
                     stop = StopState(),
                     onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
@@ -88,6 +89,55 @@ class JobCardReadAloudTest {
         assertEquals(false, config.getOrNull(SemanticsProperties.Selected))
         // 状態の名前, エポック, 開始時刻を 1 まとまりで読み上げる. 経過時間と残り時間は含まない
         assertEquals(listOf("実行中", "エポック 12 / 20", "開始時刻 11/30 21:05"), node.fetchSemanticsNode().descriptions())
+    }
+
+    /** 読み上げの順に並べた名前のうち, [text] を含むものの数. 警告が別の部品として 2 回目に読まれていないかを確認する. */
+    private fun spokenCountContaining(text: String): Int = composeRule.talkBackOrderOfAll().count { it.contains(text) }
+
+    @Test
+    fun warningIsReadOnceRightAfterTheStateName() {
+        show(Loadable(value = listOf(running.copy(warning = "loss_not_finite"))))
+
+        val node = composeRule.onNode(card).fetchSemanticsNode()
+        // 状態の名前の次に「警告: …」を読み, その後にエポックと開始時刻を読む
+        assertEquals(
+            listOf("実行中", "警告: 損失が NaN になりました", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            node.descriptions(),
+        )
+        // 警告の文は Text としても持つ. カードは contentDescription を持つので, TalkBack は Text を読まない
+        assertTrue(node.texts().contains("損失が NaN になりました"))
+        // カードの外に, 警告を読む部品が別に無い
+        assertEquals(1, spokenCountContaining("損失が NaN になりました"))
+    }
+
+    @Test
+    fun warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead() {
+        show(Loadable(value = listOf(running.copy(warning = "loss_stalled"))), selectedJob = "j2")
+
+        val node = composeRule.onNode(card).fetchSemanticsNode()
+        assertEquals(true, node.config.getOrNull(SemanticsProperties.Selected))
+        // 「選択中」の文は読まず (選択済みの状態で伝わる), 状態の名前の次に警告を読む
+        assertEquals(
+            listOf("実行中", "警告: 損失が下がっていません", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            node.descriptions(),
+        )
+        assertEquals(1, spokenCountContaining("損失が下がっていません"))
+    }
+
+    @Test
+    fun warningIsReadAfterTheStateNameInSnapshotCard() {
+        show(
+            Loadable(
+                problem = ApiProblem.Unreachable,
+                snapshot = Snapshot(listOf(running.copy(warning = "loss_not_finite")), "2026-11-30T21:05:00"),
+            ),
+        )
+
+        assertEquals(
+            listOf("実行中", "警告: 損失が NaN になりました", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            composeRule.onNode(card).fetchSemanticsNode().descriptions(),
+        )
+        assertEquals(1, spokenCountContaining("損失が NaN になりました"))
     }
 
     @Test
