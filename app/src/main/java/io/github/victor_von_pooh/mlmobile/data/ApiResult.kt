@@ -40,8 +40,14 @@ sealed interface ApiProblem {
  */
     data object TooManyFailures : ApiProblem
 
-    /** ML-Studio に届かない (Tailscale が切れている, 動いていない, つながるまでの時間切れなど). */
+    /** ML-Studio に届かない (Tailscale が切れている, 動いていない, つながるまでの時間切れなど). 要求は送っていない. */
     data object Unreachable : ApiProblem
+
+    /**
+     * 要求を送った後, 応答を受け取る前に接続が切れた (時間切れ以外). ML-Studio には届いていて, 処理が続いている場合がある.
+     * 読む経路では [Unreachable] と同じに扱う. 学習のやり直しでは, 開始したか分からないことを伝える.
+     */
+    data object LostAfterSending : ApiProblem
 
     /**
      * 要求を送った後, 答えが決めた時間内に返らなかった. ML-Studio には届いていて, 処理は続いているかもしれない
@@ -83,7 +89,7 @@ val ApiProblem.needsConnect: Boolean
  */
 val ApiProblem.canShowSnapshot: Boolean
     get() = when (this) {
-        ApiProblem.Unreachable, ApiProblem.TimedOut, is ApiProblem.ServerError -> true
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut, is ApiProblem.ServerError -> true
         else -> false
     }
 
@@ -100,7 +106,7 @@ fun ApiProblem.toConnectProblem(): ConnectProblem =
         is ApiProblem.BadConnection -> problem
         ApiProblem.Unauthorized -> ConnectProblem.Unauthorized
         ApiProblem.TooManyFailures -> ConnectProblem.TooManyFailures
-        ApiProblem.Unreachable, ApiProblem.TimedOut -> ConnectProblem.Unreachable
+        ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut -> ConnectProblem.Unreachable
         ApiProblem.NotFound -> ConnectProblem.NoMobileApi
         is ApiProblem.ServerError -> ConnectProblem.UnexpectedStatus(status)
         is ApiProblem.UnexpectedStatus -> ConnectProblem.UnexpectedStatus(status)

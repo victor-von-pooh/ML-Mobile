@@ -146,6 +146,27 @@ fun stopProblemMessage(problem: ApiProblem): Message =
     }
 
 /**
+ * 同じ設定でやり直す操作が失敗した理由 [problem] の文. やり直しに固有のエラー (409, 400, 404, 届いたか分からない失敗) を分け,
+ * 他は [apiProblemMessage] と同じ (送る前の接続の失敗は, 読む操作と同じ接続の文).
+ *
+ * 409 は 3 つの場合 (ジョブがまだ終わっていない, 学習の環境の準備中, 同じジョブのやり直しの処理中) をまとめて 1 つの文にする.
+ * 5xx (ML-Studio は学習・評価の段階が応答しないと 502), 送った後の時間切れ, 送った後に接続が切れた場合, 読めない本文のときは,
+ * Mac で学習が開始している場合がある. 開始したかを区別できないので, 一覧を読み直して, 新しい学習が無いときだけやり直すよう伝える
+ * (学習を二重に開始しないため).
+ */
+fun rerunProblemMessage(problem: ApiProblem): Message =
+    when {
+        problem is ApiProblem.UnexpectedStatus && problem.status == 409 -> Message(R.string.training_rerun_conflict)
+        problem is ApiProblem.UnexpectedStatus && problem.status == 400 -> Message(R.string.training_rerun_refused)
+        problem == ApiProblem.NotFound -> Message(R.string.training_stop_not_found)
+        problem is ApiProblem.ServerError -> Message(R.string.training_rerun_no_answer)
+        problem == ApiProblem.TimedOut || problem == ApiProblem.LostAfterSending -> Message(R.string.training_rerun_no_answer)
+        // 本文が読めないのは 2xx の応答が来たときだけなので, 学習は開始している
+        problem == ApiProblem.UnreadableBody -> Message(R.string.training_rerun_no_answer)
+        else -> apiProblemMessage(problem)
+    }
+
+/**
  * グラフの縦の値 [value] の文字. 値の大きさに合わせて桁を変える (損失は 0.3 のように小さいことも, 120 のように大きいこともあるため).
  *
  * 100 以上は整数, 1 以上は小数 2 桁, 0.01 以上は小数 3 桁, それより小さければ指数の形 (例: 1.50e-04).
