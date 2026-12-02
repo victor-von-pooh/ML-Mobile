@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 
 /**
  * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
@@ -35,6 +37,7 @@ import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
  * (後から現れる部品に liveRegion を付けても読まれないことがある). 「絞り込みを外す」のボタンは入れ物の外に置く.
  * 組の名前は見出しとして読ませる. 種類のチップは, 読み上げでは「種類: 画像」のように読ませる.
  * チップの選んだ状態は, Material 3 の FilterChip が読み上げに渡す. 押せる大きさは 48dp 以上が保たれる.
+ * 選択中のチップにはチェックのアイコンも出す (背景色の差だけでは見分けにくいため). 種類のチップは先頭に, 判定のチップは末尾に出す.
  * 判定のチップには色の印に加えて文字を出す (色だけに頼らないため).
  *
  * @param results 絞り込む前の一覧
@@ -65,9 +68,11 @@ internal fun ResultsFilterBar(
                             painter = painterResource(filterLevelIcon(level)),
                             contentDescription = null,
                             tint = filterLevelColor(level),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(FilterChipDefaults.IconSize),
                         )
                     },
+                    // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを出す
+                    trailingIcon = if (level in filter.levels) { { SelectedChipIcon() } } else null,
                 )
             }
         }
@@ -87,6 +92,7 @@ internal fun ResultsFilterBar(
                         selected = kind in filter.kinds,
                         onClick = { onFilterChange(filter.toggleKind(kind)) },
                         label = { Text(kindName) },
+                        leadingIcon = if (kind in filter.kinds) { { SelectedChipIcon() } } else null,
                         modifier = Modifier.semantics { contentDescription = spoken },
                     )
                 }
