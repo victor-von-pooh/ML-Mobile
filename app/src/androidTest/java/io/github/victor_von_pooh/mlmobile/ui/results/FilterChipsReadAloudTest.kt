@@ -86,7 +86,12 @@ class FilterChipsReadAloudTest {
         // チップは, 名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()
         chip("上回る").assertIsSelected()
+        // 種類のチップは, カードの「推論の一式の種類 画像」と区別するため「種類: 画像」と読み上げる
         chip("画像").assertIsNotSelected()
+        assertEquals(
+            listOf("種類: 画像"),
+            chip("画像").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription),
+        )
     }
 
     @Test

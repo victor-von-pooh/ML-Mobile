@@ -196,7 +196,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 - 「戻る段階」は, ML-Studio が返しているときだけ出ること: `ProblemsScreenTest` の `showsBackStageOnlyWhenResponseHasIt`
 - 回転しても, 再取得で一覧が新しくなっても, 開いた行は開いたまま, 他の行は閉じたままであること: `ProblemsScreenTest` の `keepsStageDetailOpenAfterRestorationAndRefresh`
 - 最後に読めた一覧でも段階の行が開くこと. 再取得で新しい一覧になっても開いたままであること: `ProblemsScreenTest` の `opensDetailOfSnapshotList`, `keepsDetailOpenWhenSnapshotIsReplacedByFreshList`
-- 絞り込みの組の名前が見出しで読み上げられ, チップの選んだ状態が読み上げられること: `FilterChipsReadAloudTest` の `groupNamesAreHeadingsAndChipsReadTheirSelectedState`
+- 絞り込みの組の名前が見出しで読み上げられ, チップの選んだ状態が読み上げられること. 種類のチップが「種類: 画像」のように読み上げられること: `FilterChipsReadAloudTest` の `groupNamesAreHeadingsAndChipsReadTheirSelectedState`
 - チップをタップすると件数の文が割り込まない読み上げ (Polite) の 1 つの文で出て, 全て外すと何も読まないこと: `FilterChipsReadAloudTest` の `tappingChipAnnouncesTheCountAsOneSentenceAndClearingAnnouncesNothing`
 - ジョブのカードが 1 つのボタンとして, 状態の名前, エポック, 開始時刻を読み上げ, 48dp 以上であること: `JobCardReadAloudTest` の `cardIsOneButtonThatReadsStateEpochAndStartTime`
 - 経過時間と残り時間が, カードとは別に 1 行ずつ読み上げられること: `JobCardReadAloudTest` の `elapsedAndRemainingAreReadAsSeparateLinesOutsideTheCard`
@@ -502,7 +502,7 @@ Tailscale を実際に切ったときの動きも、この章の手順 7 で確�
 11. すること: 赤の判定の結果で, 隠した結論の札を聞く
     - [ ] こうなれば良い: 「承知の上で結論を見る: 〈名前〉」と読まれる
 12. すること: TalkBack で, 設定の画面の「確認の間隔」の選び肢を聞く
-    - [ ] こうなれば良い: 選び肢が「確認の間隔」のグループとして読まれ, 選んでいる物が「選択済み」と読まれる
+    - [ ] こうなれば良い: 見出しの「確認の間隔」の次に, 選択肢が順に読み上げられ, 選んでいる項目が「選択済み」と読み上げられる
 13. すること: 「学習の終わりを通知で知らせる」のスイッチを聞く
     - [ ] こうなれば良い: 「スイッチ, オン」のように役割と状態が読まれる
 14. すること: TalkBack で, 写真のタブの推論の結果を聞く
