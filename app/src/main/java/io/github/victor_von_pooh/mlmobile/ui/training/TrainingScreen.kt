@@ -416,7 +416,8 @@ private fun JobCard(
                     Text(
                         text = stateName,
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        // 中の InfoRow が contentDescription を持つと, TalkBack は文字 (text) を読まない. 状態名にも contentDescription を付けて読ませる
+                        modifier = Modifier.weight(1f).semantics { contentDescription = stateName },
                     )
                     if (selected && !showingSnapshot) {
                         Text(
