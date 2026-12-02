@@ -5,7 +5,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -154,6 +158,18 @@ class ProblemsScreenTest {
 
         stageRow("データの分析").performClick()
         composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun stageRowReadsNameStateAndReasonAsOneButtonThatIsAtLeast48dp() {
+        show(Loadable(value = listOf(churn)))
+
+        // 名前, 状態, 理由の 1 行を 1 つのボタンとして読み, 開閉は stateDescription で伝える.
+        // ダブルタップで開いて「開いています」と読まれることは, opensAndClosesStageDetail で確認している
+        val row = stageRow("データの分析")
+        row.assertStateDescription("閉じています").assertHeightIsAtLeast(48.dp)
+        assertEquals(Role.Button, row.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+        assertEquals(listOf("データの分析", "古い", "問題の答えが変わりました"), rowTexts("データの分析"))
     }
 
     @Test

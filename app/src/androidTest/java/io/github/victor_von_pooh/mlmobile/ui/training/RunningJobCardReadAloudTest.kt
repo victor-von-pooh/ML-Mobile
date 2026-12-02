@@ -1,0 +1,61 @@
+package io.github.victor_von_pooh.mlmobile.ui.training
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 学習のタブの「実行中の学習」の欄にあるカードについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
+ * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
+ */
+@RunWith(AndroidJUnit4::class)
+class RunningJobCardReadAloudTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val job = TrainingJob("job-a", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
+
+    @Test
+    fun cardReadsProblemNameStateAndEpochAsOneButton() {
+        composeRule.setContent {
+            MLMobileTheme {
+                RunningJobsContent(
+                    state = Loadable(value = listOf(RunningJob("p1", "解約の引き止め", job)), loadedAtMs = 0L),
+                    failed = 0,
+                    nowMs = 0L,
+                    onOpen = {}, onRetry = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        val node = composeRule.onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+        node.assertHeightIsAtLeast(48.dp)
+        val config = node.fetchSemanticsNode().config
+        assertEquals(Role.Button, config.getOrNull(SemanticsProperties.Role))
+        // 問題の名前, 状態, エポックの順に 1 つのボタンとして読み上げる
+        assertEquals(
+            listOf("解約の引き止め", "実行中", "エポック 3 / 20"),
+            config.getOrNull(SemanticsProperties.ContentDescription),
+        )
+        // 経過時間は, ボタンとは別に読み上げる
+        composeRule.onNode(hasContentDescription("経過時間 2 分")).assertExists()
+        // カードには liveRegion を付けない (付けると, 経過時間が変わるたびにカードが読み上げ直される)
+        assertEquals(0, composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().size)
+    }
+}
