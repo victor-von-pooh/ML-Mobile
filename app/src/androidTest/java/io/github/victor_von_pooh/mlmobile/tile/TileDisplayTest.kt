@@ -57,7 +57,7 @@ class TileDisplayTest {
     fun staleSnapshotAddsOldMarkAndNoErrorNumber() {
         val shown = display(job("running", 3, 10), WidgetFailure.Unreadable)
         assertEquals("実行中 3 / 10 (古い)", shown.subtitle)
-        assertEquals("実行中 10 エポック中 3. 最新の状態は読めませんでした", shown.spoken)
+        assertEquals("実行中 10 エポック中 3. 最新の状態は読み込めませんでした", shown.spoken)
         assertTrue(shown.active)
     }
 
@@ -73,7 +73,7 @@ class TileDisplayTest {
         assertEquals("未接続", display(WidgetState.NotConnected).subtitle)
         assertEquals("問題を選んでいません", display(WidgetState.NoProblem).subtitle)
         assertEquals("学習はまだありません", display(WidgetState.NoTraining(id, name)).subtitle)
-        assertEquals("読めませんでした", display(WidgetState.Unreadable(id, name, needsReconnect = false)).subtitle)
+        assertEquals("読み込めませんでした", display(WidgetState.Unreadable(id, name, needsReconnect = false)).subtitle)
         assertEquals("接続し直してください", display(WidgetState.Unreadable(id, name, needsReconnect = true)).subtitle)
         assertEquals("まだ更新していません", tileDisplayOf(context, null).subtitle)
     }

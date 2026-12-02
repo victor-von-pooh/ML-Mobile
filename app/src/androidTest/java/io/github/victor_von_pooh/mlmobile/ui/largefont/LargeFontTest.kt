@@ -122,7 +122,7 @@ class LargeFontTest {
     fun connectFailed() {
         showConnect(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.CodeRejected), hasSaved = true))
 
-        composeRule.onNodeWithText("QR コードを読み取り直す").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードをもう一度読み取る").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

@@ -124,7 +124,7 @@ class TrainingWidgetContentTest {
     fun staleReadKeepsPreviousStatusAndShowsNotice() {
         render(snapshot(job(), WidgetFailure.Unreadable), regular) {
             onNode(hasText("実行中 12 / 20")).assertExists()
-            onNode(hasText("最新の状態は読めませんでした")).assertExists()
+            onNode(hasText("最新の状態は読み込めませんでした")).assertExists()
         }
     }
 

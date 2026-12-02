@@ -768,7 +768,7 @@ class TrainingScreenTest {
         showCompareScreen(ApiResult.Failed(ApiProblem.Unreachable))
         startComparing()
 
-        composeRule.waitUntilCount(hasText("比べる学習の曲線を読めませんでした. 元の曲線だけを表示しています"))
+        composeRule.waitUntilCount(hasText("比べる学習の曲線を読み込めませんでした. 元の曲線だけを表示しています"))
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("j1 の 学習の損失").assertCountEquals(0)
     }

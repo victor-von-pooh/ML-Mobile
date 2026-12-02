@@ -115,7 +115,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
         // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
-        composeRule.onNodeWithText("QR コードを読み取り直す").assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
         // つながっていないので, つながった後の画面へは進めない
         composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
     }
@@ -126,7 +126,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("QR コードの中の接続コードが使えません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Enter が効かないときは ML-Studio を起動し直してください", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("QR コードを読み取り直す").assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
         // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
     }
@@ -135,7 +135,7 @@ class ConnectScreenTest {
     fun showsWhatToDoWhenLinkIsOld() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.OldLink)))
 
-        composeRule.onNodeWithText("古い形の QR コードです", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("古い形式の QR コードです", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio を最新のバージョンに更新してから", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
     }
@@ -172,7 +172,7 @@ class ConnectScreenTest {
         show(ConnectUiState(status = ConnectStatus.Checking, hasSaved = true))
 
         composeRule.onNodeWithText("ML-Studio に接続しています…").assertIsDisplayed()
-        composeRule.onNodeWithText("QR コードを読み取り直す").assertDoesNotExist()
+        composeRule.onNodeWithText("QR コードをもう一度読み取る").assertDoesNotExist()
         composeRule.onNodeWithText("接続先を削除").assertDoesNotExist()
     }
 

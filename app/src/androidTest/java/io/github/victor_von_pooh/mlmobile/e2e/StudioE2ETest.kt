@@ -363,7 +363,7 @@ class StudioE2ETest {
             controlStudio("resume")
         }
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
-        waitForText("3 枚のうち 3 枚を推論しました", substring = true)
+        waitForText("3 枚のうち 3 枚の推論が成功しました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
@@ -445,7 +445,7 @@ class StudioE2ETest {
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
         waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
-        waitForText("3 枚のうち 0 枚を推論しました", substring = true)
+        waitForText("3 枚のうち 0 枚の推論が成功しています", substring = true)
         waitForText("写真を選び直してください", substring = true)
         waitForText("3 枚目: 送っていません")
         waitForText("1 枚目: ", substring = true)
@@ -466,7 +466,7 @@ class StudioE2ETest {
 
         // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読み取ると, 再接続して一覧が出る
         composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
-        waitForText("ML-Studio との接続が切れました. Mac のターミナルに表示された QR コードを読み取り直してください")
+        waitForText("ML-Studio との接続が切れました. Mac のターミナルに表示された QR コードをもう一度読み取ってください")
         val reconnected = scan(connectLink(newCode))
         check(reconnected is ConnectStatus.Connected) { "起動し直した ML-Studio に接続できませんでした: $reconnected" }
         // カメラの代わりにテストが読み取ったので, 接続の画面には結果が届かない. 代わりに画面を作り直して一覧を開く
