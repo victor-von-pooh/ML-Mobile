@@ -127,10 +127,10 @@ dependencies {
     implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.mlkit.barcode.scanning)
 
-    // CameraX と media3 が持ち込む Guava の古い版には脆弱性がある. 下限だけ決める (他の版が新しければそちらを使う)
+    // CameraX (camera-video) と media3 が持ち込む古い Guava には脆弱性があるため, バージョンの下限だけを指定する (ほかの依存がより新しいバージョンを求めるときは, そちらが使われる)
     constraints {
         implementation(libs.guava) {
-            because("Guava の脆弱性 (33.7.1 以前) を避けるため")
+            because("33.7.1 以前の Guava にある脆弱性を避けるため")
         }
     }
 

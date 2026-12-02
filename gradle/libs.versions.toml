@@ -34,7 +34,7 @@ glance = "1.2.0"
 # 写真の向きの印 (EXIF) を読む道具
 exifinterface = "1.4.1"
 
-# 脆弱性の修正のために版の下限を決めるライブラリ (androidx の依存が古い版を持ち込むため. 持ち込まれる版が新しければそちらを使う)
+# 脆弱性のある古いバージョンを避けるため, バージョンの下限だけを指定するライブラリ (CameraX (camera-video) と media3 が古いバージョンを推移的に持ち込むため. 持ち込まれるバージョンの方が新しければ, そちらが使われる)
 guava = "33.7.2-android"
 
 # テスト
@@ -98,7 +98,7 @@ androidx-glance-appwidget-testing = { group = "androidx.glance", name = "glance-
 # 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末の版に縛られるので, 版を自分で選べるこちらを使う
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
-# CameraX (camera-video) と media3 が Guava の古い版を持ち込む. アラートの出た版を避けるため, constraints で下限を決める (app/build.gradle.kts)
+# CameraX (camera-video) と media3 が持ち込む, 脆弱性のある古い Guava を避けるための下限. constraints は app/build.gradle.kts に書いた
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
