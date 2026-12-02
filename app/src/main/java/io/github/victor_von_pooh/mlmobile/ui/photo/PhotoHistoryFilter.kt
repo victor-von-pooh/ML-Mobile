@@ -3,11 +3,11 @@ package io.github.victor_von_pooh.mlmobile.ui.photo
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 
 /**
- * 写真の履歴の絞り込み. 一式と種類のそれぞれで, 選んだ物のどれかに合う履歴だけを出す.
- * 一式と種類の両方を選んだときは, 両方に合う履歴だけを出す. 何も選ばなければ全ての履歴を出す.
+ * 写真の履歴の絞り込み. パッケージと種類のそれぞれで, 選んだ物のどれかに合う履歴だけを出す.
+ * パッケージと種類の両方を選んだときは, 両方に合う履歴だけを出す. 何も選ばなければ全ての履歴を出す.
  * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter]) と同じ決まり.
  *
- * @property bundleIds 選んだ一式の識別子
+ * @property bundleIds 選んだパッケージの識別子
  * @property classNames 選んだ種類の名前. 履歴の最も確からしい種類 (先頭の種類) で比べる
  */
 data class PhotoHistoryFilter(
@@ -17,7 +17,7 @@ data class PhotoHistoryFilter(
     /** 何か選んでいるか. */
     val isActive: Boolean get() = bundleIds.isNotEmpty() || classNames.isNotEmpty()
 
-    /** 一式 [id] を選んだ状態を入れ替える (選んでいれば外し, 選んでいなければ足す). */
+    /** パッケージ [id] を選んだ状態を入れ替える (選んでいれば外し, 選んでいなければ足す). */
     fun toggleBundle(id: String): PhotoHistoryFilter =
         copy(bundleIds = if (id in bundleIds) bundleIds - id else bundleIds + id)
 
@@ -30,7 +30,7 @@ data class PhotoHistoryFilter(
         (bundleIds.isEmpty() || entry.bundleId in bundleIds) &&
             (classNames.isEmpty() || entry.classes.firstOrNull()?.name in classNames)
 
-    /** 選んだ一式や種類のうち, [history] に無い物を外した絞り込み. 履歴を消した後に, 選んだ物が履歴に無い状態を残さないため. */
+    /** 選んだパッケージや種類のうち, [history] に無い物を外した絞り込み. 履歴を消した後に, 選んだ物が履歴に無い状態を残さないため. */
     fun pruned(history: List<PhotoHistoryEntry>): PhotoHistoryFilter {
         val bundles = history.mapTo(mutableSetOf()) { it.bundleId }
         val classes = history.mapNotNullTo(mutableSetOf()) { it.classes.firstOrNull()?.name }
@@ -61,11 +61,11 @@ val PhotoHistoryFilterSaver: androidx.compose.runtime.saveable.Saver<PhotoHistor
         restore = { PhotoHistoryFilter(it[0].toSet(), it[1].toSet()) },
     )
 
-/** 一式のチップの 1 つ. [name] は一式の名前で, 履歴に名前が無ければ null. */
+/** パッケージのチップの 1 つ. [name] はパッケージの名前で, 履歴に名前が無ければ null. */
 data class HistoryBundleOption(val id: String, val name: String?)
 
 /**
- * 一式のチップに出す一式. [history] に出てくる一式を, 新しい履歴に出る順に, 同じ識別子は 1 つにして並べる.
+ * パッケージのチップに出すパッケージ. [history] に出てくるパッケージを, 新しい履歴に出る順に, 同じ識別子は 1 つにして並べる.
  * 名前は新しい履歴の物を使う.
  */
 fun historyBundleOptions(history: List<PhotoHistoryEntry>): List<HistoryBundleOption> {

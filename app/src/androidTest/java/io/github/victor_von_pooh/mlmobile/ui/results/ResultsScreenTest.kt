@@ -82,8 +82,8 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
         // 種類の語は絞り込みのチップにも出るので, 札の側は項目の名前とのつながりで確かめる
-        composeRule.onNode(hasContentDescription("推論の一式の種類 画像")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("推論の一式の種類 既製のモデル")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30").assertIsDisplayed()
         // 項目の名前の文字は読み上げでは値とつなげて読むので, 名前と値のつながりで確かめる
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
@@ -101,19 +101,19 @@ class ResultsScreenTest {
         // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い欄も同じ
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("作った時刻 なし")).assertIsDisplayed()
-        // 一式の種類が読めれば, 読み上げは名前と値をつなげる
-        composeRule.onNode(hasContentDescription("推論の一式の種類 既製のモデル")).assertIsDisplayed()
+        // パッケージの種類が読めれば, 読み上げは名前と値をつなげる
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
     }
 
     @Test
     fun showsUnknownKindAndDashForMissingBriefFields() {
         val odd = InferenceResult(
-            id = "r3", bundle = "新しい一式", kind = "audio",
+            id = "r3", bundle = "新しいパッケージ", kind = "audio",
             brief = Brief(decided = null, verdict = "maybe", reason = null, next = "次へ"),
         )
         showContent(Loadable(value = listOf(odd)))
 
-        composeRule.onNode(hasContentDescription("推論の一式の種類 不明")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
         // 知らない判定は「確認できません」と出す
         composeRule.onNodeWithText("確認できません").assertIsDisplayed()
@@ -170,7 +170,7 @@ class ResultsScreenTest {
     }
 
     private fun withVerdict(level: String?, reason: String?, id: String = "v") = InferenceResult(
-        id = id, bundle = "一式 $id", kind = "image",
+        id = id, bundle = "パッケージ $id", kind = "image",
         brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てになりません", next = "次 $id"),
         experimentVerdictJson = buildJsonObject {
             put("level", level)
@@ -278,11 +278,11 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
-            // 読み上げには一式の名前を添える (札が複数あっても何の結論か分かるため)
-            .assert(hasContentDescription("承知の上で結論を見る: 一式 v"))
+            // 読み上げにはパッケージの名前を添える (札が複数あっても何の結論か分かるため)
+            .assert(hasContentDescription("承知の上で結論を見る: パッケージ v"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         // 結果の札の名前は見出し
-        composeRule.onNodeWithText("一式 v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("パッケージ v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test

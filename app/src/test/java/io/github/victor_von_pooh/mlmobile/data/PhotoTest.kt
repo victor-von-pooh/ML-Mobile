@@ -18,7 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 写真の経路 (一式の一覧と, 写真を multipart で送る経路) の送り方と答えの読み方を確かめる. */
+/** 写真の経路 (パッケージの一覧と, 写真を multipart で送る経路) の送り方と答えの読み方を確かめる. */
 class PhotoTest {
     private val token = "abcdefghijklmnopqrstuvwxyz012345"
     private val connection = Connection("http://mac.example.ts.net:8000", token)
@@ -123,7 +123,7 @@ class PhotoTest {
         assertNotNull(timeout)
         assertEquals(150_000L, timeout!!.requestTimeoutMillis)
         assertEquals(150_000L, timeout.socketTimeoutMillis)
-        // 一式の一覧は他の読む経路と同じ 10 秒のまま (要求ごとの上書きが無い)
+        // パッケージの一覧は他の読む経路と同じ 10 秒のまま (要求ごとの上書きが無い)
         val readTimeout: HttpTimeoutConfig? = read.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
         assertEquals(10_000L, readTimeout?.requestTimeoutMillis)
     }

@@ -13,7 +13,7 @@ enum class JobState(val value: String?) {
     /** 学習の途中. */
     Running("running"),
 
-    /** 学習を終えて, 後の処理 (評価と推論の一式の書き出し) の途中. */
+    /** 学習を終えて, 後の処理 (評価と推論パッケージの書き出し) の途中. */
     Finishing("finishing"),
 
     /** 完了. */

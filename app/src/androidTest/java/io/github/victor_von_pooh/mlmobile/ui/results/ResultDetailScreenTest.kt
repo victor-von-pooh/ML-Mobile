@@ -55,7 +55,7 @@ class ResultDetailScreenTest {
     )
 
     private val red = InferenceResult(
-        id = "r3", bundle = "赤の一式", kind = "ready",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -93,7 +93,7 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNode(hasContentDescription("推論の一式の種類 画像")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
         // 詳細の時刻は年を含む
         composeRule.onNode(hasContentDescription("作った時刻 2026/12/1 09:30")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("結果の識別子 r2")).assertIsDisplayed()
@@ -120,7 +120,7 @@ class ResultDetailScreenTest {
 
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
-            .assert(hasContentDescription("承知の上で結論を見る: 赤の一式"))
+            .assert(hasContentDescription("承知の上で結論を見る: 赤のパッケージ"))
             .performClick()
 
         composeRule.onNodeWithText("決めた赤").assertIsDisplayed()

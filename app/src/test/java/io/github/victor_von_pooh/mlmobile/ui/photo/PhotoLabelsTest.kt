@@ -62,7 +62,7 @@ class PhotoLabelsTest {
     @Test
     fun sortsPhotoStatusesIntoMessages() {
         val cases = mapOf(
-            // 400: 写真が読めない, またはこの一式が写真を受け付けない
+            // 400: 写真が読めない, またはこのパッケージが写真を受け付けない
             ApiProblem.UnexpectedStatus(400) to R.string.photo_problem_unreadable,
             ApiProblem.UnexpectedStatus(413) to R.string.photo_problem_too_large,
             ApiProblem.UnexpectedStatus(415) to R.string.photo_problem_unsupported,

@@ -173,7 +173,7 @@
 
     <!-- 結果の要約の画面 (ui/results/). 要約の行名と, 2 つの判定の見出し (この結果, 学習の評価) は, ML-Provide の結果の画面と同じ語を使う -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます</string>
-    <string name="results_kind">推論の一式の種類</string>
+    <string name="results_kind">推論パッケージの種類</string>
     <string name="results_created">作った時刻</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
@@ -185,7 +185,7 @@
     <string name="experiment_headline_bad">比べる相手を明らかに下回りました</string>
     <string name="experiment_headline_none">判定できません</string>
     <string name="results_held_title">結論はまだ出していません</string>
-    <string name="results_held_body">この推論の一式は, 学習の評価で比べる相手を明らかに下回った実験から作ったため, 結論を出していません.</string>
+    <string name="results_held_body">この推論パッケージは, 学習の評価で比べる相手を明らかに下回った実験から作ったため, 結論を出していません.</string>
     <string name="results_held_show">承知の上で結論を見る</string>
     <string name="results_held_show_spoken">承知の上で結論を見る: %1$s</string>
     <string name="results_open_detail">詳細を見る</string>
@@ -215,9 +215,9 @@
     <string name="verdict_unknown">確認できません</string>
 
     <!-- 写真で推論の画面 (ui/photo/). 誤りの文は ML-Studio の文の意味に合わせ, 番号は出さない -->
-    <string name="photo_bundles_heading">推論の一式</string>
-    <string name="photo_empty">この問題に写真を受け付ける一式がありません. 写真を受け付ける一式 (画像か既製のモデル) を, Mac の ML-Studio の推論の段階で問題につないでください</string>
-    <string name="photo_hint">一式を選び, 写真を撮るか, ギャラリーから選んでください (まとめて %1$d 枚まで)</string>
+    <string name="photo_bundles_heading">推論パッケージ</string>
+    <string name="photo_empty">この問題に写真を受け付ける推論パッケージがありません. 写真を受け付けるパッケージ (画像か既製のモデル) を, Mac の ML-Studio の推論の段階で問題につないでください</string>
+    <string name="photo_hint">推論パッケージを選び, 写真を撮るか, ギャラリーから選んでください (まとめて %1$d 枚まで)</string>
     <string name="photo_take">写真を撮る</string>
     <string name="photo_pick">ギャラリーから選ぶ</string>
     <string name="photo_preparing">写真を縮めています…</string>
@@ -240,7 +240,7 @@
     <string name="photo_batch_reason_trouble">ML-Studio の不調が続きました</string>
     <string name="photo_batch_reason_connection">つなぐ先の見直しが必要です</string>
     <string name="photo_batch_reason_connection_changed">つなぐ先が替わりました</string>
-    <string name="photo_batch_reason_not_found">選んだ一式が見つかりません</string>
+    <string name="photo_batch_reason_not_found">選んだ推論パッケージが見つかりません</string>
     <string name="photo_batch_problem_busy">ML-Studio がいま他の写真を処理中で, 受け付けられません. 数秒から数十秒待ってから, 写真を選び直してください</string>
     <string name="photo_batch_problem_connection_changed">送っている間に, つなぐ先が替わったか消えました. ML-Studio との接続を確認してから, 写真を選び直してください</string>
     <string name="photo_batch_problem_unreachable">ML-Studio から応答がありません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確認してから, 写真を選び直してください</string>
@@ -257,11 +257,11 @@
     <string name="photo_failure_no_camera">写真を撮るアプリが見つかりません. ギャラリーから写真を選んでください</string>
     <string name="photo_problem_too_large">写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください</string>
     <string name="photo_problem_unsupported">ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください</string>
-    <string name="photo_problem_unreadable">ML-Studio が写真を読めないか, この一式が写真を受け付けません. 別の写真を選ぶか, 写真を受け付ける一式を選び直してください</string>
+    <string name="photo_problem_unreadable">ML-Studio が写真を読めないか, この推論パッケージが写真を受け付けません. 別の写真を選ぶか, 写真を受け付けるパッケージを選び直してください</string>
     <string name="photo_problem_busy">ML-Studio がいま写真を受け付けられません. 他の写真を処理中です. 数秒から数十秒待ってから, もう一度送ってください</string>
-    <string name="photo_problem_not_found">選んだ一式が ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください</string>
+    <string name="photo_problem_not_found">選んだ推論パッケージが ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください</string>
     <string name="photo_bundle_kind">種類: %1$s</string>
-    <!-- 一式の選択肢の読み上げ. 名前, 種類の後に, 何の選択肢か (上の見出しの文) を続ける -->
+    <!-- パッケージの選択肢の読み上げ. 名前, 種類の後に, 何の選択肢か (上の見出しの文) を続ける -->
     <string name="photo_bundle_spoken">%1$s, %2$s, %3$s</string>
     <string name="photo_problem_timed_out">推論が時間内に終わりませんでした. Mac で ML-Studio を動かしているターミナルの表示を確認してから, もう一度送ってください</string>
     <string name="photo_problem_unreachable">ML-Studio から応答がありません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale でつながっているかを確認してから, もう一度送ってください</string>
@@ -278,7 +278,7 @@
     <string name="photo_history_open">結果を開く</string>
     <string name="photo_history_detail_title">履歴の詳細</string>
     <string name="photo_history_time">推論した時刻: %1$s</string>
-    <string name="photo_history_bundle">推論の一式: %1$s</string>
+    <string name="photo_history_bundle">推論パッケージ: %1$s</string>
     <string name="photo_history_close">閉じる</string>
     <string name="photo_history_delete">この履歴を消す</string>
     <string name="photo_history_clear">この問題の履歴を全て消す</string>
@@ -286,7 +286,7 @@
     <string name="photo_history_clear_message">この問題の履歴 %1$d 件と, 保存した縮小画像を消します. 元には戻せません</string>
     <string name="photo_history_clear_confirm">全て消す</string>
     <string name="photo_history_clear_message_filtered">絞り込みに関わらず, この問題の履歴 %1$d 件と, 保存した縮小画像を全て消します. 元には戻せません</string>
-    <string name="photo_history_filter_bundle_group">履歴の絞り込み: 推論の一式</string>
+    <string name="photo_history_filter_bundle_group">履歴の絞り込み: 推論パッケージ</string>
     <string name="photo_history_filter_bundle_unnamed">名前なし</string>
     <string name="photo_history_filter_class_group">履歴の絞り込み: 最も確からしい種類</string>
     <string name="photo_history_filter_count">%2$d 件のうち %1$d 件を出しています</string>

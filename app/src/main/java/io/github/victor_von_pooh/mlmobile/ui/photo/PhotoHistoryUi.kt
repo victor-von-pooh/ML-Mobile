@@ -120,7 +120,7 @@ fun ColumnScope.PhotoHistorySection(
     LaunchedEffect(history, filter) {
         if (history.isNotEmpty()) {
             hadHistory = true
-            // 履歴を消して無くなった一式と種類は外す
+            // 履歴を消して無くなったパッケージと種類は外す
             val pruned = filter.pruned(history)
             if (pruned != filter) changeFilter(pruned)
         } else if (hadHistory) {
@@ -190,7 +190,7 @@ fun ColumnScope.PhotoHistorySection(
 }
 
 /**
- * 履歴 1 件の行. 行の全体が押せ (高さ 48dp 以上), 縮小画像と, 最も確からしい種類と, 時刻と一式の名前を出す.
+ * 履歴 1 件の行. 行の全体が押せ (高さ 48dp 以上), 縮小画像と, 最も確からしい種類と, 時刻とパッケージの名前を出す.
  * 読み上げは行の文を 1 つにまとめて読む. 縮小画像は隣の文と同じ内容なので, 一覧では読ませない.
  */
 @Composable
@@ -204,7 +204,7 @@ private fun HistoryRow(
     val none = stringResource(R.string.value_none_spoken)
     val time = historyTimeText(entry)
     val sub = stringResource(R.string.photo_history_row_sub, time, bundleName ?: "-")
-    // 時刻や一式の名前が無いときの「-」は, 読み上げでは「なし」と読む
+    // 時刻やパッケージの名前が無いときの「-」は, 読み上げでは「なし」と読む
     val spokenSub = stringResource(R.string.photo_history_row_sub, if (time == "-") none else time, bundleName ?: none)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -267,7 +267,7 @@ private fun HistoryImage(
     }
 }
 
-/** 履歴 1 件の詳細. 縮小画像 (読み上げは結果の要約), 時刻, 一式, 確からしさの高い種類, 結論を出し, 閉じる操作と消す操作を置く. */
+/** 履歴 1 件の詳細. 縮小画像 (読み上げは結果の要約), 時刻, パッケージ, 確からしさの高い種類, 結論を出し, 閉じる操作と消す操作を置く. */
 @Composable
 private fun HistoryDetailDialog(
     entry: PhotoHistoryEntry,
@@ -346,7 +346,7 @@ private fun HistoryDetailDialog(
 }
 
 /**
- * 履歴の一覧の上に置く絞り込み. 一式のチップと, 最も確からしい種類のチップを並べる.
+ * 履歴の一覧の上に置く絞り込み. パッケージのチップと, 最も確からしい種類のチップを並べる.
  * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilterBar]) と同じ部品と決まりにそろえる.
  * 選んでいないチップは「全て」の意味 (何も選ばなければ絞り込まない). 組は, 選べる物が 2 つ以上あるとき (か, 選んでいるとき) だけ出す.
  * 件数の文は常にある入れ物 (liveRegion) の中に出し, 0 件のときは案内と「絞り込みを外す」を出す.

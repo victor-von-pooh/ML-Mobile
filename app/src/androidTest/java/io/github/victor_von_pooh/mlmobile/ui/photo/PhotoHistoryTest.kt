@@ -129,7 +129,7 @@ class PhotoHistoryTest {
             composeRule.onAllNodes(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNode(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).assertIsDisplayed()
-        composeRule.onNodeWithText("推論の一式: 図形の分類").assertIsDisplayed()
+        composeRule.onNodeWithText("推論パッケージ: 図形の分類").assertIsDisplayed()
         // 結論は直前の推論の結果の札と詳細の窓の 2 か所に出る
         assertEquals(2, composeRule.onAllNodesWithTextCount("丸の可能性が高いです"))
 
@@ -244,7 +244,7 @@ class PhotoHistoryTest {
         }
     }
 
-    /** 一式「図形の分類」の 13 件 (種類は丸) と, 一式「文字」の 2 件 (種類はあ) を履歴に入れて画面を出す. */
+    /** パッケージ「図形の分類」の 13 件 (種類は丸) と, パッケージ「文字」の 2 件 (種類はあ) を履歴に入れて画面を出す. */
     private fun showSeeded() {
         val store = PhotoHistoryStore(directory)
         seed(store, 13, "b1", "図形の分類", "丸", 1_000L)
@@ -253,7 +253,7 @@ class PhotoHistoryTest {
         composeRule.waitUntilCount(hasText("あ 87.3%"), count = 2)
     }
 
-    /** 絞り込みのチップ. 履歴の行や一式の選び (ラジオボタン) の同じ文字と区別するため, チェックボックスの役割に絞る. */
+    /** 絞り込みのチップ. 履歴の行やパッケージの選び (ラジオボタン) の同じ文字と区別するため, チェックボックスの役割に絞る. */
     private fun chip(text: String) = composeRule.onNode(
         hasText(text) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox),
     )
@@ -392,11 +392,11 @@ class PhotoHistoryTest {
         showHoisted(history, filter)
         assertEquals(0, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
-        // 選んだ一式の履歴を消すと, 選んだ物が外れ, 残った履歴が出る
+        // 選んだパッケージの履歴を消すと, 選んだ物が外れ, 残った履歴が出る
         composeRule.runOnUiThread { history.value = listOf(a) }
         composeRule.waitUntil(timeoutMillis = 5_000) { !filter.value.isActive }
         composeRule.waitUntilCount(hasText("丸 87.3%"))
-        composeRule.onAllNodesWithText("履歴の絞り込み: 推論の一式").assertCountEquals(0)
+        composeRule.onAllNodesWithText("履歴の絞り込み: 推論パッケージ").assertCountEquals(0)
     }
 
     @Test

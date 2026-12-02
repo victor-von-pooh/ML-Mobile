@@ -69,7 +69,7 @@ class PhotoScreenshotTest {
         savedAtMillis = 1_000L, classes = listOf(PhotoClass(top, 0.873)), conclusion = null,
     )
 
-    /** 履歴の絞り込みで, 一式と種類を 1 つずつ選択中にした状態のスクリーンショットを撮る. 選択中のチップにチェックアイコンが付く. */
+    /** 履歴の絞り込みで, パッケージと種類を 1 つずつ選択中にした状態のスクリーンショットを撮る. 選択中のチップにチェックアイコンが付く. */
     private fun captureHistoryFilter(name: String, darkTheme: Boolean) =
         Screenshots.capture(composeRule, name, darkTheme) {
             PhotoHistoryFilterBar(

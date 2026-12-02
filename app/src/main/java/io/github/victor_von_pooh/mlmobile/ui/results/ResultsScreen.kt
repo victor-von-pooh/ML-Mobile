@@ -186,7 +186,7 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. 一式の名前, 一式の種類, 作った時刻, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. パッケージの名前, パッケージの種類, 作った時刻, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を出す (操作の後に要約を出す. 控えを出す間も同じ).
  * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを出さない
@@ -233,7 +233,7 @@ private fun ResultCard(
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // 札の全体を押せる物にすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上の押せる大きさを保つ).
-            // 読み上げには一式の名前を添え, 札が複数あっても何の詳細か分かるようにする
+            // 読み上げにはパッケージの名前を添え, 札が複数あっても何の詳細か分かるようにする
             // 名前が無い札は, 作った時刻を添えて見分けられるようにする (時刻も無ければ「なし」)
             val showingSnapshot = LocalShowingSnapshot.current
             val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
@@ -304,7 +304,7 @@ private fun experimentColor(level: VerdictLevel): Color =
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [bundleName] は一式の名前 (無ければ null), [onShow] は押したとき. */
+/** 隠した要約の代わりに出す欄. 隠した理由と「承知の上で結論を見る」を出す. [bundleName] はパッケージの名前 (無ければ null), [onShow] は押したとき. */
 @Composable
 internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -320,7 +320,7 @@ internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        // 札が複数あっても何の結論か分かるよう, 読み上げには一式の名前を添える (見た目の文字は変えない)
+        // 札が複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
         val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
         val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)
         OutlinedButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showSpoken }) {

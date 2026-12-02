@@ -55,7 +55,7 @@ data class Brief(
 }
 
 /**
- * 一式の種類. 値は ML-Studio の結果の `kind` と同じ 2 つと, 無いか知らない値の [Unrecognized].
+ * パッケージの種類. 値は ML-Studio の結果の `kind` と同じ 2 つと, 無いか知らない値の [Unrecognized].
  *
  * @property value 答えの JSON の中の値. [Unrecognized] は答えに出ない
  */
@@ -139,8 +139,8 @@ private fun JsonObject.text(name: String): String? =
  * 推論の結果 1 件 (`GET /problems/{problem}/results` の 1 件).
  *
  * @property id 結果の識別子
- * @property bundle 一式の名前
- * @property kind 一式の種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
+ * @property bundle パッケージの名前
+ * @property kind パッケージの種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
  * @property createdAt 結果を作った時刻. 無ければ null
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
@@ -158,7 +158,7 @@ data class InferenceResult(
     /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
     val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
 
-    /** 一式の種類を型にした物. */
+    /** パッケージの種類を型にした物. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 }
 
