@@ -57,7 +57,7 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
 | 章 | 始める本数 | 状態 |
 | --- | --- | --- |
 | 4 章 | 1 本 | 動き続ける長い学習 (エポックが多い物). 動いているまま止める (「学習を止める」で中断になる) |
-| 6 章 | 3 本 (手順 7, 8, 10 で 1 本ずつ) | 数エポックで終わる短い学習 |
+| 6 章 | 2 本 (手順 7, 8 で 1 本ずつ) | 数エポックで終わる短い学習 |
 | 7 章と 8 章 | 1 本 | 動き続ける長い学習 (4 章とは別の 1 本). 7 章から動かし, 8 章の手順 9 で止める. 7 章の最初の 1 本は動かしたままにして, 8 章の前提を残す |
 | 9 章 | 1 本 | 完了 |
 | 14 章 | 1 本 | 動き続ける長い学習. 手順 3 で止める |
@@ -362,39 +362,41 @@ QR コードは 1 回しか使えず, 出してから 5 分で切れます. 手�
    - [ ] こうなれば良い: 許可の案内が消える
 6. すること: 最初の確認が済むまで 30 分待つ. アプリは閉じる
    - [ ] こうなれば良い: 待っている間に通知は出ない
-7. すること: Mac で ML-Studio を起動し直し (トークンが替わり 401 になる), QR コードを読み直す. 読み直してから 30 分待ち (最初の確認が済む), 学習を 1 本完了させる
-    - [ ] こうなれば良い: 終わらせてから 30 分以内に通知が出る
-8. すること: Tailscale を切り, 学習を 1 本完了させる. 20 分待つ
-    - [ ] こうなれば良い: 通知が出ない
-9. すること: Tailscale を戻す
+7. すること: Tailscale を切り, 学習を 1 本完了させる. 20 分待ってから, Tailscale を戻す
+    - [ ] こうなれば良い: 切っている間は通知が出ない
     - [ ] こうなれば良い: 戻してから 30 分以内に, 切っている間に終わった学習の通知が出る
-10. すること: 時間帯の間に WorkManager の確認が動くのを待つ
+8. すること: 時間帯の間に WorkManager の確認が動くのを待つ
     - 「確認の間隔」を「15 分」にしておく
     - 「知らせを出さない時間帯を使う」をオンにし, 始まりを今の時刻の 5 分前, 終わりを 20 分後にする
     - 学習を 1 本完了させ, 時間帯の間に WorkManager の確認が 1 回以上動くまで待つ
     - 待った後で, 「知らせを出さない時間帯を使う」をオフに戻す
     - [ ] こうなれば良い: 時間帯の間は通知が出ず, ウィジェットとタイルは更新される (オフに戻した後に, 時間帯の間に終わった学習の通知が出ても良い)
-11. すること: 設定の画面で「新しい結果を知らせる」を見る
+9. すること: 設定の画面で「新しい結果を知らせる」を見る
     - [ ] こうなれば良い: オンになっていて, 「学習の警告を知らせる」の下に並ぶ
-12. すること: アプリを閉じて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. 接続してから 30 分以上たっていること
+10. すること: アプリを閉じて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. 接続してから 30 分以上たっていること
     - [ ] こうなれば良い: 確認の間隔の 2 倍以内に, 「新しい結果があります」の通知が 1 件出る. 本文は「問題: 〈問題の名前〉」になる
     - [ ] こうなれば良い: 今まであった結果の通知は出ない
-13. すること: その通知をタップする
+11. すること: その通知をタップする
     - [ ] こうなれば良い: 結果のタブが開き, 増えた結果の詳細が出る
     - [ ] こうなれば良い: 戻ると, 結果の一覧に戻る
-14. すること: 「新しい結果を知らせる」をオフにして, 結果をもう 1 件増やす. 確認の間隔の 2 倍待つ
+12. すること: 「新しい結果を知らせる」をオフにして, 結果をもう 1 件増やす. 確認の間隔の 2 倍待つ
     - [ ] こうなれば良い: 通知が出ない
-15. すること: 「新しい結果を知らせる」をオンに戻して, 確認の間隔の 2 倍待つ
+13. すること: 「新しい結果を知らせる」をオンに戻して, 確認の間隔の 2 倍待つ
     - [ ] こうなれば良い: オフの間に増えた結果の通知は出ない
 
 ### 自動テストで確認する
 
 次の確認は、エミュレータの自動テストで行います. 実機では見ません.
 通知の権限ダイアログ、ロック画面での見え方、WorkManager の実行間隔は、この章の手順で見ます.
+Tailscale を実際に切ったときの動きも、この章の手順 7 で確認します.
 
 - 完了、中断、失敗の 3 つの通知が出て、タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
 - 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
 - 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
+- 接続できない間は通知が出ず、接続が戻ると出ること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`、`TrainingEventsPollerTest` の `unreachableKeepsSince`、時間切れのときは `timeoutKeepsSinceAndDoesNotNotify`
+- 接続が戻ると、切れている間に終わった学習の通知が、1 件ずつ重複せずに出ること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`、`TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
+- ML-Studio を再起動してトークンが変わっても (古いトークンは 401 になる), QR コードを読み直すと通知が出ること. 401 になっていた間に終わった学習の通知も出る: `TrainingNotificationTest` (エミュレータ) の `afterStudioRestartTokenChangesAndReconnectingShowsNotifications`. 接続の画面から読み直す経路は通していない (`connectionStore.save` を直接呼ぶ)
+- 401 の間は通知が出ず、`since` が残ること: `TrainingEventsPollerTest` の `keepsSinceAndDoesNotNotifyOnFailures`
 - 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
 - オンに戻した後の最初の確認は時刻を覚えるだけで、通知は次の確認から出ること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
 - 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
