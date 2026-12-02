@@ -1,0 +1,101 @@
+package io.github.victor_von_pooh.mlmobile.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.QuietHours
+import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** 設定の画面で, スイッチと選択肢が TalkBack にどう読まれるかのテスト. 読み上げの文と役割と状態を, 固定の値で確認する. */
+@RunWith(AndroidJUnit4::class)
+class SettingsReadAloudTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var state by mutableStateOf(SettingsState(loaded = true))
+
+    private fun show(initial: SettingsState = SettingsState(loaded = true)) {
+        state = initial
+        composeRule.setContent {
+            MLMobileTheme {
+                SettingsContent(
+                    state = state,
+                    versionName = "0.1.0",
+                    onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
+                    onKindsChange = { _, _ -> },
+                    onIntervalSelect = { state = state.copy(checkInterval = it) },
+                    onQuietEnabledChange = { state = state.copy(quietHours = state.quietHours.copy(enabled = it)) },
+                    onQuietStartChange = {},
+                    onQuietEndChange = {},
+                    onSwitch = {},
+                    onRemove = {},
+                    onAddStudio = {},
+                    permissionContent = {},
+                )
+            }
+        }
+    }
+
+    private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+    @Test
+    fun intervalChoicesAreReadAsOneGroupWithSelectedChoice() {
+        show()
+
+        // 選択肢は「確認の間隔」のグループの中にあり, 4 つともラジオボタンとして読まれる
+        val group = composeRule.onNode(hasContentDescription("確認の間隔")).fetchSemanticsNode()
+        val radios = composeRule.onAllNodes(hasRole(Role.RadioButton))
+        radios.assertCountEquals(4)
+        radios.fetchSemanticsNodes().forEach { assertEquals(group.id, it.parent?.id) }
+
+        // 選んでいる選択肢だけが「選択済み」と読まれ, 選び直すと移る
+        composeRule.onNode(hasRole(Role.RadioButton) and hasText("15 分")).assertIsSelected()
+        listOf("30 分", "1 時間", "3 時間").forEach {
+            composeRule.onNode(hasRole(Role.RadioButton) and hasText(it)).performScrollTo().assertIsNotSelected()
+        }
+        composeRule.onNode(hasRole(Role.RadioButton) and hasText("1 時間")).performClick()
+        composeRule.onNode(hasRole(Role.RadioButton) and hasText("1 時間")).assertIsSelected()
+        composeRule.onNode(hasRole(Role.RadioButton) and hasText("15 分")).assertIsNotSelected()
+    }
+
+    @Test
+    fun everySwitchRowIsReadAsSwitchWithItsState() {
+        show()
+
+        // 全体のスイッチ 1 つ, 終わり方ごとの 5 つ, 時間帯の 1 つ
+        composeRule.onAllNodes(hasRole(Role.Switch)).assertCountEquals(7)
+        composeRule.onNode(hasRole(Role.Switch) and hasText("学習の終わりを通知で知らせる")).assertIsOn()
+    }
+
+    @Test
+    fun quietHoursSwitchAndTimeRowsAreReadWithRoles() {
+        show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
+
+        composeRule.onNode(hasRole(Role.Switch) and hasText("知らせを出さない時間帯を使う")).performScrollTo().assertIsOn()
+        // 時刻の行は, 文字でなく 1 つのボタンとして読まれる
+        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します"))
+            .performScrollTo()
+            .assert(hasRole(Role.Button))
+        composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します"))
+            .performScrollTo()
+            .assert(hasRole(Role.Button))
+    }
+}
