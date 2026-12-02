@@ -259,7 +259,7 @@ class SettingsScreenTest {
     fun switchProblemIsShown() {
         show(two.copy(switchProblem = SwitchProblem.Temporary))
 
-        composeRule.onNodeWithText("保存した接続の情報を今は取り出せません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("保存した接続情報を今は読み込めません", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -275,7 +275,7 @@ class SettingsScreenTest {
         show(SettingsState(loaded = true, studios = listOf(SavedStudio("https://x.example.ts.net:8765", null, active = true))), versionName = null)
 
         // 「-」は記号として読まれるので, 読み上げは「なし」にする
-        composeRule.onNode(hasContentDescription("版 なし")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("バージョン なし")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -329,7 +329,7 @@ class SettingsScreenTest {
             assertTrue("$label は全体のスイッチより右にずれている", kind > master)
         }
         // どれか 1 つでもオンなら, 電池の補足は出ない
-        composeRule.onAllNodesWithText("全ての種類を切ると通知は表示されませんが", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("全ての種類をオフにすると通知は表示されませんが", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -347,11 +347,11 @@ class SettingsScreenTest {
     @Test
     fun allKindsOffShowsBatteryNoteOnlyThen() {
         show(SettingsState(loaded = true, kinds = NotificationKinds(false, false, false, false, false)))
-        composeRule.onNodeWithText("全ての種類を切ると通知は表示されませんが", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("全ての種類をオフにすると通知は表示されませんが", substring = true).performScrollTo().assertIsDisplayed()
 
         composeRule.onNode(hasText("新しい結果を通知する") and hasClickAction()).performScrollTo().performClick()
 
-        composeRule.onAllNodesWithText("全ての種類を切ると通知は表示されませんが", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("全ての種類をオフにすると通知は表示されませんが", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("通知する種類を選びます", substring = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -385,7 +385,7 @@ class SettingsScreenTest {
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
 
         // 窓は非同期で出るので, 出るまで待つ
-        val decide = hasText("決める") and hasClickAction() and hasAnyAncestor(isDialog())
+        val decide = hasText("OK") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(decide)
         composeRule.onNode(hasText("開始時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onNode(decide).performClick()
@@ -404,7 +404,7 @@ class SettingsScreenTest {
         composeRule.waitUntilCount(toInput)
         composeRule.onNode(toInput).assertHeightIsAtLeast(48.dp).performClick()
 
-        val toDial = hasText("時計の盤で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
+        val toDial = hasText("時計で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(toDial)
         composeRule.onNode(toDial).performClick()
         composeRule.waitUntilCount(toInput)
@@ -429,7 +429,7 @@ class SettingsScreenTest {
             }
         }
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
-        val toDial = hasText("時計の盤で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
+        val toDial = hasText("時計で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog()))
         composeRule.onNode(hasText("数字で入力する") and hasAnyAncestor(isDialog())).performClick()
         composeRule.waitUntilCount(toDial)
@@ -472,7 +472,7 @@ class SettingsScreenTest {
         // ダイアログの 1 つ目の入力欄が時, 2 つ目が分
         composeRule.onAllNodes(fields)[0].performTextReplacement("22")
         composeRule.onAllNodes(fields)[1].performTextReplacement("30")
-        val decide = hasText("決める") and hasClickAction() and hasAnyAncestor(isDialog())
+        val decide = hasText("OK") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.onNode(decide).performClick()
 
         composeRule.waitUntilCount(decide, count = 0)

@@ -395,7 +395,7 @@ class ConnectViewModelTest {
 
     @Test
     fun asksToScanAgainWhenSavedTokenCannotBeRead() = runTest {
-        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み直す案内を出す
+        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み取り直す案内を出す
         val cipher = FakeTokenCipher()
         val store = ConnectionStore(MemoryDataStore(), cipher)
         store.save(Connection(url, token))
@@ -422,7 +422,7 @@ class ConnectViewModelTest {
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
 
-        // 鍵が戻った後に QR コードを読み直す
+        // 鍵が戻った後に QR コードを読み取り直す
         cipher.keyLost = false
         viewModel.onScanned(link)
         advanceUntilIdle()

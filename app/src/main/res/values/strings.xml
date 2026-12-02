@@ -2,22 +2,22 @@
 <!-- 画面に表示される文. 画面の文は敬体, 見出しとボタンは体言止めか終止形, 問いに「?」を付けない.
      誤りの文は「何が起きたか. 何をするか」の 2 つに分ける. 値が無いときは「-」を表示する.
      ML-Studio を起動するときの引数の名前 (mobile の前に 2 つのハイフン) を書いた文だけ, ハイフン 2 つを全角のダッシュに変える lint の勧め (TypographyDashes) を切る
-     (利用者が Mac の端末にそのまま打つ引数の名前で, ダッシュに変えると ML-Studio が受け付けないため) -->
+     (利用者が Mac のターミナルにそのまま打つ引数の名前で, ダッシュに変えると ML-Studio が受け付けないため) -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">ML-Mobile</string>
 
     <!-- ML-Studio との接続の画面 -->
     <string name="connect_title">ML-Studio との接続</string>
-    <string name="connect_intro" tools:ignore="TypographyDashes">Mac の ML-Studio を --mobile を付けて起動し, 端末に表示された QR コードをこのアプリで読んでください</string>
-    <string name="connect_loading">保存した接続先を読んでいます…</string>
+    <string name="connect_intro" tools:ignore="TypographyDashes">--mobile を付けて Mac の ML-Studio を起動し, ターミナルに表示された QR コードをこのアプリで読み取ってください</string>
+    <string name="connect_loading">保存した接続先を読み込んでいます…</string>
     <string name="connect_checking">ML-Studio に接続しています…</string>
     <string name="connect_connected">接続しました</string>
     <string name="connect_label_name">ML-Studio の名前</string>
-    <string name="connect_label_version">版</string>
+    <string name="connect_label_version">バージョン</string>
     <string name="connect_label_machine">Mac の名前</string>
     <string name="connect_label_url">接続先</string>
-    <string name="connect_scan">QR コードを読む</string>
-    <string name="connect_rescan">QR コードを読み直す</string>
+    <string name="connect_scan">QR コードを読み取る</string>
+    <string name="connect_rescan">QR コードを読み取り直す</string>
     <string name="connect_retry">もう一度接続する</string>
     <string name="connect_forget">接続先を削除</string>
     <string name="connect_forget_notice">「%1$s」を削除して, 「%2$s」に接続しました</string>
@@ -35,21 +35,21 @@
     <string name="shortcut_training_long">学習の状態を見る</string>
     <string name="shortcut_photo_short">写真</string>
     <string name="shortcut_photo_long">写真で推論する</string>
-    <string name="problems_title">問題の一覧と進み</string>
-    <string name="training_title">学習の進み具合</string>
+    <string name="problems_title">問題の一覧と進捗</string>
+    <string name="training_title">学習の進捗</string>
     <string name="results_title">結果の要約</string>
     <string name="photo_title">写真で推論</string>
     <string name="main_selected_problem">問題: %1$s</string>
     <string name="main_no_problem">問題のタブで問題を選んでください</string>
 
-    <!-- 問題の一覧と進みの画面. 段階の名前と状態の名前は ML-Studio と同じ語 -->
+    <!-- 問題の一覧と進捗の画面. 段階の名前と状態の名前は ML-Studio と同じ語 -->
     <string name="problems_hint">問題をタップして選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
-    <string name="problems_empty">問題がありません. Mac の ML-Studio の問題の設定の段階で問題を作ってください</string>
+    <string name="problems_empty">問題がありません. Mac の ML-Studio で, 問題の設定の段階で問題を作ってください</string>
     <string name="problems_selected">選択中</string>
     <!-- 段階の行を開いたときの詳細 -->
     <string name="stage_detail_reason">理由: %1$s</string>
     <string name="stage_detail_no_reason">理由は ML-Studio から返っていません</string>
-    <string name="stage_detail_unreadable">この段階の進みを読めませんでした</string>
+    <string name="stage_detail_unreadable">この段階の進捗を読み込めませんでした</string>
     <string name="stage_detail_back">戻る段階: %1$s</string>
     <string name="stage_detail_open">詳細を開く</string>
     <string name="stage_detail_close">詳細を閉じる</string>
@@ -73,16 +73,16 @@
     <string name="value_none">-</string>
 
     <!-- ML-Studio から読む画面に共通のもの (ui/common/) -->
-    <string name="common_loading">ML-Studio から読んでいます…</string>
-    <string name="common_retry">もう一度読む</string>
+    <string name="common_loading">ML-Studio から読み込んでいます…</string>
+    <string name="common_retry">再読み込み</string>
     <string name="common_open_connect">ML-Studio との接続を開く</string>
     <!-- ML-Studio に接続できないときに表示する, 最後に読めた一覧の帯. %1$s は読めた時刻 (例: 11/30 21:05) -->
-    <string name="snapshot_banner">%1$s の時点の一覧です. ML-Studio に接続すると新しくなります</string>
-    <string name="snapshot_banner_no_time">前に読めた一覧です. ML-Studio に接続すると新しくなります</string>
+    <string name="snapshot_banner">%1$s の時点の一覧です. ML-Studio に接続すると更新されます</string>
+    <string name="snapshot_banner_no_time">前に読めた一覧です. ML-Studio に接続すると更新されます</string>
     <string name="training_snapshot_note">接続するまで「学習を止める」は使えません</string>
     <string name="results_snapshot_note">接続するまで結果の詳細は開けません</string>
 
-    <!-- 学習の進み具合の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
+    <!-- 学習の進捗の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
     <string name="job_state_running">実行中</string>
     <string name="job_state_finishing">後の処理中</string>
     <string name="job_state_completed">完了</string>
@@ -90,7 +90,7 @@
     <string name="job_state_failed">失敗</string>
     <string name="job_state_unknown">未完了</string>
     <string name="training_hint">ジョブをタップすると, 損失の曲線を表示します</string>
-    <string name="training_empty">この問題の学習はまだありません. Mac の ML-Studio の学習・評価の段階で学習を始めてください</string>
+    <string name="training_empty">この問題の学習はまだありません. Mac の ML-Studio で, 学習・評価の段階で学習を始めてください</string>
     <string name="training_warning_not_finite">損失が NaN になりました</string>
     <string name="training_warning_stalled">損失が下がっていません</string>
     <string name="training_warning_spoken">警告: %1$s</string>
@@ -100,7 +100,7 @@
     <string name="training_remaining">残り時間</string>
     <string name="training_started">開始時刻</string>
     <string name="training_finished">終了時刻</string>
-    <string name="training_taken">掛かった時間</string>
+    <string name="training_taken">所要時間</string>
     <string name="training_epoch_progress_description">%1$d%%</string>
     <string name="duration_under_minute">1 分未満</string>
     <string name="duration_minutes_only">%1$d 分</string>
@@ -115,12 +115,12 @@
     <string name="training_stop_requested">止めるよう要求しました. エポックの区切りで止まります</string>
     <string name="training_stop_confirm_title">この学習を止めますか</string>
     <string name="training_stop_confirm_message">エポックの区切りで止まります</string>
-    <string name="training_stop_confirm">止める</string>
+    <string name="training_stop_confirm">学習を止める</string>
     <string name="common_dismiss">やめる</string>
     <!-- 選択肢の読み上げ. 選択肢の文の後に, 何の選択肢か (上の見出しの文) を続ける -->
     <string name="common_choice_spoken">%1$s, %2$s</string>
     <string name="training_stop_conflict">学習を止められませんでした. Mac の ML-Studio の画面で止めてください</string>
-    <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を読み直してください</string>
+    <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を再読み込みしてください</string>
     <!-- 全ての問題の実行中の学習の欄 (学習のタブの上). 状態, エポック, 経過時間の語はジョブのカードと同じ -->
     <string name="running_title">実行中の学習</string>
     <string name="running_empty">実行中の学習はありません</string>
@@ -134,10 +134,10 @@
     <string name="curve_compare_option">%1$s (%2$s)</string>
     <string name="curve_compare_now">比べている学習: %1$s</string>
     <string name="curve_compare_stop">比べるのをやめる</string>
-    <string name="curve_compare_loading">比べる学習の曲線を読んでいます</string>
+    <string name="curve_compare_loading">比べる学習の曲線を読み込んでいます</string>
     <string name="curve_compare_failed">比べる学習の曲線を読めませんでした. 元の曲線だけを表示しています</string>
-    <string name="curve_compare_refresh_failed">比べる学習の曲線を読み直せませんでした. 前に読めた曲線を表示しています</string>
-    <string name="curve_compare_retry">もう一度読む</string>
+    <string name="curve_compare_refresh_failed">比べる学習の曲線を再読み込みできませんでした. 前に読めた曲線を表示しています</string>
+    <string name="curve_compare_retry">再読み込み</string>
     <string name="curve_compare_description">選んだ学習は %1$s の実線, 比べる学習は %2$s の破線</string>
     <string name="curve_compare_series">%1$s の %2$s</string>
     <string name="curve_title">損失の曲線</string>
@@ -155,7 +155,7 @@
     <string name="curve_series_hidden">非表示</string>
     <string name="curve_readout_epoch">エポック %1$s</string>
     <string name="curve_readout_value">%1$s: %2$s</string>
-    <string name="curve_hint_touch">二本の指を開くと拡大できます. 横にドラッグすると動かせ, ダブルタップで全体に戻ります. 曲線に指を置くと, 近くのエポックの値を表示します.</string>
+    <string name="curve_hint_touch">ピンチアウトで拡大できます. 横にドラッグすると動かせ, ダブルタップで全体に戻ります. 曲線に指を置くと, 近くのエポックの値を表示します.</string>
     <string name="curve_hint_talkback">拡大と移動は, 上のボタンでできます. 前後のエポックの値は, 曲線の操作から読めます.</string>
     <string name="curve_series_last">表示中. 最後の 1 つは非表示にできません</string>
     <string name="curve_read_previous">前のエポックの値を読む</string>
@@ -174,7 +174,7 @@
     <!-- 結果の要約の画面 (ui/results/). 要約の行名と, 2 つの判定の見出し (この結果, 学習の評価) は, ML-Provide の結果の画面と同じ語を使う -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに表示されます</string>
     <string name="results_kind">推論パッケージの種類</string>
-    <string name="results_created">作った時刻</string>
+    <string name="results_created">作成日時</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
     <string name="results_verdict">この結果</string>
@@ -193,8 +193,8 @@
     <string name="results_detail_title">結果の詳細</string>
     <string name="results_back">結果の一覧へ戻る</string>
     <string name="results_id">結果の識別子</string>
-    <string name="results_not_found">この結果は一覧に見つかりません. 一覧を読み直したときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
-    <string name="results_not_found_side">この結果は一覧に見つかりません. 一覧を読み直したときに無くなったのかもしれません. 左の一覧から選び直してください.</string>
+    <string name="results_not_found">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
+    <string name="results_not_found_side">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 左の一覧から選び直してください.</string>
     <string name="results_filter_level_good">上回る</string>
     <string name="results_filter_level_unclear">差なし</string>
     <string name="results_filter_level_bad">下回る</string>
@@ -205,7 +205,7 @@
     <string name="results_selected">選択中</string>
     <string name="training_pick_curve">ジョブのカードを選ぶと, 右の欄に損失の曲線を表示します.</string>
     <string name="results_pick_detail">一覧から結果を選ぶと, 右の欄に詳細を表示します.</string>
-    <string name="results_open_detail_time">作った時刻 %1$s</string>
+    <string name="results_open_detail_time">作成日時 %1$s</string>
     <string name="value_text">%1$s</string>
     <string name="kind_image">画像</string>
     <string name="kind_ready">既製のモデル</string>
@@ -216,7 +216,7 @@
 
     <!-- 写真で推論の画面 (ui/photo/). 誤りの文は ML-Studio の文の意味に合わせ, 番号は表示しない -->
     <string name="photo_bundles_heading">推論パッケージ</string>
-    <string name="photo_empty">この問題に写真を受け付ける推論パッケージがありません. 写真を受け付けるパッケージ (画像か既製のモデル) を, Mac の ML-Studio の推論の段階で問題につないでください</string>
+    <string name="photo_empty">この問題に写真を受け付ける推論パッケージがありません. 写真を受け付けるパッケージ (画像か既製のモデル) を, Mac の ML-Studio で, 推論の段階で問題につないでください</string>
     <string name="photo_hint">推論パッケージを選び, 写真を撮るか, ギャラリーから選んでください (まとめて %1$d 枚まで)</string>
     <string name="photo_take">写真を撮る</string>
     <string name="photo_pick">ギャラリーから選ぶ</string>
@@ -224,9 +224,9 @@
     <string name="photo_sending">推論しています. 数十秒かかることがあります…</string>
     <string name="photo_batch_progress">%1$d 枚中 %2$d 枚目を推論しています…</string>
     <string name="photo_batch_retrying">%1$d 枚中 %2$d 枚目: 少し待ってから送り直しています…</string>
-    <string name="photo_batch_finished">%1$d 枚のうち %2$d 枚の結果が得られました</string>
-    <string name="photo_batch_cancelled">途中でやめました. %1$d 枚のうち %2$d 枚の結果があります</string>
-    <string name="photo_batch_stopped">続けられないため, 途中で止めました (%1$s). %2$d 枚のうち %3$d 枚の結果があります</string>
+    <string name="photo_batch_finished">%1$d 枚のうち %2$d 枚を推論しました</string>
+    <string name="photo_batch_cancelled">途中でやめました. %1$d 枚のうち %2$d 枚を推論しました</string>
+    <string name="photo_batch_stopped">続けられないため, 途中で止めました (%1$s). %2$d 枚のうち %3$d 枚を推論しました</string>
     <string name="photo_batch_remaining">%1$d 枚目から後は送っていません. 続けるときは, 写真を選び直してください. 選び直すと, この一覧は消えます (結果がある写真は履歴に残ります)</string>
     <string name="photo_batch_cancel">やめる</string>
     <string name="photo_batch_results_heading">写真ごとの結果</string>
@@ -237,8 +237,8 @@
     <string name="photo_batch_open">%1$d 枚目の結果を開く</string>
     <string name="photo_batch_row_unsent">%1$d 枚目: 送っていません</string>
     <string name="photo_batch_reason_busy">ML-Studio が他の写真を処理中です</string>
-    <string name="photo_batch_reason_trouble">ML-Studio の不調が続きました</string>
-    <string name="photo_batch_reason_connection">接続先の見直しが必要です</string>
+    <string name="photo_batch_reason_trouble">ML-Studio で失敗が続きました</string>
+    <string name="photo_batch_reason_connection">接続先の確認が必要です</string>
     <string name="photo_batch_reason_connection_changed">接続先が変わりました</string>
     <string name="photo_batch_reason_not_found">選んだ推論パッケージが見つかりません</string>
     <string name="photo_batch_problem_busy">ML-Studio がいま他の写真を処理中で, 受け付けられません. 数秒から数十秒待ってから, 写真を選び直してください</string>
@@ -259,7 +259,7 @@
     <string name="photo_problem_unsupported">ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください</string>
     <string name="photo_problem_unreadable">ML-Studio が写真を読めないか, この推論パッケージが写真を受け付けません. 別の写真を選ぶか, 写真を受け付けるパッケージを選び直してください</string>
     <string name="photo_problem_busy">ML-Studio がいま写真を受け付けられません. 他の写真を処理中です. 数秒から数十秒待ってから, もう一度送ってください</string>
-    <string name="photo_problem_not_found">選んだ推論パッケージが ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください</string>
+    <string name="photo_problem_not_found">選んだ推論パッケージが ML-Studio に見つかりません. 画面を下にスワイプして一覧を再読み込みし, 選び直してください</string>
     <string name="photo_bundle_kind">種類: %1$s</string>
     <!-- パッケージの選択肢の読み上げ. 名前, 種類の後に, 何の選択肢か (上の見出しの文) を続ける -->
     <string name="photo_bundle_spoken">%1$s, %2$s, %3$s</string>
@@ -317,41 +317,41 @@
     <string name="share_photo_class">%1$s %2$s</string>
     <string name="share_photo_conclusion">結論: %1$s</string>
 
-    <!-- QR コードを読む画面 -->
-    <string name="scan_title">QR コードを読む</string>
-    <string name="scan_guide">Mac の端末に表示された QR コードにカメラを向けてください</string>
+    <!-- QR コードを読み取る画面 -->
+    <string name="scan_title">QR コードを読み取る</string>
+    <string name="scan_guide">Mac のターミナルに表示された QR コードにカメラを向けてください</string>
     <string name="scan_cancel">やめる</string>
     <string name="camera_permission_waiting">カメラの許可を待っています…</string>
-    <string name="camera_permission_denied">カメラを使う許可がありません. QR コードを読んだり写真を撮ったりするには, 端末の設定でこのアプリにカメラを許可してください</string>
+    <string name="camera_permission_denied">カメラを使う許可がありません. QR コードを読み取ったり写真を撮ったりするには, 端末の設定でこのアプリにカメラを許可してください</string>
     <string name="camera_open_settings">設定を開く</string>
 
     <!-- 接続できなかった理由 (ui/connect/ConnectMessages.kt で振り分ける) -->
-    <string name="problem_not_connect_link" tools:ignore="TypographyDashes">読んだ QR コードは ML-Studio のものではありません. Mac の ML-Studio を --mobile を付けて起動し, 端末に表示された QR コードを読んでください</string>
-    <string name="problem_old_link">古い形の QR コードです. Mac の ML-Studio を新しい版にしてから, 端末に表示された QR コードを読み直してください</string>
-    <string name="problem_unsupported_link_version">QR コードの形の版 (%1$s) にこのアプリは対応していません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
-    <string name="problem_broken_link">QR コードに含まれる ML-Studio の接続先か接続コードを読めません. Mac の端末に表示された QR コードを読み直してください</string>
-    <string name="problem_not_tailscale_address" tools:ignore="TypographyDashes">QR コードの接続先 (%1$s) が Tailscale の名前 (….ts.net) ではないため, 接続しません. Tailscale の管理画面で MagicDNS を有効にし, Mac の ML-Studio を --mobile-host にこの Mac の MagicDNS 名を渡して起動し直してから, QR コードを読み直してください</string>
-    <string name="problem_code_rejected">QR コードの中の接続コードが使えません (合わないか, 期限切れか, 使用済みです). Mac の端末で Enter を押して QR コードを表示し直し, 読み直してください. Enter が効かないときは ML-Studio を起動し直してください</string>
-    <string name="problem_code_too_large">ML-Studio が送った内容を受け付けませんでした. Mac の端末で Enter を押して QR コードを表示し直し, 読み直してください. それでも直らないときは ML-Studio を起動し直してください</string>
-    <string name="problem_pair_interrupted">接続コードを送った後に ML-Studio との通信が切れました. Mac の端末で Enter を押して QR コードを表示し直し, 読み直してください</string>
-    <string name="problem_unauthorized">ML-Studio との接続が切れました. Mac の端末に表示された QR コードを読み直してください</string>
+    <string name="problem_not_connect_link" tools:ignore="TypographyDashes">読み取った QR コードは ML-Studio のものではありません. --mobile を付けて Mac の ML-Studio を起動し, ターミナルに表示された QR コードを読み取ってください</string>
+    <string name="problem_old_link">古い形の QR コードです. Mac の ML-Studio を最新のバージョンに更新してから, ターミナルに表示された QR コードを読み取り直してください</string>
+    <string name="problem_unsupported_link_version">QR コードの形式のバージョン (%1$s) にこのアプリは対応していません. Mac の ML-Studio とこのアプリを最新のバージョンに更新してください</string>
+    <string name="problem_broken_link">QR コードに含まれる ML-Studio の接続先か接続コードを読み取れません. Mac のターミナルに表示された QR コードを読み取り直してください</string>
+    <string name="problem_not_tailscale_address" tools:ignore="TypographyDashes">QR コードの接続先 (%1$s) が Tailscale の名前 (….ts.net) ではないため, 接続しません. Tailscale の管理画面で MagicDNS を有効にし, Mac の ML-Studio を --mobile-host にこの Mac の MagicDNS 名を渡して起動し直してから, QR コードを読み取り直してください</string>
+    <string name="problem_code_rejected">QR コードの中の接続コードが使えません (合わないか, 期限切れか, 使用済みです). Mac のターミナルで Enter を押して QR コードを表示し直し, 読み取り直してください. Enter が効かないときは ML-Studio を起動し直してください</string>
+    <string name="problem_code_too_large">送った内容を ML-Studio が受け付けませんでした. Mac のターミナルで Enter を押して QR コードを表示し直し, 読み取り直してください. それでも直らないときは ML-Studio を起動し直してください</string>
+    <string name="problem_pair_interrupted">接続コードを送った後に ML-Studio との通信が切れました. Mac のターミナルで Enter を押して QR コードを表示し直し, 読み取り直してください</string>
+    <string name="problem_unauthorized">ML-Studio との接続が切れました. Mac のターミナルに表示された QR コードを読み取り直してください</string>
     <string name="problem_too_many_failures">失敗が続いたので, 60 秒の間は受け付けていません. 60 秒待ってからもう一度試してください</string>
     <string name="problem_unreachable">ML-Studio に接続できません. Mac の ML-Studio が動いているかと, この端末と Mac が Tailscale で接続されているかを確認してください</string>
-    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません. Mac の ML-Studio を --mobile を付けて起動し直してください</string>
-    <string name="problem_unsupported_api_version">ML-Studio のスマホ用の API の版がこのアプリと合いません (ML-Studio: %1$s, アプリ: %2$d). Mac の ML-Studio を新しい版に更新してください</string>
-    <string name="problem_unexpected_status">ML-Studio から想定外の応答がありました. Mac の ML-Studio の端末の表示を確認してください</string>
-    <string name="problem_saved_token_unreadable">保存していた ML-Studio の接続情報を読めなかったため, 削除しました. Mac の端末に表示された QR コードを読み直してください. QR コードの期限が切れているときは, Mac の端末で Enter を押して表示し直してください</string>
+    <string name="problem_no_mobile_api" tools:ignore="TypographyDashes">ML-Studio のスマホ用の API が見つかりません. --mobile を付けて Mac の ML-Studio を起動し直してください</string>
+    <string name="problem_unsupported_api_version">ML-Studio のスマホ用 API のバージョンがこのアプリと合いません (ML-Studio: %1$s, アプリ: %2$d). Mac の ML-Studio を最新のバージョンに更新してください</string>
+    <string name="problem_unexpected_status">ML-Studio から想定外の応答がありました. Mac で ML-Studio を動かしているターミナルの表示を確認してください</string>
+    <string name="problem_saved_token_unreadable">保存していた ML-Studio の接続情報を読み込めなかったため, 削除しました. Mac のターミナルに表示された QR コードを読み取り直してください. QR コードの期限が切れているときは, Mac のターミナルで Enter を押して表示し直してください</string>
     <string name="problem_saved_token_temporarily_unreadable">保存した接続情報を今は読み込めません. アプリを開き直してください</string>
-    <string name="problem_studio_limit">保存できる ML-Studio は %1$d 件までで, これ以上は追加できません. 設定で使わない ML-Studio を削除してから, QR コードを読み直してください</string>
-    <string name="problem_cannot_save_token">この端末に接続を保存できませんでした. もう一度接続してください. 直らないときは, QR コードを読み直してください</string>
-    <string name="problem_unreadable_body">ML-Studio の応答を読めません. Mac の ML-Studio とこのアプリを新しい版にそろえてください</string>
+    <string name="problem_studio_limit">保存できる ML-Studio は %1$d 件までで, これ以上は追加できません. 設定で使わない ML-Studio を削除してから, QR コードを読み取り直してください</string>
+    <string name="problem_cannot_save_token">この端末に接続情報を保存できませんでした. もう一度接続してください. 直らないときは, QR コードを読み取り直してください</string>
+    <string name="problem_unreadable_body">ML-Studio の応答を読み込めません. Mac の ML-Studio とこのアプリを最新のバージョンに更新してください</string>
 
     <!-- ML-Studio を読めなかった理由 (ui/common/ApiMessages.kt で振り分ける. 接続できない, 429, 思わない答え, 読めない答えは上の文を使う) -->
-    <string name="api_problem_no_connection">接続先がありません. ML-Studio との接続の画面で QR コードを読んでください</string>
-    <string name="api_problem_bad_connection">保存した接続先が使えません. ML-Studio との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_unauthorized">ML-Studio との接続が切れました. ML-Studio との接続の画面で QR コードを読み直してください</string>
-    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読むデータが ML-Studio にありません. Mac の ML-Studio を --mobile を付けて起動しているかを確認してから, もう一度読んでください</string>
-    <string name="api_problem_server_error">ML-Studio が応答を返せませんでした. 少し待ってから, もう一度読んでください. 続くときは Mac の ML-Studio の端末の表示を確認してください</string>
+    <string name="api_problem_no_connection">接続先がありません. ML-Studio との接続の画面で QR コードを読み取ってください</string>
+    <string name="api_problem_bad_connection">保存した接続先が使えません. ML-Studio との接続の画面で QR コードを読み取り直してください</string>
+    <string name="api_problem_unauthorized">ML-Studio との接続が切れました. ML-Studio との接続の画面で QR コードを読み取り直してください</string>
+    <string name="api_problem_not_found" tools:ignore="TypographyDashes">読み込むデータが ML-Studio にありません. --mobile を付けて Mac の ML-Studio を起動しているかを確認してから, もう一度読み込んでください</string>
+    <string name="api_problem_server_error">ML-Studio が応答を返せませんでした. 少し待ってから, もう一度読み込んでください. 続くときは Mac で ML-Studio を動かしているターミナルの表示を確認してください</string>
 
     <!-- 学習の終わりの通知と, 通知の許可 -->
     <string name="notification_warning_channel_name">学習の警告</string>
@@ -359,7 +359,7 @@
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに通知します</string>
     <string name="notification_result_channel_name">新しい結果</string>
-    <string name="notification_result_channel_description">新しい結果が増えたときに通知します</string>
+    <string name="notification_result_channel_description">新しい結果が届いたときに通知します</string>
     <string name="notification_result_new">新しい結果があります</string>
     <string name="notification_training_completed">学習が終わりました</string>
     <string name="notification_training_stopped">学習を中断しました</string>
@@ -370,18 +370,18 @@
     <string name="notification_training_loss_train">学習の損失 %1$s (%2$s エポック目)</string>
     <string name="notification_permission_ask">学習が終わったときに通知します. 通知を許可してください. 許可していない間に終わった学習は, 後から通知できません. 許可のダイアログが表示されないときは, 端末の設定で通知を許可してください</string>
     <string name="notification_permission_allow">通知を許可する</string>
-    <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても通知できません. 許可するまでに終わった学習は, 後から通知できません. 端末の設定で通知を許可してください</string>
-    <string name="notification_permission_channel_off">「学習の終わり」の通知が切られているので, 学習が終わっても通知できません. オンにするまでに終わった学習は, 後から通知できません. 端末の設定で通知をオンにしてください</string>
+    <string name="notification_permission_denied">通知が許可されていないので, 学習が終わっても通知できません. 許可するまでに終わった学習は, 後から届きません. 端末の設定で許可してください</string>
+    <string name="notification_permission_channel_off">「学習の終わり」の通知がオフになっているので, 学習が終わっても通知できません. オンにするまでに終わった学習は, 後から通知できません. 端末の設定で通知をオンにしてください</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
 
     <!-- ホーム画面のウィジェット (widget/) -->
-    <string name="widget_label">学習の進み</string>
+    <string name="widget_label">学習の進捗</string>
     <string name="widget_description">選んでいる問題の学習の状態とエポックを表示します. 問題を選んでいないときは, 実行中の学習を表示します</string>
     <string name="widget_problem">問題: %1$s</string>
     <string name="widget_not_connected">ML-Studio に接続していません. アプリで接続してください</string>
     <string name="widget_no_problem">アプリで問題を選んでください</string>
     <string name="widget_no_training">この問題の学習はまだありません</string>
-    <string name="widget_reconnect">ML-Studio に接続し直してください. アプリで QR コードを読んでください</string>
+    <string name="widget_reconnect">ML-Studio に接続し直してください. アプリで QR コードを読み取ってください</string>
     <string name="widget_unreadable">学習の状態を読めませんでした. 更新をタップしてやり直してください</string>
     <string name="widget_not_connected_compact">ML-Studio に接続していません</string>
     <string name="widget_no_problem_compact">問題を選んでください</string>
@@ -401,7 +401,7 @@
     <string name="widget_open_spoken">学習のタブを開く</string>
 
     <!-- クイック設定のタイル. 副題は狭い所に表示されるので短い語にする. 問題の名前は表示しない -->
-    <string name="tile_label">学習の進み</string>
+    <string name="tile_label">学習の進捗</string>
     <string name="tile_not_connected">未接続</string>
     <string name="tile_no_problem">問題を選んでいません</string>
     <string name="tile_no_training">学習はまだありません</string>
@@ -412,14 +412,14 @@
     <string name="settings_back">戻る</string>
     <string name="settings_section_notifications">学習の終わりの通知</string>
     <string name="settings_notifications_switch">学習の終わりを通知する</string>
-    <string name="settings_notifications_summary">切ると, 学習が終わっても通知しません</string>
+    <string name="settings_notifications_summary">オフにすると, 学習が終わっても通知しません</string>
     <string name="settings_kind_completed">完了した学習を通知する</string>
     <string name="settings_kind_stopped">中断した学習を通知する</string>
     <string name="settings_kind_failed">失敗した学習を通知する</string>
     <string name="settings_kind_warning">学習の警告を通知する</string>
     <string name="settings_kind_results">新しい結果を通知する</string>
-    <string name="settings_kinds_summary">通知する種類を選びます. 上のスイッチを切っている間は選べません</string>
-    <string name="settings_kinds_all_off">全ての種類を切ると通知は表示されませんが, 確認は続くので電池を使います. 全部止めるときは, 上のスイッチを切ってください</string>
+    <string name="settings_kinds_summary">通知する種類を選びます. 上のスイッチをオフにしている間は選べません</string>
+    <string name="settings_kinds_all_off">全ての種類をオフにすると通知は表示されませんが, 確認は続くので電池を使います. 全てオフにするときは, 上のスイッチをオフにしてください</string>
     <string name="settings_section_interval">確認の間隔</string>
     <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く通知しますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
     <string name="settings_interval_15_minutes">15 分</string>
@@ -428,9 +428,9 @@
     <string name="settings_interval_3_hours">3 時間</string>
     <string name="settings_section_quiet">通知しない時間帯</string>
     <string name="settings_quiet_switch">通知しない時間帯を使う</string>
-    <string name="settings_quiet_summary">決めた時間帯の間は, 学習が終わっても通知しません. 時間帯が終わった後の最初の確認で, その間に終わった学習を通知します. 多いときは, 「ほか N 件の学習が終わりました」の 1 つにまとまります. ウィジェットとタイルは, 時間帯の間も更新します</string>
+    <string name="settings_quiet_summary">設定した時間帯の間は, 学習が終わっても通知しません. 時間帯が終わった後の最初の確認で, その間に終わった学習を通知します. 多いときは, 「ほか N 件の学習が終わりました」の 1 つにまとまります. ウィジェットとタイルは, 時間帯の間も更新します</string>
     <string name="settings_quiet_to_input">数字で入力する</string>
-    <string name="settings_quiet_to_dial">時計の盤で選ぶ</string>
+    <string name="settings_quiet_to_dial">時計で選ぶ</string>
     <string name="settings_quiet_start">開始時刻</string>
     <string name="settings_quiet_end">終了時刻</string>
     <string name="settings_quiet_time">%1$d:%2$02d</string>
@@ -438,7 +438,7 @@
     <string name="settings_quiet_range">%1$s から %2$s までは通知しません</string>
     <string name="settings_quiet_empty">開始時刻と終了時刻が同じときは, 時間帯を使いません</string>
     <string name="settings_quiet_pick">%1$sを選ぶ</string>
-    <string name="settings_quiet_confirm">決める</string>
+    <string name="settings_quiet_confirm">OK</string>
     <string name="settings_section_connection">接続先</string>
     <string name="settings_no_connection">接続している ML-Studio はありません</string>
     <string name="settings_studios_summary">学習の終わりの通知は, 今使っている ML-Studio の分だけ届きます</string>
@@ -452,18 +452,18 @@
     <string name="settings_studio_spoken_active">%1$s, %2$s, 今使っています</string>
     <string name="settings_switch">切り替える</string>
     <string name="settings_switch_named">%1$s に切り替える</string>
-    <string name="settings_switch_temporary">保存した接続の情報を今は取り出せません. しばらくしてからもう一度試すか, アプリを開き直してください</string>
-    <string name="settings_switch_unreadable">保存した接続の情報を取り出せなかったので, この ML-Studio を一覧から削除しました. QR コードを読んで追加し直してください</string>
+    <string name="settings_switch_temporary">保存した接続情報を今は読み込めません. しばらくしてからもう一度試すか, アプリを開き直してください</string>
+    <string name="settings_switch_unreadable">保存した接続情報を読み込めなかったので, この ML-Studio を一覧から削除しました. QR コードを読み取って追加し直してください</string>
     <string name="settings_switch_failed">操作を終えられませんでした. もう一度試してください</string>
     <string name="settings_remove">削除</string>
     <string name="settings_remove_named">%1$s を削除</string>
     <string name="settings_add_studio">新しい ML-Studio を追加</string>
     <string name="settings_studios_full">保存できるのは %1$d 件までです. 新しく追加するには, 使わない ML-Studio を削除してください</string>
     <string name="settings_remove_title">この ML-Studio を削除しますか</string>
-    <string name="settings_remove_message">「%1$s」(%2$s) の接続を, この端末から消します. 使うには, QR コードを読んで追加し直してください</string>
+    <string name="settings_remove_message">「%1$s」(%2$s) の接続を, この端末から削除します. もう一度使うには, QR コードを読み取って追加し直してください</string>
     <string name="settings_remove_message_active">「%1$s」(%2$s) は今使っています. 削除すると, 保存した別の ML-Studio があればそちらに切り替え, 無ければ接続の画面に戻ります. 写真の履歴も消えます</string>
     <string name="settings_remove_confirm">削除する</string>
     <string name="settings_section_about">アプリ</string>
-    <string name="settings_version">版</string>
+    <string name="settings_version">バージョン</string>
     <string name="settings_value">%1$s</string>
 </resources>

@@ -100,7 +100,7 @@ class ResultsScreenTest {
 
         // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い欄も同じ
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("作った時刻 なし")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("作成日時 なし")).assertIsDisplayed()
         // パッケージの種類が読めれば, 読み上げは名前と値をつなげる
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
     }
@@ -140,14 +140,14 @@ class ResultsScreenTest {
     fun showsLoadingBeforeFirstResult() {
         showContent(Loadable(loading = true))
 
-        composeRule.onNodeWithText("ML-Studio から読んでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio から読み込んでいます…").assertIsDisplayed()
     }
 
     @Test
     fun showsProblemAndRetries() {
         showContent(Loadable(problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(1, refreshed)
     }
@@ -157,7 +157,7 @@ class ResultsScreenTest {
         showContent(Loadable(value = listOf(withBrief), problem = ApiProblem.Unreachable))
 
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
 
     @Test
@@ -356,7 +356,7 @@ class ResultsScreenTest {
         assertEquals(listOf("r2", "r1"), opened)
     }
 
-    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio に接続すると新しくなります"
+    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます"
 
     @Test
     fun showsSnapshotWithBannerAndProblemAndNoDetailButton() {
@@ -368,7 +368,7 @@ class ResultsScreenTest {
         )
 
         // 誤りの文, 帯, 控えの中身が一緒に出る
-        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText(bannerText).assertIsDisplayed()
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()

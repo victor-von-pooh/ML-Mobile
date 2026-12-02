@@ -67,7 +67,7 @@ class TrainingAnnouncementTest {
 
         state.value = Loadable(loading = true)
         composeRule.waitForIdle()
-        assertEquals(listOf("ML-Studio から読んでいます…"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("ML-Studio から読み込んでいます…"), composeRule.liveRegionAnnouncements())
 
         state.value = Loadable(problem = ApiProblem.Unreachable)
         composeRule.waitForIdle()

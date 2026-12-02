@@ -110,7 +110,7 @@ class NotificationOpensJobTest {
 
         // 一覧に無いジョブでも落ちず, 学習のタブを開いて要求は空になる
         composeRule.waitUntil(5_000) { requests.request.value == null && mainViewModel.requestedJob.value == null }
-        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         composeRule.onNodeWithText("損失の曲線").assertDoesNotExist()
         assertEquals("p1", mainViewModel.selected.value?.id)
     }
@@ -121,7 +121,7 @@ class NotificationOpensJobTest {
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("p1", "解約の引き止め")) }
 
         composeRule.waitUntil(5_000) { requests.request.value == null }
-        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         assertEquals(SelectedProblem("p1", "解約の引き止め"), mainViewModel.selected.value)
         assertTrue(curveLoadedFor.isEmpty())
     }

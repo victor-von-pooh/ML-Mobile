@@ -209,7 +209,7 @@ class PhotoScreenTest {
             ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください",
             ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください",
             ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか, この推論パッケージが写真を受け付けません. 別の写真を選ぶか, 写真を受け付けるパッケージを選び直してください",
-            ApiProblem.NotFound to "選んだ推論パッケージが ML-Studio に見つかりません. 画面を下に引いて一覧を読み直し, 選び直してください",
+            ApiProblem.NotFound to "選んだ推論パッケージが ML-Studio に見つかりません. 画面を下にスワイプして一覧を再読み込みし, 選び直してください",
         )
         // 理由を状態に持ち, 同じ画面の理由を順に差し替える (理由ごとに画面を組み直さないため)
         val problem = mutableStateOf<ApiProblem>(ApiProblem.NotFound)
@@ -284,7 +284,7 @@ class PhotoScreenTest {
     fun showsLoadingProblemAndRetries() {
         show(bundles = Loadable(problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(1, refreshed)
     }

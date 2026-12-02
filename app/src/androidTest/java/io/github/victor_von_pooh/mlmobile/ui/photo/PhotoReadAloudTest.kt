@@ -116,7 +116,7 @@ class PhotoReadAloudTest {
         // 終わると, 結果の枚数が 1 回だけ読まれる. 一覧と「やめる」は liveRegion に含まれない
         send = PhotoSend.Batch(PhotoBatch(total = 3, items = listOf(done(1), done(2), done(3)), running = false))
         composeRule.waitForIdle()
-        assertEquals(listOf("3 枚のうち 3 枚の結果が得られました"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("3 枚のうち 3 枚を推論しました"), composeRule.liveRegionAnnouncements())
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assert(!hasLiveRegionSelfOrAncestor)
     }
 

@@ -76,7 +76,7 @@ class PhotoBatchScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("3 枚のうち 1 枚の結果が得られました. 推論できなかったのは 2 枚です").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚のうち 1 枚を推論しました. 推論できなかったのは 2 枚です").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真ごとの結果").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真が大きすぎて", substring = true).performScrollTo().assertIsDisplayed()

@@ -31,7 +31,7 @@ class TileDisplayTest {
     @Test
     fun runningShowsEpochAndIsActive() {
         val shown = display(job("running", 3, 10))
-        assertEquals("学習の進み", shown.label)
+        assertEquals("学習の進捗", shown.label)
         assertEquals("実行中 3 / 10", shown.subtitle)
         assertTrue(shown.active)
     }
@@ -40,7 +40,7 @@ class TileDisplayTest {
     fun runningIsSpokenWithoutSlash() {
         val shown = display(job("running", 3, 10))
         assertEquals("実行中 10 エポック中 3", shown.spoken)
-        assertEquals("学習の進み. 実行中 10 エポック中 3", shown.combinedDescription)
+        assertEquals("学習の進捗. 実行中 10 エポック中 3", shown.combinedDescription)
         // 「スラッシュ」や「オン」「オフ」とは読まれない
         for (word in listOf("/", "スラッシュ", "オン", "オフ")) assertFalse(word, shown.spoken.contains(word))
     }

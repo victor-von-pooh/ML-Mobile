@@ -151,7 +151,7 @@ class StudioMultiE2ETest {
         // 1. A に接続し, 接続した後の画面を開く
         pair(HOST_A, portA!!, controlA)
         showApp()
-        waitForText("問題の一覧と進み")
+        waitForText("問題の一覧と進捗")
         waitForText(problemA, substring = true)
         assertTrue("A に接続したのに B の問題が表示されています", !exists(problemB, substring = true))
 
@@ -175,7 +175,7 @@ class StudioMultiE2ETest {
 
         // 3. アプリを開き直すと, B の問題の一覧が表示される. B の問題を選ぶ
         showApp()
-        waitForText("問題の一覧と進み")
+        waitForText("問題の一覧と進捗")
         waitForText(problemB, substring = true)
         assertTrue("B に接続したのに A の問題が表示されています", !exists(problemA, substring = true))
         selectProblem(problemB)
@@ -205,7 +205,7 @@ class StudioMultiE2ETest {
         switchButtons()[0].performScrollTo().performClick()
         waitUntilDisplayed("ML-Studio を切り替えますか")
         dialogButton("切り替える").performClick()
-        waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         assertTrue("切り替えた後に B の問題が残っています", !exists(problemB, substring = true))
         assertTrue("切り替えた後に問題が選ばれたままです", !exists("選択中", substring = true))
@@ -214,7 +214,7 @@ class StudioMultiE2ETest {
 
         // 3. 切り替えた後にショートカットの「学習」を使うと, 学習のタブが開く. 前に選んでいた B の問題は表示されない
         container.shortcutRequests.post(ShortcutTarget.Training)
-        waitForText("学習の進み具合", timeoutMillis = LONG_WAIT)
+        waitForText("学習の進捗", timeoutMillis = LONG_WAIT)
         waitForText("問題のタブで問題を選んでください")
         assertTrue("ショートカットで B の問題が復元されています", !exists(problemB, substring = true))
 
@@ -262,7 +262,7 @@ class StudioMultiE2ETest {
         waitUntilDisplayed("この ML-Studio を削除しますか")
         waitForDialogText("は今使っています", substring = true)
         dialogButton("削除する").performClick()
-        waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         assertTrue("B を削除した後に B の問題が残っています", !exists(problemB, substring = true))
 
@@ -273,7 +273,7 @@ class StudioMultiE2ETest {
         removeButtonOf(urlA).performScrollTo().performClick()
         waitUntilDisplayed("この ML-Studio を削除しますか")
         dialogButton("削除する").performClick()
-        waitForText("QR コードを読む", timeoutMillis = LONG_WAIT)
+        waitForText("QR コードを読み取る", timeoutMillis = LONG_WAIT)
         assertTrue("全て削除したのに設定の画面が残っています", !exists("接続先"))
     }
 
@@ -284,7 +284,7 @@ class StudioMultiE2ETest {
         pair(HOST_B, portB, controlB)
         for (host in listOf(HOST_C, HOST_D, HOST_E)) pair(host, portA, controlA)
         showApp()
-        waitForText("問題の一覧と進み")
+        waitForText("問題の一覧と進捗")
         openSettings()
         val expected = listOf(HOST_E, HOST_D, HOST_C, HOST_B, HOST_A).map(::urlOf)
         scrollToAndWaitDisplayed(hasText(urlOf(HOST_A)))
@@ -311,7 +311,7 @@ class StudioMultiE2ETest {
         composeRule.activityRule.scenario.recreate()
         showApp()
         // 今使っている ML-Studio の問題のタブが開き, その ML-Studio の問題の一覧が表示される
-        waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         openSettings()
         scrollToAndWaitDisplayed(hasText(urlOf(HOST_A)))
@@ -342,7 +342,7 @@ class StudioMultiE2ETest {
         var moved = false
         try {
             composeRule.waitUntil(SHORT_WAIT) {
-                moved = !exists("接続先を削除") || exists("学習の進み具合")
+                moved = !exists("接続先を削除") || exists("学習の進捗")
                 moved
             }
         } catch (_: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -357,13 +357,13 @@ class StudioMultiE2ETest {
             composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("に接続しました", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
-        waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
-        assertTrue("A に切り替わったのに QR コードを読む案内になっています", !exists("QR コードを読む"))
+        assertTrue("A に切り替わったのに QR コードを読み取る案内になっています", !exists("QR コードを読み取る"))
 
         // 13. 削除で保持していたショートカットの要求は破棄される. 問題のタブのままで, 学習のタブへは移らない
         assertNull(container.shortcutRequests.request.value)
-        assertTrue("学習のタブが開いています", !exists("学習の進み具合"))
+        assertTrue("学習のタブが開いています", !exists("学習の進捗"))
 
         // 6. 設定を開くと, 保存済みの接続先は A の 1 件になっている
         openSettings()
@@ -459,11 +459,11 @@ class StudioMultiE2ETest {
             // B に接続した画面に要求を渡すと, 要求は使われずに削除される. 問題の選択は変わらず, 学習のタブも開かない
             container.trainingOpenRequests.post(request)
             showApp()
-            waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)
+            waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
             waitForText(problemB, substring = true, timeoutMillis = LONG_WAIT)
             composeRule.waitUntil(LONG_WAIT) { container.trainingOpenRequests.request.value == null }
             composeRule.waitForIdle()
-            assertTrue("A の通知で学習のタブが開きました", !exists("学習の進み具合"))
+            assertTrue("A の通知で学習のタブが開きました", !exists("学習の進捗"))
             assertTrue("A の通知で問題が選ばれました", !exists("選択中", substring = true))
         } finally {
             app.container.trainingOpenRequests.clear()

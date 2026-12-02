@@ -198,6 +198,6 @@ class RunningJobsTest {
     fun showsProblemPanelWhenCannotRead() {
         show(MainViewModel(SavedStateHandle()), ApiResult.Failed(ApiProblem.Unreachable))
 
-        composeRule.waitUntilCount(hasText("もう一度読む"))
+        composeRule.waitUntilCount(hasText("再読み込み"))
     }
 }

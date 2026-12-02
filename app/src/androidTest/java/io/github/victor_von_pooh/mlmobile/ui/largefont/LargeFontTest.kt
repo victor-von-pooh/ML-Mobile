@@ -98,7 +98,7 @@ class LargeFontTest {
         showConnect(ConnectUiState(status = ConnectStatus.NoConnection))
 
         composeRule.onNodeWithText("ML-Studio との接続").assertIsDisplayed()
-        composeRule.onNodeWithText("QR コードを読む").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み取る").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -122,7 +122,7 @@ class LargeFontTest {
     fun connectFailed() {
         showConnect(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.CodeRejected), hasSaved = true))
 
-        composeRule.onNodeWithText("QR コードを読み直す").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み取り直す").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -150,7 +150,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("問題の一覧と進み").assertIsDisplayed()
+        composeRule.onNodeWithText("問題の一覧と進捗").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
 
         // 長い段階名が 1 行に収まる (高さが短い段階名と同じ)
@@ -196,7 +196,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
@@ -219,7 +219,7 @@ class LargeFontTest {
         }
 
         composeRule.onNodeWithText("比べるのをやめる").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

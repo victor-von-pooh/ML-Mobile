@@ -33,7 +33,7 @@ class CommonPartsTest {
         composeRule.setContent {
             MLMobileTheme {
                 LoadableColumn(
-                    title = "問題の一覧と進み",
+                    title = "問題の一覧と進捗",
                     state = state,
                     onRefresh = { calls += "refresh" },
                     onOpenConnect = { calls += "connect" },
@@ -48,9 +48,9 @@ class CommonPartsTest {
     fun showsLoadingFirst() {
         show(Loadable(loading = true))
 
-        composeRule.onNodeWithText("問題の一覧と進み")
+        composeRule.onNodeWithText("問題の一覧と進捗")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNodeWithText("ML-Studio から読んでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio から読み込んでいます…").assertIsDisplayed()
     }
 
     @Test
@@ -61,7 +61,7 @@ class CommonPartsTest {
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("前の一覧").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(listOf("refresh"), calls)
     }
@@ -71,7 +71,7 @@ class CommonPartsTest {
         show(Loadable(problem = ApiProblem.ServerError(502)))
 
         composeRule.onNodeWithText("ML-Studio が応答を返せませんでした", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
+        composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
 
     @Test
@@ -81,7 +81,7 @@ class CommonPartsTest {
 
         composeRule.onNodeWithText("60 秒の間は受け付けていません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(listOf("refresh"), calls)
     }
@@ -92,7 +92,7 @@ class CommonPartsTest {
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
         // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, ML-Studio との接続へ案内する
-        composeRule.onNodeWithText("もう一度読む").assertDoesNotExist()
+        composeRule.onNodeWithText("再読み込み").assertDoesNotExist()
         composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
 
         assertEquals(listOf("connect"), calls)
@@ -114,12 +114,12 @@ class CommonPartsTest {
         // 引く操作ができない読み上げでも, 「もう一度読む」の操作で読み直せる
         show(Loadable(value = "一覧"))
 
-        val refresh = SemanticsMatcher("もう一度読むの操作を持つ") { node ->
-            node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "もう一度読む" } == true
+        val refresh = SemanticsMatcher("再読み込みの操作を持つ") { node ->
+            node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "再読み込み" } == true
         }
         val actions = composeRule.onNode(refresh).fetchSemanticsNode().config[SemanticsActions.CustomActions]
         // 操作は画面を描く糸 (スレッド) で動かす
-        composeRule.runOnIdle { actions.first { it.label == "もう一度読む" }.action() }
+        composeRule.runOnIdle { actions.first { it.label == "再読み込み" }.action() }
 
         assertEquals(listOf("refresh"), calls)
     }

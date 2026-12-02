@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 問題の一覧と進み (`GET /problems`) の答えの読み方を確かめる. */
+/** 問題の一覧と進捗 (`GET /problems`) の答えの読み方を確かめる. */
 class ProblemsTest {
     /** ML-Studio の答えの見本. 読めない段階 (null), 知らない状態, 知らない項目を含む. */
     private val json = """
