@@ -291,7 +291,7 @@ class StudioMultiE2ETest {
         assertEquals(expected, rowUrls())
 
         // 5. 5 件のとき, 設定の「新しい ML-Studio を追加」の代わりに上限の案内が表示される
-        scrollToAndWaitDisplayed(hasText("覚えられるのは 5 件までです", substring = true))
+        scrollToAndWaitDisplayed(hasText("保存できるのは 5 件までです", substring = true))
         assertTrue("5 件なのに「新しい ML-Studio を追加」が表示されています", !exists("新しい ML-Studio を追加"))
 
         // 5. 6 件目を読み取ると上限のエラーになり, 保存済みの接続先は変わらない
@@ -334,7 +334,7 @@ class StudioMultiE2ETest {
 
         // アプリを開くと B に接続できず, 接続の画面で止まる. 「つなぐ先を削除」が表示される
         showApp()
-        waitForText("つなぐ先を削除", timeoutMillis = LONG_WAIT)
+        waitForText("接続先を削除", timeoutMillis = LONG_WAIT)
 
         // 12. 接続の画面を開いたままショートカットの「学習」を使っても, 接続の画面のまま
         container.shortcutRequests.post(ShortcutTarget.Training)
@@ -342,7 +342,7 @@ class StudioMultiE2ETest {
         var moved = false
         try {
             composeRule.waitUntil(SHORT_WAIT) {
-                moved = !exists("つなぐ先を削除") || exists("学習の進み具合")
+                moved = !exists("接続先を削除") || exists("学習の進み具合")
                 moved
             }
         } catch (_: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -351,10 +351,10 @@ class StudioMultiE2ETest {
         assertTrue("接続の画面なのに別の画面に移っています", !moved)
 
         // 6. 「つなぐ先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
-        composeRule.onNodeWithText("つなぐ先を削除").performClick()
-        // 案内は 1 つの文 (「…」を削除して, 「…」につなぎました). 接続できると画面が移るので, 1 つの確認で待つ
+        composeRule.onNodeWithText("接続先を削除").performClick()
+        // 案内は 1 つの文 (「…」を削除して, 「…」に接続しました). 接続できると画面が移るので, 1 つの確認で待つ
         composeRule.waitUntil(LONG_WAIT) {
-            composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("につなぎました", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("に接続しました", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
         waitForText("問題の一覧と進み", timeoutMillis = LONG_WAIT)

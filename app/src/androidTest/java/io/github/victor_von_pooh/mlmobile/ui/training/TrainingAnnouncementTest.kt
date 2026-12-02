@@ -73,7 +73,7 @@ class TrainingAnnouncementTest {
         composeRule.waitForIdle()
         val announced = composeRule.liveRegionAnnouncements()
         assertEquals(1, announced.size)
-        assertTrue(announced[0].startsWith("ML-Studio につながりません"))
+        assertTrue(announced[0].startsWith("ML-Studio に接続できません"))
     }
 
     @Test

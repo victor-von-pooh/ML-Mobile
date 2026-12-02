@@ -57,7 +57,7 @@ class TileDisplayTest {
     fun staleSnapshotAddsOldMarkAndNoErrorNumber() {
         val shown = display(job("running", 3, 10), WidgetFailure.Unreadable)
         assertEquals("実行中 3 / 10 (古い)", shown.subtitle)
-        assertEquals("実行中 10 エポック中 3. 最新の様子は読めませんでした", shown.spoken)
+        assertEquals("実行中 10 エポック中 3. 最新の状態は読めませんでした", shown.spoken)
         assertTrue(shown.active)
     }
 
@@ -65,7 +65,7 @@ class TileDisplayTest {
     fun staleAfterReconnectIsAsked() {
         val shown = display(job("running", 3, 10), WidgetFailure.Reconnect)
         assertEquals("実行中 3 / 10 (古い)", shown.subtitle)
-        assertEquals("実行中 10 エポック中 3. ML-Studio につなぎ直してください", shown.spoken)
+        assertEquals("実行中 10 エポック中 3. ML-Studio に接続し直してください", shown.spoken)
     }
 
     @Test
@@ -74,7 +74,7 @@ class TileDisplayTest {
         assertEquals("問題を選んでいません", display(WidgetState.NoProblem).subtitle)
         assertEquals("学習はまだありません", display(WidgetState.NoTraining(id, name)).subtitle)
         assertEquals("読めませんでした", display(WidgetState.Unreadable(id, name, needsReconnect = false)).subtitle)
-        assertEquals("つなぎ直してください", display(WidgetState.Unreadable(id, name, needsReconnect = true)).subtitle)
+        assertEquals("接続し直してください", display(WidgetState.Unreadable(id, name, needsReconnect = true)).subtitle)
         assertEquals("まだ更新していません", tileDisplayOf(context, null).subtitle)
     }
 

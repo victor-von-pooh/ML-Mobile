@@ -745,12 +745,12 @@ class MainScreenTest {
             val chip = hasText("文字") and hasClickAction()
             composeRule.waitUntilCount(chip)
             composeRule.onNode(chip).performClick()
-            composeRule.onNodeWithText("2 件のうち 1 件を出しています").assertExists()
+            composeRule.onNodeWithText("2 件のうち 1 件を表示しています").assertExists()
 
             // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
             composeRule.activityRule.scenario.recreate()
             composeRule.activityRule.scenario.onActivity { showWithSeededPhoto(it, photo) }
-            composeRule.waitUntilCount(hasText("2 件のうち 1 件を出しています"))
+            composeRule.waitUntilCount(hasText("2 件のうち 1 件を表示しています"))
             composeRule.onNode(chip).assertIsSelected()
         } finally {
             directory.deleteRecursively()

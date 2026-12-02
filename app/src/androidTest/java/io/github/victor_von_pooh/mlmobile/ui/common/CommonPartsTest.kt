@@ -58,7 +58,7 @@ class CommonPartsTest {
         // 前に読めた物は, 読めなかった理由の下に残す
         show(Loadable(value = "前の一覧", problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("前の一覧").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio との接続を開く").assertDoesNotExist()
         composeRule.onNodeWithText("もう一度読む").performClick()

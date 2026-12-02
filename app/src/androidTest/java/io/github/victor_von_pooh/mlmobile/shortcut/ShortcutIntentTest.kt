@@ -133,7 +133,7 @@ class ShortcutIntentTest {
         val training = shortcuts.getValue("open_training")
         val photo = shortcuts.getValue("open_photo")
         assertEquals("学習", training.shortLabel)
-        assertEquals("学習の様子を見る", training.longLabel)
+        assertEquals("学習の状態を見る", training.longLabel)
         assertEquals("写真", photo.shortLabel)
         assertEquals("写真で推論する", photo.longLabel)
         // ショートカットの action が, アプリが受ける行き先と一致する. extra は載せない

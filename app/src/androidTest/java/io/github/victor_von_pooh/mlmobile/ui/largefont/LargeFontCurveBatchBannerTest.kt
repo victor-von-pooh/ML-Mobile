@@ -294,13 +294,13 @@ class LargeFontCurveBatchBannerTest {
     fun snapshotBannerAlone() {
         showLargeInColumn { SnapshotBanner(savedAt = "2026-11-30T21:05:00+09:00") }
 
-        composeRule.onNodeWithText("ML-Studio につながると新しくなります", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続すると新しくなります", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
     @Test
     fun snapshotBannerWithoutTime() {
-        showLargeInColumn { SnapshotBanner(savedAt = "", note = "つながるまで曲線は開けません") }
+        showLargeInColumn { SnapshotBanner(savedAt = "", note = "接続するまで曲線は開けません") }
 
         composeRule.onNodeWithText("前に読めた一覧です", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
@@ -330,8 +330,8 @@ class LargeFontCurveBatchBannerTest {
             )
         }
 
-        composeRule.onNodeWithText("つながるまで曲線は開けません").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("ML-Studio につながると新しくなります", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで曲線は開けません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続すると新しくなります", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 }

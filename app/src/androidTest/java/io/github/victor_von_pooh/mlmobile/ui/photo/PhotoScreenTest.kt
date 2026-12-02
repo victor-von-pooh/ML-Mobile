@@ -132,7 +132,7 @@ class PhotoScreenTest {
         show(send = PhotoSend.Preparing)
 
         composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
-        composeRule.onNodeWithText("写真を縮めています…").assertIsDisplayed()
+        composeRule.onNodeWithText("写真を縮小しています…").assertIsDisplayed()
     }
 
     @Test
@@ -257,7 +257,7 @@ class PhotoScreenTest {
     fun showsPrepareFailureWithoutResend() {
         show(send = PhotoSend.Rejected(PrepareFailure.TooLarge))
 
-        composeRule.onNodeWithText("写真を縮めても大きすぎて送れません. 別の写真を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("写真を縮小しても大きすぎて送れません. 別の写真を選んでください").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度送る").assertDoesNotExist()
         // 別の写真を選び直せる
         composeRule.onNodeWithText("写真を撮る").assertIsEnabled()

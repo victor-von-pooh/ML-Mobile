@@ -290,7 +290,7 @@ class PhotoHistoryTest {
 
         chip("文字").performScrollTo().performClick()
         chip("文字").assertIsSelected()
-        composeRule.onNodeWithText("15 件のうち 2 件を出しています").assertIsDisplayed()
+        composeRule.onNodeWithText("15 件のうち 2 件を表示しています").assertIsDisplayed()
         assertEquals(2, rowCount("あ 87.3%"))
         assertEquals(0, rowCount("丸 87.3%"))
 
@@ -304,7 +304,7 @@ class PhotoHistoryTest {
         showSeeded()
 
         chip("図形の分類").performScrollTo().performClick()
-        composeRule.onNodeWithText("15 件のうち 13 件を出しています").assertExists()
+        composeRule.onNodeWithText("15 件のうち 13 件を表示しています").assertExists()
         // 絞り込んだ後の 13 件のうち 10 件を出し, 残りは 3 件
         assertEquals(10, rowCount("丸 87.3%"))
         composeRule.onNodeWithText("もっと見る (残り 3 件)").performScrollTo().performClick()
@@ -374,7 +374,7 @@ class PhotoHistoryTest {
         val history = androidx.compose.runtime.mutableStateOf(listOf(a, b))
         val filter = androidx.compose.runtime.mutableStateOf(PhotoHistoryFilter(bundleIds = setOf("b2")))
         showHoisted(history, filter)
-        composeRule.onNodeWithText("2 件のうち 1 件を出しています").assertExists()
+        composeRule.onNodeWithText("2 件のうち 1 件を表示しています").assertExists()
 
         // 1 件ずつ消して空になったら, 絞り込みも外れる
         composeRule.runOnUiThread { history.value = listOf(b) }

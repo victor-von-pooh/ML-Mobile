@@ -168,7 +168,7 @@ class ConnectViewModelTest {
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
-            studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("つながらない") })
+            studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("接続できない") })
         }
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(store, StudioApi(engine))
@@ -192,7 +192,7 @@ class ConnectViewModelTest {
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
-            studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("つながらない") })
+            studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("接続できない") })
         }
         val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         viewModel.onScanned(link)

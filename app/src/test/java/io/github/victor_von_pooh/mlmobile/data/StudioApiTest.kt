@@ -112,7 +112,7 @@ class StudioApiTest {
     @Test
     fun reportsUnreachable() = runTest {
         // 網の誤り (名前が引けない, つながらない, 時間切れ) は IOException の仲間で届く
-        val api = api { throw IOException("つながらない") }
+        val api = api { throw IOException("接続できない") }
 
         assertEquals(InfoResult.Failed(ConnectProblem.Unreachable), api.fetchInfo(connection))
     }
@@ -352,7 +352,7 @@ class StudioApiTest {
     fun getReportsUnreachableAndUnreadable() = runTest {
         assertEquals(
             ApiResult.Failed(ApiProblem.Unreachable),
-            api { throw IOException("つながらない") }.get(connection, "/problems", Item.serializer()),
+            api { throw IOException("接続できない") }.get(connection, "/problems", Item.serializer()),
         )
         assertEquals(
             ApiResult.Failed(ApiProblem.UnreadableBody),

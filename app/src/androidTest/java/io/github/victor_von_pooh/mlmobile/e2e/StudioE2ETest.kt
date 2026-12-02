@@ -184,7 +184,7 @@ class StudioE2ETest {
         // 1. QR コードを読んだのと同じ道 (中身を解く, 接続コードを交換する, 情報を読む, 覚える)
         val link = connectLink(checkNotNull(code))
         val status = scan(link)
-        check(status is ConnectStatus.Connected) { "本物の ML-Studio につながりませんでした: $status" }
+        check(status is ConnectStatus.Connected) { "本物の ML-Studio に接続できませんでした: $status" }
 
         // 2. 覚えたつなぐ先で, つながった後の画面が開く
         showApp()
@@ -363,7 +363,7 @@ class StudioE2ETest {
             controlStudio("resume")
         }
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
-        waitForText("3 枚のうち 3 枚で結果が出ました", substring = true)
+        waitForText("3 枚のうち 3 枚の結果が得られました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
@@ -445,7 +445,7 @@ class StudioE2ETest {
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
         waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
-        waitForText("3 枚のうち 0 枚で結果が出ています", substring = true)
+        waitForText("3 枚のうち 0 枚の結果があります", substring = true)
         waitForText("写真を選び直してください", substring = true)
         waitForText("3 枚目: 送っていません")
         waitForText("1 枚目: ", substring = true)
@@ -466,7 +466,7 @@ class StudioE2ETest {
 
         // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読み取ると, 再接続して一覧が出る
         composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
-        waitForText("ML-Studio との接続が切れました. Mac の端末に出た QR コードを読み直してください")
+        waitForText("ML-Studio との接続が切れました. Mac の端末に表示された QR コードを読み直してください")
         val reconnected = scan(connectLink(newCode))
         check(reconnected is ConnectStatus.Connected) { "起動し直した ML-Studio に接続できませんでした: $reconnected" }
         // カメラの代わりにテストが読み取ったので, 接続の画面には結果が届かない. 代わりに画面を作り直して一覧を開く
@@ -568,9 +568,9 @@ class StudioE2ETest {
         waitOrReport("学習のタブにエラーと帯が表示されませんでした", 60_000) {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
-        waitForText("つながるまで「学習を止める」は使えません")
+        waitForText("接続するまで「学習を止める」は使えません")
         // 実行中の学習の欄にも, 保存したカードと「つながるまで曲線は開けません」の案内が表示される
-        waitForText("つながるまで曲線は開けません")
+        waitForText("接続するまで曲線は開けません")
         // タップするのは, 学習のタブのジョブのカード (エポックの文を持つ). 実行中の学習の欄のカードは, 問題の名前を持つので除く
         val snapshotJobCard = hasText("実行中") and hasText("/ 100000", substring = true) and notRunningSectionCard()
         waitOrReport("実行中のジョブのカードが表示されませんでした") {
@@ -587,7 +587,7 @@ class StudioE2ETest {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
         waitOrReport("結果のカードと案内が表示されませんでした") {
-            exists("つながるまで結果の詳細は開けません") && exists(photoBundle)
+            exists("接続するまで結果の詳細は開けません") && exists(photoBundle)
         }
         assertStaysAbsent("詳細を見る")
         // 26b. 赤の判定の結果を持つ問題に切り替えて結果のタブを開くと, 保存した赤の判定のカードが表示される
@@ -827,7 +827,7 @@ class StudioE2ETest {
 
     /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. */
     private fun waitForProblemList() {
-        waitOrReport("エラーの無い問題の一覧が出ませんでした") {
+        waitOrReport("エラーの無い問題の一覧が表示されませんでした") {
             exists(PROBLEM_NAME, substring = true) &&
                 !exists(UNREACHABLE_MESSAGE, substring = true) &&
                 !exists(UNAUTHORIZED_MESSAGE, substring = true)
@@ -856,7 +856,7 @@ class StudioE2ETest {
     /** 失敗のメッセージ (アプリが表示する文の一部). 表示されたら推論が成功していないので, すぐテストを失敗させる. */
     private val photoFailureTexts = listOf(
         "推論が時間内に終わりませんでした", "ML-Studio から応答がありません", "ML-Studio が推論の結果を受け取れませんでした",
-        "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮めても大きすぎて",
+        "ML-Studio が写真を読めないか", "ML-Studio が対応していない形式", "写真が大きすぎて", "写真を縮小しても大きすぎて",
         "この写真を読めませんでした", "選んだ推論パッケージが ML-Studio に見つかりません", "ML-Studio がいま写真を受け付けられません",
         "続けられないため", "推論できなかったのは",
     )
@@ -867,7 +867,7 @@ class StudioE2ETest {
             exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
         }
         val failure = photoFailureTexts.firstOrNull { exists(it, substring = true) }
-        check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が出ています" }
+        check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が表示されています" }
     }
 
     /**
@@ -1222,7 +1222,7 @@ class StudioE2ETest {
         val emulatorDns = EmulatorDns(listOf(STUDIO_HOST))
 
         /** ML-Studio に届かないときのエラー (メッセージの先頭). */
-        const val UNREACHABLE_MESSAGE = "ML-Studio につながりません"
+        const val UNREACHABLE_MESSAGE = "ML-Studio に接続できません"
 
         /** 帯に表示される文の一部 (「<時刻> の時点の一覧です. …」). */
         const val SNAPSHOT_BANNER = "の時点の一覧です"

@@ -73,7 +73,7 @@ class ConnectScreenTest {
 
         assertEquals(listOf("scan"), calls)
         // 覚えたつなぐ先が無いので「つなぐ先を削除」は出ない
-        composeRule.onNodeWithText("つなぐ先を削除").assertDoesNotExist()
+        composeRule.onNodeWithText("接続先を削除").assertDoesNotExist()
     }
 
     @Test
@@ -95,16 +95,16 @@ class ConnectScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("つながりました").assertIsDisplayed()
+        composeRule.onNodeWithText("接続しました").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
         // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確かめる
         composeRule.onNode(hasText("Mac の名前") and hasText("-")).assertIsDisplayed()
         composeRule.onNodeWithText("http://mac.example.ts.net:8000").assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
 
         composeRule.onNodeWithText("問題を見る").performScrollTo().performClick()
-        composeRule.onNodeWithText("つなぐ先を削除").performScrollTo().performClick()
+        composeRule.onNodeWithText("接続先を削除").performScrollTo().performClick()
         assertEquals(listOf("main", "forget"), calls)
     }
 
@@ -114,7 +114,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
         // 同じトークンで試し直しても同じなので「もう一度つなぐ」は出さず, 読み直しを出す
-        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
         composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
         // つながっていないので, つながった後の画面へは進めない
         composeRule.onNodeWithText("問題を見る").assertDoesNotExist()
@@ -128,7 +128,7 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("Enter が効かないときは ML-Studio を起動し直してください", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("QR コードを読み直す").assertIsDisplayed()
         // 使えない接続コードで試し直しても同じなので「もう一度つなぐ」は出さない
-        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
     }
 
     @Test
@@ -137,7 +137,7 @@ class ConnectScreenTest {
 
         composeRule.onNodeWithText("古い形の QR コードです", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio を新しい版にしてから", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度つなぐ").assertDoesNotExist()
+        composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
     }
 
     @Test
@@ -145,7 +145,7 @@ class ConnectScreenTest {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.TooManyFailures)))
 
         composeRule.onNodeWithText("60 秒の間は受け付けていません", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度つなぐ").performClick()
+        composeRule.onNodeWithText("もう一度接続する").performClick()
 
         assertEquals(listOf("retry"), calls)
     }
@@ -154,8 +154,8 @@ class ConnectScreenTest {
     fun retriesWhenUnreachable() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unreachable)))
 
-        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("もう一度つなぐ").performClick()
+        composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("もう一度接続する").performClick()
 
         assertEquals(listOf("retry"), calls)
     }
@@ -171,9 +171,9 @@ class ConnectScreenTest {
     fun hidesButtonsWhileChecking() {
         show(ConnectUiState(status = ConnectStatus.Checking, hasSaved = true))
 
-        composeRule.onNodeWithText("ML-Studio につないでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続しています…").assertIsDisplayed()
         composeRule.onNodeWithText("QR コードを読み直す").assertDoesNotExist()
-        composeRule.onNodeWithText("つなぐ先を削除").assertDoesNotExist()
+        composeRule.onNodeWithText("接続先を削除").assertDoesNotExist()
     }
 
     @Test

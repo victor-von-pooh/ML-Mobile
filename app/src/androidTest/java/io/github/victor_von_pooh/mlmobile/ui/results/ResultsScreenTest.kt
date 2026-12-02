@@ -132,7 +132,7 @@ class ResultsScreenTest {
         showContent(Loadable(value = emptyList()))
 
         composeRule.onNodeWithText(
-            "まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに出ます",
+            "まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに表示されます",
         ).assertIsDisplayed()
     }
 
@@ -356,7 +356,7 @@ class ResultsScreenTest {
         assertEquals(listOf("r2", "r1"), opened)
     }
 
-    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります"
+    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio に接続すると新しくなります"
 
     @Test
     fun showsSnapshotWithBannerAndProblemAndNoDetailButton() {
@@ -376,7 +376,7 @@ class ResultsScreenTest {
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
         // 控えからは詳細 (と共有) を開かせない
         composeRule.onAllNodesWithText("詳細を見る").assertCountEquals(0)
-        composeRule.onNodeWithText("つながるまで結果の詳細は開けません").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで結果の詳細は開けません").assertIsDisplayed()
     }
 
     @Test
@@ -492,7 +492,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 1 件を出しています").assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 1 件を表示しています").assertIsDisplayed()
         // 赤の結論は絞り込んでも隠れたまま
         composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
         composeRule.onNodeWithText("決めた r").assertDoesNotExist()
@@ -520,7 +520,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を出しています").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").performScrollTo().assertIsDisplayed()
 
         chip("画像").performScrollTo().performClick()
         composeRule.onNodeWithText("黄の既製").performScrollTo().assertIsDisplayed()
@@ -543,7 +543,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を出しています").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -561,7 +561,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を出しています").assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").assertIsDisplayed()
     }
 
     @Test

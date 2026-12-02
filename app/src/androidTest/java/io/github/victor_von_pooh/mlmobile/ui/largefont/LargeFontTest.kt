@@ -112,9 +112,9 @@ class LargeFontTest {
             ),
         )
 
-        composeRule.onNodeWithText("つながりました").assertIsDisplayed()
+        composeRule.onNodeWithText("接続しました").assertIsDisplayed()
         composeRule.onNodeWithText("問題を見る").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("つなぐ先を削除").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("接続先を削除").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -441,7 +441,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("学習の終わりを通知で知らせる").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の終わりを通知する").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

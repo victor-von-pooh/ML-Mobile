@@ -244,7 +244,7 @@ class ProblemsScreenTest {
         val stale = Problem(
             id = "ffffeeeedddd",
             name = "古い問題",
-            progress = mapOf("model" to StageProgress("blocked", "データの分析の物がありません", "data")),
+            progress = mapOf("model" to StageProgress("blocked", "データの分析のデータがありません", "data")),
         )
         show(Loadable(value = listOf(stale)))
 
@@ -273,7 +273,7 @@ class ProblemsScreenTest {
         show(Loadable(value = emptyList()))
 
         composeRule.onNodeWithText("問題がありません", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("問題を押して選ぶと", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("問題をタップして選ぶと", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -293,7 +293,7 @@ class ProblemsScreenTest {
         // 読み直しが失敗しても, 前に読めた一覧は札の下に残し, 読み直せる
         show(Loadable(value = listOf(churn), problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("ML-Studio につながりません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
         card("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度読む").performClick()
 
@@ -347,7 +347,7 @@ class ProblemsScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio につながると新しくなります").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると新しくなります").assertIsDisplayed()
         composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度読む").assertIsDisplayed()
     }

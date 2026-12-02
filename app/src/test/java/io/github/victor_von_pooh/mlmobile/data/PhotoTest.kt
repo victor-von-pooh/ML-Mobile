@@ -199,7 +199,7 @@ class PhotoTest {
         assertEquals(ApiResult.Failed(ApiProblem.TimedOut), client(timedOut).uploadPhoto("b1", jpeg))
 
         // つながらないのは今まで通り「届かない」
-        val refused = MockEngine { throw java.net.ConnectException("つながらない") }
+        val refused = MockEngine { throw java.net.ConnectException("接続できない") }
         assertEquals(ApiResult.Failed(ApiProblem.Unreachable), client(refused).uploadPhoto("b1", jpeg))
     }
 

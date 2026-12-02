@@ -580,7 +580,7 @@ data class SavedStudio(val url: String, val name: String?, val active: Boolean)
 private data class StoredStudio(val url: String, val name: String? = null, val token: String)
 
 /** 覚えられる件数を超えて足そうとした. */
-class TooManyStudiosException : Exception("覚えられる ML-Studio は ${ConnectionStore.MAX_STUDIOS} 件までです")
+class TooManyStudiosException : Exception("保存できる ML-Studio は ${ConnectionStore.MAX_STUDIOS} 件までです")
 
 /** [ConnectionStore.switchTo] の結果. */
 enum class SwitchResult {
