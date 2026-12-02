@@ -104,6 +104,7 @@ fun TrainingScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
     val stop by viewModel.stop.collectAsStateWithLifecycle()
+    val rerun by viewModel.rerun.collectAsStateWithLifecycle()
 
     // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別の物になる). 選んでいなければ作らない.
     // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに覚えるため)
@@ -156,6 +157,9 @@ fun TrainingScreen(
         onSelect = viewModel::toggleSelect,
         onStop = viewModel::stop,
         onDismissStopProblem = viewModel::dismissStopProblem,
+        rerun = rerun,
+        onRerun = viewModel::rerun,
+        onDismissRerunProblem = viewModel::dismissRerunProblem,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
         sideBySide = sideBySide,
@@ -169,7 +173,8 @@ fun TrainingScreen(
  * 学習の進み具合の画面の中身. 見出し, 問題の名前, 読めなかったときの札, ジョブの札, 選んだジョブの曲線の順に並べる.
  *
  * 学習を止める操作は, 「学習を止める」を押すと確認の窓を出し, 窓の「止める」を押したときだけ [onStop] を呼ぶ
- * (押し間違いを戻せるようにするため).
+ * (押し間違いを戻せるようにするため). 同じ設定でやり直す操作も同じく, 確認ダイアログの「やり直す」をタップしたときだけ
+ * [onRerun] を呼ぶ.
  *
  * 最後に読めた一覧を出している間 ([LocalShowingSnapshot]) は, 「学習を止める」を出さず (今の様子が分からないまま
  * 止める要求を送らないため), 曲線も出さない (曲線は保存しないため. 2 列のときの右の欄も空にする). 札は押せず「選択中」も出さない.
@@ -190,6 +195,9 @@ fun TrainingScreen(
  * @param onSelect ジョブの札を押したとき
  * @param onStop 確認の窓で「止める」を押したとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
+ * @param rerun 同じ設定でやり直す操作の様子
+ * @param onRerun 確認ダイアログで「やり直す」をタップしたとき (元のジョブの識別子)
+ * @param onDismissRerunProblem やり直しの失敗の表示を閉じるとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの札を左の欄に, 選んだジョブの曲線を右の欄に並べるか. 並べないときは曲線を札の下に出す
  * @param runningSection 見出しの下 (選んだ問題の名前の上) に出す「実行中の学習」の欄. 無ければ出さない
@@ -215,9 +223,14 @@ fun TrainingContent(
     onCompare: (String?) -> Unit = {},
     onRefreshCompare: () -> Unit = {},
     runningSection: (@Composable () -> Unit)? = null,
+    rerun: RerunState = RerunState(),
+    onRerun: (String) -> Unit = {},
+    onDismissRerunProblem: () -> Unit = {},
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
+    // やり直しの確認ダイアログを出しているジョブの識別子. 止める確認と同じく, 画面を回しても残す
+    var confirmRerunJob by rememberSaveable { mutableStateOf<String?>(null) }
     // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で覚える.
     // ここに置かないと, 向きを替えたときに見え方が初めに戻る. ジョブを替えたときは初めに戻す
     var curveView by rememberSaveable(selectedJob, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
@@ -255,6 +268,17 @@ fun TrainingContent(
                     onOpenConnect = onOpenConnect,
                 )
             }
+            rerun.problem?.let { problem ->
+                ProblemPanel(
+                    problem = problem,
+                    message = rerunProblemMessage(problem),
+                    onRetry = {
+                        onDismissRerunProblem()
+                        onRefresh()
+                    },
+                    onOpenConnect = onOpenConnect,
+                )
+            }
             val showingSnapshot = LocalShowingSnapshot.current
             if (jobs.isEmpty()) {
                 Text(stringResource(R.string.training_empty))
@@ -279,6 +303,11 @@ fun TrainingContent(
                             nowMs = nowMs,
                             onClick = { onSelect(job.job) },
                             onStop = { confirmJob = job.job },
+                            rerunning = rerun.rerunning == job.job,
+                            // 送っている間は, どのジョブのやり直しもタップできなくする (学習を重ねて開始しないため)
+                            rerunBusy = rerun.rerunning != null,
+                            rerunStarted = rerun.startedFrom == job.job,
+                            onRerun = { confirmRerunJob = job.job },
                         )
                     }
                 }
@@ -368,18 +397,45 @@ fun TrainingContent(
             },
         )
     }
+
+    confirmRerunJob?.let { job ->
+        AlertDialog(
+            onDismissRequest = { confirmRerunJob = null },
+            title = { Text(stringResource(R.string.training_rerun_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.training_rerun_confirm_message),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmRerunJob = null
+                        onRerun(job)
+                    },
+                ) { Text(stringResource(R.string.training_rerun_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRerunJob = null }) { Text(stringResource(R.string.common_dismiss)) }
+            },
+        )
+    }
 }
 
 /**
  * ジョブ 1 つの札. 状態, エポックと進みの棒, 開始時刻を出し, 動いているジョブには経過時間と残り時間を,
  * 終わったジョブには終了時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
- * 実行中のジョブには「学習を止める」を出す.
+ * 実行中のジョブには「学習を止める」を出し, 完了, 中断, 失敗のジョブには「同じ設定でやり直す」を出す.
  *
  * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
  * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.
  *
  * @param stopping このジョブに止める要求を送っている途中か
  * @param stopRequested このジョブに止める要求が通ったか
+ * @param rerunning このジョブのやり直しの要求を送っている途中か
+ * @param rerunBusy どれかのジョブのやり直しの要求を送っている途中か (送っている間はボタンをタップできなくする)
+ * @param rerunStarted このジョブのやり直しで新しい学習を開始できたか
  * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を出している間は null
  * @param nowMs 今の時刻
  */
@@ -393,8 +449,12 @@ private fun JobCard(
     nowMs: Long,
     onClick: () -> Unit,
     onStop: () -> Unit,
+    rerunning: Boolean = false,
+    rerunBusy: Boolean = false,
+    rerunStarted: Boolean = false,
+    onRerun: () -> Unit = {},
 ) {
-    // 控えを出している間は, 札を押せず, 止める操作も出さない
+    // 控えを出している間は, 札を押せず, 止める操作とやり直す操作も出さない
     val showingSnapshot = LocalShowingSnapshot.current
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -500,6 +560,30 @@ private fun JobCard(
                         if (stopRequested) {
                             Text(
                                 text = stringResource(R.string.training_stop_requested),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+            if (job.canRerun && !showingSnapshot) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onRerun,
+                        // 送っている間はタップできなくする. 開始できた後も, 同じジョブから続けて開始できる (前の学習を残したまま比べるため)
+                        enabled = !rerunBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(if (rerunning) R.string.training_rerunning else R.string.training_rerun))
+                    }
+                    // 開始できたことを 1 回だけ読み上げる. 止める操作と同じく, 常に在る入れ物に liveRegion を付ける
+                    Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        if (rerunStarted) {
+                            Text(
+                                text = stringResource(R.string.training_rerun_started),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }

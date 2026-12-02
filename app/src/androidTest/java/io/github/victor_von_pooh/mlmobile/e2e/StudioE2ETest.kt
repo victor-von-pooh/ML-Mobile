@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -83,7 +84,8 @@ import java.time.LocalTime
  *
  * スクリプトは 2 つの問題に学習のプロジェクト (ML-Dashboard の demo) を結び付ける. 1 つ目の問題では数エポックで終わる学習と
  * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
- * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
+ * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」,
+ * 「同じ設定でやり直す」を確認する.
  * 結果のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する.
  *
  * スクリプトは 1 つ目の問題に, 写真を受け付けるパッケージ (画像の分類) も結び付ける.
@@ -111,7 +113,7 @@ import java.time.LocalTime
  *
  * 接続が切れた後は, 最後に読めた一覧と帯も確認する.
  * 一時停止の後に初めて開いた学習と結果のタブには, 帯と保存した一覧のカードが表示される.
- * このとき「学習を止める」と「詳細を見る」は表示されない. 再開すると帯が消える.
+ * このとき「学習を止める」, 「同じ設定でやり直す」, 「詳細を見る」は表示されない. 再開すると帯が消える.
  * 1 度読めたタブは, 一時停止すると前の一覧が残ってエラーが追加され, 帯は付かない.
  * 最後に, 設定で今の ML-Studio を削除して, 新しい接続コードで再接続する.
  * その後, ML-Studio を一時停止して, 学習と結果のタブを初めて開く.
@@ -296,6 +298,35 @@ class StudioE2ETest {
         // 9b. 止めた学習は実行中の学習の欄から消え, 動かしている 2 つ目の問題の学習は残る
         // 再取得の途中で欄のカードが全て消えた瞬間を, 止めた学習が消えたことにしないよう, 1 つの条件で待つ
         waitWithRefresh(60_000) { !hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
+
+        // 9c. 完了した学習の「同じ設定でやり直す」をタップすると確認のダイアログが表示され, 「やめる」ではジョブが増えない
+        waitUntilJobCard("完了")
+        composeRule.waitForIdle()
+        val jobsBefore = jobCardCount()
+        rerunButtonOf("完了").performScrollTo().performClick()
+        waitUntilDisplayed("同じ設定で学習をやり直しますか")
+        composeRule.onNodeWithText("やめる").performClick()
+        composeRule.onNodeWithText("同じ設定で学習をやり直しますか").assertDoesNotExist()
+        composeRule.waitForIdle()
+        assertEquals(jobsBefore, jobCardCount())
+
+        // 9d. 「やり直す」をタップすると, 本物の ML-Studio が同じ設定で新しい学習を開始し, 一覧のジョブが 1 つ増える
+        // (やり直すのは数エポックで終わる学習なので, 後片付けは要らない. ML-Studio の開始は 120 秒まで待つ)
+        rerunButtonOf("完了").performScrollTo().performClick()
+        waitUntilDisplayed("同じ設定で学習をやり直しますか")
+        composeRule.onNodeWithText("やり直す").performClick()
+        // 失敗の文が出たら, 150 秒を待たずに理由を出して落とす
+        val rerunFailures = listOf("学習を開始できませんでした", "このジョブの設定では学習を開始できません", "応答がありませんでした", "見つかりません")
+        composeRule.waitUntil(150_000) {
+            exists("新しい学習を開始しました") || jobCardCount() > jobsBefore ||
+                rerunFailures.any { exists(it, substring = true) }
+        }
+        rerunFailures.forEach { failure ->
+            check(!exists(failure, substring = true)) { "やり直しが失敗しました: $failure" }
+        }
+        waitWithRefresh(60_000) { jobCardCount() == jobsBefore + 1 }
+        // やり直した学習が終わるのを待つ (次の写真の推論と同時に動かさず, 遅い CI で推論の時間切れを増やさないため)
+        waitWithRefresh(120_000) { !hasJobCard("実行中") && !hasJobCard("後の処理中") }
 
         // 10. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
@@ -577,7 +608,7 @@ class StudioE2ETest {
             composeRule.onAllNodes(snapshotJobCard).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodes(snapshotJobCard)[0].performScrollTo().performTouchInput { click() }
-        assertStaysAbsent("学習を止める", "損失の曲線", "選択中")
+        assertStaysAbsent("学習を止める", "同じ設定でやり直す", "損失の曲線", "選択中")
 
         // 26. 結果のタブを初めて開くと, エラーの下に帯と案内, 保存した結果のカードが表示される. 「詳細を見る」は表示されない
         // 結果は 1 つ目の問題にしか無いので, 問題のタブで 1 つ目の問題に切り替える
@@ -1103,6 +1134,24 @@ class StudioE2ETest {
     private fun hasRunningCard(problem: String): Boolean =
         composeRule.onAllNodes(runningCardMatcher(problem)).fetchSemanticsNodes().isNotEmpty()
 
+    /** 選んでいる問題のジョブのカードの数 (どの状態でも数える). 実行中の学習の欄のカードは数えない. */
+    private fun jobCardCount(): Int =
+        JOB_STATE_NAMES.sumOf { composeRule.onAllNodes(jobCardMatcher(it)).fetchSemanticsNodes().size }
+
+    /**
+     * 状態が [state] の最初のジョブのカードの「同じ設定でやり直す」. ボタンはカードの押せる欄の外にあるので,
+     * カードより下にあるボタンのうち, 一番上の物を選ぶ (中断のカードのボタンを取り違えないため).
+     */
+    private fun rerunButtonOf(state: String): SemanticsNodeInteraction {
+        val cardTop = composeRule.onAllNodes(jobCardMatcher(state)).fetchSemanticsNodes().first().positionInRoot.y
+        val buttons = composeRule.onAllNodes(hasText("同じ設定でやり直す") and hasClickAction())
+        val index = buttons.fetchSemanticsNodes().withIndex()
+            .filter { it.value.positionInRoot.y > cardTop }
+            .minBy { it.value.positionInRoot.y }
+            .index
+        return buttons[index]
+    }
+
     private fun waitUntilJobCard(state: String) {
         composeRule.waitUntil(30_000) { hasJobCard(state) }
     }
@@ -1237,6 +1286,9 @@ class StudioE2ETest {
         const val PROBLEM_NAME = "解約の引き止め"
 
         /** ML-Studio の API が返す段階の状態と, アプリが出す状態の名前. */
+        /** ジョブのカードの状態の名前 (strings.xml の job_state_ の文). */
+        val JOB_STATE_NAMES = listOf("実行中", "後の処理中", "完了", "中断", "失敗", "未完了")
+
         val STATE_NAMES = mapOf(
             "skip" to "不要",
             "blocked" to "前提が不足",

@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 学習の進み具合の 3 つの経路 (ジョブの一覧, 曲線, 止める) の答えの読み方と送り方を確かめる. */
+/** 学習の進み具合の 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) の答えの読み方と送り方を確認する. */
 class TrainingTest {
     private val jobsJson = """
         {"items": [
@@ -142,6 +142,53 @@ class TrainingTest {
         val (result, _) = call(HttpStatusCode.Conflict, """{"detail": "x"}""") { stopJob("j2") }
 
         assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(409)), result)
+    }
+
+    @Test
+    fun rerunsJobWithPostAndWaitsLonger() = runTest {
+        val body = """{"job": "j3", "state": "running", "epoch": null, "warning": null}"""
+
+        val (result, engine) = call(HttpStatusCode.Created, body) { rerunJob("j2") }
+
+        val request = engine.requestHistory.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://mac.example.ts.net:8000/api/mobile/v1/jobs/j2/rerun", request.url.toString())
+        assertEquals("abcdefghijklmnopqrstuvwxyz012345", request.headers[StudioApi.TOKEN_HEADER])
+        assertEquals("j3", (result as ApiResult.Ok).value.job)
+        // ML-Studio は開始を 120 秒まで待つので, 150 秒まで待つ. 全体の時間と, 答えの途中で何も届かない時間の両方を伸ばす
+        val timeout = request.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
+        assertEquals(150_000L, timeout?.requestTimeoutMillis)
+        assertEquals(150_000L, timeout?.socketTimeoutMillis)
+    }
+
+    @Test
+    fun stopKeepsDefaultTimeout() = runTest {
+        val (_, engine) = call(body = """{"job": "j2", "state": "running"}""") { stopJob("j2") }
+
+        // 止める経路は他の経路と同じ 10 秒のまま (要求ごとの上書きが無い)
+        val timeout = engine.requestHistory.single().getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
+        assertEquals(10_000L, timeout?.requestTimeoutMillis)
+    }
+
+    @Test
+    fun passesRerunConflictThroughAndRejectsBadId() = runTest {
+        val (conflict, _) = call(HttpStatusCode.Conflict, """{"detail": "x"}""") { rerunJob("j2") }
+        assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(409)), conflict)
+
+        val (bad, engine) = call(body = "{}") { rerunJob("../x") }
+        assertEquals(ApiResult.Failed(ApiProblem.NotFound), bad)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
+    fun canRerunOnlyEndedJobs() {
+        assertTrue(TrainingJob(job = "j", state = "completed").canRerun)
+        assertTrue(TrainingJob(job = "j", state = "stopped").canRerun)
+        assertTrue(TrainingJob(job = "j", state = "failed").canRerun)
+        assertFalse(TrainingJob(job = "j", state = "running").canRerun)
+        assertFalse(TrainingJob(job = "j", state = "finishing").canRerun)
+        // 状態が分からないジョブは, 終わった時刻があっても出さない
+        assertFalse(TrainingJob(job = "j", state = "unknown", finishedAt = "2026-11-30T21:05:00+09:00").canRerun)
     }
 
     @Test

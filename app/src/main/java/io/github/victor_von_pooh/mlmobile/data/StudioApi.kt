@@ -221,13 +221,25 @@ class StudioApi(engine: HttpClientEngine) {
      * 答えの番号の振り分けは [request] と [send] の 1 か所にまとめてある.
      *
      * 引数の意味は [get] と同じ.
+     *
+     * @param timeoutMillis 答えを待つ長さ (ミリ秒). null なら他の経路と同じ 10 秒. 学習のやり直しは, ML-Studio が開始の前に
+     *   config を確認するので長く待つ. 伸ばす 2 つの時間の意味は [postForm] と同じ
      */
     suspend fun <T> post(
         connection: Connection,
         path: String,
         deserializer: DeserializationStrategy<T>,
+        timeoutMillis: Long? = null,
     ): ApiResult<T> =
-        request(connection, path, deserializer) { method = HttpMethod.Post }
+        request(connection, path, deserializer) {
+            method = HttpMethod.Post
+            if (timeoutMillis != null) {
+                timeout {
+                    requestTimeoutMillis = timeoutMillis
+                    socketTimeoutMillis = timeoutMillis
+                }
+            }
+        }
 
     /**
      * ML-Studio のスマホ用の API の経路 [path] (写真を送る `/bundles/{bundle}/photo` など) へ, multipart/form-data の体を付けて
@@ -345,7 +357,7 @@ class StudioApi(engine: HttpClientEngine) {
     /** 答え [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
         val problem = when (val status = response.status.value) {
-            // 200 は読む経路と学習を止める経路, 201 は写真の推論 (結果を作ったので 201) の成功
+            // 200 は読む経路と学習を止める経路, 201 は写真の推論と学習のやり直し (作ったので 201) の成功
             200, 201 -> null
             401 -> ApiProblem.Unauthorized
             429 -> ApiProblem.TooManyFailures

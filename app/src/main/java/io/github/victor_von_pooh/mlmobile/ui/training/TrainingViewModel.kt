@@ -18,6 +18,7 @@ import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.fetchCurve
 import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
+import io.github.victor_von_pooh.mlmobile.data.rerunJob
 import io.github.victor_von_pooh.mlmobile.data.stopJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
@@ -42,6 +43,19 @@ data class StopState(
 )
 
 /**
+ * 同じ設定で学習をやり直す操作の様子.
+ *
+ * @property rerunning やり直しの要求を送っている途中の, 元のジョブの識別子. 無ければ null
+ * @property startedFrom やり直しで新しい学習を開始できた, 元のジョブの識別子 (そのカードに, 開始したことを表示する)
+ * @property problem やり直しが失敗した理由. 失敗していなければ null
+ */
+data class RerunState(
+    val rerunning: String? = null,
+    val startedFrom: String? = null,
+    val problem: ApiProblem? = null,
+)
+
+/**
  * 学習の進み具合の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
@@ -50,6 +64,8 @@ data class StopState(
  * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
  *   単体テストでは決めた答えを返す処理を渡す
  * @param stopJob ジョブ (識別子) に止める要求を送る処理
+ * @param rerunJob 終わったジョブ (識別子) と同じ設定で新しい学習を開始する処理. 既定は送らずに 404 と同じ失敗を返す
+ *   (やり直しを使わない画面のテストで, 渡さずに済むようにするため)
  * @param clock 読み込んだ時刻を決める時計 (ミリ秒). 経過の差を数えるので, 時刻の設定に影響されない `SystemClock.elapsedRealtime()` を使う.
  *   単体テストでは決めた値を返す物を渡す (Android の部品を呼ばないため)
  * @param openSnapshot 最後に読めたジョブの一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
@@ -60,6 +76,7 @@ class TrainingViewModel(
     private val stopJob: suspend (String) -> ApiResult<TrainingJob>,
     clock: () -> Long,
     openSnapshot: (suspend () -> SnapshotSlot<List<TrainingJob>>?)? = null,
+    private val rerunJob: suspend (String) -> ApiResult<TrainingJob> = { ApiResult.Failed(ApiProblem.NotFound) },
 ) : ViewModel() {
     // 読み込んだ時刻を ViewModel の側で覚える (札の側で覚えると, 画面の回転や他のタブから戻ったときに経過時間が巻き戻るため)
     private val loader = Loader(viewModelScope, openSnapshot, clock, loadJobs)
@@ -121,6 +138,42 @@ class TrainingViewModel(
         _stop.update { it.copy(problem = null) }
     }
 
+    private val _rerun = MutableStateFlow(RerunState())
+
+    /** 同じ設定でやり直す操作の様子. */
+    val rerun: StateFlow<RerunState> = _rerun.asStateFlow()
+
+    /**
+     * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 終わったら一覧を読み直す.
+     *
+     * 失敗しても (動いている学習がある 409 など) 一覧を読み直す. 時間切れでも, Mac では学習が開始していることがあるため.
+     * 要求を送っている間は, どのジョブの次の要求も受けない (学習を重ねて開始しないため. 答えは 150 秒まで待つ).
+     */
+    fun rerun(job: String) {
+        if (_rerun.value.rerunning != null) return
+        _rerun.value = RerunState(rerunning = job)
+        viewModelScope.launch {
+            val result = try {
+                rerunJob(job)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ApiResult.Failed(ApiProblem.Unreachable)
+            }
+            _rerun.value = when (result) {
+                is ApiResult.Ok -> RerunState(startedFrom = job)
+                is ApiResult.Failed -> RerunState(problem = result.problem)
+            }
+            // 読んでいる途中でも, 開始した後の様子を必ず読む (新しいジョブを一覧に出すため)
+            loader.refreshAgain()
+        }
+    }
+
+    /** やり直しの失敗の表示を閉じる. */
+    fun dismissRerunProblem() {
+        _rerun.update { it.copy(problem = null) }
+    }
+
     companion object {
         /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
@@ -130,6 +183,7 @@ class TrainingViewModel(
                         loadJobs = { container.studioClient.fetchTraining(problem) },
                         clock = SystemClock::elapsedRealtime,
                         stopJob = { container.studioClient.stopJob(it) },
+                        rerunJob = { container.studioClient.rerunJob(it) },
                         openSnapshot = SnapshotStore.training(problem)
                             ?.let { container.snapshotAccess(it, TrainingJob.serializer()) },
                     )

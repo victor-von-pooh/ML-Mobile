@@ -107,6 +107,13 @@ data class TrainingJob(
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
 
     /**
+     * 同じ設定でやり直す操作を出すジョブか. 完了, 中断, 失敗のジョブだけ.
+     * 状態が分からないジョブは, 終わった時刻があっても出さない (ML-Studio が動いているジョブとして断るため).
+     */
+    val canRerun: Boolean
+        get() = jobState == JobState.Completed || jobState == JobState.Stopped || jobState == JobState.Failed
+
+    /**
      * 終わったジョブか (完了, 中断, 失敗). 状態が分からなくても終わった時刻があれば終わったとみなす.
      * 札は, 終わったジョブには「掛かった時間」と終わった時刻を, 動いているジョブには「経過時間」を出す.
      */
@@ -173,6 +180,15 @@ fun curvePath(job: String): String? = identifiedPath(job) { "/jobs/$job/curve" }
 /** ジョブを止める経路. [job] はジョブの識別子. 形が合わなければ null. */
 fun stopPath(job: String): String? = identifiedPath(job) { "/jobs/$job/stop" }
 
+/** ジョブを同じ設定でやり直す経路. [job] は元のジョブの識別子. 形が合わなければ null. */
+fun rerunPath(job: String): String? = identifiedPath(job) { "/jobs/$job/rerun" }
+
+/**
+ * やり直しの答えを待つ長さ (150 秒). ML-Studio は学習・評価の段階の開始を 120 秒まで待つ
+ * (開始の前に config を確認するため). それに余裕の 30 秒を加える. 写真の推論と同じ長さで, 他の経路は 10 秒.
+ */
+const val RERUN_TIMEOUT_MILLIS = 150_000L
+
 /**
  * 問題 [problem] のジョブの一覧を読む (新しい順). 拡張関数の書き方は [fetchProblems] と同じ.
  */
@@ -194,3 +210,11 @@ suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
  */
 suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
     post(stopPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer())
+
+/**
+ * 終わったジョブ [job] と同じ設定で, 新しい学習を 1 つ開始する. 返るのは開始した新しいジョブ 1 件.
+ *
+ * 開始した直後なので, 一覧に表示されるかは, 呼んだ側が読み直して確認する. 答えを [RERUN_TIMEOUT_MILLIS] まで待つ.
+ */
+suspend fun StudioClient.rerunJob(job: String): ApiResult<TrainingJob> =
+    post(rerunPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer(), RERUN_TIMEOUT_MILLIS)

@@ -33,15 +33,16 @@ class StudioClient(
     }
 
     /**
-     * 覚えたつなぐ先の ML-Studio の [path] を体なしの POST で呼ぶ (学習を止めるなど). 覚えていなければ送らずに
+     * 覚えたつなぐ先の ML-Studio の [path] を体なしの POST で呼ぶ (学習を止める, やり直すなど). 覚えていなければ送らずに
      * [ApiProblem.NoConnection] を返す. 引数の意味は [StudioApi.post] と同じ.
      */
     suspend fun <T> post(
         path: String,
         deserializer: DeserializationStrategy<T>,
+        timeoutMillis: Long? = null,
     ): ApiResult<T> {
         val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
-        return api.post(connection, path, deserializer)
+        return api.post(connection, path, deserializer, timeoutMillis)
     }
 
     /**

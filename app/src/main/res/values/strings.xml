@@ -121,6 +121,16 @@
     <string name="common_choice_spoken">%1$s, %2$s</string>
     <string name="training_stop_conflict">学習を止められませんでした. Mac の ML-Studio の画面で止めてください</string>
     <string name="training_stop_not_found">この学習が ML-Studio に見つかりません. 一覧を読み直してください</string>
+    <!-- 終わった学習を同じ設定でやり直す操作 (ボタン, 確認ダイアログ, 結果, エラー. ボタンはジョブのカードに置く) -->
+    <string name="training_rerun">同じ設定でやり直す</string>
+    <string name="training_rerunning">開始しています…</string>
+    <string name="training_rerun_started">新しい学習を開始しました</string>
+    <string name="training_rerun_confirm_title">同じ設定で学習をやり直しますか</string>
+    <string name="training_rerun_confirm_message">新しい学習を開始します. config ファイルを使った学習は, 今のファイルの中身で開始します</string>
+    <string name="training_rerun_confirm">やり直す</string>
+    <string name="training_rerun_conflict">学習を開始できませんでした. このジョブがまだ終わっていないか, 学習の環境を準備しています. 終わってから, もう一度試してください</string>
+    <string name="training_rerun_refused">このジョブの設定では学習を開始できません. Mac の ML-Studio の画面で確認してください</string>
+    <string name="training_rerun_no_answer">応答がありませんでした. 一覧を読み直して, 学習が始まっていなければ, もう一度試してください</string>
     <!-- 全ての問題の実行中の学習の欄 (学習のタブの上). 状態, エポック, 経過時間の語はジョブの札と同じ -->
     <string name="running_title">実行中の学習</string>
     <string name="running_empty">実行中の学習はありません</string>

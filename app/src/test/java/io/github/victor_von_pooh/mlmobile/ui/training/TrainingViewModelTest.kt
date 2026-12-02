@@ -209,6 +209,81 @@ class TrainingViewModelTest {
         viewModel.refresh()
         assertEquals(Loadable(value = curve, problem = ApiProblem.NotFound), viewModel.state.value)
     }
+
+    @Test
+    fun rerunReloadsListAndTellsStarted() = runTest {
+        val answers = ArrayDeque(listOf(listOf(stopped), listOf(running, stopped)))
+        val requests = mutableListOf<String>()
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = { ApiResult.Ok(answers.removeFirst()) },
+            stopJob = { ApiResult.Ok(running) },
+            rerunJob = { requests += it; ApiResult.Ok(running) },
+        )
+        viewModel.refresh()
+
+        viewModel.rerun("j2")
+
+        assertEquals(listOf("j2"), requests)
+        assertEquals(RerunState(startedFrom = "j2"), viewModel.rerun.value)
+        // 開始した後に読み直し, 新しいジョブが一覧に表示される
+        assertEquals(2, viewModel.state.value.value!!.size)
+    }
+
+    @Test
+    fun rerunFailureShowsProblemAndReloads() = runTest {
+        var loads = 0
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = { loads++; ApiResult.Ok(listOf(stopped)) },
+            stopJob = { ApiResult.Ok(running) },
+            rerunJob = { ApiResult.Failed(ApiProblem.TimedOut) },
+        )
+
+        viewModel.rerun("j2")
+
+        assertEquals(RerunState(problem = ApiProblem.TimedOut), viewModel.rerun.value)
+        // 時間切れでも Mac では開始していることがあるので, 一覧を読み直す
+        assertEquals(1, loads)
+        viewModel.dismissRerunProblem()
+        assertEquals(RerunState(), viewModel.rerun.value)
+    }
+
+    @Test
+    fun ignoresAnotherRerunWhileRerunning() = runTest {
+        val gate = CompletableDeferred<ApiResult<TrainingJob>>()
+        val requests = mutableListOf<String>()
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = { ApiResult.Ok(listOf(stopped)) },
+            stopJob = { ApiResult.Ok(running) },
+            rerunJob = { requests += it; gate.await() },
+        )
+
+        viewModel.rerun("j2")
+        assertEquals(RerunState(rerunning = "j2"), viewModel.rerun.value)
+        // 送っている間は, 同じジョブも別のジョブも受けない
+        viewModel.rerun("j2")
+        viewModel.rerun("j9")
+        gate.complete(ApiResult.Ok(running))
+
+        assertEquals(listOf("j2"), requests)
+        assertEquals(RerunState(startedFrom = "j2"), viewModel.rerun.value)
+    }
+
+    @Test
+    fun rerunTurnsUnexpectedExceptionIntoUnreachable() = runTest {
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = { ApiResult.Ok(listOf(stopped)) },
+            stopJob = { ApiResult.Ok(running) },
+            rerunJob = { error("想定外") },
+        )
+
+        viewModel.rerun("j2")
+
+        assertEquals(RerunState(problem = ApiProblem.Unreachable), viewModel.rerun.value)
+    }
 }
 
 /** 全ての問題の実行中の学習の ViewModel を確かめる. */

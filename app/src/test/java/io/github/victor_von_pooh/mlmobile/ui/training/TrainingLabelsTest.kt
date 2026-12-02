@@ -107,6 +107,20 @@ class TrainingLabelsTest {
     }
 
     @Test
+    fun sortsRerunProblems() {
+        assertEquals(Message(R.string.training_rerun_conflict), rerunProblemMessage(ApiProblem.UnexpectedStatus(409)))
+        assertEquals(Message(R.string.training_rerun_refused), rerunProblemMessage(ApiProblem.UnexpectedStatus(400)))
+        assertEquals(Message(R.string.training_stop_not_found), rerunProblemMessage(ApiProblem.NotFound))
+        // 応答が無いときは, 開始している場合があることを伝える
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.ServerError(502)))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.TimedOut))
+        assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.UnreadableBody))
+        // 他は読む操作と同じ文
+        assertEquals(apiProblemMessage(ApiProblem.Unreachable), rerunProblemMessage(ApiProblem.Unreachable))
+        assertEquals(apiProblemMessage(ApiProblem.Unauthorized), rerunProblemMessage(ApiProblem.Unauthorized))
+    }
+
+    @Test
     fun advancesElapsedByTimeSinceLoad() {
         assertEquals(125.0, liveElapsedSec(125.0, 1_000L, 1_000L)!!, 0.0)
         assertEquals(185.0, liveElapsedSec(125.0, 1_000L, 61_000L)!!, 0.0)
