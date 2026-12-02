@@ -213,7 +213,7 @@ internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
  *
  * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
  * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
- * 段階の名前の直後に値を置くので, 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
+ * 段階の名前の直後に値を置く. 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
  */
 @Composable
 private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onToggle: () -> Unit) {
@@ -288,6 +288,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
 @Composable
 private fun StageDetailView(detail: StageDetail) {
     val reasonText = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason)
+    // 状態が無いときは戻る段階も無い
     val backText = detail.back?.let { stringResource(R.string.stage_detail_back, stringResource(stageName(it))) }
     // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめた部品に contentDescription があると,
     // 中の文は読み上げられなくなるので, 理由と戻る段階も含めた 1 つの文にして外側に付ける
