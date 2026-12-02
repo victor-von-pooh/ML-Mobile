@@ -25,9 +25,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -93,6 +97,8 @@ import java.util.concurrent.TimeUnit
  * 一時停止の後に初めて開いた学習と結果のタブには, 帯と保存した一覧のカードが表示される.
  * このとき「学習を止める」と「詳細を見る」は表示されない. 再開すると帯が消える.
  * 1 度読めたタブは, 一時停止すると前の一覧が残ってエラーが追加され, 帯は付かない.
+ * 最後に, 設定で今の ML-Studio を削除して, 新しい接続コードで再接続する. その後に ML-Studio が応答しない状態で初めて開いた
+ * 学習と結果のタブには, 帯と前の一覧は表示されず, エラーだけが表示される (削除のときに保存した一覧を全て消すため).
  */
 @RunWith(AndroidJUnit4::class)
 class StudioE2ETest {
@@ -474,6 +480,10 @@ class StudioE2ETest {
         waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER, substring = true) }
         // 実行中の学習の欄も, 帯が消えてカードをタップできる
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
+        // 欄のエラーが消えるのを待つ (次の手順の「エラーが表示される」が, ここで残った古いエラーで先に通らないように)
+        waitOrReport("実行中の学習の欄のエラーが消えませんでした", 60_000) {
+            !inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))
+        }
 
         // 28. もう一度一時停止して再取得する. 1 度読めた学習のタブは, エラーが表示され, 前の一覧が残り, 帯は付かない
         controlStudio("pause")
@@ -483,6 +493,48 @@ class StudioE2ETest {
         assertNoSnapshotBanner()
         // 後のテストのために ML-Studio を再開する
         controlStudio("resume")
+
+        // 29 と 30 は, 保存済みの接続先を削除して再接続した後の動き (DEVICE_CHECK.md の 13 章の手順 9 と 10)
+        // 29. 設定で今の ML-Studio を削除すると, 接続の画面に移る. ML-Studio を起動し直して新しい接続コードを読み取ると, 再接続して一覧が表示される
+        // 使用済みの接続コードは拒否されるので, 起動し直して得た新しい接続コードを使う
+        openSettings()
+        waitForText("接続先")
+        composeRule.onAllNodes(hasText("削除") and hasClickAction())[0].performScrollTo().performClick()
+        waitUntilDisplayed("この ML-Studio を削除しますか")
+        composeRule.onNode(hasText("削除する") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        waitForText("QR コードを読む")
+        controlStudio("stop")
+        val codeAfterRemoval = controlStudio("start")
+        val reconnectedAfterRemoval = scan(connectLink(codeAfterRemoval))
+        check(reconnectedAfterRemoval is ConnectStatus.Connected) {
+            "削除した後に再接続できませんでした: $reconnectedAfterRemoval"
+        }
+        showApp()
+        waitForProblemList()
+
+        // 30. 再接続した後, まだ開いていない学習と結果のタブを, ML-Studio が応答しない状態で初めて開く. エラーだけが表示され, 帯と一覧は表示されない
+        // 削除のときに保存した一覧も全て消えているため. 再接続の後の問題のタブは一覧を読めているので, 帯が付くのはタブを初めて開いたときだけ
+        selectProblem(otherProblem)
+        controlStudio("pause")
+        openTab("学習", "学習の進み具合")
+        waitOrReport("学習のタブにエラーが表示されませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
+        assertNoSnapshotBanner()
+        assertStaysAbsent("学習を止める", "実行中")
+        selectProblem(PROBLEM_NAME)
+        openTab("結果", "結果の要約")
+        waitOrReport("結果のタブにエラーが表示されませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
+        assertNoSnapshotBanner()
+        assertStaysAbsent("詳細を見る")
+        // 後のテストのために ML-Studio を再開する
+        controlStudio("resume")
+    }
+
+    /** 設定を開く. */
+    private fun openSettings() {
+        composeRule.waitUntil(30_000) {
+            composeRule.onAllNodes(hasContentDescription("設定を開く")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("設定を開く").performClick()
     }
 
     /** 問題のタブで問題 [name] を選ぶ. 選んだ後は, どのタブを開いても [name] の問題が使われる. */
