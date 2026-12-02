@@ -47,8 +47,9 @@ import java.net.InetAddress
  * 許す (network_security_config) ので, 名前は QR コードと同じ [STUDIO_HOST] のまま, 名前の引き方だけを
  * このテストで `10.0.2.2` に替える. アプリの設定や接続先の検査は緩めない.
  *
- * スクリプトは問題に学習のプロジェクト (ML-Dashboard の demo) を結び付け, 数エポックで終わる学習と, 動き続ける
- * 学習を 1 本ずつ開始しておく. 学習のタブはこの 2 本を確認し, 曲線, エポックの進み, 「学習を止める」を通す.
+ * スクリプトは 2 つの問題に学習のプロジェクト (ML-Dashboard の demo) を結び付ける. 1 つ目の問題では数エポックで終わる学習と
+ * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
+ * 学習のタブはこれらを確認し, 曲線, エポックの進み, 実行中の学習の欄 (全ての問題), 「学習を止める」を確認する.
  * 結果のタブと写真のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, 誤りを出さずに出ることを確認する
  * (写真の推論の通しは手元の Pixel 8 で確認する).
  */
@@ -60,6 +61,7 @@ class StudioE2ETest {
     private val args = InstrumentationRegistry.getArguments()
     private val code: String? = args.getString("studioCode")
     private val port: String = args.getString("studioPort") ?: "8760"
+    private val otherProblem: String = args.getString("studioOtherProblem") ?: "総菜を作る量"
     private lateinit var container: AppContainer
 
     @Before
@@ -117,7 +119,7 @@ class StudioE2ETest {
         // 3. 問題のタブ: サンプルの問題が一覧に出て, 選べる
         waitForText(PROBLEM_NAME, substring = true)
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).clickCardHeader()
-        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+        waitUntilDisplayed("選択中", substring = true)
 
         // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
         val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
@@ -129,7 +131,9 @@ class StudioE2ETest {
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進み具合")
-        composeRule.onNodeWithText("問題: $PROBLEM_NAME").assertIsDisplayed()
+        // 実行中の学習の欄が上にあり, 問題の名前が画面の下になることがあるので, スクロールして表示する
+        waitForText("問題: $PROBLEM_NAME")
+        composeRule.onNodeWithText("問題: $PROBLEM_NAME").performScrollTo().assertIsDisplayed()
         waitUntilJobCard("完了")
         waitUntilJobCard("実行中")
 
@@ -152,31 +156,58 @@ class StudioE2ETest {
             }
         }
 
+        // 7b. 実行中の学習の欄に, 2 つの問題の学習が出る
+        waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
+
+        // 7c. 問題のタブで 2 つ目の問題を選んでから学習のタブを開いても, 欄には全ての問題の学習が出る
+        openTab("問題", "問題の一覧と進み")
+        composeRule.onNode(hasText(otherProblem, substring = true) and hasClickAction()).clickCardHeader()
+        openTab("学習", "学習の進み具合")
+        waitForText("問題: $otherProblem")
+        waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
+
+        // 7d. 1 つ目の問題のカードをタップすると, 選んでいる問題が 1 つ目に切り替わり, 損失の曲線が出る
+        // カードが見えるまで待つ (再取得の途中でカードが消えていることがある)
+        waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) }
+        composeRule.onAllNodes(runningCardMatcher(PROBLEM_NAME))[0].performScrollTo().performClick()
+        waitForText("問題: $PROBLEM_NAME")
+        waitForText("損失の曲線")
+
         // 8. 「学習を止める」をタップすると確認のダイアログが出て, 「やめる」では何も起きず学習は動き続ける
+        // 曲線を開いた後は一覧が再描画されるので, 「学習を止める」が出るのを待ってからタップする
+        waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
-        composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
+        waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("やめる").performClick()
         composeRule.onNodeWithText("この学習を止めますか").assertDoesNotExist()
-        jobCard("実行中").assertExists()
+        waitUntilJobCard("実行中")
 
         // 9. もう一度「学習を止める」をタップして「止める」をタップすると「止めるように頼みました」が出て,
         // 再取得するとジョブが「中断」になる
+        waitForText("学習を止める")
         composeRule.onNodeWithText("学習を止める").performScrollTo().performClick()
+        waitUntilDisplayed("この学習を止めますか")
         composeRule.onNodeWithText("止める").performClick()
         waitForText("止めるように頼みました", substring = true)
         waitWithRefresh(60_000) { hasJobCard("中断") }
 
+        // 9b. 止めた学習は実行中の学習の欄から消え, 動かしている 2 つ目の問題の学習は残る
+        // 再取得の途中で欄のカードが全て消えた瞬間を, 止めた学習が消えたことにしないよう, 1 つの条件で待つ
+        waitWithRefresh(60_000) { !hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
+
         // 10. 結果のタブ: 推論の結果がまだ無い案内
         openTab("結果", "結果の要約")
         waitForText("まだ推論の結果がありません", substring = true)
+        waitForText("問題: $PROBLEM_NAME")
 
         // 11. 写真のタブ: 写真を受け付ける一式がまだ無い案内
         openTab("写真", "写真で推論")
         waitForText("この問題に写真を受け付ける一式がありません", substring = true)
+        waitForText("問題: $PROBLEM_NAME")
 
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
         openTab("問題", "問題の一覧と進み")
-        composeRule.onNodeWithText("選択中", substring = true).assertIsDisplayed()
+        waitUntilDisplayed("選択中", substring = true)
     }
 
     private fun exists(text: String, substring: Boolean = false): Boolean =
@@ -185,6 +216,21 @@ class StudioE2ETest {
     /** [text] が出るのを待つ. 出なければ待ちの上限で落ちる (画面の読み込みは本物の通信なので長めに待つ). */
     private fun waitForText(text: String, substring: Boolean = false) {
         composeRule.waitUntil(30_000) { exists(text, substring) }
+    }
+
+    /**
+     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログは, ノードが作られてから表示されるまでに時間差がある
+     * (CI のエミュレータは遅いので, 作られた直後の確認では表示されていないことがある).
+     */
+    private fun waitUntilDisplayed(text: String, substring: Boolean = false) {
+        composeRule.waitUntil(30_000) {
+            try {
+                composeRule.onNode(hasText(text, substring = substring)).assertIsDisplayed()
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
     }
 
     /** 下のタブ [tab] を押し, 画面の見出し [title] が出て, タブに印が付くのを確かめる. */
@@ -217,7 +263,18 @@ class StudioE2ETest {
     private fun hasJobCard(state: String): Boolean =
         composeRule.onAllNodes(jobCardMatcher(state)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun jobCardMatcher(state: String) = hasText(state) and hasClickAction()
+    /**
+     * 学習のタブに出る, 選んでいる問題のジョブのカード. 実行中の学習の欄のカードにも問題の名前が出るので, 条件から除く
+     * (除かないと, 欄のカードをジョブのカードと取り違える).
+     */
+    private fun jobCardMatcher(state: String) =
+        hasText(state) and hasClickAction() and hasText(PROBLEM_NAME).not() and hasText(otherProblem).not()
+
+    /** 実行中の学習の欄の, 問題 [problem] のカード. */
+    private fun runningCardMatcher(problem: String) = hasText(problem) and hasText("実行中") and hasClickAction()
+
+    private fun hasRunningCard(problem: String): Boolean =
+        composeRule.onAllNodes(runningCardMatcher(problem)).fetchSemanticsNodes().isNotEmpty()
 
     private fun waitUntilJobCard(state: String) {
         composeRule.waitUntil(30_000) { hasJobCard(state) }
