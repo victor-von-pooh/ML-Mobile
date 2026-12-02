@@ -524,7 +524,8 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 設定のスイッチ 7 つ (「学習の終わりを通知で知らせる」, 終わり方ごとの 5 つ, 時間帯の 1 つ) が, 全てスイッチとして読まれ, オンかオフの状態が付くこと: `SettingsReadAloudTest` の `everySwitchRowIsReadAsSwitchWithItsState`, `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`
 - 「学習の終わりを通知で知らせる」をオフにすると, 終わり方ごとのスイッチが操作できなくなること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
 - スイッチの行の高さが 48dp 以上で, 行のどこをタップしても切り替わること: `SettingsScreenTest` の `switchRowIsAtLeast48dpTall`, `switchTogglesFromWholeRowAndReadsState`
-- スイッチのオンとオフの部品どうしのコントラストが, 明るい表示と暗い表示のどちらでも 3 対 1 以上であること. 絞り込みのチップの文字と背景のコントラストが, 選んだチップと選ばないチップのどちらでも 4.5 対 1 以上であること: `ThemeColorContrastTest`. Android 12 以上の実機は dynamic color (壁紙から作る色) を使う. その色のコントラストはテストで確認していないので, 手順の目視で確認する
+- スイッチのオンとオフの部品どうしのコントラストが, 明るい表示と暗い表示のどちらでも 3 対 1 以上であること. 絞り込みのチップの文字と背景のコントラストが, 選んだチップと選ばないチップのどちらでも 4.5 対 1 以上であること: `ThemeColorContrastTest`
+- Android 12 以上の実機は dynamic color (壁紙から作る色) を使う. その色のコントラストはテストで確認していないので, 手順の目視で確認する
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
@@ -541,7 +542,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 写真の一括送信で, 進みが 1 枚ごとに 1 回だけ読み上げられ, 終わると結果の枚数が 1 回読み上げられること. 一覧は liveRegion に含まれないこと: `PhotoReadAloudTest` の `batchProgressIsAnnouncedOncePerPhotoAndListIsNotAnnounced`
 - 一括送信の「やめる」と各行がボタンとして読まれること: `PhotoReadAloudTest` の `batchRowsAndCancelAreOperableButtons`
 - 履歴の絞り込みの見出しが「履歴の絞り込み: 推論の一式」のように, 一式を選ぶ部品の見出しと見分けられること: `PhotoReadAloudTest` の `filterGroupLabelsAreHeadingsDistinctFromBundleChoice`
-- 履歴の絞り込みのチップが「選択中」か「未選択」で読まれること: `PhotoReadAloudTest` の `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
+- 履歴の絞り込みのチップに選んだ状態が付き, タップすると切り替わること: `PhotoReadAloudTest` の `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
 - チップをタップすると「N 件のうち M 件を出しています」が 1 回だけ読み上げられること: 同じ `filterChipsReadSelectedStateAndCountIsAnnouncedOnce`
 
 実際の TalkBack での聞こえ方は, 上の手順 9 で確認します.
