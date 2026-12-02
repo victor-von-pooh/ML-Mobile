@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,7 @@ import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,11 +64,14 @@ class SettingsReadAloudTest {
     fun intervalChoicesAreReadAsOneGroupWithSelectedChoice() {
         show()
 
-        // 選択肢は「確認の間隔」のグループの中にあり, 4 つともラジオボタンとして読まれる
-        val group = composeRule.onNode(hasContentDescription("確認の間隔")).fetchSemanticsNode()
+        // 見出し「確認の間隔」の次に, 4 つのラジオボタンが 1 つのグループとして並ぶ.
+        // グループには名前を付けない (付けると「確認の間隔」が 2 回読み上げられる)
+        composeRule.onNodeWithText("確認の間隔").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val radios = composeRule.onAllNodes(hasRole(Role.RadioButton))
         radios.assertCountEquals(4)
-        radios.fetchSemanticsNodes().forEach { assertEquals(group.id, it.parent?.id) }
+        val parents = radios.fetchSemanticsNodes().map { it.parent }
+        assertEquals(1, parents.map { it?.id }.distinct().size)
+        assertNull(parents[0]?.config?.getOrNull(SemanticsProperties.ContentDescription))
 
         // 選んでいる選択肢だけが「選択済み」と読まれ, 別の項目を選ぶと「選択済み」がそちらに移る
         composeRule.onNode(hasRole(Role.RadioButton) and hasText("15 分")).assertIsSelected()

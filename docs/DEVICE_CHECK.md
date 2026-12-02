@@ -533,7 +533,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
 - 赤の判定で隠した結論のボタンが「承知の上で結論を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `readsHeldBriefAndButtonForScreenReader`, `ResultDetailScreenTest` の `hidesBriefForRedUntilAcknowledged`
-- 設定の「確認の間隔」の選択肢が 1 つのグループとして読まれ, 選んでいる選択肢だけが選択済みになること: `SettingsReadAloudTest` の `intervalChoicesAreReadAsOneGroupWithSelectedChoice`
+- 設定の「確認の間隔」の見出しの次に, 4 つの選択肢が 1 つのグループとして並び, 選んでいる選択肢だけが選択済みになること: `SettingsReadAloudTest` の `intervalChoicesAreReadAsOneGroupWithSelectedChoice`
 - 時間帯の始まりと終わりの行が「始まりの時刻, 23 時 0 分. 押して選び直します」のように 1 つのボタンとして読まれること: `SettingsReadAloudTest` の `quietHoursSwitchAndTimeRowsAreReadWithRoles`
 - 時刻を選ぶ窓で「数字で入力する」に切り替えられること: `SettingsScreenTest` の `timePickerCanSwitchToNumberInputAndBack`
 - 写真のタブの推論の結果で, 種類と百分率が「丸 87.3%」の 1 つの文で 1 回だけ読まれること: `PhotoReadAloudTest` の `predictionReadsEachClassAndPercentOnce`
