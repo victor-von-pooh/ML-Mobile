@@ -30,6 +30,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
+import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.coroutines.flow.first
