@@ -18,3 +18,6 @@ keystore.properties
 
 # macOS
 .DS_Store
+
+# Python のバイトコードのキャッシュ (scripts の Python を実行すると作られる)
+__pycache__/
