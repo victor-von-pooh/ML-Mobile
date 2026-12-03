@@ -281,13 +281,13 @@ class ConnectionStore(
     suspend fun activeUrl(): String? = dataStore.data.first()[URL]
 
     /**
-     * 新しい結果を読んだ所までの時刻 (`GET /results/recent` が返した `now`. 最初は `GET /info` の `now`). まだ無ければ null.
-     * 学習の終わりの `since` ([eventsSince]) とは進み方が違う (`incomplete` の回は進めない) ので別に保存する.
+     * 新しい結果を取得した時刻 (`GET /results/recent` が返した `now`. 最初は `GET /info` の `now` から数秒引いた値). まだ無ければ null.
+     * 学習の終わりの `since` ([eventsSince]) とは更新の条件が違う (`incomplete` の回は進めない) ので別に保存する.
      */
     suspend fun resultsSince(): String? = dataStore.data.first()[RESULTS_SINCE]
 
     /**
-     * 新しい結果の `since` を [since] に替える (null なら消す). [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
+     * 新しい結果の `since` を [since] に更新する (null なら消す). [saveEventsSince] と同じく, [connection] が今の接続先と同じときだけ書く.
      *
      * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
      */
@@ -374,7 +374,7 @@ class ConnectionStore(
 
     /**
      * 確認済みの結果を [seen] に置き換えて保存する. null なら削除し, 次の確認を初回 (記録するだけ) にする.
-     * null のときは新しい結果の `since` ([resultsSince]) も消す (結果の確認を初めからにするため).
+     * null のときは新しい結果の `since` ([resultsSince]) も消す (結果の確認を最初からやり直すため).
      * [saveEventsSince] と同じように, [connection] が今の接続先と同じときだけ書く.
      *
      * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
@@ -589,7 +589,7 @@ class ConnectionStore(
         private val WARNINGS_NOTIFIED = stringPreferencesKey("warnings_notified")
         private val RESULTS_SEEN = stringPreferencesKey("results_seen")
 
-        /** 新しい結果を読んだ所までの時刻. 接続先ごとの値で, `since` と同じ所で削除する. */
+        /** 新しい結果を取得した時刻. 接続先ごとの値で, `since` と同じ場所で削除する. */
         private val RESULTS_SINCE = stringPreferencesKey("results_since")
 
         /** 今使う ML-Studio の名前 (`GET /info`). 一覧に表示するだけで, 無くても動く. */

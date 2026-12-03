@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  * 終わった学習のジョブ 1 つ (`GET /events` の `items` の 1 件).
  *
  * 状態は文字のまま受け取り, 読むときに [jobState] で型にする ([TrainingJob] と同じ考え).
- * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から取得する.
+ * 問題の名前は応答に含まれない (ML-Studio の仕様) ので, 名前は `GET /problems` から取得する.
  *
  * @property job ジョブの識別子
  * @property problem 問題の識別子. ML-Studio が分からなければ null
@@ -232,8 +232,8 @@ class TrainingEventsPoller(
      * 問題の一覧 (通知に載せる名前) を取得できないときは, 何も通知せず, 保存も変えない.
      * 取得している間に接続先が切り替わったときは, 前の ML-Studio の結果なので通知せず, 保存もしない.
      *
-     * 結果は `GET /results/recent?since=` で 1 回に取得する (問題の数に依らず, 問題の一覧と合わせて 2 回).
-     * 古い ML-Studio にはこの経路が無い (404) ので, 問題ごとの取得に戻す ([checkResultsPerProblem]).
+     * 結果は `GET /results/recent?since=` の 1 回のリクエストで取得する (問題の数によらず, 問題の一覧と合わせて 2 回).
+     * 古い ML-Studio にはこのエンドポイントが無い (404) ので, 問題ごとの取得に戻す ([checkResultsPerProblem]).
      * `since` は学習の終わりの `since` とは別に保存し, 進め方は [shouldAdvanceResultsSince] が決める.
      */
     private suspend fun checkResults(connection: Connection): Int {
@@ -248,22 +248,28 @@ class TrainingEventsPoller(
         val since = store.resultsSince()
         if (since == null) {
             // 基準が無いのは, 接続した直後, オンに戻した後, 前のバージョンから更新した後. 全件を返す手段が無いので,
-            // 今の時刻を基準にして, 今ある結果は通知しない. 前のバージョンの確認済みの記録が残っていれば, この回だけ問題ごとの取得で通知する
+            // 今の時刻を基準にして, 今ある結果は通知しない. 前のバージョンの確認済みの記録が残っていれば, この回だけ問題ごとの取得で通知する.
+            // 問題ごとの取得に失敗した回は基準を保存しない (更新前の最後の確認から今までの結果を取りこぼさないため)
             val now = when (val info = client.fetchInfo()) {
                 is ApiResult.Ok -> info.value.now ?: return 0
                 is ApiResult.Failed -> return 0
             }
             if (store.activeUrl() != connection.url) return 0
-            store.saveResultsSince(connection, now)
-            return if (store.resultsSeen() != null) checkResultsPerProblem(connection, problems) else 0
+            if (store.resultsSeen() == null) {
+                store.saveResultsSince(connection, initialResultsSince(now))
+                return 0
+            }
+            val notified = checkResultsPerProblem(connection, problems) ?: return 0
+            store.saveResultsSince(connection, initialResultsSince(now))
+            return notified
         }
         val response = when (val result = client.fetchRecentResults(since)) {
             is ApiResult.Ok -> result.value
             is ApiResult.Failed -> {
                 when (result.problem) {
                     // 古い ML-Studio. since は進めず, 問題ごとの取得に戻す (ML-Studio を更新したら, この since から続ける)
-                    ApiProblem.NotFound -> return checkResultsPerProblem(connection, problems)
-                    // since を読めなかったとき. 同じ値で送り続けても直らないので, 基準を決め直す
+                    ApiProblem.NotFound -> return checkResultsPerProblem(connection, problems) ?: 0
+                    // ML-Studio が since を受け付けなかったとき (400). 同じ値で送り続けても直らないので, 基準を決め直す
                     ApiProblem.UnexpectedStatus(400) -> store.saveResultsSince(connection, null)
                     else -> {}
                 }
@@ -284,9 +290,11 @@ class TrainingEventsPoller(
             problems = problems.mapTo(hashSetOf()) { it.id },
             connection = connectionKeyOf(connection.url),
         )
-        // 通知の上限で次の確認に回した結果があるか. あれば since を進めず, 次の確認で同じ範囲から続ける
+        // 通知の上限で次の確認に持ち越した結果があるか. あれば since を進めず, 次の確認で同じ範囲から続ける.
+        // 問題の一覧に無い問題の結果 (一覧を取得した後に作られた問題) があるときも進めない (名前が無く通知できないため)
         val known = seen.orEmpty().toHashSet()
-        val deferred = listed.map { it.key }.distinct().count { it !in known } > decision.alerts.size
+        val deferred = listed.map { it.key }.distinct().count { it !in known } > decision.alerts.size ||
+            response.items.any { isIdentifier(it.id) && it.problem !in names }
         // 通知した後に保存する. 保存する前に止まったときは, 次の確認で同じ通知を表示する (tag が同じなので置き換わる)
         if (decision.alerts.isNotEmpty()) showResults(decision.alerts)
         decision.seen?.takeIf { it != seen }?.let { store.saveResultsSeen(connection, it) }
@@ -296,12 +304,12 @@ class TrainingEventsPoller(
 
     /**
      * 問題ごとの `GET /problems/{problem}/results` で新しい結果を確認して通知する (古い ML-Studio の取得).
-     * 全ての問題の結果を取得できなかったときは, 何も通知せず, 保存も変えない.
+     * 全ての問題の結果を取得できなかったときと, 取得する間に接続先が切り替わったときは, 何も通知せず, 保存も変えず, null を返す.
      */
-    private suspend fun checkResultsPerProblem(connection: Connection, problems: List<Problem>): Int {
+    private suspend fun checkResultsPerProblem(connection: Connection, problems: List<Problem>): Int? {
         val read = collectListedResults(problems) { client.fetchResults(it) }
-        if (read.allFailed) return 0
-        if (store.activeUrl() != connection.url) return 0
+        if (read.allFailed) return null
+        if (store.activeUrl() != connection.url) return null
         val decision = decideResults(
             listed = read.items,
             seen = store.resultsSeen(),
@@ -349,10 +357,12 @@ class TrainingEventsPoller(
             is ApiResult.Ok -> {
                 result.value.now?.let {
                     store.saveEventsSince(connection, it)
-                    // 結果の基準も同じ時刻にする (接続する前にあった結果は通知しない). 古い ML-Studio では, 次の行の確認で今ある結果を記録する
-                    if (kinds().results) store.saveResultsSince(connection, it)
+                    // 結果の基準も決める (接続する前にあった結果は通知しない). 既にあれば上書きしない
+                    // (学習の終わりの since だけが 400 で消えた回に, 通知前の結果を取りこぼさないため).
+                    // 古い ML-Studio では, 次の確認で今ある結果を記録する
+                    if (kinds().results && store.resultsSince() == null) store.saveResultsSince(connection, initialResultsSince(it))
                 }
-                // 失敗しても, 次の確認で基準を作る
+                // 失敗しても, 次の確認で基準を決める
                 try {
                     checkResults(connection)
                 } catch (e: CancellationException) {

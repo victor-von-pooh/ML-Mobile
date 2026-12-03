@@ -185,8 +185,8 @@ suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<Inference
     }
 
 /**
- * 新しい結果 1 件 (`GET /results/recent` の `items` の 1 件). [InferenceResult] の項目に問題の識別子を足した形.
- * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から取得する.
+ * 新しい結果 1 件 (`GET /results/recent` の `items` の 1 件). [InferenceResult] の項目に問題の ID を加えた形.
+ * 問題の名前は応答に含まれない (ML-Studio の仕様) ので, 名前は `GET /problems` から取得する.
  */
 @Serializable
 data class RecentResult(
@@ -197,11 +197,11 @@ data class RecentResult(
 /**
  * `GET /results/recent` の応答.
  *
- * 通知に要るのは問題と結果の識別子だけなので, 他の項目 (`bundle`, `brief` など) は読み飛ばす.
+ * 通知に要るのは問題と結果の ID だけなので, 他の項目 (`bundle`, `brief` など) は無視する.
  *
- * @property now ML-Studio が「ここまでを読んだ」とする時刻. 次の `since` の候補
+ * @property now ML-Studio が「ここまで返した」とする時刻. 次の `since` の候補
  * @property items `since` より後の結果. 作成時刻の古い順
- * @property truncated 50 件で切ったか. 真のときは `now` が最後の項目の時刻まで進み, 続きを次の回に返す
+ * @property truncated 50 件で打ち切ったか. true のときは `now` が最後の項目の時刻まで進み, 続きを次の回に返す
  * @property incomplete 一部の推論パッケージの結果を取得できなかったか
  */
 @Serializable
@@ -212,12 +212,12 @@ data class RecentResultsResponse(
     val incomplete: Boolean = false,
 )
 
-/** 新しい結果をまとめて返す経路. */
+/** 新しい結果をまとめて返すエンドポイント. */
 const val RECENT_RESULTS_PATH = "/results/recent"
 
 /**
  * [since] より後の結果を, 全ての問題からまとめて読む. 拡張関数の書き方は [fetchProblems] と同じ.
- * 古い ML-Studio には経路が無く, [ApiProblem.NotFound] で失敗する.
+ * 古い ML-Studio にはこのエンドポイントが無く, [ApiProblem.NotFound] で失敗する.
  */
 suspend fun StudioClient.fetchRecentResults(since: String): ApiResult<RecentResultsResponse> =
     get(RECENT_RESULTS_PATH, RecentResultsResponse.serializer(), query = mapOf("since" to since))

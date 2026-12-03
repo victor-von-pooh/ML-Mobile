@@ -1046,7 +1046,7 @@ class TrainingEventsPollerTest {
         f.kinds = NotificationKinds()
         f.bodies["/info"] = infoJson
         f.poller.poll()
-        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        assertEquals("2026-12-01T09:59:55+09:00", f.store.resultsSince())
         f.poller.poll()
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
         assertEquals(listOf("p1/r2", "p1/r1"), f.store.resultsSeen())
@@ -1110,7 +1110,7 @@ class TrainingEventsPollerTest {
         assertNull(f.store.resultsSeen())
     }
 
-    // ---- 新しい結果をまとめて返す経路 (GET /results/recent) ----
+    // ---- 新しい結果をまとめて返すエンドポイント (GET /results/recent) ----
 
     private fun recentJson(
         now: String,
@@ -1121,7 +1121,7 @@ class TrainingEventsPollerTest {
 
     private val sinceStart = "2026-12-01T10:00:00+09:00"
 
-    /** 新しい ML-Studio として, 基準の時刻まで決めた状態の準備. 問題ごとの結果の経路は応答を決めない (呼ばれたら見つかる). */
+    /** 新しい ML-Studio として, 基準の時刻まで決めた状態を用意する. 問題ごとの結果のエンドポイントには応答を設定しない (呼ばれると 404 になる). */
     private suspend fun recentFixture(): Fixture {
         val f = fixture(
             "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
@@ -1228,7 +1228,7 @@ class TrainingEventsPollerTest {
         f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
         f.poller.poll()
 
-        // ML-Studio が更新され, 経路が使えるようになる. 前の回に通知した r2 は重ねず, 新しい r4 だけを通知する
+        // ML-Studio が更新され, エンドポイントが使えるようになる. 前の回に通知した r2 は重ねず, 新しい r4 だけを通知する
         f.statuses.remove("/results/recent")
         f.bodies["/results/recent"] = recentJson("2026-12-01T10:30:00+09:00", "p1" to "r2", "p1" to "r4")
         f.poller.poll()
@@ -1240,15 +1240,14 @@ class TrainingEventsPollerTest {
     @Test
     fun firstCheckWithoutSinceDoesNotNotifyPastResultsAndSetsTheBaseline() = runTest {
         val f = recentFixture()
-        f.store.saveResultsSince(connection, null)
-        f.store.saveResultsSeen(connection, listOf("p1/r0"))
+        f.store.saveResultsSeen(connection, null)
         f.bodies["/info"] = infoJson
         f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "old")
 
         f.poller.poll()
 
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
-        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        assertEquals("2026-12-01T09:59:55+09:00", f.store.resultsSince())
         assertEquals(0, f.requested("/results/recent").size)
     }
 
@@ -1259,13 +1258,14 @@ class TrainingEventsPollerTest {
             "/problems" to problemsJson,
             "/training/running" to runningJson(),
             // 基準の時刻より後の結果は無い (接続する前にあった結果は返らない)
-            "/results/recent" to recentJson("2026-12-01T10:00:00+09:00"),
+            "/results/recent" to recentJson("2026-12-01T09:59:55+09:00"),
         )
 
         assertEquals(PollResult.Started, f.poller.poll())
 
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
-        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        // 結果の基準は, 直前に作られた結果を取りこぼさないよう 5 秒前にする
+        assertEquals("2026-12-01T09:59:55+09:00", f.store.resultsSince())
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
     }
 
@@ -1318,5 +1318,71 @@ class TrainingEventsPollerTest {
         f.poller.poll()
 
         assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+        // 名前が無く通知できなかった結果を取りこぼさないよう, since は進めない
+        assertEquals(sinceStart, f.store.resultsSince())
+    }
+
+    @Test
+    fun eventsSinceBadRequestDoesNotOverwriteResultsSinceOnTheNextStart() = runTest {
+        val f = recentFixture()
+        f.statuses["/events"] = HttpStatusCode.BadRequest
+        assertEquals(PollResult.Failed(ApiProblem.UnexpectedStatus(400)), f.poller.poll())
+        assertNull(f.store.eventsSince())
+        assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
+
+        // 学習の終わりの基準を決め直す回でも, 結果の基準は残す
+        f.statuses.remove("/events")
+        f.bodies["/info"] = infoJson
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun updateRoundWithSeenResultsNotifiesPerProblemAndThenSetsTheBaseline() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        // 前のバージョンから更新した直後: 確認済みの記録はあるが, 結果の基準が無い
+        f.store.saveResultsSince(connection, null)
+        f.store.saveResultsSeen(connection, listOf("p1/r1"))
+        f.store.saveResultsSince(connection, null)
+        f.bodies["/info"] = infoJson
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+
+        f.poller.poll()
+
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T09:59:55+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun updateRoundKeepsSinceEmptyWhenAllPerProblemReadsFail() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.store.saveResultsSince(connection, null)
+        f.store.saveResultsSeen(connection, listOf("p1/r1"))
+        f.store.saveResultsSince(connection, null)
+        f.bodies["/info"] = infoJson
+        f.statuses["/problems/p1/results"] = HttpStatusCode.BadGateway
+        f.statuses["/problems/p2/results"] = HttpStatusCode.BadGateway
+
+        f.poller.poll()
+
+        assertNull(f.store.resultsSince())
+        assertEquals(listOf("p1/r1"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun sinceAdvancesOnlyAfterTheLastHeldBackRound() = runTest {
+        val f = recentFixture()
+        val items = (1..25).map { "p1" to "n$it" }.toTypedArray()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", *items)
+
+        f.poller.poll()
+        f.poller.poll()
+        assertEquals(sinceStart, f.store.resultsSince())
+        f.poller.poll()
+
+        assertEquals((1..25).map { "n$it" }, f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
     }
 }
