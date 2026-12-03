@@ -513,10 +513,10 @@ class StudioE2ETest {
         waitForText(UNREACHABLE_MESSAGE, substring = true)
 
         // 15. ML-Studio を起動し直して「再読み込み」をタップすると, 接続が切れたエラーが表示される
-        // 起動し直すと前のトークンは使えないので, 401 が返る
+        // 起動し直すと前のトークンは使えないので, 401 が返る. 自動の再読み込みが先に読み直して 401 になることもあるので,
+        // 「再読み込み」のボタンが残っているときだけタップする
         val newCode = controlStudio("start")
-        clickRetry()
-        waitForText(UNAUTHORIZED_MESSAGE, substring = true)
+        retryUntil("接続が切れたエラーが表示されませんでした") { exists(UNAUTHORIZED_MESSAGE, substring = true) }
 
         // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読み取ると, 再接続して一覧が表示される
         composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
@@ -534,9 +534,13 @@ class StudioE2ETest {
         composeRule.waitUntil(60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
 
         // 18. ML-Studio を再開して「再読み込み」をタップすると, 一覧が表示される
+        // 自動の再読み込みが先に読めることもあるので, 「再読み込み」のボタンが残っているときだけタップする
         controlStudio("resume")
-        clickRetry()
-        waitForProblemList()
+        retryUntil("エラーの無い問題の一覧が表示されませんでした") {
+            exists(PROBLEM_NAME, substring = true) &&
+                !exists(UNREACHABLE_MESSAGE, substring = true) &&
+                !exists(UNAUTHORIZED_MESSAGE, substring = true)
+        }
 
         // 19. AppContainer と画面を作り直しても, 保存済みの接続先から始まり, トークンを復号し直して一覧が表示される
         // Android Keystore の鍵での復号は, 新しい AppContainer が行う. プロセスの終了までは確認しない (実機で確認する)
@@ -893,11 +897,25 @@ class StudioE2ETest {
         }
     }
 
-    /** エラーのカードの「再読み込み」をタップする. */
-    private fun clickRetry() {
+    /**
+     * [done] を満たすまで待つ. 待つ間, エラーのカードに「再読み込み」が出ていれば 1 秒に 1 回までタップする.
+     * ネットワークのエラーでは自動で再読み込みするので, ボタンが出ていない間は待つだけにする.
+     */
+    private fun retryUntil(message: String, timeoutMillis: Long = 60_000, done: () -> Boolean) {
         val button = hasText("再読み込み") and hasClickAction()
-        composeRule.waitUntil(30_000) { composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+        var lastClick = 0L
+        waitOrReport(message, timeoutMillis) {
+            if (done()) {
+                true
+            } else {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
+                    lastClick = now
+                    composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+                }
+                false
+            }
+        }
     }
 
     /** 制御サーバーに ML-Studio の操作 [action] (stop, start, pause, resume) を要求する. start では新しい接続コードを返す. */
