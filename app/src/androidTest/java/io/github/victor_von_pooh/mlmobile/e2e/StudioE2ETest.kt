@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import android.Manifest
 import android.app.Notification
@@ -60,6 +61,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
+import io.github.victor_von_pooh.mlmobile.waitUntilOrReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -390,9 +392,12 @@ class StudioE2ETest {
                 ),
             )
             // 負荷のある環境では, 選んだ後に画面が描かれるまで数秒から数十秒かかることがある (1 フレームが 5 秒かかった例がある).
-            // そのため, 写真の推論の待ちと同じく長めに待つ. 時間切れのときは, 画面のテキストを出して落とす
-            waitOrReport("3 枚の一括の進みが表示されませんでした", BATCH_START_TIMEOUT_MILLIS) {
-                exists("3 枚中 1 枚目を推論しています", substring = true)
+            // そのため, 写真の推論の待ちと同じく長めに待つ. 推論の失敗の文が出たときは, すぐ失敗させる
+            waitOrReport("3 枚の一括推論の進捗が表示されませんでした", BATCH_START_TIMEOUT_MILLIS) {
+                exists("3 枚中 1 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+            }
+            photoFailureTexts.firstOrNull { exists(it, substring = true) }?.let { failure ->
+                error("写真の推論が失敗しました: 画面に「$failure」が表示されています")
             }
             // 送っている間は, 「写真を撮る」と「ギャラリーから選ぶ」が無効になる
             listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
@@ -682,7 +687,8 @@ class StudioE2ETest {
             "削除した後に再接続できませんでした: $reconnectedAfterRemoval"
         }
         showApp()
-        waitForProblemListAfterReconnect()
+        // ML-Studio を起動し直した直後は, 負荷のある環境で最初の応答が遅れることがあるので, 60 秒まで待つ
+        waitForProblemList(60_000)
 
         // 30. 再接続した後, まだ開いていない学習と結果のタブを, ML-Studio が応答しない状態で初めて開く. エラーだけが表示され, 帯と一覧は表示されない
         // 削除するときに, 保存した一覧も全て削除されているため
@@ -853,19 +859,11 @@ class StudioE2ETest {
     }
 
     /** [condition] が true になるのを待つ. 待ちの上限を超えたら, 画面のテキストを付けて失敗させる (CI のレポートで原因を追うため). */
-    private fun waitOrReport(message: String, timeoutMillis: Long = 30_000, condition: () -> Boolean) {
-        try {
-            composeRule.waitUntil(timeoutMillis, condition)
-        } catch (e: ComposeTimeoutException) {
-            throw AssertionError("$message. 画面のテキスト: ${screenTexts()}", e)
-        }
-    }
+    private fun waitOrReport(message: String, timeoutMillis: Long = 30_000, condition: () -> Boolean) =
+        composeRule.waitUntilOrReport(message, timeoutMillis, condition)
 
-    /** 画面にある全てのテキスト. 待ちが時間切れになったときに, 失敗した理由が分かるようにするため. */
-    private fun screenTexts(): List<String> =
-        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
-            .fetchSemanticsNodes()
-            .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+    /** 画面にある全てのテキスト. */
+    private fun screenTexts(): List<String> = composeRule.screenTexts()
 
     /** [waitWithRefresh] と同じだが, 時間切れのときは [message] と画面のテキストを出力してテストを失敗させる. */
     private fun waitWithRefreshOrReport(message: String, timeoutMillis: Long, check: () -> Boolean) {
@@ -876,30 +874,9 @@ class StudioE2ETest {
         }
     }
 
-    /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. */
-    private fun waitForProblemList() {
-        waitOrReport("エラーの無い問題の一覧が表示されませんでした") {
-            exists(PROBLEM_NAME, substring = true) &&
-                !exists(UNREACHABLE_MESSAGE, substring = true) &&
-                !exists(UNAUTHORIZED_MESSAGE, substring = true)
-        }
-    }
-
-    /**
-     * ML-Studio を起動し直して再接続した後に, エラーの無い問題の一覧が表示されるのを待つ.
-     * 画面を開いた時機によっては, 起動し直す前の「ML-Studio につながりません」が残ることがある (ML-Studio は 200 を返している).
-     * そのため, エラーが表示されている間は 5 秒ごとに読み直し, 負荷のある環境を見込んで 60 秒まで待つ.
-     * 時間切れのときは, 画面のテキストを出力してテストを失敗させる.
-     */
-    private fun waitForProblemListAfterReconnect() {
-        var lastRefresh = SystemClock.elapsedRealtime()
-        waitOrReport("再接続した後に, エラーの無い問題の一覧が表示されませんでした", 60_000) {
-            val now = SystemClock.elapsedRealtime()
-            if (exists(UNREACHABLE_MESSAGE, substring = true) && now - lastRefresh >= 5_000) {
-                lastRefresh = now
-                // 読み直しの操作がまだ無い (読み込み中) ときは, 次の回に試す
-                runCatching { refresh() }
-            }
+    /** 問題のタブに, エラーが無いままサンプルの問題が出るのを待つ. 画面が自分で一覧を読んで出すことを確かめるので, テストからは再読み込みしない. */
+    private fun waitForProblemList(timeoutMillis: Long = 30_000) {
+        waitOrReport("エラーの無い問題の一覧が表示されませんでした", timeoutMillis) {
             exists(PROBLEM_NAME, substring = true) &&
                 !exists(UNREACHABLE_MESSAGE, substring = true) &&
                 !exists(UNAUTHORIZED_MESSAGE, substring = true)
@@ -1308,7 +1285,7 @@ class StudioE2ETest {
     }
 
     private companion object {
-        /** 3 枚の一括を選んでから, 1 枚目の進みが表示されるまで待つ長さ. 負荷のある環境で, 画面の描画が遅れることを見込む. */
+        /** 3 枚の一括を選んでから, 1 枚目の進捗が表示されるまで待つ時間. 負荷のある環境で画面の描画が遅れることを考えた長さ. */
         const val BATCH_START_TIMEOUT_MILLIS = 120_000L
 
         /** [STUDIO_HOST] だけを [EMULATOR_HOST_ADDRESS] に解決する名前解決. 他のホスト名は通常どおり解決する. */
