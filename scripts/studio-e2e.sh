@@ -488,7 +488,6 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioBadBundle=$BAD_BUNDLE" \
-  "$PREFIX.studioBadJob=$BAD_JOB" \
   "$PREFIX.studioVectorBundle=$VECTOR_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \

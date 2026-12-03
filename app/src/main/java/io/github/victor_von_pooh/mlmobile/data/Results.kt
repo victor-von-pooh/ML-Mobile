@@ -165,11 +165,11 @@ data class InferenceResult(
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 
     /**
-     * 元の実験を作ったジョブの識別子. 文字列で, 識別子の形 ([isIdentifier]) に合うときだけ返す.
+     * 元の実験を作ったジョブの識別子. 文字列で, 12 桁の 16 進数 (`0`〜`9` と `a`〜`f`) のときだけ返す.
      * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
      */
     val job: String?
-        get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(::isIdentifier)
+        get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(JOB_FORM::matches)
 }
 
 /** 問題の推論の結果の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
@@ -183,3 +183,6 @@ suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<Inference
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }
+
+/** ML-Studio の API が返す学習のジョブの識別子の形 (12 桁の 16 進数). [InferenceResult.job] の検査に使う. */
+private val JOB_FORM = Regex("^[0-9a-f]{12}$")

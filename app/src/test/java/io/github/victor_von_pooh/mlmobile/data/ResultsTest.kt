@@ -176,12 +176,15 @@ class ResultsTest {
               {"id": "r3", "job": null},
               {"id": "r2", "job": 12},
               {"id": "r1", "job": "../x"},
+              {"id": "u1", "job": "A1B2C3D4E5F6"},
+              {"id": "u2", "job": "a1b2c3d4e5f60"},
+              {"id": "u3", "job": "a1b2c3"},
               {"id": "r0"}
             ]}
         """.trimIndent()
         val results = (call(body = body) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
 
-        // 形の合わない値と型の違う値でも一覧の全体は読め, 識別子の形の文字列だけを返す
-        assertEquals(listOf("a1b2c3d4e5f6", null, null, null, null), results.map { it.job })
+        // 形の合わない値 (大文字, 13 桁, 短い値) と型の違う値でも一覧の全体は読め, 12 桁の 16 進数の文字列だけを返す
+        assertEquals(listOf("a1b2c3d4e5f6", null, null, null, null, null, null, null), results.map { it.job })
     }
 }

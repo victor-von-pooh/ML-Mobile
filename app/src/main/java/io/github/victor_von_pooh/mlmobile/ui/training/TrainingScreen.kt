@@ -301,8 +301,9 @@ fun TrainingContent(
                 )
             }
             val showingSnapshot = LocalShowingSnapshot.current
-            // 結果の元になった学習が一覧に無い (ジョブを消した, 別の Mac で学習したなど). 最後に読めた一覧では判断しない
-            if (!showingSnapshot && resultJob != null && jobs.none { it.job == resultJob }) {
+            // 結果の元になった学習が一覧に無い (ジョブを消した, 別の Mac で学習したなど).
+            // 最後に読めた一覧と, 読み直している間の古い一覧では判断しない
+            if (!showingSnapshot && !state.loading && resultJob != null && jobs.none { it.job == resultJob }) {
                 Text(
                     text = stringResource(R.string.training_result_job_missing),
                     style = MaterialTheme.typography.bodyLarge,

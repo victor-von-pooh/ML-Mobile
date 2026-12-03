@@ -160,6 +160,7 @@ class MainViewModel(
             _photoHistoryFilter.value = PhotoHistoryFilter()
             // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
             _requestedJob.value = null
+            _requestedFromResult.value = false
             _requestedResult.value = null
         }
         // SavedStateHandle は `handle[鍵] = 値` で書く

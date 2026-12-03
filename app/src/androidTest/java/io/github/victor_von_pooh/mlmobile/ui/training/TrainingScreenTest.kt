@@ -45,6 +45,7 @@ import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
@@ -129,6 +130,40 @@ class TrainingScreenTest {
         // 一覧にあるジョブなら表示しない
         resultJob = "j2"
         composeRule.onNodeWithText(missing).assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesMissingJobNoticeWhileShowingSnapshotOrReloading() {
+        var snapshot by mutableStateOf(true)
+        var loading by mutableStateOf(false)
+        composeRule.setContent {
+            MLMobileTheme {
+                androidx.compose.runtime.CompositionLocalProvider(LocalShowingSnapshot provides snapshot) {
+                    TrainingContent(
+                        state = Loadable(value = listOf(running, completed), loading = loading),
+                        problemName = "解約の引き止め",
+                        selectedJob = "a1b2c3d4e5f6",
+                        curve = Loadable(),
+                        stop = StopState(),
+                        onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
+                        onDismissStopProblem = {}, onOpenConnect = {},
+                        resultJob = "a1b2c3d4e5f6",
+                    )
+                }
+            }
+        }
+
+        val missing = "この結果の元になった学習は, この問題の学習の一覧にありません. " +
+            "ジョブを消したか, 別の Mac で学習したか, 別の問題の学習の可能性があります."
+        // 最後に読めた一覧を表示している間は, 一覧に無いと判断しない
+        composeRule.onNodeWithText(missing).assertDoesNotExist()
+
+        // 読み直している間も, 古い一覧では判断しない. 読み終わって初めて表示する
+        snapshot = false
+        loading = true
+        composeRule.onNodeWithText(missing).assertDoesNotExist()
+        loading = false
+        composeRule.onNodeWithText(missing).assertIsDisplayed()
     }
 
     @Test
