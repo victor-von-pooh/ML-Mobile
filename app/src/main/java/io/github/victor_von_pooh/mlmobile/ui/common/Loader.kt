@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -160,7 +161,16 @@ class Loader<T>(
         // 読んでいる最中の 1 回は古いかもしれないので, その後の 1 回まで待つ
         val target = completed.value + if (attemptInFlight) 2 else 1
         refreshAgain()
-        completed.first { it >= target }
+        // scope が止まると読み込みも止まって数が進まないので, scope の終わりと競わせて戻る
+        coroutineScope {
+            val done = launch { completed.first { it >= target } }
+            val handle = scope.coroutineContext[Job]?.invokeOnCompletion { done.cancel() }
+            try {
+                done.join()
+            } finally {
+                handle?.dispose()
+            }
+        }
     }
 
     /** 1 回読み, ネットワークのエラーで失敗したら [autoRetry] の回数まで間隔を置いて再読み込みする. */
@@ -177,8 +187,17 @@ class Loader<T>(
         }
     }
 
-    /** [ms] ミリ秒待つ. [refresh] か [refreshAgain] から合図があったら, 待ちをやめる. */
+    /**
+     * [ms] ミリ秒待つ. [refresh] か [refreshAgain] から合図があったら, 待ちをやめる.
+     *
+     * 読んでいる最中に [refreshAgain] が呼ばれて [pending] が立っているときは, 待たずに読む.
+     * 待った後の 1 回は呼ばれた後に始まるので十分に新しく, [pending] は使い終わる (もう一度丸ごと読み直さないため).
+     */
     private suspend fun waitBeforeRetry(ms: Long) {
+        if (pending) {
+            pending = false
+            return
+        }
         val signal = CompletableDeferred<Unit>()
         skipWait = signal
         try {

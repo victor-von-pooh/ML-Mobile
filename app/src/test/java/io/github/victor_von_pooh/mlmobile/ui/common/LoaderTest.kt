@@ -514,4 +514,49 @@ class LoaderTest {
         assertEquals(Loadable<String>(problem = ApiProblem.Unauthorized), loader.state.value)
         assertEquals(0, answers.size)
     }
+
+    @Test
+    fun awaitDuringFailingLoadReturnsWithoutWaitingAndKeepsTheLimit() = runTest {
+        var calls = 0
+        val gate = CompletableDeferred<Unit>()
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            gate.await()
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        // 画面を作った直後の読み込みの最中に, 通知から結果を開く
+        loader.refresh()
+        runCurrent()
+        val waiting = backgroundScope.async { loader.refreshAgainAndAwait() }
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        // 最初の読み込みが失敗しても待たずに次の 1 回を読み, 時間を進めずに戻る
+        assertEquals(true, waiting.isCompleted)
+        assertEquals(2, calls)
+
+        // 再読み込みは 3 回で止まる (全体で 1 + 3 回)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(4, calls)
+    }
+
+    @Test
+    fun awaitReturnsWhenScopeIsCancelledDuringTheWait() = runTest {
+        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val loader = Loader<String>(scope, autoRetry = AutoRetry.Default) { ApiResult.Failed(ApiProblem.Unreachable) }
+        loader.refresh()
+        runCurrent()
+
+        val waiting = backgroundScope.async { loader.refreshAgainAndAwait() }
+        runCurrent()
+        scope.cancel()
+        runCurrent()
+        assertEquals(true, waiting.isCompleted)
+
+        // すでに止まった scope でも戻る
+        val after = backgroundScope.async { loader.refreshAgainAndAwait() }
+        runCurrent()
+        assertEquals(true, after.isCompleted)
+    }
 }
