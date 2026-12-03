@@ -92,7 +92,7 @@ class ResultDetailScreenTest {
     fun opensCurveOnlyWhenResultHasJob() {
         show(green.copy(jobJson = JsonPrimitive("a1b2c3d4e5f6")))
 
-        composeRule.onNodeWithText("この推論パッケージの元になった学習の曲線を, 学習のタブで表示します.")
+        composeRule.onNodeWithText("この結果の元になった学習の損失の曲線を, 学習のタブで表示します.")
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("損失の曲線を開く").performScrollTo().assertHasClickAction().performClick()
         assertEquals(listOf("a1b2c3d4e5f6"), opened)
