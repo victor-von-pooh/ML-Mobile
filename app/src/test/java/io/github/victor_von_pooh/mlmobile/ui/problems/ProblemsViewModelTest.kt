@@ -43,7 +43,7 @@ class ProblemsViewModelTest {
         )
         val viewModel = ProblemsViewModel(autoRetry = AutoRetry.Default) { answers.removeFirst() }
 
-        // ML-Studio を起動し直した直後の失敗. 理由を残したまま読み直しを待つ
+        // ML-Studio を起動し直した直後の失敗. 理由を残したまま再読み込みを待つ
         viewModel.refresh()
         assertEquals(Loadable<List<Problem>>(problem = ApiProblem.Unreachable, loading = true), viewModel.state.value)
         testScheduler.advanceTimeBy(2_000)

@@ -71,7 +71,7 @@ data class RerunState(
  *   単体テストでは決めた値を返すものを渡す (Android の部品を呼ばないため)
  * @param openSnapshot 最後に読めたジョブの一覧を読み書きする SnapshotSlot を作る処理 ([Loader] を見る). 既定は一覧のキャッシュを使わない.
  *   曲線は保存しない (点が多く, キャッシュの上限 ([SnapshotStore.MAX_BYTES]) に収まらないため)
- * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定は読み直さない
+ * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定では再読み込みしない
  */
 class TrainingViewModel(
     loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
@@ -244,7 +244,7 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
  * @param loadRunning 実行中の学習を 1 回集める処理. 単体テストでは決めた応答を返す処理を渡す
  * @param clock 読み込んだ時刻を決める時計 ([TrainingViewModel] と同じ)
  * @param openSnapshot 最後に読めた一覧を読み書きする SnapshotSlot を作る処理. 既定は一覧のキャッシュを使わない
- * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定は読み直さない
+ * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定では再読み込みしない
  */
 class RunningJobsViewModel(
     loadRunning: suspend () -> ApiResult<RunningJobs>,

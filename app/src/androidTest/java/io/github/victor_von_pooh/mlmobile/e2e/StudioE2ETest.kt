@@ -511,9 +511,14 @@ class StudioE2ETest {
         controlStudio("stop")
         refresh()
         waitForText(UNREACHABLE_MESSAGE, substring = true)
+        // エラーのカードの「再読み込み」が表示され, タップできる (自動の再読み込みの途中でも上限の後でも同じ)
+        val retryButton = hasText("再読み込み") and hasClickAction()
+        waitOrReport("「再読み込み」が表示されませんでした") { composeRule.onAllNodes(retryButton).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodes(retryButton)[0].performScrollTo().performClick()
+        waitForText(UNREACHABLE_MESSAGE, substring = true)
 
         // 15. ML-Studio を起動し直して「再読み込み」をタップすると, 接続が切れたエラーが表示される
-        // 起動し直すと前のトークンは使えないので, 401 が返る. 自動の再読み込みが先に読み直して 401 になることもあるので,
+        // 起動し直すと前のトークンは使えないので, 401 が返る. 自動の再読み込みで先に 401 が表示されることもあるので,
         // 「再読み込み」のボタンが残っているときだけタップする
         val newCode = controlStudio("start")
         retryUntil("接続が切れたエラーが表示されませんでした") { exists(UNAUTHORIZED_MESSAGE, substring = true) }

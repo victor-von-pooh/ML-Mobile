@@ -15,7 +15,6 @@ import io.github.victor_von_pooh.mlmobile.ui.common.AutoRetry
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 
 /**
  * 結果の要約の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の推論の結果の一覧を読む.
@@ -25,7 +24,7 @@ import kotlinx.coroutines.flow.first
  *
  * @param openSnapshot 最後に読めた一覧を読み書きする SnapshotSlot を作る処理 ([Loader] を見る). 既定は一覧のキャッシュを使わない.
  *   `load` を最後の引数にしてあるのは, `ResultsViewModel { ... }` と後ろの波括弧で渡せるようにするため
- * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定は読み直さない
+ * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定では再読み込みしない
  * @param load 結果の一覧を 1 回読む処理. アプリでは保存した接続先の ML-Studio に問い合わせ,
  *   単体テストでは決めた応答を返す処理を渡す
  */
@@ -43,13 +42,10 @@ class ResultsViewModel(
     fun refresh() = loader.refresh()
 
     /**
-     * 一覧を取得し直し, 終わるまで待つ. 取得中のときは, 終わった後にもう一度取得する (今の取得が古い一覧のことがあるため).
-     * 取得できなかったときも戻る (前の一覧が残る).
+     * 一覧を取得し直し, 1 回の取得が終わるまで待つ. 取得中のときは, 終わった後にもう一度取得する (今の取得が古い一覧のことがあるため).
+     * 取得できなかったときも戻る (前の一覧が残る). 失敗した後の自動の再読み込みは待たない (詳細を開くのを遅らせないため).
      */
-    suspend fun reloadAndWait() {
-        loader.refreshAgain()
-        state.first { !it.loading }
-    }
+    suspend fun reloadAndWait() = loader.refreshAgainAndAwait()
 
     companion object {
         /** この ViewModel の作り方. コンテナから, 保存した接続先に問い合わせる層を取り出す. [problem] は問題の識別子. */

@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,11 +42,11 @@ data class Loadable<out T>(
 /**
  * 読み込みがネットワークのエラーで失敗したときの, 自動の再読み込みの決まり.
  *
- * ML-Studio を起動し直した直後など, 少し待てば読めることがあるので, [delaysMs] の間隔で数回だけ読み直す.
- * 読み直すのは [isNetworkError] の理由だけ (接続コードが使えない, 404 などは待っても変わらないため).
- * 数を限るのは, ML-Studio に届かないままのときに, 通信とバッテリーを使い続けないため.
+ * ML-Studio を起動し直した直後など, 少し待てば読めることがあるので, [delaysMs] の間隔で数回だけ再読み込みする.
+ * 再読み込みするのは [isNetworkError] の理由だけ (接続コードが使えない, 404 などは待っても変わらないため).
+ * 回数を限るのは, ML-Studio に届かないままのときに, 通信とバッテリーを使い続けないため.
  *
- * @property delaysMs 失敗してから次に読み直すまでの待ち時間 (ミリ秒). 要素の数が読み直す回数の上限
+ * @property delaysMs 失敗してから次に再読み込みするまでの待ち時間 (ミリ秒). 要素の数が再読み込みの回数の上限
  */
 class AutoRetry(val delaysMs: List<Long>) {
     companion object {
@@ -73,9 +74,9 @@ class AutoRetry(val delaysMs: List<Long>) {
  *   接続先が無いときは null を返す. `load` を最後の引数にしてあるのは, `Loader(scope) { ... }` と後ろの波括弧で渡せるようにするため
  * @param clock 読み込めた時刻を決める時計 (ミリ秒. 壁時計でなく, 端末が起きてからの時間を数えるものを渡す.
  *   時刻の設定が変わっても, 経過の差が狂わないため). 既定は時刻を保持しない
- * @param autoRetry ネットワークのエラーで失敗したときの自動の再読み込み. 既定は読み直さない. 待っている間も [Loadable.loading] は
+ * @param autoRetry ネットワークのエラーで失敗したときの自動の再読み込み. 既定では再読み込みしない. 待っている間も [Loadable.loading] は
  *   true のまま (前の失敗の理由も残る) なので, 画面は失敗のカードと読み込み中の表示を一緒に出せる. 待っている間に [refresh] を呼ぶと,
- *   待ちをやめてすぐに読み, 読み直した回数を数え直す. ViewModel が消えて [scope] が止まれば, 読み直しも止まる
+ *   待ちをやめてすぐに読み, 再読み込みの回数を数え直す. ViewModel が消えて [scope] が止まれば, 自動の再読み込みも止まる
  * @param load 1 回の読み込み. ML-Studio への問い合わせの結果を返す
  */
 class Loader<T>(
@@ -91,19 +92,25 @@ class Loader<T>(
     /** 今の読み込み. 読んでいる間は次の読み込みを始めない. */
     private var job: Job? = null
 
+    /** 1 回の読み込み (自動の再読み込みの 1 回も含む) が終わった数. [refreshAgainAndAwait] が数える. */
+    private val completed = MutableStateFlow(0)
+
+    /** 1 回の読み込みを動かしている最中か (待ち時間は含まない). */
+    private var attemptInFlight = false
+
     /** 今の読み込みが終わったら, もう一度読むか. [refreshAgain] が, 読んでいる途中に呼ばれたときに立つ. */
     private var pending = false
 
     /** 自動の再読み込みの待ち時間をやめさせる合図. 待っていないときは null. */
     private var skipWait: CompletableDeferred<Unit>? = null
 
-    /** 待ちをやめさせたので, 読み直した回数を数え直すか. */
+    /** 待ちをやめたので, 回数を数え直すかどうか. */
     private var restartCount = false
 
     /**
      * 再読み込みする. 読んでいる途中なら何もしない
      * (スワイプして再読み込みする操作と「再読み込み」のボタンが重なっても, 同じ問い合わせを重ねて送らないため).
-     * ただし自動の再読み込みの待ち時間なら, 待ちをやめてすぐに読む (ユーザーが自分で読み直したいときに待たせないため).
+     * ただし自動の再読み込みの待ち時間なら, 待ちをやめてすぐに読む (ユーザーが自分で再読み込みしたいときに待たせないため).
      */
     fun refresh() {
         if (job?.isActive == true) {
@@ -137,15 +144,29 @@ class Loader<T>(
      */
     fun refreshAgain() {
         if (job?.isActive == true) {
-            pending = true
+            // 自動の再読み込みの待ち時間なら, 待ちをやめてすぐに読む. その読み込みが今より新しいので, もう一度は読まない
+            val signal = skipWait
+            if (signal != null) signal.complete(Unit) else pending = true
         } else {
             refresh()
         }
     }
 
-    /** 1 回読み, ネットワークのエラーで失敗したら [autoRetry] の回数まで間隔を置いて読み直す. */
+    /**
+     * [refreshAgain] と同じに再読み込みし, 今より新しい 1 回の読み込みが終わるまで待つ.
+     * 失敗しても戻る. 失敗した後の自動の再読み込みは待たない (通知から結果を開くときなど, 呼んだ側を長く待たせないため).
+     */
+    suspend fun refreshAgainAndAwait() {
+        // 読んでいる最中の 1 回は古いかもしれないので, その後の 1 回まで待つ
+        val target = completed.value + if (attemptInFlight) 2 else 1
+        refreshAgain()
+        completed.first { it >= target }
+    }
+
+    /** 1 回読み, ネットワークのエラーで失敗したら [autoRetry] の回数まで間隔を置いて再読み込みする. */
     private suspend fun loadWithRetry() {
         var attempt = 0
+        restartCount = false
         while (true) {
             val problem = loadOnce() ?: return
             val delays = autoRetry?.delaysMs ?: return
@@ -156,7 +177,7 @@ class Loader<T>(
         }
     }
 
-    /** [ms] ミリ秒待つ. [refresh] に合図されたら, その前にやめる. */
+    /** [ms] ミリ秒待つ. [refresh] か [refreshAgain] から合図があったら, 待ちをやめる. */
     private suspend fun waitBeforeRetry(ms: Long) {
         val signal = CompletableDeferred<Unit>()
         skipWait = signal
@@ -169,6 +190,16 @@ class Loader<T>(
 
     /** 1 回読み, 結果を状態に入れる. 失敗したときはその理由を返す (読めたら null). */
     private suspend fun loadOnce(): ApiProblem? {
+        attemptInFlight = true
+        try {
+            return loadOnceInner()
+        } finally {
+            attemptInFlight = false
+            completed.update { it + 1 }
+        }
+    }
+
+    private suspend fun loadOnceInner(): ApiProblem? {
         // 接続先は読む前に決める (読んでいる間に接続先を替えても, 別の ML-Studio のキャッシュに書かないため)
         val slot = openSlot()
         val result = try {

@@ -117,7 +117,7 @@ fun ApiProblem.toConnectProblem(): ConnectProblem =
 /**
  * ネットワークのエラー (ML-Studio に届かない, 時間切れ, 接続が切れた) か.
  *
- * ML-Studio を起動し直した直後など, 少し待てば読めることがある理由. 401, 404, 400 などの ML-Studio の応答は,
+ * ML-Studio を起動し直した直後など, 少し待てば読めることがある. 401, 404, 400 などの ML-Studio の応答は,
  * 待っても変わらないので含めない.
  */
 val ApiProblem.isNetworkError: Boolean

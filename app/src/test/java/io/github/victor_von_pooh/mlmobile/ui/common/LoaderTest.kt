@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -331,7 +332,7 @@ class LoaderTest {
         advanceTimeBy(2_000 + 4_000 + 8_000)
         runCurrent()
 
-        // 最初の 1 回と読み直しの 3 回で止まり, 今までと同じ失敗の状態に戻る
+        // 最初の 1 回と再読み込みの 3 回で止まり, 今までと同じ失敗の状態に戻る
         assertEquals(4, calls)
         assertEquals(Loadable<String>(problem = ApiProblem.LostAfterSending), loader.state.value)
         advanceTimeBy(60_000)
@@ -410,5 +411,107 @@ class LoaderTest {
         advanceTimeBy(30_000)
         runCurrent()
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun awaitReturnsAfterOneAttemptWithoutWaitingForRetries() = runTest {
+        var calls = 0
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+
+        // 通知から結果を開くときのように, 1 回の読み込みが終わったら戻る (2 秒の待ちや後の再読み込みは待たない)
+        val waiting = backgroundScope.async { loader.refreshAgainAndAwait() }
+        runCurrent()
+        assertEquals(true, waiting.isCompleted)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun awaitWaitsForTheLoadAfterTheOneInFlight() = runTest {
+        var calls = 0
+        var gate = CompletableDeferred<Unit>()
+        val loader = Loader(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            gate.await()
+            ApiResult.Ok(calls)
+        }
+        loader.refresh()
+        runCurrent()
+
+        // 読んでいる最中の 1 回は古いかもしれないので, その後の 1 回が終わるまで待つ
+        val waiting = backgroundScope.async { loader.refreshAgainAndAwait() }
+        runCurrent()
+        val first = gate
+        gate = CompletableDeferred()
+        first.complete(Unit)
+        runCurrent()
+        assertEquals(false, waiting.isCompleted)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(true, waiting.isCompleted)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun successAfterManualRefreshDoesNotAddRetries() = runTest {
+        var calls = 0
+        var succeed = false
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            if (succeed) ApiResult.Ok("一覧") else ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        loader.refresh()
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(2, calls)
+
+        // 待ちの途中で再読み込みして成功する
+        succeed = true
+        loader.refresh()
+        runCurrent()
+        assertEquals(3, calls)
+        assertEquals(Loadable(value = "一覧"), loader.state.value)
+
+        // 次に失敗したときも, 再読み込みは 3 回まで (数え直しが残って 4 回にならない)
+        succeed = false
+        loader.refresh()
+        advanceTimeBy(2_000 + 4_000 + 8_000 + 60_000)
+        runCurrent()
+        assertEquals(3 + 4, calls)
+    }
+
+    @Test
+    fun refreshAgainDuringWaitReadsImmediately() = runTest {
+        var calls = 0
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        loader.refresh()
+        runCurrent()
+        assertEquals(1, calls)
+
+        loader.refreshAgain()
+        runCurrent()
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun stopsWhenTheProblemChangesToANonNetworkError() = runTest {
+        val answers = ArrayDeque(
+            listOf<ApiResult<String>>(ApiResult.Failed(ApiProblem.Unreachable), ApiResult.Failed(ApiProblem.Unauthorized)),
+        )
+        val loader = Loader(backgroundScope, autoRetry = AutoRetry.Default) { answers.removeFirst() }
+
+        loader.refresh()
+        advanceTimeBy(2_000)
+        runCurrent()
+        // 2 回目が 401 なら, そこで止まる (3 回目は読まない)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(Loadable<String>(problem = ApiProblem.Unauthorized), loader.state.value)
+        assertEquals(0, answers.size)
     }
 }
