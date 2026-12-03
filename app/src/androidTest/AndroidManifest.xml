@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- StudioE2ETest が, 一括の写真を開くときにアプリを待たせるために使う (テストの APK だけに入る) -->
+        <provider
+            android:name="io.github.victor_von_pooh.mlmobile.e2e.GatedPhotoProvider"
+            android:authorities="${applicationId}.gatedphotos"
+            android:exported="true" />
+    </application>
+</manifest>
