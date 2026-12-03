@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
@@ -135,6 +136,35 @@ class PhotoHistoryTest {
 
         composeRule.onNodeWithText("閉じる").performClick()
         composeRule.onNodeWithText("履歴の詳細").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsHeldVerdictForRedHistoryEntry() {
+        val store = PhotoHistoryStore(directory)
+        runBlocking {
+            store.add(
+                PhotoHistoryEntry(
+                    id = "", problemId = "p1", problemName = "図形の仕分け", bundleId = "b1", bundleName = "図形の分類",
+                    savedAtMillis = 1_000L,
+                    heldVerdict = PhotoHeldVerdict("比べる相手を明らかに下回りました", "20 枚中 3 枚だけ当たりました"),
+                ),
+                null,
+            )
+        }
+        show(store)
+
+        // 行は種類の代わりに「結論はまだ出していません」を題にする
+        composeRule.waitUntilCount(hasText("結論はまだ出していません"))
+        // 行の副題の次の行に判定の見出しも表示する (一括の行と同じ)
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません").performScrollTo().performClick()
+
+        composeRule.waitUntilCount(hasText("履歴の詳細"))
+        // 見出しは行と詳細の 2 か所に表示される
+        assertEquals(2, composeRule.onAllNodesWithTextCount("比べる相手を明らかに下回りました"))
+        composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").assertIsDisplayed()
+        composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 
     @Test

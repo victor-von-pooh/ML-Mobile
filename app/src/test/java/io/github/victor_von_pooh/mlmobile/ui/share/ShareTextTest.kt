@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.share
 
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +26,7 @@ class ShareTextTest {
         R.string.share_photo_classes to "確からしさの高い種類:",
         R.string.share_photo_class to "%s %s",
         R.string.share_photo_conclusion to "結論: %s",
+        R.string.results_held_title to "結論はまだ出していません",
     )
     private val words: Words = { id, args -> String.format(templates.getValue(id), *args.toTypedArray()) }
 
@@ -125,6 +127,24 @@ class ShareTextTest {
             "写真の推論の結果: 既製の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n四角 10.0%\n三角 2.0%\n結論: これは丸です",
             text,
         )
+    }
+
+    @Test
+    fun photoTextShowsHeldVerdictInsteadOfClassesAndConclusion() {
+        val held = PhotoHeldVerdict(reason = "比べる相手を明らかに下回りました", text = "20 枚中 3 枚だけ当たりました")
+        assertEquals(
+            "写真の推論の結果: 図形の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n結論はまだ出していません\n比べる相手を明らかに下回りました\n20 枚中 3 枚だけ当たりました",
+            photoShareText(words, "図形の分類", "図形の仕分け", "12/1 09:30", emptyList(), null, held),
+        )
+        // 1 文が無ければ見出しまで
+        assertFalse(photoShareText(words, "x", "y", null, emptyList(), null, PhotoHeldVerdict(reason = "見出し")).contains("20 枚"))
+    }
+
+    @Test
+    fun photoTextOmitsClassesAndConclusionForHeldVerdictEvenIfGiven() {
+        val classes = listOf(PhotoClass("丸", 0.9))
+        val text = photoShareText(words, "図形の分類", null, null, classes, "丸です", PhotoHeldVerdict(reason = "見出し"))
+        assertEquals("写真の推論の結果: 図形の分類\n問題: -\n推論した時刻: -\n結論はまだ出していません\n見出し", text)
     }
 
     @Test

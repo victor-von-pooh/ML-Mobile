@@ -28,6 +28,7 @@ import java.util.UUID
  * @property savedAtMillis 残した時刻 (端末の時計. 1970 年からのミリ秒)
  * @property classes 確からしさの高い種類 (ML-Studio が返した大きい順. 最大 5 つ)
  * @property conclusion 結論の文. 無ければ null
+ * @property heldVerdict 赤の判定 (結論を出していない結果). 赤でなければ null (以前の履歴も null)
  */
 @Serializable
 data class PhotoHistoryEntry(
@@ -39,6 +40,7 @@ data class PhotoHistoryEntry(
     val savedAtMillis: Long,
     val classes: List<PhotoClass> = emptyList(),
     val conclusion: String? = null,
+    val heldVerdict: PhotoHeldVerdict? = null,
 )
 
 /** 履歴の索引ファイルの中身. 形を変えるときに読み分けられるようバージョンを持つ. */

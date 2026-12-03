@@ -109,6 +109,44 @@ class PhotoTest {
     }
 
     @Test
+    fun readsRedVerdictWithoutClassesAndConclusion() = runTest {
+        // 赤の実験から作ったパッケージの応答は classes と conclusion のキー自体を持たない
+        val body = """
+            {"id": "r2", "bundle": "図形の分類", "created_at": "2026-12-01T10:00:00+09:00",
+             "experiment_verdict": {"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}}
+        """.trimIndent()
+
+        val prediction = (client(engine(body = body)).uploadPhoto("b1", jpeg) as ApiResult.Ok).value
+
+        assertEquals("r2", prediction.id)
+        assertEquals(emptyList<PhotoClass>(), prediction.classes)
+        assertNull(prediction.conclusion)
+        assertEquals(PhotoHeldVerdict("比べる相手を明らかに下回りました", "20 枚中 3 枚だけ当たりました"), prediction.heldVerdict)
+    }
+
+    @Test
+    fun readsRedVerdictWithNullTextAndOddValues() = runTest {
+        val noText = """{"id": "r3", "experiment_verdict": {"level": "bad", "reason": "見出し", "text": null}}"""
+        assertEquals(PhotoHeldVerdict("見出し", null), (client(engine(body = noText)).uploadPhoto("b1", jpeg) as ApiResult.Ok).value.heldVerdict)
+
+        // 型の合わない値や空白だけの文でも応答の全体を読め, その項目だけ無しにする
+        val odd = """{"id": "r4", "experiment_verdict": {"level": "bad", "reason": 5, "text": "  "}}"""
+        assertEquals(PhotoHeldVerdict(null, null), (client(engine(body = odd)).uploadPhoto("b1", jpeg) as ApiResult.Ok).value.heldVerdict)
+    }
+
+    @Test
+    fun ignoresNonRedOrMissingVerdict() = runTest {
+        // experiment_verdict が無い (古い ML-Studio と, 緑, 黄, 灰, 判定なし) は従来どおり. 赤でない level と形の違う値も赤として扱わない
+        for (verdict in listOf("", """, "experiment_verdict": null""", """, "experiment_verdict": {"level": "good", "reason": "上回りました"}""", """, "experiment_verdict": "bad"""")) {
+            val body = """{"id": "r5", "classes": [{"name": "丸", "probability": 0.9}], "conclusion": "丸です"$verdict}"""
+            val prediction = (client(engine(body = body)).uploadPhoto("b1", jpeg) as ApiResult.Ok).value
+            assertNull(verdict, prediction.heldVerdict)
+            assertEquals(listOf("丸"), prediction.classes.map { it.name })
+            assertEquals("丸です", prediction.conclusion)
+        }
+    }
+
+    @Test
     fun waitsLongerOnlyForPhotoRoute() = runTest {
         val engine = engine()
         val client = client(engine)

@@ -304,22 +304,30 @@ private fun experimentColor(level: VerdictLevel): Color =
         VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+/**
+ * 結論を出していない理由の見出しと本文. 結果のタブの隠した要約と, 写真の赤の結果で同じ文を使う.
+ * 見出しと本文を 1 つの項目として読み上げる (結論を出していないことと, その理由を続けて伝えるため).
+ * heading() は, 読み上げの見出し移動で止まれるようにする指定.
+ */
+@Composable
+internal fun HeldNotice() {
+    Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
+        Text(
+            text = stringResource(R.string.results_held_title),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = stringResource(R.string.results_held_body),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
 /** 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] はパッケージの名前 (無ければ null), [onShow] はタップしたとき. */
 @Composable
 internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // 隠した理由の見出しと本文を 1 つにまとめて読む (隠していることとその理由を続けて伝えるため).
-        // heading() は, 読み上げの見出しの移動で止まれる指定
-        Column(modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
-            Text(
-                text = stringResource(R.string.results_held_title),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(R.string.results_held_body),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        HeldNotice()
         // カードが複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
         val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
         val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)

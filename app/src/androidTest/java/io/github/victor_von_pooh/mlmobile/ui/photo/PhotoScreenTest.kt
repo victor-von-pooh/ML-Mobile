@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,6 +23,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -182,6 +184,48 @@ class PhotoScreenTest {
             "写真の推論の結果: 図形の分類\n問題: 図形の仕分け\n推論した時刻: $time\n確からしさの高い種類:\n丸 87.3%\n四角 12.7%\n結論: 丸の可能性が高いです",
             shared[0],
         )
+    }
+
+    @Test
+    fun showsHeldVerdictInsteadOfClassesAndConclusionForRedResult() {
+        val red = PhotoPrediction(
+            id = "r2", bundle = "図形の分類",
+            experimentVerdictJson = Json.parseToJsonElement(
+                """{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}""",
+            ),
+        )
+        show(send = PhotoSend.Done(red))
+
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").performScrollTo().assertIsDisplayed()
+        // 種類の確からしさと結論は出さない. 結論そのものが応答に無いので「承知の上で結論を見る」も出さない
+        composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
+        composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithText("結論").assertDoesNotExist()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsDefaultHeadlineWhenRedReasonIsMissing() {
+        val red = PhotoPrediction(id = "r4", bundle = "図形の分類", experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad"}"""))
+        show(send = PhotoSend.Done(red))
+
+        // 見出しが無い赤は, 結果のタブと同じ既定の見出しを表示する
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun omitsHeldSentenceWhenTextIsNull() {
+        val red = PhotoPrediction(
+            id = "r3", bundle = "図形の分類",
+            experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": null}"""),
+        )
+        show(send = PhotoSend.Done(red))
+
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
