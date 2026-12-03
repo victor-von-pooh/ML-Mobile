@@ -16,14 +16,15 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
- * StudioE2ETest が, 一括の写真の「k 枚目を開くとき」にアプリを待たせるための ContentProvider (androidTest だけに置く).
+ * StudioE2ETest が, 一括の写真を開くときにアプリを待たせるための ContentProvider (androidTest だけに置く).
  *
  * アプリは写真を開くとき (PhotoReader.prepare) に Uri を開く. その最初の 1 回を, テストが許すまで待たせる.
- * アプリは「k 枚目を推論しています」を表示してから写真を開くので, 待たせている間は表示が変わらず, ML-Studio への要求も出ない.
+ * アプリは「2 枚目を推論しています」のように, 何枚目かを表示してから写真を開くので, 待たせている間は表示が変わらず, ML-Studio への要求も出ない.
  * 時刻に頼らず, 一括の途中の状態を決まった順序で作れる (アプリの本体のコードには何も足さない).
  *
- * テストの APK は Kotlin の標準ライブラリを持たず, このクラスはテストとは別のプロセスで動く. そのため Java で書く.
- * 操作は [call] で受ける.
+ * Java で書く. 手元のエミュレータ (API 35) で Kotlin で書いたところ, このクラスの `call` が NoClassDefFoundError
+ * (kotlin.jvm.internal.Intrinsics が見つからない) で落ちた. 落ちたプロセスはテストを実行しているプロセスとは別の pid だった.
+ * 操作は `call` で受ける (別のプロセスで動いても使える).
  *   put (arg: 名前, extras "data": 写真のバイト列)  写真を登録する
  *   hold (arg: 名前)    その写真の最初の open を, release か reset まで待たせる
  *   release (arg: 名前)  待たせるのをやめる
@@ -79,7 +80,7 @@ public class GatedPhotoProvider extends ContentProvider {
             int start = generation;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(HOLD_LIMIT_SECONDS);
             // 待たせるのは最初の open だけ (アプリは 1 枚を大きさ, 向き, 画素の順に 3 回開く).
-            // 最初の open は release まで戻らず, 2 回目からは指定が外れている
+            // 最初の open は release を受けるまで戻らない. release の後の open は待たない
             while (held.contains(name) && generation == start) {
                 long rest = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
                 if (rest <= 0) throw new FileNotFoundException("待ちの上限を超えました: " + name);

@@ -16,7 +16,7 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
   POST /start   ML-Studio を起動し直し, 新しい接続コードを返す (スマホのトークンは ML-Studio のメモリにだけあるので, 前のトークンは使えなくなる)
   POST /pause   ML-Studio のプロセスグループを一時停止する (SIGSTOP). トークンを残したまま, 応答しない状態を作る
   POST /resume  一時停止したプロセスグループを再開する (SIGCONT)
-  POST /stop?force=1  ML-Studio を SIGKILL で停止する (応答の途中の要求を, 終わらせずに切る. 一時停止したままでも停止できる)
+  POST /stop?force=1  ML-Studio を SIGKILL で停止する (応答を待っている要求を, 終わらせずに切る. 一時停止したままでも停止できる)
   POST /predict?bundle=名前  本文の写真 (JPEG か PNG) を, 名前が一致するパッケージで ML-Studio の API (推論の段階) を使って推論し, 結果の JSON を返す
 
 /train は ML-Studio の画面と同じ API を, 環境変数 ML_STUDIO_TOKEN のトークンで呼ぶ (--studio-port が ML-Studio のポート).
@@ -312,7 +312,7 @@ class Studio:
         """
         プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, グループのプロセスが全て終わるまで待つ.
         一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループのプロセスが全て終わったかを返す.
-        [force] のときは再開も SIGTERM もせず, すぐ SIGKILL を送る (応答の途中の要求を, 終わらせずに切るため).
+        [force] のときは再開も SIGTERM もせず, すぐ SIGKILL を送る (応答を待っている要求を, 終わらせずに切るため).
         子プロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
         回収 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
         プロセスが残っているかを確認できないときは, SIGKILL を送ってから RuntimeError にする.
