@@ -187,8 +187,8 @@ def wait_for_exit(pid):
         try:
             queue.control([event], 0)
         except ProcessLookupError:
-            # 登録できないのは, プロセスが既にゾンビになっているときか, 終了の途中のとき. どちらも終わったと見なす
-            # (終了の途中なら, [Studio.release] のブロックする waitpid はすぐに返る)
+            # 登録できないのは, プロセスが既にゾンビになっているときか, 終了の途中のとき. どちらも終わったと見なす.
+            # 終了の途中だと, すぐには回収できないことがある. [Studio.release] は, 回収できるまで短い間隔で試す
             return
         while not queue.control(None, 1, None):
             pass
@@ -338,29 +338,35 @@ class Studio:
     def release(self):
         """
         先頭のプロセスを回収し, 端末を閉じて, pid を解放する. 次に起動したときに, 前の接続コードが残らないようにする.
-        先頭のプロセスの終了を検知済み (exited がセット済み) なら, ブロックする waitpid で回収する.
-        終了の途中で検知したときも, すぐに返る. 終了を検知していなければ, 回収しない (WNOHANG).
+        終了を検知していなければ, 回収しない (WNOHANG).
+        kqueue では, 終了の途中で検知して, まだ回収できないことがある. そのときは process_lock を保持し続けず,
+        回収できるまで短い間隔で試す (最大 KILL_AFTER_SECONDS 秒). 回収するまでは pid を解放しないので, pid は再利用されない.
         """
         with self.process_lock:
             if self.pid is None:
                 return
-            reader = self.reader
+            pid, exited, reader = self.pid, self.exited, self.reader
         # 端末の出力を読み終えてから閉じる
         reader.join(KILL_AFTER_SECONDS)
-        with self.process_lock:
-            if self.pid is None:
-                return
-            try:
-                reaped, status = os.waitpid(self.pid, 0 if self.exited.is_set() else os.WNOHANG)
-                if reaped == self.pid:
-                    self.exit_code = os.waitstatus_to_exitcode(status)
-            except ChildProcessError:
-                pass
-            try:
-                os.close(self.fd)
-            except OSError:
-                pass
-            self.pid = self.fd = None
+        deadline = time.monotonic() + KILL_AFTER_SECONDS
+        while True:
+            with self.process_lock:
+                if self.pid != pid:
+                    return
+                try:
+                    reaped, status = os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    reaped, status = pid, None
+                if reaped == pid or not exited.is_set() or time.monotonic() >= deadline:
+                    if reaped == pid and status is not None:
+                        self.exit_code = os.waitstatus_to_exitcode(status)
+                    try:
+                        os.close(self.fd)
+                    except OSError:
+                        pass
+                    self.pid = self.fd = None
+                    break
+            time.sleep(0.01)
         with self.state.condition:
             self.state.code = None
 
