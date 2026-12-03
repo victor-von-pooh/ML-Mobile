@@ -27,7 +27,7 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
 ログは追記する. ログでは接続コードをマスクする.
 意図せず ML-Studio が終わったときは, このヘルパーも同じ終了コードで終わる (/stop で止めたときは続ける).
 SIGTERM を受けると, 起動したプロセスグループ全体に SIGTERM を送り, 数秒で終わらなければ SIGKILL を送る.
-ML-Studio の先頭のプロセスは, 終わっても停止の操作が終わるまで回収しない.
+ML-Studio を起動したプロセス (子プロセス) は, 終わっても停止の操作が終わるまで回収しない.
 回収すると, その pid が別のプロセスに再利用されることがある. そのプロセスに誤ってシグナルを送らないため.
 """
 import argparse
@@ -198,8 +198,8 @@ def wait_for_exit(pid):
 
 def group_alive(pid):
     """
-    プロセスグループ [pid] に, 終わっていないプロセスが残っているかを返す. 先頭のプロセスが終わった後も, その下のプロセスが残ることがある.
-    先頭のプロセスは回収するまでゾンビとして残る. そのため, ゾンビ以外のプロセスがグループにあるかを ps で調べる.
+    プロセスグループ [pid] に, 終わっていないプロセスが残っているかを返す. 子プロセスが終わった後も, その下のプロセスが残ることがある.
+    子プロセスは回収するまでゾンビとして残る. そのため, ゾンビ以外のプロセスがグループにあるかを ps で調べる.
     ゾンビだけのグループに killpg(pid, 0) を送ると, macOS では EPERM になり, Linux では成功することがある. そのため killpg は使わない.
     ps を実行できなかったときは, 「残っていない」と誤って判定しないよう RuntimeError にする.
     """
@@ -228,7 +228,7 @@ class Studio:
       process_lock  pid, fd, exited, stopping の組と, ヘルパー全体の終了 (shutting_down) を守る. 保持するのは短い時間だけ
     ヘルパー全体の終了処理では, lock の取得がタイムアウトすることがある. そのため pid は process_lock の下でローカル変数に 1 度だけ読み込み, その値を使う.
 
-    先頭のプロセスは, 終わっても [release] まで回収しない. 回収するまでは pid とプロセスグループ ID が再利用されないので,
+    ML-Studio を起動したプロセス (子プロセス) は, 終わっても [release] まで回収しない. 回収するまでは pid とプロセスグループ ID が再利用されないので,
     シグナルは, 別のプロセスに再利用された pid には届かない. 回収とシグナルの送信は, どちらも process_lock の下で行う.
     """
 
@@ -311,9 +311,11 @@ class Studio:
         """
         プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, グループのプロセスが全て終わるまで待つ.
         一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループのプロセスが全て終わったかを返す.
-        先頭のプロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
+        子プロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
         回収 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
         プロセスが残っているかを確認できないときは, SIGKILL を送ってから RuntimeError にする.
+        このとき stopping はセットしたままにする. SIGTERM と SIGKILL を送った後なので, この後に子プロセスが終わっても,
+        意図しない終了ではないため.
         """
         pid, exited, stopping = self.current()
         if pid is None:
@@ -321,26 +323,27 @@ class Studio:
         stopping.set()
         self.kill_group(pid, signal.SIGCONT)
         self.kill_group(pid, signal.SIGTERM)
-        deadline = time.monotonic() + wait_seconds
         try:
+            deadline = time.monotonic() + wait_seconds
             while group_alive(pid) and time.monotonic() < deadline:
                 time.sleep(0.2)
+            # 子プロセスが終わった後も, 残りのプロセスに SIGKILL を送る (子プロセスは回収していないので, pid は再利用されていない)
+            self.kill_group(pid, signal.SIGKILL)
+            deadline = time.monotonic() + KILL_AFTER_SECONDS
+            while (not exited.is_set() or group_alive(pid)) and time.monotonic() < deadline:
+                time.sleep(0.2)
+            return exited.is_set() and not group_alive(pid)
         except RuntimeError:
             self.kill_group(pid, signal.SIGKILL)
             raise
-        # 先頭のプロセスが終わった後も, 残りのプロセスに SIGKILL を送る (先頭は回収していないので, pid は再利用されていない)
-        self.kill_group(pid, signal.SIGKILL)
-        deadline = time.monotonic() + KILL_AFTER_SECONDS
-        while (not exited.is_set() or group_alive(pid)) and time.monotonic() < deadline:
-            time.sleep(0.2)
-        return exited.is_set() and not group_alive(pid)
 
     def release(self):
         """
-        先頭のプロセスを回収し, 端末を閉じて, pid を解放する. 次に起動したときに, 前の接続コードが残らないようにする.
+        子プロセスを回収し, 端末を閉じて, pid を解放する. 次に起動したときに, 前の接続コードが残らないようにする.
         終了を検知していなければ, 回収しない (WNOHANG).
         kqueue では, 終了の途中で検知して, まだ回収できないことがある. そのときは process_lock を保持し続けず,
         回収できるまで短い間隔で試す (最大 KILL_AFTER_SECONDS 秒). 回収するまでは pid を解放しないので, pid は再利用されない.
+        上限に達したときは, 回収せずに pid を解放し, ログに 1 行書く. 子プロセスはヘルパーが終わるまでゾンビとして残る.
         """
         with self.process_lock:
             if self.pid is None:
@@ -357,7 +360,8 @@ class Studio:
                     reaped, status = os.waitpid(pid, os.WNOHANG)
                 except ChildProcessError:
                     reaped, status = pid, None
-                if reaped == pid or not exited.is_set() or time.monotonic() >= deadline:
+                gave_up = reaped != pid and exited.is_set() and time.monotonic() >= deadline
+                if reaped == pid or not exited.is_set() or gave_up:
                     if reaped == pid and status is not None:
                         self.exit_code = os.waitstatus_to_exitcode(status)
                     try:
@@ -367,6 +371,9 @@ class Studio:
                     self.pid = self.fd = None
                     break
             time.sleep(0.01)
+        if gave_up:
+            with open(self.args.log, "ab") as log:
+                log.write(f"--- 子プロセス (pid {pid}) を {KILL_AFTER_SECONDS} 秒で回収できませんでした ---\n".encode("utf-8"))
         with self.state.condition:
             self.state.code = None
 
@@ -455,7 +462,7 @@ class Studio:
 
     def shutdown(self):
         """
-        ヘルパー全体を終了する. 以降は新しいプロセスを起動しない. 意図せず終わったときは, 先頭のプロセスを回収して終了コードを残す.
+        ヘルパー全体を終了する. 以降は新しいプロセスを起動しない. 意図せず終わったときは, 子プロセスを回収して終了コードを残す.
         起動の操作は lock を最大 3 分保持するので, lock を取得する前に SIGCONT と SIGTERM を送る.
         停止の操作の途中なら, その操作が終わるまで lock の取得を待つ (待つ時間には上限がある). 残っていればグループ全体を停止する.
         プロセスが残っているかを確認できなかったときは, SIGKILL を送った後, エラーを標準エラー出力に書いて終了を続ける.
