@@ -104,7 +104,7 @@ class LargeFontLandscapeAndDialogTest {
             )
         }
 
-        composeRule.onNodeWithText("QR コードを読む").assertIsDisplayed()
+        composeRule.onNodeWithText("QR コードを読み取る").assertIsDisplayed()
         composeRule.onNode(hasText("やめる") and hasClickAction()).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
         composeRule.onNode(hasText("やめる") and hasClickAction()).performClick()

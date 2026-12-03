@@ -22,7 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** 学習の進み具合の ViewModel (一覧, 選び, 止める操作) と曲線の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+/** 学習の進捗の ViewModel (一覧, 選び, 止める操作) と曲線の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingViewModelTest {
     @Before

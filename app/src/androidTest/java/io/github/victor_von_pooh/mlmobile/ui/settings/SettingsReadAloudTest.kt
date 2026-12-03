@@ -94,19 +94,19 @@ class SettingsReadAloudTest {
         switches.fetchSemanticsNodes().forEach {
             assertNotNull(it.config.getOrNull(SemanticsProperties.ToggleableState))
         }
-        composeRule.onNode(hasRole(Role.Switch) and hasText("学習の終わりを通知で知らせる")).assertIsOn()
+        composeRule.onNode(hasRole(Role.Switch) and hasText("学習の終わりを通知する")).assertIsOn()
     }
 
     @Test
     fun quietHoursSwitchAndTimeRowsAreReadWithRoles() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
 
-        composeRule.onNode(hasRole(Role.Switch) and hasText("知らせを出さない時間帯を使う")).performScrollTo().assertIsOn()
+        composeRule.onNode(hasRole(Role.Switch) and hasText("通知しない時間帯を使う")).performScrollTo().assertIsOn()
         // 時刻の行は, text でなく 1 つのボタンとして読まれる
-        composeRule.onNode(hasContentDescription("始まりの時刻, 23 時 0 分. 押して選び直します"))
+        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します"))
             .performScrollTo()
             .assert(hasRole(Role.Button))
-        composeRule.onNode(hasContentDescription("終わりの時刻, 7 時 0 分. 押して選び直します"))
+        composeRule.onNode(hasContentDescription("終了時刻, 7 時 0 分. タップして選び直します"))
             .performScrollTo()
             .assert(hasRole(Role.Button))
     }

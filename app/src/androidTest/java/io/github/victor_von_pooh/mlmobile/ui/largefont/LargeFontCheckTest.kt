@@ -114,7 +114,7 @@ class LargeFontCheckTest {
                 repeat(10) { Text("スクロールする列の文 $it") }
             }
         }
-        assertTrue("切られている印は出ない: $problems", problems.none { it.startsWith("親に切られている") })
+        assertTrue("切られているマークは表示されない: $problems", problems.none { it.startsWith("親に切られている") })
     }
 
     @Test
@@ -128,7 +128,7 @@ class LargeFontCheckTest {
         assertEquals(
             emptyList<String>(),
             problemsOf {
-                Text("長い文を 1 行に省略して出します. ".repeat(5), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
+                Text("長い文を 1 行に省略して表示します. ".repeat(5), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
             },
         )
     }

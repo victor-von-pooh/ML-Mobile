@@ -95,7 +95,7 @@ class MainScreenTest {
         show()
 
         composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
-        composeRule.onNodeWithText("問題の一覧と進み")
+        composeRule.onNodeWithText("問題の一覧と進捗")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題").assertIsSelected()
@@ -108,10 +108,10 @@ class MainScreenTest {
 
         // タブを押すと, その画面の見出しが出て, 押したタブに印が付く
         val tabs = listOf(
-            "学習" to "学習の進み具合",
+            "学習" to "学習の進捗",
             "結果" to "結果の要約",
             "写真" to "写真で推論",
-            "問題" to "問題の一覧と進み",
+            "問題" to "問題の一覧と進捗",
         )
         for ((tab, title) in tabs) {
             composeRule.onNodeWithText(tab).performClick()
@@ -182,7 +182,7 @@ class MainScreenTest {
 
         composeRule.waitUntil(5_000) { mainViewModel.selected.value != null }
         composeRule.onNodeWithText("学習").assertIsSelected()
-        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
         composeRule.waitUntil(5_000) { requests.request.value == null }
     }
@@ -203,7 +203,7 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
         composeRule.runOnIdle { requests.post(ShortcutTarget.Training) }
         composeRule.onNodeWithText("学習").assertIsSelected()
-        composeRule.onNodeWithText("学習の進み具合").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         composeRule.waitUntil(5_000) { requests.request.value == null }
         assertEquals(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め"), mainViewModel.selected.value)
     }
@@ -745,12 +745,12 @@ class MainScreenTest {
             val chip = hasText("文字") and hasClickAction()
             composeRule.waitUntilCount(chip)
             composeRule.onNode(chip).performClick()
-            composeRule.onNodeWithText("2 件のうち 1 件を出しています").assertExists()
+            composeRule.onNodeWithText("2 件のうち 1 件を表示しています").assertExists()
 
             // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
             composeRule.activityRule.scenario.recreate()
             composeRule.activityRule.scenario.onActivity { showWithSeededPhoto(it, photo) }
-            composeRule.waitUntilCount(hasText("2 件のうち 1 件を出しています"))
+            composeRule.waitUntilCount(hasText("2 件のうち 1 件を表示しています"))
             composeRule.onNode(chip).assertIsSelected()
         } finally {
             directory.deleteRecursively()

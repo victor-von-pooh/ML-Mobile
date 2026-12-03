@@ -124,14 +124,14 @@ class TrainingWidgetContentTest {
     fun staleReadKeepsPreviousStatusAndShowsNotice() {
         render(snapshot(job(), WidgetFailure.Unreadable), regular) {
             onNode(hasText("実行中 12 / 20")).assertExists()
-            onNode(hasText("最新の様子は読めませんでした")).assertExists()
+            onNode(hasText("最新の状態は読み込めませんでした")).assertExists()
         }
     }
 
     @Test
     fun notConnectedShowsNoProblemAndAsksToConnect() {
         render(snapshot(WidgetState.NotConnected), regular) {
-            onNode(hasText("ML-Studio につないでいません. アプリでつないでください")).assertExists()
+            onNode(hasText("ML-Studio に接続していません. アプリで接続してください")).assertExists()
             onNode(hasText("問題: 解約の引き止め")).assertDoesNotExist()
             onNode(opensTraining()).assertExists()
         }

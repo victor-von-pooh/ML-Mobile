@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 学習の進み具合を扱う 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) で, 送り方と応答の読み方を確認する. */
+/** 学習の進捗を扱う 4 つの経路 (ジョブの一覧, 曲線, 止める, やり直す) で, 送り方と応答の読み方を確認する. */
 class TrainingTest {
     private val jobsJson = """
         {"items": [

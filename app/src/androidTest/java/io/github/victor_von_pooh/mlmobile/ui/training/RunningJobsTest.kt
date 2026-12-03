@@ -180,7 +180,7 @@ class RunningJobsTest {
         val running = RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)), failed = 1)
         show(MainViewModel(SavedStateHandle()), ApiResult.Ok(running))
 
-        composeRule.waitUntilCount(hasText("1 件の問題で学習の一覧を読めませんでした", substring = true))
+        composeRule.waitUntilCount(hasText("1 件の問題で学習の一覧を読み込めませんでした", substring = true))
         composeRule.onNodeWithText("解約の引き止め", substring = true).assertIsDisplayed()
     }
 
@@ -189,15 +189,15 @@ class RunningJobsTest {
         val running = RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)), truncated = true)
         show(MainViewModel(SavedStateHandle()), ApiResult.Ok(running))
 
-        composeRule.waitUntilCount(hasText("新しい 50 件だけを出しています"))
-        composeRule.onNodeWithText("新しい 50 件だけを出しています").assertIsDisplayed()
-        composeRule.onNodeWithText("学習の一覧を読めませんでした", substring = true).assertDoesNotExist()
+        composeRule.waitUntilCount(hasText("新しい 50 件だけを表示しています"))
+        composeRule.onNodeWithText("新しい 50 件だけを表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の一覧を読み込めませんでした", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun showsProblemPanelWhenCannotRead() {
         show(MainViewModel(SavedStateHandle()), ApiResult.Failed(ApiProblem.Unreachable))
 
-        composeRule.waitUntilCount(hasText("もう一度読む"))
+        composeRule.waitUntilCount(hasText("再読み込み"))
     }
 }

@@ -78,7 +78,7 @@ class FilterChipsReadAloudTest {
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
             .fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
-            .filter { "件" in it && "出しています" in it }
+            .filter { "件" in it && "表示しています" in it }
 
     @Test
     fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
@@ -107,15 +107,15 @@ class FilterChipsReadAloudTest {
 
         // 件数の文は, 割り込まない読み上げ (Polite) の部品の中に, 1 つの文として出る
         val live = composeRule.onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasText("3 件のうち 1 件を出しています"),
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasText("3 件のうち 1 件を表示しています"),
         ).fetchSemanticsNodes().single()
         assertEquals(LiveRegionMode.Polite, live.config.getOrNull(SemanticsProperties.LiveRegion))
-        assertEquals(listOf("3 件のうち 1 件を出しています"), countSentences())
+        assertEquals(listOf("3 件のうち 1 件を表示しています"), countSentences())
 
         // 全て外すと, 件数の文は消え, 何も読まない
         chip("下回る").performClick()
         assertEquals(emptyList<String>(), countSentences())
-        composeRule.onAllNodesWithText("出しています", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("表示しています", substring = true).assertCountEquals(0)
         composeRule.onNodeWithText("下回る").assertExists()
     }
 

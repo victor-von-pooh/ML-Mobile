@@ -126,7 +126,7 @@ class ElapsedTimeTest {
         composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodes(hasContentDescription("掛かった時間", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasContentDescription("所要時間", substring = true)).assertCountEquals(0)
     }
 
     @Test
@@ -142,14 +142,14 @@ class ElapsedTimeTest {
 
         composeRule.onAllNodes(hasContentDescription("開始時刻 11/30 21:25")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻 11/30 21:35")).assertCountEquals(1)
-        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(0)
         // 進みの棒は満ちている
         composeRule.onAllNodes(hasStateDescription("100%")).assertCountEquals(1)
         // 終わったジョブは時計が進んでも変わらない
         advance(10 * 60_000L)
-        composeRule.onAllNodes(hasContentDescription("掛かった時間 10 分")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
     }
 
     @Test

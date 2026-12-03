@@ -116,7 +116,7 @@ class ResultDetailScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
         // 詳細の時刻は年を含む
-        composeRule.onNode(hasContentDescription("作った時刻 2026/12/1 09:30")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("結果の識別子 r2")).assertIsDisplayed()
         // 2 つの判定は見出し (heading) を付けて分けて出す
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
@@ -172,7 +172,7 @@ class ResultDetailScreenTest {
     fun showsLoadingNotNotFoundBeforeListIsRead() {
         showState(Loadable(loading = true), id = "r2")
 
-        composeRule.onNodeWithText("ML-Studio から読んでいます…").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio から読み込んでいます…").assertIsDisplayed()
         composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertDoesNotExist()
     }
 
@@ -181,7 +181,7 @@ class ResultDetailScreenTest {
         showState(Loadable(problem = ApiProblem.Unreachable), id = "r2")
 
         composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("もう一度読む").performClick()
+        composeRule.onNodeWithText("再読み込み").performClick()
 
         assertEquals(1, refreshed)
     }
@@ -190,7 +190,7 @@ class ResultDetailScreenTest {
     fun showsNotFoundOnlyAfterListIsRead() {
         showState(Loadable(value = listOf(green)), id = "gone")
 
-        composeRule.onNodeWithText("一覧を読み直したときに無くなったのかもしれません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("一覧を再読み込みしたときに無くなったのかもしれません", substring = true).assertIsDisplayed()
     }
 
     @Test

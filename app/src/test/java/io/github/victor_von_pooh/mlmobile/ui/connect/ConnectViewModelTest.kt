@@ -168,7 +168,7 @@ class ConnectViewModelTest {
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
-            studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("つながらない") })
+            studio(request, info = { if (infoReachable) json(infoJson) else throw IOException("接続できない") })
         }
         val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
         val viewModel = viewModelOf(store, StudioApi(engine))
@@ -192,7 +192,7 @@ class ConnectViewModelTest {
         val paths = mutableListOf<String>()
         val engine = mockEngine { request ->
             paths += request.url.encodedPath
-            studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("つながらない") })
+            studio(request, pair = { if (pairReachable) json(pairJson) else throw ConnectException("接続できない") })
         }
         val viewModel = viewModelOf(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         viewModel.onScanned(link)
@@ -395,7 +395,7 @@ class ConnectViewModelTest {
 
     @Test
     fun asksToScanAgainWhenSavedTokenCannotBeRead() = runTest {
-        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み直す案内を出す
+        // 鍵が無くなって覚えたトークンを復号できないときは, 消して, QR コードを読み取り直す案内を出す
         val cipher = FakeTokenCipher()
         val store = ConnectionStore(MemoryDataStore(), cipher)
         store.save(Connection(url, token))
@@ -422,7 +422,7 @@ class ConnectViewModelTest {
         val viewModel = viewModelOf(store, api { request -> studio(request) })
         advanceUntilIdle()
 
-        // 鍵が戻った後に QR コードを読み直す
+        // 鍵が戻った後に QR コードを読み取り直す
         cipher.keyLost = false
         viewModel.onScanned(link)
         advanceUntilIdle()

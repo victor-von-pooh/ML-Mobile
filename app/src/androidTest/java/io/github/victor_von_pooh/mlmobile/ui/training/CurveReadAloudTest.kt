@@ -126,7 +126,7 @@ class CurveReadAloudTest {
     @Test
     fun descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState() {
         showComparing()
-        // 凡例のボタンは, 4 つとも「表示中」と読まれる. 「最後の 1 つは隠せません」は読まれない
+        // 凡例のボタンは, 4 つとも「表示中」と読まれる. 「最後の 1 つは非表示にできません」は読まれない
         for (name in listOf("11/30 21:05 の 学習の損失", "11/30 21:05 の 検証の損失", "j1 の 学習の損失", "j1 の 検証の損失")) {
             composeRule.onNodeWithText(name).assertStateDescription("表示中")
             composeRule.onNodeWithText(name).assertSelected(true)
@@ -256,7 +256,7 @@ class CurveReadAloudTest {
             chartDescription(),
         )
         // 最後の 1 系列は, 操作できない理由を状態として読ませる
-        composeRule.onNodeWithText("学習の損失").assertStateDescription("表示中. 最後の 1 つは隠せません")
+        composeRule.onNodeWithText("学習の損失").assertStateDescription("表示中. 最後の 1 つは非表示にできません")
         composeRule.onNodeWithText("学習の損失").assertIsNotEnabled()
         composeRule.onNodeWithText("検証の損失").assertIsEnabled()
     }

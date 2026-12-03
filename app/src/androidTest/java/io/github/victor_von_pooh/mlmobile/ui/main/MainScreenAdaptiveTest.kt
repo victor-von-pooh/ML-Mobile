@@ -163,7 +163,7 @@ class MainScreenAdaptiveTest {
         // 結果を選ぶ前は, 右に案内を出す
         openResultsTab()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
 
         // 選ぶと, 一覧を残したまま右に詳細が出る. 赤の判定の結論は隠れたまま
         composeRule.clickDetail("解約の予測")
@@ -222,7 +222,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果").performClick()
 
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
-        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
     }
 
     @Test
@@ -310,7 +310,7 @@ class MainScreenAdaptiveTest {
 
         // 戻る操作を 1 回押すと一覧 (詳細を選ぶ前) に戻る
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を出します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
     }
 

@@ -69,13 +69,13 @@ class TrainingAnnouncementTest {
 
         state.value = Loadable(loading = true)
         composeRule.waitForIdle()
-        assertEquals(listOf("ML-Studio から読んでいます…"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("ML-Studio から読み込んでいます…"), composeRule.liveRegionAnnouncements())
 
         state.value = Loadable(problem = ApiProblem.Unreachable)
         composeRule.waitForIdle()
         val announced = composeRule.liveRegionAnnouncements()
         assertEquals(1, announced.size)
-        assertTrue(announced[0].startsWith("ML-Studio につながりません"))
+        assertTrue(announced[0].startsWith("ML-Studio に接続できません"))
     }
 
     @Test
