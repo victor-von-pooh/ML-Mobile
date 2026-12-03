@@ -140,7 +140,7 @@ class TileTextTest {
 
     @Test
     fun noProblemReloadsOnlyWhenStale() {
-        // 問題を選んでいないときは実行中の学習を読むので, 新しければ読み直さない
+        // 問題を選んでいないときは実行中の学習を読むので, 新しければ再読み込みしない
         assertFalse(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L))
         assertTrue(needsTileReload(snapshot(WidgetState.NoProblem), nowMillis = 1_000L + TILE_STALE_MILLIS))
     }

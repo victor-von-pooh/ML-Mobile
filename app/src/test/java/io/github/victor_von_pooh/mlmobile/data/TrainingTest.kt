@@ -202,7 +202,7 @@ class TrainingTest {
         assertTrue(TrainingJob(job = "j", state = "failed").canRerun)
         assertFalse(TrainingJob(job = "j", state = "running").canRerun)
         assertFalse(TrainingJob(job = "j", state = "finishing").canRerun)
-        // 状態が分からないジョブは, 終わった時刻があっても出さない
+        // 状態が分からないジョブは, 終わった時刻があっても表示しない
         assertFalse(TrainingJob(job = "j", state = "unknown", finishedAt = "2026-11-30T21:05:00+09:00").canRerun)
     }
 

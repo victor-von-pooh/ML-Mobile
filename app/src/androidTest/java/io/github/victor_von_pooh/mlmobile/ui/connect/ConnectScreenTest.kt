@@ -113,7 +113,7 @@ class ConnectScreenTest {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unauthorized), hasSaved = true))
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
-        // 同じトークンで試し直しても同じなので「もう一度接続する」は表示せず, 読み直しを表示する
+        // 同じトークンで試し直しても同じなので「もう一度接続する」は表示せず, 再読み込みを表示する
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
         composeRule.onNodeWithText("QR コードをもう一度読み取る").assertIsDisplayed()
         // 接続していないので, 接続した後の画面へは進めない

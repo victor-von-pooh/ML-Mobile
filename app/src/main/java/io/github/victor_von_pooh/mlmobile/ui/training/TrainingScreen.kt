@@ -77,7 +77,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * 学習の進捗の画面 (下のタブ「学習」). ViewModel から状態を読み, 描くのは [TrainingContent] に任せる.
  *
  * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に再読み込みする
- * (Mac で進んだ学習を, 引かずに見られるようにするため). 曲線を見せているジョブがあれば, その曲線も同時に再読み込みする.
+ * (Mac で進んだ学習を, スワイプしなくても見られるようにするため). 曲線を見せているジョブがあれば, その曲線も同時に再読み込みする.
  *
  * @param viewModel ジョブの一覧を読んで, 止める操作を受ける ViewModel
  * @param problemName 選んだ問題の名前
@@ -303,7 +303,7 @@ fun TrainingContent(
             }
             val showingSnapshot = LocalShowingSnapshot.current
             // 結果の元になった学習が一覧に無い (ジョブを消した, 別の Mac で学習したなど).
-            // 最後に読めた一覧と, 読み直している間の古い一覧では判断しない
+            // 最後に読めた一覧と, 再読み込みている間の古い一覧では判断しない
             if (!showingSnapshot && !state.loading && resultJob != null && jobs.none { it.job == resultJob }) {
                 Text(
                     text = stringResource(R.string.training_result_job_missing),
@@ -405,7 +405,7 @@ fun TrainingContent(
     }
 
     confirmJob?.takeIf { job -> liveJobs?.any { it.job == job && it.canStop } == true }?.let { job ->
-        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」を押したりしたら onDismissRequest が呼ばれる
+        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」をタップしたりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmJob = null },
             title = { Text(stringResource(R.string.training_stop_confirm_title)) },
@@ -547,7 +547,7 @@ private fun JobCard(
                 }
             }
             if (!job.isFinished) {
-                // 経過時間と残り時間は毎分変わるので, タップできる欄のまとめの外に置く (まとめに入れると, 変わるたびにカード全体が読み直されるため).
+                // 経過時間と残り時間は毎分変わるので, タップできる欄のまとめの外に置く (まとめに入れると, 変わるたびにカード全体が再読み上げされるため).
                 // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても伝えない
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -682,7 +682,7 @@ private fun CurveSection(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // 相手を読めていないときは, 元の曲線を残したまま短い文で伝える
-                // 読めた後の読み直しに失敗したときは, 前に読めた曲線が残っていることも伝える
+                // 読めた後の再読み込みに失敗したときは, 前に読めた曲線が残っていることも伝える
                 val failed = compareState.problem != null
                 Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     if (compareState.loading && (failed || other == null)) {

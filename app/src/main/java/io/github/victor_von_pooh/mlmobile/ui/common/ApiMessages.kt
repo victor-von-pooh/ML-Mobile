@@ -7,7 +7,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 /**
  * 画面に表示する文の材料. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
  *
- * 文そのものでなく番号を返すのは, 文を引くには Android の Context が必要で,
+ * 文そのものでなく番号を返すのは, 文を取得するには Android の Context が必要で,
  * この振り分けを JVM の単体テストで確認できるようにするため.
  */
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())

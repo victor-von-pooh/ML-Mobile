@@ -98,7 +98,7 @@ class ResultsLabelsTest {
         val b = InferenceResult(id = "b")
 
         assertEquals(b, findResult(listOf(a, b), "b"))
-        // 読み直しで消えた結果と, まだ読めていない一覧は null
+        // 再読み込みで消えた結果と, まだ読めていない一覧は null
         assertNull(findResult(listOf(a), "b"))
         assertNull(findResult(null, "a"))
     }

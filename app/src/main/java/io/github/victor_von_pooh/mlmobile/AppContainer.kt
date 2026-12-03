@@ -193,7 +193,7 @@ class MLMobileApplication : Application() {
             } else {
                 container.eventsScheduler.cancel()
             }
-            // ウィジェットが置かれていれば, 読み直しの仕事を登録する (既にあればそのまま). 前のバージョンで置いたウィジェットは
+            // ウィジェットが置かれていれば, 再読み込みの仕事を登録する (既にあればそのまま). 前のバージョンで置いたウィジェットは
             // onEnabled が呼ばれないので, その備え
             if (container.widgetUpdater.hasWidget()) TrainingWidgetScheduler.setEnabled(this@MLMobileApplication, enabled = true)
         }

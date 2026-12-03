@@ -59,7 +59,7 @@ import kotlinx.serialization.json.put
  * 結果の要約の画面 (下のタブ「結果」). ViewModel から状態を読み, 描くのは [ResultsContent] に任せる.
  *
  * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に再読み込みする
- * (Mac で推論した結果を, 引かずに見られるようにするため).
+ * (Mac で推論した結果を, スワイプしなくても見られるようにするため).
  *
  * @param viewModel 結果の一覧を読む ViewModel
  * @param problemName 選んだ問題の名前
@@ -71,7 +71,7 @@ import kotlinx.serialization.json.put
  * @param onFilterChange 絞り込みを替えるとき
  * @param scrollState 一覧のスクロール位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つため, 外から渡せる
  * @param selectedId 詳細を並べて表示しているときの, 右に表示している結果の識別子 (一覧で強調する). 並べないときは null
- * @param skipInitialRefresh この画面を作った直後の 1 回目の読み直しを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
+ * @param skipInitialRefresh この画面を作った直後の 1 回目の再読み込みを省くか. 広い幅で結果を選ぶと一覧の画面が作り直されるが,
  *   結果のタブの中の移り変わりなので再読み込みしたくない. その 1 回だけ省き, アプリが前に戻ったときなど後の再読み込みは行う
  */
 @Composable
@@ -120,7 +120,7 @@ fun ResultsScreen(
  *
  * @param state 結果の一覧を読む状態
  * @param problemName 選んだ問題の名前
- * @param onRefresh 再読み込みするとき (引いたときと「再読み込み」)
+ * @param onRefresh 再読み込みするとき (スワイプしたときと「再読み込み」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param acknowledged 「承知の上で結論を見る」をタップした結果の識別子の集まり
  * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」をタップしたとき
@@ -393,7 +393,7 @@ private fun verdictText(brief: Brief): AnnotatedString? {
 /**
  * 要約の 1 行. 項目の名前を上に小さく, 値をその下に表示する (値は長い文なので, 横に並べない).
  * [isHeading] が true なら項目名を見出し (heading) にし, 値は別の文として読み上げる.
- * false なら項目名と値を 1 つにつなげて読み上げる.
+ * false なら項目名と値を 1 つに連結して読み上げる.
  * 値が無ければ「-」を表示し, 読み上げでは「なし」と読ませる.
  */
 @Composable

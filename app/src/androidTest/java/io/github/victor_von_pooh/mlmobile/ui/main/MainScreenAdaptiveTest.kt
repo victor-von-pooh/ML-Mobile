@@ -300,7 +300,7 @@ class MainScreenAdaptiveTest {
         composeRule.waitForIdle()
         val afterOpen = loads.get()
 
-        // 2 件続けて選んでも読み直さない. 選んだカードには「選択中」が付く
+        // 2 件続けて選んでも再読み込みしない. 選んだカードには「選択中」が付く
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.clickDetail("文字の分類")

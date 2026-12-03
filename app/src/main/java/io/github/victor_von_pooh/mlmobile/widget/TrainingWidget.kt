@@ -83,7 +83,7 @@ private val REGULAR_SIZE = DpSize(180.dp, 100.dp)
 /**
  * ホーム画面にウィジェットを置いたときに Android が呼ぶ入口. AndroidManifest.xml の receiver が指す.
  *
- * 最初の 1 つが置かれたとき ([onEnabled]) に読み直しの定期の仕事を登録し, 最後の 1 つが消えたとき ([onDisabled]) に取り消す
+ * 最初の 1 つが置かれたとき ([onEnabled]) に再読み込みの定期の仕事を登録し, 最後の 1 つが消えたとき ([onDisabled]) に取り消す
  * (ウィジェットを使わない端末で, 仕事を動かし続けないため).
  */
 class TrainingWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -164,7 +164,7 @@ internal fun WidgetContent(context: Context, text: WidgetText, state: WidgetStat
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
-                // 読み直しに失敗して前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える
+                // 再読み込みに失敗して前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える
                 text = text.compactStatus.resolve(context).let {
                     if (notice != null) context.getString(R.string.widget_compact_stale, it) else it
                 },

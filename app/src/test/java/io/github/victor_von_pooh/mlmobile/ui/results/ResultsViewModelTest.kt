@@ -43,7 +43,7 @@ class ResultsViewModelTest {
         assertEquals(Loadable<List<InferenceResult>>(), viewModel.state.value)
         viewModel.refresh()
         assertEquals(Loadable(value = listOf(first)), viewModel.state.value)
-        // 読み直しに失敗しても, 前の一覧を残して理由を追加する
+        // 再読み込みに失敗しても, 前の一覧を残して理由を追加する
         viewModel.refresh()
         assertEquals(Loadable(value = listOf(first), problem = ApiProblem.Unreachable), viewModel.state.value)
     }

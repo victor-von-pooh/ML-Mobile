@@ -92,7 +92,7 @@ class TrainingViewModelTest {
         now = 125_000L
         viewModel.refresh()
 
-        // 起点は ViewModel が保持するので, カードを描き直しても (回転など) 戻らない. 失敗した読み直しでも変わらない
+        // 起点は ViewModel が保持するので, カードを描き直しても (回転など) 戻らない. 失敗した再読み込みでも変わらない
         assertEquals(5_000L, viewModel.state.value.loadedAtMs)
         assertEquals(listOf(running), viewModel.state.value.value)
     }

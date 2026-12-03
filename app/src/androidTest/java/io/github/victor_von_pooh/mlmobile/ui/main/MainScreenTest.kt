@@ -163,7 +163,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("学習").performClick()
         composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
 
-        // 問題のタブで選んだ問題 (ここでは ViewModel に直に選ばせる) を, 他のタブが名前で表示する
+        // 問題のタブで選んだ問題 (ここでは ViewModel に直接選ばせる) を, 他のタブが名前で表示する
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
         for (tab in listOf("学習", "結果", "写真")) {
             composeRule.onNodeWithText(tab).performClick()

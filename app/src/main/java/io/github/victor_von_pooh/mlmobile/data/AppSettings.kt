@@ -41,7 +41,7 @@ enum class CheckInterval(val minutes: Long) {
         /** 初めの間隔. 学習の終わりを早く通知するため, 最短にする. */
         val Default = Minutes15
 
-        /** 保存した分の数 [minutes] から間隔を引く. 未知の値 (書き換わった, 将来消えた) は [Default]. */
+        /** 保存した分の数 [minutes] から間隔を取得する. 未知の値 (書き換わった, 将来消えた) は [Default]. */
         fun fromMinutes(minutes: Int?): CheckInterval = entries.firstOrNull { it.minutes == minutes?.toLong() } ?: Default
     }
 }

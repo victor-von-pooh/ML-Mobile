@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  * 終わった学習のジョブ 1 つ (`GET /events` の `items` の 1 件).
  *
  * 状態は文字のまま受け取り, 読むときに [jobState] で型にする ([TrainingJob] と同じ考え).
- * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から引く.
+ * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から取得する.
  *
  * @property job ジョブの識別子
  * @property problem 問題の識別子. ML-Studio が分からなければ null
@@ -109,14 +109,14 @@ sealed interface PollResult {
     /** 接続先を保存していない. 何もしない. */
     data object NoConnection : PollResult
 
-    /** 最初の回. 基準の時刻を保存しただけで, 通知は出していない. */
+    /** 最初の回. 基準の時刻を保存しただけで, 通知は表示していない. */
     data object Started : PollResult
 
     /** 通知しない時間帯の間. 問い合わせず, `since` も進めない (時間帯が終わった後の最初の確認でまとめて通知する). */
     data object Quiet : PollResult
 
     /**
-     * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを出した件数 (オフにした種類は数えない).
+     * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを表示した件数 (オフにした種類は数えない).
      * [warned] は, 学習の警告を通知した件数. [results] は, 新しい結果を通知した件数.
      */
     data class Checked(val shown: Int, val warned: Int = 0, val results: Int = 0) : PollResult
@@ -128,13 +128,13 @@ sealed interface PollResult {
 /**
  * 学習の終わりを 1 回確認して, 終わったジョブを通知する.
  *
- * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 通知を出す部分 ([show]) は引数で受ける
- * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を出すものを渡す).
+ * Android に頼らない作りにして JVM の単体テストで動かせるようにし, 通知を表示する部分 ([show]) は引数で受ける
+ * (WorkManager の仕事 (`TrainingEventsWorker`) が通知を表示するものを渡す).
  * ML-Studio への問い合わせは [StudioClient] を通す (宛先の確認, 時間切れ, 本文の上限などを他の画面と同じにするため).
  *
  * 同じジョブを 2 度通知しない作り:
  * - ML-Studio は `since < finished_at <= now` のジョブだけを返し, 応答の `now` を次の `since` にすると重ならない
- * - 通知した後に `since` を書く. 書く前に止まっても, 同じジョブの通知は同じタグ (ジョブの識別子) で出すので置き換わるだけで重ならない
+ * - 通知した後に `since` を書く. 書く前に止まっても, 同じジョブの通知は同じタグ (ジョブの識別子) で表示するので置き換わるだけで重ならない
  *
  * @param client 保存した接続先の ML-Studio に問い合わせる層
  * @param store 接続先と `since` の保存
@@ -142,13 +142,13 @@ sealed interface PollResult {
  *   オフにした種類の終わりは通知しないが, `since` は今までどおり進める (オンに戻したときに古い終わりをまとめて通知しないため)
  * @param quiet 今が通知しない時間帯か. 確認のたびに呼ぶ. 真の間は問い合わせず, `since` も進めない
  *   (時間帯の間に終わった学習は捨てず, 時間帯が終わった後の最初の確認で, 同じ「ほか N 件」のまとめ方で通知する)
- * @param showWarnings 学習の警告を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
+ * @param showWarnings 学習の警告を通知する処理 (1 件 1 通知). 通知が許されていなければ何も表示しなくてよい.
  *   警告の確認は完了の確認と同じ回で行い, 判定は [decideWarnings] が行う
- * @param showResults 新しい結果を通知する処理 (1 件 1 通知). 通知が許されていなければ何も出さなくてよい.
+ * @param showResults 新しい結果を通知する処理 (1 件 1 通知). 通知が許されていなければ何も表示しなくてよい.
  *   結果の確認は完了の確認と同じ回で行い, 判定は [decideResults] が行う.
  *   結果の一覧は問題ごとに取得するので, ML-Studio に全ての問題の新しい結果を返すエンドポイントがあれば, 1 回のリクエストにできる
  * @param show 終わった学習を通知する処理. 1 つ目は 1 件ずつ通知する分, 2 つ目は上限を超えて個別には通知しない件数
- *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も出さなくてよい
+ *   (「ほか N 件」の 1 つの通知にまとめる). 通知が許されていなければ何も表示しなくてよい
  */
 class TrainingEventsPoller(
     private val client: StudioClient,
@@ -313,7 +313,7 @@ class TrainingEventsPoller(
             .filter { it.jobState.isFinished && isIdentifier(it.job) && allowed.allows(it.jobState) }
             .distinctBy { it.job }
 
-    /** 問題の名前を `GET /problems` から引いて付ける. 読めなければ, または問題が見つからなければ名前は null. */
+    /** 問題の名前を `GET /problems` から取得して付ける. 読めなければ, または問題が見つからなければ名前は null. */
     private suspend fun List<TrainingEvent>.withNames(connection: Int): List<FinishedTraining> {
         val names: Map<String, String?> = when (val result = client.fetchProblems()) {
             // 名前が空の問題は null にする (画面は「-」を表示する)
@@ -329,7 +329,7 @@ class TrainingEventsPoller(
 
     /**
      * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は通知に必須ではないので, 完了以外のジョブと, 曲線を読めないとき
-     * (通信の失敗, 形が合わない) は null にして, 通知は今までどおり出す.
+     * (通信の失敗, 形が合わない) は null にして, 通知は今までどおり表示する.
      */
     private suspend fun finalLossOf(event: TrainingEvent): FinalLoss? {
         if (event.jobState != JobState.Completed) return null

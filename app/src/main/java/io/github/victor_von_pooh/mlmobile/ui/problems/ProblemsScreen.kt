@@ -47,7 +47,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * 問題の一覧と進捗の画面 (下のタブ「問題」). ViewModel から状態を読み, 描画は [ProblemsContent] に任せる.
  *
  * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前面に戻ったとき) に再読み込みする
- * (Mac で進めた段階を, 引かずに見られるようにするため). 読み直しの間も前に読めた一覧は残る.
+ * (Mac で進めた段階を, スワイプしなくても見られるようにするため). 再読み込みの間も前に読めた一覧は残る.
  *
  * @param viewModel 一覧を読む ViewModel
  * @param selectedId 選んだ問題の識別子. 選んでいなければ null
@@ -72,7 +72,7 @@ fun ProblemsScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnLoaded by rememberUpdatedState(onLoaded)
-    // 読めた一覧が替わるたびに 1 度だけ onLoaded を呼ぶ. 描画の処理の中で直に呼ぶと再描画のたびに呼ぶので, LaunchedEffect に移す
+    // 読めた一覧が替わるたびに 1 度だけ onLoaded を呼ぶ. 描画の処理の中で直接呼ぶと再描画のたびに呼ぶので, LaunchedEffect に移す
     LaunchedEffect(state.value) {
         state.value?.let { currentOnLoaded(it) }
     }
@@ -108,7 +108,7 @@ fun ProblemsContent(
     modifier: Modifier = Modifier,
 ) {
     // 開いている段階の行. 「問題の識別子/段階のキー」の組の並び.
-    // LoadableColumn の外に置く (最後に読めた一覧から読み直しに成功して中身を描画する場所が替わっても, 開いた行を閉じないため).
+    // LoadableColumn の外に置く (最後に読めた一覧から再読み込みに成功して中身を描画する場所が替わっても, 開いた行を閉じないため).
     // rememberSaveable は画面の回転でも値を戻す. 一覧に無くなった問題の組も残る (一覧に戻ったとき開いたままにするため.
     // 組が増えるのは利用者が行をタップした数だけ)
     var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -128,7 +128,7 @@ fun ProblemsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // 問題の数は多くないので, LazyColumn でなく Column のまま全てを描画する
-            // (外側のコンテナが引いて再読み込みするために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
+            // (外側のコンテナがスワイプして再読み込みするために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
             problems.forEach { problem ->
                 ProblemCard(
                     problem = problem,

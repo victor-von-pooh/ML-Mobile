@@ -423,7 +423,7 @@ class TrainingNotificationTest {
         assertEquals(0, shown().size)
 
         // QR コードをもう一度読み取って新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
-        // 401 の間に終わった job-a の通知が、読み直した後の確認で表示される
+        // 401 の間に終わった job-a の通知が、再読み込みた後の確認で表示される
         runBlocking { container.connectionStore.save(Connection(connection.url, "new-token")) }
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(listOf("job-a"), awaitShown(1).map { it.tag })

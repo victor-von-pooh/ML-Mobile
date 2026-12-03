@@ -40,7 +40,7 @@ class LoaderTest {
         runCurrent()
         assertEquals(Loadable(value = "一覧"), loader.state.value)
 
-        // 読み直しが失敗しても, 前に読めたデータは残す
+        // 再読み込みが失敗しても, 前に読めたデータは残す
         gate = CompletableDeferred()
         loader.refresh()
         runCurrent()
@@ -101,7 +101,7 @@ class LoaderTest {
             ApiResult.Ok(calls)
         }
 
-        // 読んでいる途中に引いて再読み込みしても, 問い合わせを重ねない
+        // 読んでいる途中にスワイプして再読み込みしても, 問い合わせを重ねない
         loader.refresh()
         runCurrent()
         loader.refresh()
@@ -256,7 +256,7 @@ class LoaderTest {
         runCurrent()
         assertEquals(1_000L, loader.state.value.loadedAtMs)
 
-        // 読み直しに失敗しても, 前に読み込んだ時刻のまま (表示の経過時間を戻さないため)
+        // 再読み込みに失敗しても, 前に読み込んだ時刻のまま (表示の経過時間を戻さないため)
         now = 61_000L
         loader.refresh()
         runCurrent()

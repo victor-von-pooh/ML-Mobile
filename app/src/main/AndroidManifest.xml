@@ -39,7 +39,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- アイコンの長押しのショートカット. タップされたときの Intent は action だけを読む (MainActivity.postOpenRequest).
-                 action 用の intent-filter は作らない (ショートカットは宛先を直に指すので必要なく, 作ると他のアプリの暗黙の Intent も受けるため) -->
+                 action 用の intent-filter は作らない (ショートカットは宛先を直接指すので必要なく, 作ると他のアプリの暗黙の Intent も受けるため) -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />

@@ -6,10 +6,10 @@ import java.net.URLDecoder
  * 接続先の ML-Studio. [url] は `http://<名前>.ts.net:<ポート>` の形, [token] はスマホ用のトークン
  * (QR コードの接続コードと交換して受け取るもの).
  *
- * `data class` は値を入れる箱の型. 中身が同じなら `==` で等しくなり, `toString` も作られる.
+ * `data class` は値を持つ型. 中身が同じなら `==` で等しくなり, `toString` も作られる.
  */
 data class Connection(val url: String, val token: String) {
-    /** トークンを記録や画面に出さないように, toString から外す. */
+    /** トークンを記録や画面に表示しないように, toString から外す. */
     override fun toString(): String = "Connection(url=$url, token=***)"
 }
 
@@ -23,7 +23,7 @@ data class Connection(val url: String, val token: String) {
  * @property code 接続コード. 5 分を過ぎた後や一度使われた後は, ML-Studio が受け付けない
  */
 data class PairingLink(val url: String, val code: String) {
-    /** 接続コードを記録や画面に出さないように, toString から外す. */
+    /** 接続コードを記録や画面に表示しないように, toString から外す. */
     override fun toString(): String = "PairingLink(url=$url, code=***)"
 }
 
@@ -153,7 +153,7 @@ object ConnectLink {
     /**
      * `a=1&b=2` の形を名前と値の表にする. 値の `%xx` を元の文字に戻す.
      *
-     * 同じ名前が 2 度出る, `=` が無い, `%` の後が崩れている, のどれかなら null を返す
+     * 同じ名前が 2 回現れる, `=` が無い, `%` の後が崩れている, のどれかなら null を返す
      * (どちらの値を使うかで迷う中身は読まないため).
      */
     private fun readQuery(query: String): Map<String, String>? {

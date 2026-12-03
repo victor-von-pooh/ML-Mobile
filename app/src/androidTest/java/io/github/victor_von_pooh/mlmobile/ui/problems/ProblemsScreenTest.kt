@@ -174,7 +174,7 @@ class ProblemsScreenTest {
 
     @Test
     fun keepsDetailOpenWhenSnapshotIsReplacedByFreshList() {
-        // 最後に読めた一覧で開いた行は, 読み直しに成功して新しい一覧に替わっても開いたままにする
+        // 最後に読めた一覧で開いた行は, 再読み込みに成功して新しい一覧に替わっても開いたままにする
         var state by mutableStateOf(
             Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
         )
@@ -290,7 +290,7 @@ class ProblemsScreenTest {
 
     @Test
     fun keepsListBelowProblem() {
-        // 読み直しが失敗しても, 前に読めた一覧はカードの下に残し, 読み直せる
+        // 再読み込みが失敗しても, 前に読めた一覧はカードの下に残し, 再読み込みできる
         show(Loadable(value = listOf(churn), problem = ApiProblem.Unreachable))
 
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()

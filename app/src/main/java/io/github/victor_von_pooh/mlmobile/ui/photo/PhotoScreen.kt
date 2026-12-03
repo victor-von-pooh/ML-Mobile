@@ -214,7 +214,7 @@ fun PhotoScreen(
  * @param selectedBundle 利用者が選んだパッケージの識別子. 無い (または一覧に無い) ときは一覧の先頭を使う
  * @param send 写真を送る流れの状態
  * @param problemName 選んだ問題の名前
- * @param onRefresh 一覧を再読み込みするとき (引いたときと「再読み込み」)
+ * @param onRefresh 一覧を再読み込みするとき (スワイプしたときと「再読み込み」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param onSelectBundle パッケージ (識別子) を選んだとき
  * @param onTakePhoto 「写真を撮る」をタップしたとき
@@ -298,7 +298,7 @@ fun PhotoContent(
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 SendStatus(send = send, problemName = problemName, problemId = problemId, onOpenConnect = onOpenConnect, onResend = onResend)
             }
-            // まとめて送った一覧は読み上げで伝える領域の外に置く (1 枚ごとに一覧の全体を読み直させないため)
+            // まとめて送った一覧は読み上げで伝える領域の外に置く (1 枚ごとに一覧の全体を再読み上げさせないため)
             if (send is PhotoSend.Batch) {
                 BatchResults(send.batch, problemName, problemId, onCancel = onCancelBatch, onOpenConnect = onOpenConnect)
             }

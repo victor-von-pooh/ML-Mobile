@@ -158,7 +158,7 @@ class TrainingScreenTest {
         // 最後に読めた一覧を表示している間は, 一覧に無いと判断しない
         composeRule.onNodeWithText(missing).assertDoesNotExist()
 
-        // 読み直している間も, 古い一覧では判断しない. 読み終わって初めて表示する
+        // 再読み込みている間も, 古い一覧では判断しない. 読み終わって初めて表示する
         snapshot = false
         loading = true
         composeRule.onNodeWithText(missing).assertDoesNotExist()
@@ -531,7 +531,7 @@ class TrainingScreenTest {
     fun showsCurveWithLegendAndDescription() {
         showContent(selectedJob = "j2")
 
-        // 終わったジョブのカードにやり直しのボタンがある分, 曲線が画面の外に出ることがあるので, スクロールしてから見る
+        // 終わったジョブのカードにやり直しのボタンがある分, 曲線が画面の外にはみ出すことがあるので, スクロールしてから見る
         composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("検証の損失").performScrollTo().assertIsDisplayed()

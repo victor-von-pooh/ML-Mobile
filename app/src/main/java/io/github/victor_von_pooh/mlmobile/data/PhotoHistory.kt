@@ -223,7 +223,7 @@ class PhotoHistoryStore(
             quarantine(file)
             emptyList()
         } catch (_: IllegalArgumentException) {
-            // 形の読み違いは SerializationException の他に, この例外で出ることもある
+            // 形の読み違いは SerializationException の他に, この例外が発生することもある
             quarantine(file)
             emptyList()
         }

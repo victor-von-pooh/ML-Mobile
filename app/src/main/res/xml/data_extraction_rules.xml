@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 以上のコピー (クラウドへのバックアップと, 新しい端末への移行) の規則.
-     ML-Studio に接続するための宛先と鍵を端末の外に出さないように, 全てを写さない -->
+     ML-Studio に接続するための宛先と鍵を端末の外に持ち出さないように, 全てを写さない -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

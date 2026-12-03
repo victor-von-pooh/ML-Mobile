@@ -123,7 +123,7 @@ fun CurveChart(
     }
 
     val names = remember(drawn) { drawn.map { it.name } }
-    // 読み直しで全ての系列が隠れた状態になったときは, 絵と同じく全てを表示する
+    // 再読み込みで全ての系列が隠れた状態になったときは, 絵と同じく全てを表示する
     val current = view.normalized(names)
     val shown = remember(drawn, current.hidden) { visibleSeries(drawn, current.hidden) }
     val full = remember(drawn) { fullEpochRange(drawn) }
@@ -163,11 +163,11 @@ fun CurveChart(
     val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
     var edge by remember { mutableStateOf<EdgeEvent?>(null) }
     var edgeNotice by remember { mutableStateOf("") }
-    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 読み直しで系列が替わったときのため, 先に normalized を適用する
+    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 再読み込みで系列が替わったときのため, 先に normalized を適用する
     fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
     fun moveSelection(step: Int) {
-        // 端かどうかは, 動かす時点の最新の見え方で決める (読み上げる案内が実際の動きとずれないように).
-        // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, 案内もその中で 1 度だけ出る
+        // 端かどうかは, 動かす時点の最新の見え方で決める (読み上げるアナウンスが実際の動きとずれないように).
+        // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, アナウンスもその中で 1 度だけ表示される
         update {
             val now = it.selectedIn(window)
             if (isAtEdge(shown, window, now, step)) {
@@ -176,7 +176,7 @@ fun CurveChart(
             it.copy(selected = adjacentEpoch(shown, window, now, step))
         }
     }
-    // 端の案内は, 曲線とは別の見えない liveRegion のノードに入れる.
+    // 端のアナウンスは, 曲線とは別の見えない liveRegion のノードに入れる.
     // 同じ文が続けて入ると, 変化として読まれないことがある.
     // そのため出来事が来るたびに, いったん空にして EDGE_NOTICE_GAP_MS だけ待ってから入れる.
     // 待つのは, Compose が意味の変化を約 100ms ごとにまとめて比べ, 短い間の「文, 空, 文」を変化なしと見なすため.
@@ -190,7 +190,7 @@ fun CurveChart(
             delay(EDGE_NOTICE_GAP_MS)
             edgeNotice = event.text
         } else {
-            // 離れた後に同じエポックへ戻っても, 古い出来事を読み直さない
+            // 離れた後に同じエポックへ戻っても, 古い出来事を再読み込みしない
             edge = null
         }
     }
@@ -322,10 +322,10 @@ fun CurveChart(
  */
 private class EdgeEvent(val epoch: Double?, val text: String)
 
-/** 端の案内を入れる見えない liveRegion のノードの testTag. */
+/** 端のアナウンスを入れる見えない liveRegion のノードの testTag. */
 internal const val EDGE_NOTICE_TAG = "curve_edge_notice"
 
-/** 端の案内を空にしてから入れ直すまでの待ち (ミリ秒). Compose が意味の変化をまとめて比べる間隔 (約 100ms) より長くする. */
+/** 端のアナウンスを空にしてから入れ直すまでの待ち (ミリ秒). Compose が意味の変化をまとめて比べる間隔 (約 100ms) より長くする. */
 internal const val EDGE_NOTICE_GAP_MS = 150L
 
 /** 見え方を自分で保持するオーバーロード. 呼ぶ側で見え方を持たなくてよいとき (画面のテストなど) に使う. 回転では残る. */

@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 共有の文を作る関数の確認. 文の部品は strings.xml と同じ形の決めた文で引く. */
+/** 共有の文を作る関数の確認. 文の部品は strings.xml と同じ形の決めた文で取得する. */
 class ShareTextTest {
     private val templates = mapOf(
         R.string.share_result_title to "推論の結果: %s",

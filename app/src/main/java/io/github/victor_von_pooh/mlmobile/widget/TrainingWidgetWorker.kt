@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  *
  * 学習の終わりの通知の仕事 (`TrainingEventsWorker`) とは別にしてある. 通知をオフにしても (その仕事が取り消されても)
  * ウィジェットは新しくなり, 逆にウィジェットが無ければこの仕事も無いので, 片方の設定がもう片方に響かない.
- * 読み直しの失敗は [TrainingWidgetUpdater] が捨てるので, 常に成功で終える (定期の仕事は次の回が来る).
+ * 再読み込みの失敗は [TrainingWidgetUpdater] が捨てるので, 常に成功で終える (定期の仕事は次の回が来る).
  */
 class TrainingWidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -31,11 +31,11 @@ class TrainingWidgetWorker(context: Context, params: WorkerParameters) : Corouti
     }
 }
 
-/** ウィジェットの読み直しの仕事を, 登録するか取り消すかを決める 1 か所. */
+/** ウィジェットの再読み込みの仕事を, 登録するか取り消すかを決める 1 か所. */
 object TrainingWidgetScheduler {
     private const val WORK_NAME = "widget-refresh"
 
-    /** 読み直しの間隔 (分). WorkManager の定期の仕事の最短が 15 分. */
+    /** 再読み込みの間隔 (分). WorkManager の定期の仕事の最短が 15 分. */
     private const val INTERVAL_MINUTES = 15L
 
     /**

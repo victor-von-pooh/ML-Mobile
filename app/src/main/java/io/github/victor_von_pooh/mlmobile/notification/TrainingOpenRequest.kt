@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * 通知をタップして開いたときの「この問題の学習を見せる」という要求.
  *
  * @property problemId 問題の識別子 (識別子の形に合ったものだけ入る)
- * @property problemName 通知に出した問題の名前. 無ければ null (画面は識別子を名前の代わりに表示する)
+ * @property problemName 通知に表示した問題の名前. 無ければ null (画面は識別子を名前の代わりに表示する)
  * @property jobId 終わったジョブの識別子 (識別子の形に合ったものだけ入る). 無ければ null (学習のタブを開くだけ)
  * @property resultId 開く結果の識別子 (識別子の形に合ったものだけ入る). あれば, 学習ではなく結果のタブで詳細を開く. 無ければ null
  * @property connection 要求を作ったときの接続先のキー ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]). 通知が運ぶ. 無ければ null (接続先は問わない)

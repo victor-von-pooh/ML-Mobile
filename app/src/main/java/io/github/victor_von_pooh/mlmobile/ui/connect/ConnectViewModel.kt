@@ -251,7 +251,7 @@ class ConnectViewModel(
                 _state.update { it.copy(status = ConnectStatus.Failed(ConnectProblem.StudioLimit)) }
                 return@launch
             }
-            // 名前の読み出しは端末の設定を引くので, 画面を動かす main のスレッドから外す
+            // 名前の読み出しは端末の設定を取得するので, 画面を動かす main のスレッドから外す
             val name = withContext(ioDispatcher) { deviceName() }
             when (val result = api.pair(link, name)) {
                 is PairResult.Ok -> {

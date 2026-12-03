@@ -6,11 +6,11 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.ui.photo.percentText
 
 // 他のアプリへ共有する文を作る関数. Android に依存しない純粋な関数にして, JVM の単体テストで確認できるようにする.
-// 文の要素は strings.xml から引く関数 [Words] で受ける.
+// 文の要素は strings.xml から取得する関数 [Words] で受ける.
 //
 // 共有の文に入れない項目 (理由は docs/DESIGN.md の「結果の共有」):
 // - トークン, 接続先の URL, 結果や履歴の識別子 (他のアプリや相手に渡る文に, 接続や内部の手がかりを混ぜないため)
-// - 写真と縮小画像 (撮った写真は端末の外に出さない決まりのため)
+// - 写真と縮小画像 (撮った写真は端末の外に持ち出さない決まりのため)
 // - 判定が赤で隠している間の結論
 
 /** 文の番号 (strings.xml) と入れる値から文を作る関数. 実機では `Context.getString`, 単体テストでは決めた文を返す. */
@@ -55,7 +55,7 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  * 受け取った人には画面の「赤」や「結論」の隠しは見えないので, 色の語は使わず, 文に載っていない要約を名指しにする.
  * 学習の評価の行は隠さない. 学習の評価は, 要約を省く文や「要約: -」の前に置く.
  *
- * @param words 文の要素を引く関数
+ * @param words 文の要素を取得する関数
  * @param bundleName パッケージの名前. 無ければ null (「-」)
  * @param problemName 問題の名前 (貼った先で何の問題の結果か分かるように入れる). 無ければ null (「-」)
  * @param kind 種類の名前 (「画像」など)

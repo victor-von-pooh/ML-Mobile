@@ -7,7 +7,7 @@ package io.github.victor_von_pooh.mlmobile.data
  * @property problemId 問題の ID. 通知をタップしたときに選ぶ問題
  * @property problemName 問題の名前. 通知の本文に表示する
  * @property warning 警告. [TrainingWarning.None] は入らない
- * @property connection 通知を出したときの接続先の情報. 通知をタップしたとき, 今の接続先と違えば開かないために載せる
+ * @property connection 通知を表示したときの接続先の情報. 通知をタップしたとき, 今の接続先と違えば開かないために載せる
  */
 data class WarningAlert(
     val job: String,

@@ -159,7 +159,7 @@ enum class MainTab(
  * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に保存した問題. 今の接続先のものだけ).
  *   戻す問題が無ければ null
  * @param currentConnection 今の接続先のキー ([connectionKeyOf]). 通知の要求が別の接続先のものかを見分ける. 接続していなければ null
- * @param findProblemName 問題の識別子から名前を引く処理. 通知に名前が無かったときに使う (引けなければ null).
+ * @param findProblemName 問題の識別子から名前を取得する処理. 通知に名前が無かったときに使う (取得できなければ null).
  *   画面のテストでは決まった名前を返すものを渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まったものを渡せる
@@ -201,8 +201,8 @@ fun MainScreen(
     // 通知をタップして開いたときは, 通知の問題を選んで学習のタブへ移る.
     // 通知にジョブの識別子があれば, そのジョブの曲線も開く.
     // 要求は処理したら空にする (同じ要求を繰り返さないため).
-    // 通知に名前が無ければ (名前の無い問題か, 通知を表示するときに引けなかったとき) 問題の一覧から名前を引き,
-    // 引けなければ「-」を表示する (識別子は人が読む名前でないため)
+    // 通知に名前が無ければ (名前の無い問題か, 通知を表示するときに取得できなかったとき) 問題の一覧から名前を引き,
+    // 取得できなければ「-」を表示する (識別子は人が読む名前でないため)
     val noName = stringResource(R.string.value_none)
     val openRequest by openRequests.request.collectAsStateWithLifecycle()
     LaunchedEffect(openRequest) {
@@ -345,7 +345,7 @@ fun MainScreen(
                     // 学習のタブの上に通知の許可の部品を置く. 許可されていれば何も表示されない
                     Column {
                         NotificationPermissionGate()
-                        // weight(1f) は, 上の部品が使った残りの高さを全て使う指定 (学習の一覧が引いて読み直せる高さを持つため)
+                        // weight(1f) は, 上の部品が使った残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
                         Box(modifier = Modifier.weight(1f)) {
                             val problem = selected
                             if (problem == null) {
@@ -353,7 +353,7 @@ fun MainScreen(
                                 TrainingPlaceholder(runningJobs, openRunning, onOpenConnect)
                             } else {
                                 // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
-                                // 替えても (すでに RESUMED なので) 読み直しの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
+                                // 替えても (すでに RESUMED なので) 再読み込みの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
                                 key(problem.id) {
                                     // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
                                     val trainingViewModel: TrainingViewModel = viewModel(
@@ -512,7 +512,7 @@ fun MainScreen(
                         TabPlaceholder(MainTab.Photo, null)
                     } else {
                         // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME でパッケージを読むため, 同じ構成のまま
-                        // ViewModel だけ替えても (すでに RESUMED なので) 読み直しの合図が来ず, 新しい問題のパッケージを読まない
+                        // ViewModel だけ替えても (すでに RESUMED なので) 再読み込みの合図が来ず, 新しい問題のパッケージを読まない
                         key(problem.id) {
                             // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
                             val photoViewModel: PhotoViewModel = viewModel(
@@ -718,7 +718,7 @@ private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
  * @param detailId 右に表示する結果の識別子. 選んでいなければ null
  * @param onOpenCurve 詳細の「損失の曲線を開く」をタップしたとき (ジョブの識別子)
  * @param listScroll 一覧のスクロール位置
- * @param skipInitialRefresh 一覧を最初に表示するときの読み直しを省くか (結果のタブの中で結果を選んだときだけ true)
+ * @param skipInitialRefresh 一覧を最初に表示するときの再読み込みを省くか (結果のタブの中で結果を選んだときだけ true)
  */
 @Composable
 private fun ResultsPanes(
@@ -760,7 +760,7 @@ private fun ResultsPanes(
                 selectedId = shownDetailId,
                 filter = filter,
                 onFilterChange = onFilterChange,
-                // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. 結果のタブの中の移り変わりでは読み直さず,
+                // 結果を選ぶたびに行き先が替わり, 一覧の画面も作り直される. 結果のタブの中の移り変わりでは再読み込みせず,
                 // 他のタブから入ったときは (詳細を選んだまま戻ったときも) 再読み込みする
                 skipInitialRefresh = skipInitialRefresh,
             )
@@ -828,7 +828,7 @@ internal fun NavHostController.openTab(tab: MainTab) {
 
 /**
  * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に表示する.
- * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても表示する. 見えるたびと引いたときに再読み込みする.
+ * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても表示する. 見えるたびとスワイプしたときに再読み込みする.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -887,7 +887,7 @@ private fun TabPlaceholderPreview() {
     }
 }
 
-/** 保存した接続先の問題の一覧から, 識別子 [id] の問題の名前を引く. 読めない, 問題が無い, 名前が空のときは null. */
+/** 保存した接続先の問題の一覧から, 識別子 [id] の問題の名前を取得する. 読めない, 問題が無い, 名前が空のときは null. */
 private suspend fun StudioClient.findProblemName(id: String): String? =
     (fetchProblems() as? ApiResult.Ok)?.value
         ?.firstOrNull { it.id == id }

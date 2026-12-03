@@ -46,7 +46,7 @@ fun fullTimeMessage(iso: String?): Message {
     return Message(R.string.training_time, listOf(time))
 }
 
-/** 結果の一覧 [results] から識別子 [id] の結果を探す. 一覧が読めていないか, 読み直しで消えていれば null. */
+/** 結果の一覧 [results] から識別子 [id] の結果を探す. 一覧が読めていないか, 再読み込みで消えていれば null. */
 fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
     results?.firstOrNull { it.id == id }
 

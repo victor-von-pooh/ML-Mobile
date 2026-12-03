@@ -60,19 +60,19 @@ fun notificationBody(problem: String?, loss: String?): NotificationBody {
 }
 
 /**
- * 学習の終わりを端末の通知に出す.
+ * 学習の終わりを端末の通知に表示する.
  *
- * 通知は「チャネル」に属して出す (Android 8 以上の決まり). 利用者は端末の設定でチャネルごとに音や表示を決められるので,
+ * 通知は「チャネル」に属して表示する (Android 8 以上の決まり). 利用者は端末の設定でチャネルごとに音や表示を決められるので,
  * 種類の違う通知を追加するときは別のチャネルにする. 今は「学習の終わり」の 1 つだけ.
  *
- * @param context 通知を出す Context. 作り方は WorkManager の仕事 ([TrainingEventsWorker]) から渡す
+ * @param context 通知を表示する Context. 作り方は WorkManager の仕事 ([TrainingEventsWorker]) から渡す
  */
 class TrainingNotifier(private val context: Context) {
     /**
-     * [items] を 1 件 1 通知で出し, 個別には出さなかった分 [overflow] 件があれば「ほか N 件の学習が終わりました」の通知 1 つにまとめる.
-     * 通知が許されていなければ (Android 13 以降の許可を断った, 端末の設定でオフにした) 何も出さない.
+     * [items] を 1 件 1 通知で表示し, 個別には表示しなかった分 [overflow] 件があれば「ほか N 件の学習が終わりました」の通知 1 つにまとめる.
+     * 通知が許されていなければ (Android 13 以降の許可を断った, 端末の設定でオフにした) 何も表示しない.
      *
-     * 通知は `notify(tag, id, ...)` で出し, tag にジョブの識別子を使う. 同じジョブをもう一度出したときは
+     * 通知は `notify(tag, id, ...)` で表示し, tag にジョブの識別子を使う. 同じジョブをもう一度表示したときは
      * 新しい通知が重ならずに古い通知を置き換えるので, 通知の二重はここでも防げる.
      */
     // 許可は areNotificationsEnabled で確認している (Android 13 以降は POST_NOTIFICATIONS の許可を含む). lint はこの形を読み取れないので抑える
@@ -100,10 +100,10 @@ class TrainingNotifier(private val context: Context) {
     }
 
     /**
-     * 学習の警告を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
+     * 学習の警告を 1 件 1 通知で表示する. 通知が許されていなければ何も表示しない.
      *
-     * 学習の終わりとは別のチャネル ([WARNING_CHANNEL_ID]) で出す. 通知の tag は `warning!` にジョブの ID を付けたものにして,
-     * 同じジョブの完了通知と置き換わらないようにする. 同じジョブの同じ警告をもう一度出したときは置き換わる.
+     * 学習の終わりとは別のチャネル ([WARNING_CHANNEL_ID]) で表示する. 通知の tag は `warning!` にジョブの ID を付けたものにして,
+     * 同じジョブの完了通知と置き換わらないようにする. 同じジョブの同じ警告をもう一度表示したときは置き換わる.
      * タップしたときの開き方は完了通知と同じ ([openIntentOf]).
      */
     @SuppressLint("MissingPermission")
@@ -123,10 +123,10 @@ class TrainingNotifier(private val context: Context) {
     }
 
     /**
-     * 新しい結果を 1 件 1 通知で出す. 通知が許されていなければ何も出さない.
+     * 新しい結果を 1 件 1 通知で表示する. 通知が許されていなければ何も表示しない.
      *
-     * 学習の通知とは別のチャネル ([RESULT_CHANNEL_ID]) で出す. 通知の tag は `result!<問題の ID>!<結果の ID>` の形にして,
-     * 学習の通知と置き換わらないようにする. 同じ結果をもう一度出したときは置き換わる.
+     * 学習の通知とは別のチャネル ([RESULT_CHANNEL_ID]) で表示する. 通知の tag は `result!<問題の ID>!<結果の ID>` の形にして,
+     * 学習の通知と置き換わらないようにする. 同じ結果をもう一度表示したときは置き換わる.
      * タップすると, 結果のタブでその結果の詳細を開く ([resultIntentOf]).
      */
     @SuppressLint("MissingPermission")
@@ -151,8 +151,8 @@ class TrainingNotifier(private val context: Context) {
     /**
      * 通知の共通の作り. 題 [title] と, タップしたときの [intent] を付ける.
      *
-     * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開用の通知 (`setPublicVersion`) を出す.
-     * 画面を開いた後は, 名前の入った通常の通知が出る.
+     * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開用の通知 (`setPublicVersion`) を表示する.
+     * 画面を開いた後は, 名前の入った通常の通知が表示される.
      */
     private fun builder(title: String, intent: PendingIntent, channel: String = CHANNEL_ID): NotificationCompat.Builder {
         val public = NotificationCompat.Builder(context, channel)
@@ -215,7 +215,7 @@ class TrainingNotifier(private val context: Context) {
         /** 終わったジョブの識別子を運ぶ extra のキー. */
         const val EXTRA_JOB = "io.github.victor_von_pooh.mlmobile.JOB"
 
-        /** 通知を出したときの接続先のキー ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]) を運ぶ extra のキー. */
+        /** 通知を表示したときの接続先のキー ([io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf]) を運ぶ extra のキー. */
         const val EXTRA_CONNECTION = "io.github.victor_von_pooh.mlmobile.CONNECTION"
 
         /** 通知をタップしたときに開く結果の ID を運ぶ extra のキー. */
@@ -225,7 +225,7 @@ class TrainingNotifier(private val context: Context) {
         const val EXTRA_PROBLEM_NAME = "io.github.victor_von_pooh.mlmobile.PROBLEM_NAME"
 
         /**
-         * 「学習の終わり」「学習の警告」「新しい結果」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を出す前の両方で呼んでよい.
+         * 「学習の終わり」「学習の警告」「新しい結果」のチャネルを作る. 作ってあれば何も起きないので, アプリの始まりと通知を表示する前の両方で呼んでよい.
          * 許可のダイアログより前にチャネルがあると, 端末の通知の設定にこのアプリの項目が表示される.
          */
         fun createChannel(context: Context) {
@@ -267,7 +267,7 @@ class TrainingNotifier(private val context: Context) {
  */
 internal fun openIntentOf(context: Context, item: FinishedTraining?): Intent =
     Intent(context, MainActivity::class.java).apply {
-        // 開いているアプリがあれば新しい画面を重ねず, それを前に出す
+        // 開いているアプリがあれば新しい画面を重ねず, それを前面に表示する
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         val uri = Uri.Builder().scheme("mlmobile").authority("training")
         if (item == null) {

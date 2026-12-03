@@ -75,7 +75,7 @@ android {
     }
 
     lint {
-        // 誤りが 1 つでもあれば組み立てを止める. 警告は報告に出すだけ
+        // 誤りが 1 つでもあれば組み立てを止める. 警告は報告に表示するだけ
         abortOnError = true
         // ライブラリの新しいバージョンの通知は, バージョンを上げる作業でまとめて見る
         disable += "GradleDependency"
@@ -118,7 +118,7 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
 
-    // 端末に覚える値 (ML-Studio の宛先とトークン)
+    // 端末に保存する値 (ML-Studio の宛先とトークン)
     implementation(libs.androidx.datastore.preferences)
 
     // 学習の終わりを決まった間隔で確認する仕事 (WorkManager)
@@ -143,12 +143,12 @@ dependencies {
         }
     }
 
-    // 写真の向きの印 (EXIF) を読む道具. 画像を縮める部分は Android に付いている Bitmap で足りるので足さない
+    // 写真の向きの情報 (EXIF) を読む道具. 画像を縮める部分は Android に付いている Bitmap で足りるので足さない
     implementation(libs.androidx.exifinterface)
 
     // 単体テスト (端末なしで JVM の上で動く)
     testImplementation(libs.junit)
-    // suspend の関数をテストの中で呼ぶ道具 (runTest) と, 網の代わりに答えを返す Ktor の道具
+    // suspend の関数をテストの中で呼ぶ道具 (runTest) と, ネットワークの代わりに答えを返す Ktor の道具
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
 
@@ -168,9 +168,9 @@ dependencies {
     androidTestImplementation(libs.ktor.client.mock)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    // ウィジェットの中身 (文, ボタン, 押したときの動き) を確かめる
+    // ウィジェットの中身 (文, ボタン, タップしたときの動き) を確認する
     androidTestImplementation(libs.androidx.glance.appwidget.testing)
-    // 行き先の履歴を確かめる navController (TestNavHostController)
+    // 行き先の履歴を確認する navController (TestNavHostController)
     androidTestImplementation(libs.androidx.navigation.testing)
     // 画面のテストが空の Activity を立てるための manifest. debug ビルドだけに入れる
     debugImplementation(libs.androidx.compose.ui.test.manifest)

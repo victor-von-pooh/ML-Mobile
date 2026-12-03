@@ -103,7 +103,7 @@ fun photoParts(jpeg: ByteArray): List<PartData> =
     }
 
 /**
- * JPEG の写真 [jpeg] を, 渡した接続 [connection] でパッケージ [bundle] に送る. 保存した接続先を読み直さない
+ * JPEG の写真 [jpeg] を, 渡した接続 [connection] でパッケージ [bundle] に送る. 保存した接続先を再読み込みしない
  * (送り始めたときの接続のまま送り, 途中で接続先が替わっても別の ML-Studio へ届けないため).
  */
 suspend fun StudioClient.uploadPhoto(connection: Connection, bundle: String, jpeg: ByteArray): ApiResult<PhotoPrediction> =

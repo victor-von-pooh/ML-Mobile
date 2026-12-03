@@ -151,7 +151,7 @@ class SettingsViewModelTest {
 
     @Test
     fun outOfRangeSavedQuietMinutesFallBackToDefaultOnRead() = runTest {
-        // 保存の関数を使わず, DataStore に範囲の外の値を直に書く (書き換わった, 壊れたファイル)
+        // 保存の関数を使わず, DataStore に範囲の外の値を直接書く (書き換わった, 壊れたファイル)
         dataStore.edit {
             it[booleanPreferencesKey("quiet_enabled")] = true
             it[intPreferencesKey("quiet_start_minute")] = 99999

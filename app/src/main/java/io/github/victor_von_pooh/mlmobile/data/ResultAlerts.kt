@@ -32,7 +32,7 @@ fun resultKey(problemId: String, resultId: String): String = "$problemId/$result
  * @property problemId 問題の ID. 通知をタップしたときに選ぶ問題
  * @property problemName 問題の名前. 通知の本文に表示する
  * @property resultId 結果の ID. 通知をタップしたときに開く詳細
- * @property connection 通知を出したときの接続先のキー. タップしたとき, 今の接続先と違えば開かないために載せる
+ * @property connection 通知を表示したときの接続先のキー. タップしたとき, 今の接続先と違えば開かないために載せる
  */
 data class ResultAlert(
     val problemId: String,

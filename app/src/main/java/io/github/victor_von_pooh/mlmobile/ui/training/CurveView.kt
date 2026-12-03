@@ -199,7 +199,7 @@ internal fun valuesAt(series: List<CurveSeries>, epoch: Double, labels: Map<Stri
     series.map { line -> (labels[line.name] ?: line.name) to line.pairs.firstOrNull { it.epoch == epoch }?.value }
 
 /**
- * 名前の並び [names] の全てを隠しているとき (読み直しで系列が入れ替わった後など) は, 何も隠していない見え方にする.
+ * 名前の並び [names] の全てを隠しているとき (再読み込みで系列が入れ替わった後など) は, 何も隠していない見え方にする.
  * 絵 ([visibleSeries]) が全てを描くのに, 系列のボタンだけが隠した状態で残らないようにするため.
  */
 internal fun CurveView.normalized(names: List<String>): CurveView =

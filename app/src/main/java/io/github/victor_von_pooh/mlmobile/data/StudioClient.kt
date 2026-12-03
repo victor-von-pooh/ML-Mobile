@@ -7,7 +7,7 @@ import kotlinx.serialization.DeserializationStrategy
 /**
  * 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面 (問題, 学習, 結果, 写真) はここを通して ML-Studio を読む.
  *
- * ML-Studio との接続の画面は, まだ保存していない接続先を試すので [StudioApi] を直に使う.
+ * ML-Studio との接続の画面は, まだ保存していない接続先を試すので [StudioApi] を直接使う.
  * 他の画面は保存したものを使うので, 接続先を読み出す手間をここにまとめ, 画面ごとに書かずに済むようにする.
  *
  * @param store 接続先の保存
@@ -60,7 +60,7 @@ class StudioClient(
     }
 
     /**
-     * 保存した接続先を読み直さず, 渡した [connection] へ multipart の本文を POST で送る (写真の推論).
+     * 保存した接続先を再読み込みせず, 渡した [connection] へ multipart の本文を POST で送る (写真の推論).
      * 送り始めるときにとった接続で最後まで送り, 縮小している間や待っている間に接続先が替わっても,
      * 別の ML-Studio へ写真が届かないようにするため.
      */

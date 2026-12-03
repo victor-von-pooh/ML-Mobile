@@ -403,7 +403,7 @@ fun SettingsContent(
 
     val removing = state.studios.firstOrNull { it.url == confirmingRemove }
     if (removing != null) {
-        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」を押したりしたら onDismissRequest が呼ばれる
+        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」をタップしたりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmingRemove = null },
             title = { Text(stringResource(R.string.settings_remove_title)) },

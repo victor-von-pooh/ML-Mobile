@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 学習の進捗のウィジェットの設定.
-     widgetCategory はホーム画面だけ (ロック画面には置けない. 問題の名前をロック画面に出さない決めと合わせる).
+     widgetCategory はホーム画面だけ (ロック画面には置けない. 問題の名前をロック画面に表示しない決めと合わせる).
      この設定は Android 11 以前 (API 30 以下) のもの. targetCellWidth が効かず minWidth と minHeight で最初の大きさが決まるので, 横 3 マス × 縦 2 マスで置かれるよう大きい値にし, 小さくはできない. Android 12 以降は xml-v31 の設定を使う.
      updatePeriodMillis=0 は Android 任せの定期更新を使わない指定 (更新は学習の終わりの確認の仕事と更新のボタンで行う) -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"

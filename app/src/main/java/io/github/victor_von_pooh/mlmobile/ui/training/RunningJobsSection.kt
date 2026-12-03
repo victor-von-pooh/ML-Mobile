@@ -41,7 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
  * 学習のタブにある「実行中の学習」の欄. 全ての問題で実行中の学習を読む ViewModel と, 動いているジョブの経過時間を進める時計を持つ.
  * 描くのは [RunningJobsContent] に任せる.
  *
- * 再読み込みは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブの引く操作と画面が見えたときに合わせるため).
+ * 再読み込みは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブのスワイプの操作と画面が見えたときに合わせるため).
  *
  * @param viewModel 実行中の学習を読む ViewModel
  * @param onOpen 1 件をタップしたとき

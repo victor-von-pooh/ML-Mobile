@@ -171,10 +171,10 @@ class MainViewModel(
     }
 
     /**
-     * 読み直した問題の一覧 [problems] に合わせて, 選んだ問題の名前を新しくする.
+     * 再読み込みた問題の一覧 [problems] に合わせて, 選んだ問題の名前を新しくする.
      *
      * 一覧に無い問題 (消された, 一覧を読めなかった) を選んでいるときは, 選んだまま残す
-     * (読み直しの失敗で選んだ問題が消えないようにするため. ML-Studio の問題の欄と同じ扱い).
+     * (再読み込みの失敗で選んだ問題が消えないようにするため. ML-Studio の問題の欄と同じ扱い).
      */
     fun update(problems: List<Problem>) {
         val current = _selected.value ?: return

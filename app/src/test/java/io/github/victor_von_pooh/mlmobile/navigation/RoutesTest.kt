@@ -16,7 +16,7 @@ class RoutesTest {
     @Test
     fun connectRouteHasSerializer() {
         // Navigation Compose は行き先の型の serializer から経路の名前を作る.
-        // @Serializable を付け忘れると引けずに落ちるので, 引けて名前が型の名前になることを確認する
+        // @Serializable を付け忘れると取得できずに落ちるので, 取得できて名前が型の名前になることを確認する
         val descriptor = serializer<ConnectRoute>().descriptor
         assertEquals(
             "io.github.victor_von_pooh.mlmobile.navigation.ConnectRoute",

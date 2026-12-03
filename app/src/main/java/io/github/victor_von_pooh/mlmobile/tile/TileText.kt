@@ -16,7 +16,7 @@ import io.github.victor_von_pooh.mlmobile.widget.withOthers
  *
  * @property status 副題に表示する状態. 狭い所に表示されるので短い語にする
  * @property statusSpoken 状態の読み上げ用の文 (「3 / 10」の「/」を読ませないため, エポックは言い換える)
- * @property notice 読み直しに失敗して前の状態を表示しているときの, 読み上げに追加する 1 文. 失敗していなければ null.
+ * @property notice 再読み込みに失敗して前の状態を表示しているときの, 読み上げに追加する 1 文. 失敗していなければ null.
  *   見た目では副題に「(古い)」を添える
  * @property active タイルを明るく表示する (`STATE_ACTIVE`) か. 学習が動いている間だけ true
  */

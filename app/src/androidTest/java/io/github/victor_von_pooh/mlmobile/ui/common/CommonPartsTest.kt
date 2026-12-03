@@ -20,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** ML-Studio から読む画面に共通の部品 (読めなかったときのカード, 引いて再読み込みするコンテナ) のテスト. */
+/** ML-Studio から読む画面に共通の部品 (読めなかったときのカード, スワイプして再読み込みするコンテナ) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class CommonPartsTest {
     @get:Rule
@@ -111,7 +111,7 @@ class CommonPartsTest {
 
     @Test
     fun refreshesFromAccessibilityAction() {
-        // 引く操作ができない読み上げでも, 「再読み込み」の操作で読み直せる
+        // スワイプの操作ができない読み上げでも, 「再読み込み」の操作で再読み込みできる
         show(Loadable(value = "一覧"))
 
         val refresh = SemanticsMatcher("再読み込みの操作を持つ") { node ->

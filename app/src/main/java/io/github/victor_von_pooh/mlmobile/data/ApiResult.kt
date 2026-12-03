@@ -100,7 +100,7 @@ val ApiProblem.canShowSnapshot: Boolean
  */
 fun ApiProblem.toConnectProblem(): ConnectProblem =
     when (this) {
-        // NoConnection は保存したものを使う問い合わせだけで起きる. ML-Studio との接続の画面は保存したものを直に渡すので来ないが,
+        // NoConnection は保存したものを使う問い合わせだけで起きる. ML-Studio との接続の画面は保存したものを直接渡すので来ないが,
         // when の全ての仲間を書く決まりのため, 一番近い「読めない」にする
         ApiProblem.NoConnection -> ConnectProblem.BrokenLink
         is ApiProblem.BadConnection -> problem

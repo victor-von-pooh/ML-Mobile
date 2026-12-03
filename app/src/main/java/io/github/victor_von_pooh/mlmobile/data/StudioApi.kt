@@ -92,7 +92,7 @@ sealed interface PairResult {
 /**
  * ML-Studio のスマホ用の API を呼ぶ層.
  *
- * ネットワークに出す下の層 [engine] を引数で受け取る. アプリでは OkHttp を, 単体テストでは Ktor の MockEngine
+ * ネットワークと通信する下の層 [engine] を引数で受け取る. アプリでは OkHttp を, 単体テストでは Ktor の MockEngine
  * (ネットワークに出ずに決めた応答を返すもの) を渡す. DI のライブラリを使わず, 依存は引数で渡す決まり.
  */
 class StudioApi(engine: HttpClientEngine) {
@@ -305,7 +305,7 @@ class StudioApi(engine: HttpClientEngine) {
      * 転送に付いて行かないこと, 時間切れ, 本文の上限は, ここで作る client と [read] で扱う.
      *
      * @param build 要求の中身 (メソッド, ヘッダー, 本文) を決める. `HttpRequestBuilder.() -> Unit` は
-     *   「HttpRequestBuilder を this として中を動かす関数」の型で, 中では `method = ...` のように直に書ける
+     *   「HttpRequestBuilder を this として中を動かす関数」の型で, 中では `method = ...` のように直接書ける
      */
     private suspend fun <T> send(
         url: String,

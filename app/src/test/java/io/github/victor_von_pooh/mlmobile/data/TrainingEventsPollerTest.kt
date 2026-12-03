@@ -145,7 +145,7 @@ class TrainingEventsPollerTest {
     fun sendsSinceEncodedAndSavesResponseNow() = runTest {
         val f = fixture("/events" to eventsJson("2026-12-01T10:15:00+09:00"))
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
-        // 結果の確認も問題の一覧を読むので, ここではオフにする (終わった学習が無い回に名前を引かないことを確認するため)
+        // 結果の確認も問題の一覧を読むので, ここではオフにする (終わった学習が無い回に名前を取得しないことを確認するため)
         f.kinds = NotificationKinds(results = false)
 
         assertEquals(PollResult.Checked(0), f.poller.poll())
@@ -370,7 +370,7 @@ class TrainingEventsPollerTest {
         assertEquals(FinalLoss(true, 0.1, 10.0), f.shown.single().single().loss)
     }
 
-    // since を残したまま宛先だけを書き替える (ConnectionStore.save は宛先が違うと since を自分で消すので, 保存の値を直に書く)
+    // since を残したまま宛先だけを書き替える (ConnectionStore.save は宛先が違うと since を自分で消すので, 保存の値を直接書く)
     private suspend fun replaceActiveUrl(f: Fixture, url: String?) {
         f.memory.edit { preferences ->
             if (url == null) preferences.remove(stringPreferencesKey("url")) else preferences[stringPreferencesKey("url")] = url

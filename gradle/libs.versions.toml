@@ -1,5 +1,5 @@
 # 使う道具とバージョンの一覧 (version catalog).
-# バージョンはこのファイルだけに書き, build.gradle.kts からは libs.xxx の名前で引く.
+# バージョンはこのファイルだけに書き, build.gradle.kts からは libs.xxx の名前で参照する.
 
 [versions]
 # 組み立ての道具
@@ -17,7 +17,7 @@ navigationCompose = "2.10.2"
 coroutines = "1.11.0"
 serializationJson = "1.13.0"
 
-# 通信 (Ktor の client) と, 端末に覚える値 (DataStore)
+# 通信 (Ktor の client) と, 端末に保存する値 (DataStore)
 ktor = "3.6.2"
 datastore = "1.3.0"
 
@@ -31,7 +31,7 @@ work = "2.12.0"
 # ホーム画面のウィジェット (Jetpack Glance. Compose に似た書き方で作る)
 glance = "1.2.0"
 
-# 写真の向きの印 (EXIF) を読む道具
+# 写真の向きの情報 (EXIF) を読む道具
 exifinterface = "1.4.1"
 
 # 脆弱性のある古いバージョンを避けるため, バージョンの下限だけを指定するライブラリ (CameraX (camera-video) と media3 が古いバージョンを推移的に持ち込むため. 持ち込まれるバージョンの方が新しければ, そちらが使われる)
@@ -61,7 +61,7 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
-# 画面のテストで行き先の履歴を確かめる道具 (TestNavHostController)
+# 画面のテストで行き先の履歴を確認する道具 (TestNavHostController)
 androidx-navigation-testing = { group = "androidx.navigation", name = "navigation-testing", version.ref = "navigationCompose" }
 
 # Compose の部品は BOM (バージョンをそろえた一覧) でバージョンを決めるので, 個々にはバージョンを書かない
@@ -79,7 +79,7 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 
-# Ktor の client. core が呼び方を決め, okhttp が実際に網に出す下の層. mock はテストで網の代わりに答えを返す
+# Ktor の client. core が呼び方を決め, okhttp が実際にネットワークに接続する下の層. mock はテストでネットワークの代わりに答えを返す
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
@@ -87,7 +87,7 @@ ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref =
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
 # CameraX は部品ごとに分かれている. core が土台, camera2 が端末のカメラを動かす実装, lifecycle が画面の寿命に合わせて開け閉めし,
-# view が映像を出す部品 (PreviewView) と扱いやすい操作の口 (LifecycleCameraController), mlkit-vision が ML Kit に映像を渡す口
+# view が映像を表示する部品 (PreviewView) と扱いやすい操作の口 (LifecycleCameraController), mlkit-vision が ML Kit に映像を渡す口
 androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
@@ -104,7 +104,7 @@ androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidge
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
 androidx-glance-appwidget-testing = { group = "androidx.glance", name = "glance-appwidget-testing", version.ref = "glance" }
 
-# 写真の向きの印 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末のバージョンに縛られるので, バージョンを自分で選べるこちらを使う
+# 写真の向きの情報 (EXIF) を読む. Android に付いている android.media.ExifInterface は不具合の修正が端末のバージョンに縛られるので, バージョンを自分で選べるこちらを使う
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 # CameraX (camera-video) と media3 が持ち込む, 脆弱性のある古い Guava を避けるための下限. constraints は app/build.gradle.kts に書いた

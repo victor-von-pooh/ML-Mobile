@@ -71,7 +71,7 @@ sealed interface WidgetState {
     ) : WidgetState
 }
 
-/** 前に読めた状態を残したまま表示する, 読み直しの失敗. */
+/** 前に読めた状態を残したまま表示する, 再読み込みの失敗. */
 @Serializable
 enum class WidgetFailure {
     /** 読めなかった. 更新をタップするとやり直せる. */
@@ -84,7 +84,7 @@ enum class WidgetFailure {
 /**
  * 最後に読んだ状態 [state] と, その時刻 [updatedAtMillis] (エポックミリ秒).
  *
- * @property failure 読み直しに失敗したとき, [state] と [updatedAtMillis] は前に読めたもののまま残し, 失敗だけをここに持つ
+ * @property failure 再読み込みに失敗したとき, [state] と [updatedAtMillis] は前に読めたもののまま残し, 失敗だけをここに持つ
  */
 @Serializable
 data class WidgetSnapshot(
@@ -228,7 +228,7 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
  * @property problem 問題の行. 問題が決まらない状態では null
  * @property status 状態の行
  * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックは言い換える)
- * @property notice 読み直しに失敗したときの 1 行. 失敗していなければ null
+ * @property notice 再読み込みに失敗したときの 1 行. 失敗していなければ null
  * @property updated 最後に更新した時刻の行
  * @property compactStatus 小さい表示 ([WidgetSize.Small]) の 1 行に表示する状態. 長い案内は短くする
  */

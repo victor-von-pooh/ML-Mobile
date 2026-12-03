@@ -16,7 +16,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 問題の一覧と進捗の画面の ViewModel. 読むのは画面が見えたとき (画面の側が呼ぶ) と, 引いたときと「再読み込み」.
+ * 問題の一覧と進捗の画面の ViewModel. 読むのは画面が見えたとき (画面の側が呼ぶ) と, スワイプしたときと「再読み込み」.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので, 作ったときにも読むと初めの 1 回が重なるため.
  *

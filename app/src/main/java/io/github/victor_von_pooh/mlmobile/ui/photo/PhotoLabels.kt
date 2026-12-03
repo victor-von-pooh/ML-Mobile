@@ -23,7 +23,7 @@ fun percentText(probability: Double): String {
 
 /**
  * 推論に使うパッケージの識別子. 選んだパッケージ [selected] が一覧 [bundles] にあればそれ, 無ければ (まだ選んでいない,
- * 読み直しで一覧から消えた) 一覧の先頭. 一覧が空か読めていなければ null.
+ * 再読み込みで一覧から消えた) 一覧の先頭. 一覧が空か読めていなければ null.
  */
 fun effectiveBundle(bundles: List<PhotoBundle>?, selected: String?): String? =
     bundles?.firstOrNull { it.id == selected }?.id ?: bundles?.firstOrNull()?.id

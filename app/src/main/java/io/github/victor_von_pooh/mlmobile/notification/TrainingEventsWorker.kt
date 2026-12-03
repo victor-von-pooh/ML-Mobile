@@ -46,7 +46,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
  * 通信、保存、通知の依存を組み合わせた [TrainingEventsPoller] を作る.
  * ワーカーとテストが同じ作り方を使う.
  *
- * @param now 現在時刻を返す関数. 通知を出さない時間帯かどうかの判定に使う. 既定は端末の現在時刻で、テストでは決めた時刻を渡す
+ * @param now 現在時刻を返す関数. 通知を表示しない時間帯かどうかの判定に使う. 既定は端末の現在時刻で、テストでは決めた時刻を渡す
  */
 internal fun trainingEventsPollerOf(
     context: Context,
