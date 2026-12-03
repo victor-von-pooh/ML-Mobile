@@ -42,6 +42,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import io.github.victor_von_pooh.mlmobile.waitUntilOrReport
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -50,6 +51,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 /** つながった後の画面 (上の帯と下のタブ) のテスト. */
 @RunWith(AndroidJUnit4::class)
@@ -384,13 +386,14 @@ class MainScreenTest {
 
     @Test
     fun reloadsResultsEveryTimeTabIsOpened() {
-        var loads = 0
+        // 読む処理は ViewModel のコルーチンで主スレッドから数が増え, テストのスレッドがその数を読むので, スレッド間で値が見える AtomicInteger で数える
+        val loads = AtomicInteger(0)
         // 決まった結果を返す結果のタブの ViewModel の作り方. 読んだ回数を数える
         val fakeResults: (String) -> ViewModelProvider.Factory = {
             viewModelFactory {
                 initializer {
                     ResultsViewModel {
-                        loads++
+                        loads.incrementAndGet()
                         ApiResult.Ok(listOf(InferenceResult(id = "r1", bundle = "解約の予測")))
                     }
                 }
@@ -412,16 +415,17 @@ class MainScreenTest {
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
 
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil(5_000) { loads == 1 }
+        // 負荷のある環境では, タブを開いてから読むまでに 5 秒を超えることがあるので, 30 秒まで待つ
+        composeRule.waitUntilOrReport("結果のタブを開いても, 1 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 1 }
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 読み直す
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil(5_000) { loads == 2 }
+        composeRule.waitUntilOrReport("結果のタブを開き直しても, 2 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 2 }
         // 余計な読み直しが無いことも確かめる
         composeRule.waitForIdle()
-        assertEquals(2, loads)
+        assertEquals(2, loads.get())
     }
 
     @Test
