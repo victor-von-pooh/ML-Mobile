@@ -90,6 +90,7 @@
     <string name="job_state_failed">失敗</string>
     <string name="job_state_unknown">未完了</string>
     <string name="training_hint">ジョブをタップすると, 損失の曲線を表示します</string>
+    <string name="training_result_job_missing">この結果の元になった学習は, この問題の学習の一覧にありません. ジョブを消したか, 別の Mac で学習したか, 別の問題の学習の可能性があります.</string>
     <string name="training_empty">この問題の学習はまだありません. Mac の ML-Studio を開き, 学習・評価の段階で学習を始めてください</string>
     <string name="training_warning_not_finite">損失が NaN になりました</string>
     <string name="training_warning_stalled">損失が下がっていません</string>
@@ -203,6 +204,8 @@
     <string name="results_detail_title">結果の詳細</string>
     <string name="results_back">結果の一覧へ戻る</string>
     <string name="results_id">結果の識別子</string>
+    <string name="results_open_curve">損失の曲線を開く</string>
+    <string name="results_open_curve_hint">この結果の元になった学習の損失の曲線を, 学習のタブで表示します.</string>
     <string name="results_not_found">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
     <string name="results_not_found_side">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 左の一覧から選び直してください.</string>
     <string name="results_filter_level_good">上回る</string>

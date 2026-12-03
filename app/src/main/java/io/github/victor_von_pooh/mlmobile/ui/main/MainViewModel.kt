@@ -109,9 +109,21 @@ class MainViewModel(
      */
     val requestedJob: StateFlow<String?> = _requestedJob.asStateFlow()
 
-    /** 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開く要求を置く. */
-    fun openJob(problem: SelectedProblem, job: String) {
+    private val _requestedFromResult = MutableStateFlow(false)
+
+    /**
+     * [requestedJob] が, 結果の詳細から開く要求かどうか. 学習のタブは, そのジョブが一覧に無いときに理由を表示する
+     * (結果の元になった学習は, ジョブを消したなどで一覧に無いことがあるため).
+     */
+    val requestedFromResult: StateFlow<Boolean> = _requestedFromResult.asStateFlow()
+
+    /**
+     * 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開く要求を置く.
+     * [fromResult] は結果の詳細の「損失の曲線を開く」から開くときに true にする.
+     */
+    fun openJob(problem: SelectedProblem, job: String, fromResult: Boolean = false) {
         select(problem)
+        _requestedFromResult.value = fromResult
         _requestedJob.value = job
     }
 
@@ -148,6 +160,7 @@ class MainViewModel(
             _photoHistoryFilter.value = PhotoHistoryFilter()
             // 前の問題のために出した「曲線を開く要求」を, 別の問題の画面で開かない
             _requestedJob.value = null
+            _requestedFromResult.value = false
             _requestedResult.value = null
         }
         // SavedStateHandle は `handle[鍵] = 値` で書く

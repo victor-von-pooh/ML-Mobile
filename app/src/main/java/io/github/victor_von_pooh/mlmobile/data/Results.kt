@@ -145,6 +145,8 @@ private fun JsonObject.text(name: String): String? =
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
+ * @property jobJson 元の実験を作ったジョブの識別子 (JSON のまま). 読むときは [job] で取り出す.
+ *   JSON のまま受けるのは, 型の合わない値で一覧の全体を読めなくしないため. 古い ML-Studio は項目を返さない
  */
 @Serializable
 data class InferenceResult(
@@ -154,12 +156,20 @@ data class InferenceResult(
     @SerialName("created_at") val createdAt: String? = null,
     val brief: Brief? = null,
     @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
+    @SerialName("job") val jobJson: JsonElement? = null,
 ) {
     /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
     val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
 
     /** パッケージの種類を型にした物. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
+
+    /**
+     * 元の実験を作ったジョブの識別子. 文字列で, 12 桁の 16 進数 (`0`〜`9` と `a`〜`f`) のときだけ返す.
+     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
+     */
+    val job: String?
+        get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(JOB_FORM::matches)
 }
 
 /** 問題の推論の結果の一覧の経路. [problem] は問題の識別子. 形が合わなければ null (送らない). */
@@ -173,3 +183,6 @@ suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<Inference
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }
+
+/** ML-Studio の API が返す学習のジョブの識別子の形 (12 桁の 16 進数). [InferenceResult.job] の検査に使う. */
+private val JOB_FORM = Regex("^[0-9a-f]{12}$")

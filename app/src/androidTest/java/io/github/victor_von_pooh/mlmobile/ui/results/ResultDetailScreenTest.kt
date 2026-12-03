@@ -24,6 +24,7 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -67,6 +68,8 @@ class ResultDetailScreenTest {
 
     private var refreshed = 0
 
+    private val opened = mutableListOf<String>()
+
     private fun showState(state: Loadable<List<InferenceResult>>, id: String? = null) {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(false) }
@@ -79,9 +82,27 @@ class ResultDetailScreenTest {
                     acknowledged = acknowledged,
                     onAcknowledge = { acknowledged = true },
                     onBack = { backed++ },
+                    onOpenCurve = { opened += it },
                 )
             }
         }
+    }
+
+    @Test
+    fun opensCurveOnlyWhenResultHasJob() {
+        show(green.copy(jobJson = JsonPrimitive("a1b2c3d4e5f6")))
+
+        composeRule.onNodeWithText("この結果の元になった学習の損失の曲線を, 学習のタブで表示します.")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("損失の曲線を開く").performScrollTo().assertHasClickAction().performClick()
+        assertEquals(listOf("a1b2c3d4e5f6"), opened)
+    }
+
+    @Test
+    fun hidesCurveButtonWithoutJob() {
+        show(green)
+
+        composeRule.onNodeWithText("損失の曲線を開く").assertDoesNotExist()
     }
 
     @Test

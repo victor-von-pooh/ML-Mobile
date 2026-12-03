@@ -112,6 +112,7 @@ fun TrainingScreen(
             runningJobs?.refresh()
         }
     }
+    val resultJob by viewModel.resultJob.collectAsStateWithLifecycle()
 
     // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別の物になる). 選んでいなければ作らない.
     // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに覚えるため)
@@ -149,6 +150,7 @@ fun TrainingScreen(
         state = state,
         problemName = problemName,
         selectedJob = selectedJob,
+        resultJob = resultJob,
         nowMs = nowMs,
         curve = curveState,
         stop = stop,
@@ -208,6 +210,7 @@ fun TrainingScreen(
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの札を左の欄に, 選んだジョブの曲線を右の欄に並べるか. 並べないときは曲線を札の下に出す
  * @param runningSection 見出しの下 (選んだ問題の名前の上) に出す「実行中の学習」の欄. 無ければ出さない
+ * @param resultJob 結果の詳細から開いたジョブの識別子. 読めた一覧に無ければ, 理由を表示する. 結果の詳細から開いていなければ null
  */
 @Composable
 fun TrainingContent(
@@ -233,6 +236,7 @@ fun TrainingContent(
     rerun: RerunState = RerunState(),
     onRerun: (String) -> Unit = {},
     onDismissRerunProblem: () -> Unit = {},
+    resultJob: String? = null,
 ) {
     // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
@@ -297,6 +301,15 @@ fun TrainingContent(
                 )
             }
             val showingSnapshot = LocalShowingSnapshot.current
+            // 結果の元になった学習が一覧に無い (ジョブを消した, 別の Mac で学習したなど).
+            // 最後に読めた一覧と, 読み直している間の古い一覧では判断しない
+            if (!showingSnapshot && !state.loading && resultJob != null && jobs.none { it.job == resultJob }) {
+                Text(
+                    text = stringResource(R.string.training_result_job_missing),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             if (jobs.isEmpty()) {
                 Text(stringResource(R.string.training_empty))
             } else {

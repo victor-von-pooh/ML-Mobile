@@ -58,6 +58,30 @@ class MainViewModelTest {
     }
 
     @Test
+    fun openJobTellsWhetherItCameFromResult() {
+        val viewModel = MainViewModel(SavedStateHandle())
+
+        viewModel.openJob(SelectedProblem("p1", "解約の引き止め"), "a1b2c3d4e5f6", fromResult = true)
+        assertEquals("a1b2c3d4e5f6", viewModel.requestedJob.value)
+        assertEquals(true, viewModel.requestedFromResult.value)
+
+        // 実行中の学習や通知から開くときは false に戻す
+        viewModel.openJob(SelectedProblem("p1", "解約の引き止め"), "j2")
+        assertEquals(false, viewModel.requestedFromResult.value)
+    }
+
+    @Test
+    fun selectingAnotherProblemClearsRequestedFromResult() {
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.openJob(SelectedProblem("p1", "解約の引き止め"), "a1b2c3d4e5f6", fromResult = true)
+
+        // 別の問題に切り替えると, 結果の詳細から開く要求も消える
+        viewModel.select(SelectedProblem("p2", "別の問題"))
+        assertNull(viewModel.requestedJob.value)
+        assertEquals(false, viewModel.requestedFromResult.value)
+    }
+
+    @Test
     fun remembersAcknowledgedAndClearsOnLeavingResultsTab() {
         val viewModel = MainViewModel(SavedStateHandle())
 
