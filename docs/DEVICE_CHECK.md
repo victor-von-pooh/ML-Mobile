@@ -6,7 +6,7 @@
 
 - [CI で確認している項目](#ci-で確認している項目)
 - [準備](#準備)
-- [1. 前の版から上書きでインストールする](#1-前の版から上書きでインストールする)
+- [1. 前のバージョンから上書きでインストールする](#1-前のバージョンから上書きでインストールする)
 - [2. ML-Studio に接続する](#2-ml-studio-に接続する)
 - [3. 保存したトークンの暗号化](#3-保存したトークンの暗号化)
 - [4. 問題, 学習, 結果のタブ](#4-問題-学習-結果のタブ)
@@ -84,17 +84,17 @@ QR コードは 1 回しか使えず, 表示してから 5 分で期限が切れ
 - 中断: 動いている間に, ML-Studio の画面で止める
 - 失敗: 動いている間に, Mac の Activity Monitor で学習の python (コマンドラインに実験のフォルダが含まれるもの) を終了か強制終了する. Ctrl-C に当たる止め方は中断になるので使わない
 
-## 1. 前の版から上書きでインストールする
+## 1. 前のバージョンから上書きでインストールする
 
-この章は, 後の章でアプリのデータを消すので, 最初に行います. 前の版は, トークンを暗号化する前の版 (debug の署名) です. その上に今の版を上書きでインストールし, 前の版で接続した状態を引き継げることを確認します.
+この章は, 後の章でアプリのデータを消すので, 最初に行います. 前のバージョンは, トークンを暗号化する前のバージョン (debug の署名) です. その上に今のバージョンを上書きでインストールし, 前のバージョンで接続した状態を引き継げることを確認します.
 
-前の版が無いときは, この章を飛ばし, README の「手元でビルドしてインストールする」の通りに `./gradlew installDebug` で今の版をインストールして 2 章へ進みます.
+前のバージョンが無いときは, この章を飛ばし, README の「手元でビルドしてインストールする」の通りに `./gradlew installDebug` で今のバージョンをインストールして 2 章へ進みます.
 
-1. すること: 前の版をインストールし, ML-Studio に接続する (QR コードは再表示したものを読み取る)
-   - [ ] こうなれば良い: 前の版で接続できる
-2. すること: 前の版の問題のタブを開く
+1. すること: 前のバージョンをインストールし, ML-Studio に接続する (QR コードは再表示したものを読み取る)
+   - [ ] こうなれば良い: 前のバージョンで接続できる
+2. すること: 前のバージョンの問題のタブを開く
    - [ ] こうなれば良い: 一覧が表示される
-3. すること: ホーム画面に戻り, Mac で `./gradlew installDebug` を実行して今の版を上書きでインストールする. アンインストールはしない
+3. すること: ホーム画面に戻り, Mac で `./gradlew installDebug` を実行して今のバージョンを上書きでインストールする. アンインストールはしない
    - [ ] こうなれば良い: 「署名が違う」などのエラーが表示されずにインストールできる
 4. すること: ML-Mobile を開く
    - [ ] こうなれば良い: QR コードを読み取る画面が表示されず, 接続したままで問題のタブの一覧が表示される (保存したトークンが平文から暗号化した形に移行している)
@@ -166,7 +166,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
    - [ ] こうなれば良い: 「選択中」が付き, 上の帯に「問題: 〈名前〉」が表示される
 2. すること: 問題のタブで, 赤の判定の結果がある問題を選ぶ. 結果のタブで, 赤の判定のカードにある「承知の上で結論を見る」をタップして結論を開く. 学習のタブへ移り, 結果のタブへ戻る
    - [ ] こうなれば良い: 開いていた結論は隠れ, 「承知の上で結論を見る」に戻る
-3. すること: 学習のタブへ移って結果のタブへ戻り (結論を隠し直す), 赤の判定の結果で詳細を開く. 「承知の上で結論を見る」をタップする前に, 「共有する」をタップして, 共有シートで文を受けるアプリを選ぶ
+3. すること: 学習のタブへ移って結果のタブへ戻り (結論を再び隠す), 赤の判定の結果で詳細を開く. 「承知の上で結論を見る」をタップする前に, 「共有する」をタップして, 共有シートで文を受けるアプリを選ぶ
    - [ ] こうなれば良い: 共有シートが開き, 送った先に, 推論パッケージの名前, 問題, 種類, 推論した時刻, 学習の評価の文が届く. 結果の識別子と写真は付かない. 赤の判定では, 要約の代わりに「要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています」が付く
 4. すること: 「承知の上で結論を見る」をタップしてから, もう一度「共有する」をタップする
    - [ ] こうなれば良い: 今度は決めたこと, この結果, 学習の評価, 次にすることが文に入り, 省いたことの文は付かない
@@ -245,7 +245,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - 最後の 1 つは隠せないこと: `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 縦向きと横向きを切り替えても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`
 - 画面を作り直しても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomAndHiddenSeriesAcrossRestoration`
-- 曲線の枠が戻るジェスチャーの除外領域として OS に渡され, 高さが曲線の高さと 200dp の小さい方になること: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`
+- 曲線の枠が戻るジェスチャーの除外欄として OS に渡され, 高さが曲線の高さと 200dp の小さい方になること: `CurveGestureTest` の `rightEdgeIsExcludedFromSystemBackGestureAndDragFromThereMovesCurve`
 - 右の縁から始めた横のドラッグで曲線が動くこと: 同じテスト. ドラッグが OS の戻るジェスチャーとして処理されないことまでは確認していません
 - 比較中に「比べている学習: 〈名前〉」が表示されること: `TrainingScreenTest` の `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
@@ -402,67 +402,67 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 
 ### 自動テストで確認する
 
-次の確認は、エミュレータの自動テストで行います. 実機では確認しません.
-通知の権限ダイアログ、ロック画面での見え方、WorkManager の実行間隔は、この章の手順で確認します.
-Tailscale を実際にオフにしたときの動きも、この章の手順 7 で確認します.
+次の確認は, エミュレータの自動テストで行います. 実機では確認しません.
+通知の権限ダイアログ, ロック画面での見え方, WorkManager の実行間隔は, この章の手順で確認します.
+Tailscale を実際にオフにしたときの動きも, この章の手順 7 で確認します.
 
-- 完了、中断、失敗の 3 つの通知が表示され、タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
+- 完了, 中断, 失敗の 3 つの通知が表示され, タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
 - 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
 - 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
-- 接続できない間は通知が表示されず、接続が戻ると表示されること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`、`TrainingEventsPollerTest` の `unreachableKeepsSince`、時間切れのときは `timeoutKeepsSinceAndDoesNotNotify`
-- 接続が戻ると、切れている間に終わった学習の通知が、1 件ずつ重複せずに表示されること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`、`TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
+- 接続できない間は通知が表示されず, 接続が戻ると表示されること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`, `TrainingEventsPollerTest` の `unreachableKeepsSince`, 時間切れのときは `timeoutKeepsSinceAndDoesNotNotify`
+- 接続が戻ると, 切れている間に終わった学習の通知が, 1 件ずつ重複せずに表示されること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`, `TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
 - ML-Studio を再起動してトークンが変わっても (古いトークンは 401 になる), QR コードをもう一度読み取ると通知が表示されること. 401 になっていた間に終わった学習の通知も表示される: `TrainingNotificationTest` (エミュレータ) の `afterStudioRestartTokenChangesAndReconnectingShowsNotifications`. 接続の画面からもう一度読み取る経路は確認していない (`connectionStore.save` を直接呼ぶ)
-- 401 の間は通知が表示されず、`since` が残ること: `TrainingEventsPollerTest` の `keepsSinceAndDoesNotNotifyOnFailures`
+- 401 の間は通知が表示されず, `since` が残ること: `TrainingEventsPollerTest` の `keepsSinceAndDoesNotNotifyOnFailures`
 - 全体のスイッチをオフにすると定期の確認 (WorkManager) が止まり、オンに戻すと再び始まること: `SettingsViewModelTest` の `turningOffCancelsWorkAndSaves`、`turningOnSchedulesWithSavedInterval`
-- オンに戻した後の最初の確認は時刻を保存するだけで、通知は次の確認から表示されること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`、`SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
-- 確認の間隔を「30 分」にして「15 分」に戻すと、そのたびに確認の予定が組み直されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`。画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
+- オンに戻した後の最初の確認は時刻を保存するだけで, 通知は次の確認から表示されること: `TrainingNotificationTest` (エミュレータ) の `firstCheckAfterTurningOnOnlyRemembersTimeAndLaterChecksShow`, `SettingsViewModelTest` の `turningOnAgainResetsEventsSince`
+- 確認の間隔を「30 分」にして「15 分」に戻すと, そのたびに確認が新しい間隔で再登録されること: `SettingsViewModelTest` の `intervalCanBeSetTo30MinutesAndBackTo15`. 画面の選択は `SettingsScreenTest` の `intervalChoicesAreListedAndSelectable`
 - 完了、中断、失敗、学習の警告、新しい結果の 5 つのスイッチが、初期状態で全てオンになっていて、全体のスイッチより右にずれて並ぶこと: `SettingsScreenTest` の `kindSwitchesAreIndentedMoreThanMasterSwitch`、`kindSwitchesToggleIndependentlyAndReadState`
-- オフにした種類の通知は表示されず、オンに戻しても後から表示されないこと: `TrainingNotificationTest` (エミュレータ) の `offKindIsNotShownAndNotShownLaterEither`
-- 全ての種類をオフにすると通知が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`。失敗だけオンにすると失敗の通知だけが表示されること: `onlyFailedOnShowsOnlyFailed`
-- 全ての種類をオフにすると電池の補足が表示され、1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
-- 全体のスイッチをオフにすると種類のスイッチが操作できなくなり、選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
-- 保存した種類のスイッチの状態を読み込み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`、`SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
-- 完了の通知に検証の損失の行が表示され、広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
+- オフにした種類の通知は表示されず, オンに戻しても後から表示されないこと: `TrainingNotificationTest` (エミュレータ) の `offKindIsNotShownAndNotShownLaterEither`
+- 全ての種類をオフにすると通知が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `allKindsOffShowsNothing`. 失敗だけオンにすると失敗の通知だけが表示されること: `onlyFailedOnShowsOnlyFailed`
+- 全ての種類をオフにすると電池の補足が表示され, 1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
+- 全体のスイッチをオフにすると種類のスイッチが操作できなくなり, 選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
+- 保存した種類のスイッチの状態を読み込み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`, `SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
+- 完了の通知に検証の損失の行が表示され, 広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
 - 検証の損失が無いときは学習の損失の行が表示されること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
 - 中断の通知には損失の行が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
-- 警告が発生したときに 1 回だけ通知し、同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`、`notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
+- 警告が発生したときに 1 回だけ通知し, 同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`, `notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
 - 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
-- 「通知しない時間帯」の間は通知せず、終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
+- 「通知しない時間帯」の間は通知せず, 終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
 - 「通知しない時間帯」の設定の画面で確認すること:
-  - 初期状態ではオフで、開始時刻と終了時刻の行が表示されないこと: `SettingsScreenTest` の `quietHoursAreOffByDefaultAndHideTimes`
+  - 初期状態ではオフで, 開始時刻と終了時刻の行が表示されないこと: `SettingsScreenTest` の `quietHoursAreOffByDefaultAndHideTimes`
   - オンにすると「23:00」「7:00」の行と「23:00 から 7:00 までは通知しません」の文が表示されること: `SettingsScreenTest` の `turningOnQuietHoursShowsTimesAndReadsThemAloud`
   - 行をタップすると時刻のダイアログが開き、数字の入力に切り替えられること: `SettingsScreenTest` の `pickingStartTimeOpensTimePickerAndSavesChoice`、`timePickerCanSwitchToNumberInputAndBack`
-  - ダイアログで選んだ時刻が、行と「22:30 から 7:00 までは通知しません」のような文に反映されること: `SettingsScreenTest` の `pickedTimeChangesRowAndRangeText`
+  - ダイアログで選んだ時刻が, 行と「22:30 から 7:00 までは通知しません」のような文に反映されること: `SettingsScreenTest` の `pickedTimeChangesRowAndRangeText`
   - 画面を回転したときと同じ、状態の保存と復元をしても、ダイアログと入力途中の時刻が残ること: `SettingsScreenTest` の `openTimePickerAndPartialInputSurviveRecreation`
-  - 開始時刻と終了時刻が同じときは、時間帯を使わないことを伝える文が表示されること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
+  - 開始時刻と終了時刻が同じときは, 時間帯を使わないことを伝える文が表示されること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
   - オフに戻すと時刻の行が消えること: `SettingsScreenTest` の `turningOffQuietHoursHidesTimeRows`
-- 時間帯 (23:00 から 7:00) の間は何回確認しても通知が表示されず、7:00 になると、時間帯の間に終わった学習の通知がまとめて表示されること: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
+- 時間帯 (23:00 から 7:00) の間は何回確認しても通知が表示されず, 7:00 になると, 時間帯の間に終わった学習の通知がまとめて表示されること: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
 - 時間帯の間に 12 件終わると、10 件は 1 件ずつ通知され、残りの 2 件は「ほか 2 件の学習が終わりました」の 1 件にまとまること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
-- 開始時刻と終了時刻が同じときは、時間帯を使わずに通知が表示されること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`
-- 開始時刻は時間帯に含まれ、終了時刻は含まれないこと: `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
+- 開始時刻と終了時刻が同じときは, 時間帯を使わずに通知が表示されること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`
+- 開始時刻は時間帯に含まれ, 終了時刻は含まれないこと: `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
 - 一覧の一部しか読めなかった回に、保存した警告を削除しないこと: `TrainingEventsPollerTest` の `truncatedListKeepsNotifiedWarningsOfJobsNotInTheList`、`partialListWithFailedProblemsKeepsNotifiedWarnings`
-- 警告の処理で例外が発生しても、完了通知の確認は続くこと: `TrainingEventsPollerTest` の `warningFailureDoesNotStopFinishedCheck`
-- 古い ML-Studio (`warning` が無い) では何も表示されないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`、`TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
-- 一覧とジョブのカードに、アイコンと文で警告が表示され、「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`、`jobCardShowsWarning`
+- 警告の処理で例外が発生しても, 完了通知の確認は続くこと: `TrainingEventsPollerTest` の `warningFailureDoesNotStopFinishedCheck`
+- 古い ML-Studio (`warning` が無い) では何も表示されないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`, `TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
+- 一覧とジョブのカードに, アイコンと文で警告が表示され, 「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`, `jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
 - 実際の ML-Studio で, 損失が NaN になる学習と損失が下がらない学習のジョブのカードに, 2 つの警告が表示されること. 警告が通知され, もう一度確認しても同じ警告は通知されないこと: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
-- 新しい結果が 1 件増えたら通知が 1 件表示され、タイトルが「新しい結果があります」、本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
+- 新しい結果が 1 件増えたら通知が 1 件表示され, タイトルが「新しい結果があります」, 本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
 - 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
 - 一部の問題の結果を取得できなかった回に、同じ結果を何度も通知しないこと: `TrainingEventsPollerTest` の `partialReadAtFirstCheckDoesNotSetTheBaseline`、`partialReadKeepsSeenResultsAndDoesNotRepeat`、`resultsMissingForOneRoundAreNotNotifiedWhenTheyReturn`、`failingToReadAllProblemsKeepsTheSavedState`
 - 新しい結果のスイッチをオフにすると通知せず、結果の一覧も取得しないこと。オンに戻しても、オフの間に増えた結果は通知しないこと: `TrainingNotificationTest` (エミュレータ) の `resultsSwitchOffShowsNothing`、`TrainingEventsPollerTest` の `resultsSwitchOffDoesNotReadResultsAndForgetsSeen`、`SettingsViewModelTest` の `turningOnResultsKindForgetsSeenResultsButTurningOffKeepsThem`
-- 「通知しない時間帯」の間は通知せず、終わった後に通知すること: `TrainingNotificationTest` (エミュレータ) の `resultNotificationWaitsForQuietHoursToEnd`、`TrainingEventsPollerTest` の `quietHoursSkipResultsAndNotifyAfterwards`
+- 「通知しない時間帯」の間は通知せず, 終わった後に通知すること: `TrainingNotificationTest` (エミュレータ) の `resultNotificationWaitsForQuietHoursToEnd`, `TrainingEventsPollerTest` の `quietHoursSkipResultsAndNotifyAfterwards`
 - 1 回に通知するのは 10 件までで、残りは次の確認で通知すること: `ResultAlertsTest` の `resultsBeyondTheLimitAreLeftForTheNextCheck`、`TrainingEventsPollerTest` の `resultsBeyondTheLimitAreNotifiedInTheNextCheck`
 - 警告がオンで動いている学習が無い普段の状態でも、確認済みの結果の記録が消えず、新しい結果を通知すること: `TrainingEventsPollerTest` の `emptyRunningListDoesNotClearSeenResultsAndResultsAreNotified`、`TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 確認済みの記録が上限を超えても、一覧に載っている結果を通知し直さないこと: `ResultAlertsTest` の `listedResultsAreKeptWhenOverTheCapSoTheyAreNotNotifiedAgain`、`listedResultsAreAllKeptEvenWhenTheyAloneExceedTheCap`
-- 結果の通知の処理で例外が発生しても、完了通知は表示され、確認の時刻 (`since`) が進むこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
+- 結果の通知の処理で例外が発生しても, 完了通知は表示され, 確認の時刻 (`since`) が進むこと: `TrainingEventsPollerTest` の `resultFailureDoesNotStopFinishedCheck`
 - 接続先の ML-Studio を切り替えると、確認済みの結果の記録が消えること: `TrainingEventsPollerTest` の `switchingStudioForgetsSeenResults`
 - 通知をタップすると、その問題と結果を開くリクエストがアプリに届くこと: `TrainingNotificationTest` (エミュレータ) の `pressingTheResultNotificationAsksToOpenThatResult`、`TrainingNotificationTest` (JVM) の `requestKeepsValidResultIdAndDropsBadOne`
-- 通知をタップすると、結果のタブでその結果の詳細が開くこと。別の詳細を開いていても、通知の結果に切り替わること。一覧を取得した後に増えた結果も、取得し直して開くこと: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`、`opensAnotherNotifiedResultWhileADetailIsOpen`、`opensOnlyTheResultsTabWhenTheResultIsMissing`。リクエストの置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`、`dropsRequestedResultWhenAnotherProblemIsSelected`
-- 設定の「新しい結果を通知する」のスイッチが、初期状態でオンで、タップすると他のスイッチを変えずに切り替わること: `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`、`resultsKindSwitchTurnsOffAndOnWithoutChangingOthers`
+- 通知をタップすると, 結果のタブでその結果の詳細が開くこと. 別の詳細を開いていても, 通知の結果に切り替わること. 一覧を取得した後に増えた結果も, 取得し直して開くこと: `NotificationOpensResultTest` の `opensDetailOfNotifiedResult`, `opensAnotherNotifiedResultWhileADetailIsOpen`, `opensOnlyTheResultsTabWhenTheResultIsMissing`. リクエストの置き方は `MainViewModelTest` の `openResultSelectsProblemAndKeepsRequestUntilConsumed`, `dropsRequestedResultWhenAnotherProblemIsSelected`
+- 設定の「新しい結果を通知する」のスイッチが, 初期状態でオンで, タップすると他のスイッチを変えずに切り替わること: `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`, `resultsKindSwitchTurnsOffAndOnWithoutChangingOthers`
 - 通知のジョブの曲線が開くこと: `NotificationOpensJobTest` の `opensCurveOfNotifiedJob`
 - 別の問題を選んでいても、通知の問題に切り替わること: `NotificationOpensJobTest` の `opensCurveEvenWhenAnotherProblemIsSelected`
-- 曲線を開いたまま画面を回転しても、曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
+- 曲線を開いたまま画面を回転しても, 曲線が開いたままで別のジョブへ移らないこと: `NotificationRotationTest` の `curveStaysOpenAfterRecreateWithoutOpeningAnotherJob`
 
 ## 7. ホーム画面のウィジェット
 
@@ -490,12 +490,12 @@ Tailscale を実際にオフにしたときの動きも、この章の手順 7 �
 - 「更新」のボタンが, タップすると `RefreshAction` が実行されるボタンで, 文字が「更新」であること: `refreshButtonRunsRefreshActionAndIsLabeledRefresh`. 更新の時刻の行が, 読み込んだ状態の時刻の文になること: `updatedTimeFollowsTheSnapshot`. タップして再読み込みする処理は `TrainingWidgetUpdaterTest`
 - ウィジェットの本体をタップすると, MainActivity を開く Intent になり, 問題の ID と名前, 接続先の ID が extras に入っていること (固定の値で比べる): `regularBodyOpensTrainingOfThatProblem`, `smallBodyOpensTrainingOfThatProblem`. 接続していないときは extras が無いこと: `notConnectedShowsNoProblemAndAsksToConnect`
 - ML-Studio を停止して読めなかったときに, 前の状態が残り「最新の状態は読み込めませんでした」が表示されること: `staleReadKeepsPreviousStatusAndShowsNotice`
-- 接続を削除した後に, 問題と状態が消えて「ML-Studio に接続していません. アプリで接続してください」が表示されること: `notConnectedShowsNoProblemAndAsksToConnect`。保存した問題を削除することは `TrainingWidgetUpdaterTest` の `forgetsProblemAndStateWhenConnectionIsCleared`
+- 接続を削除した後に, 問題と状態が消えて「ML-Studio に接続していません. アプリで接続してください」が表示されること: `notConnectedShowsNoProblemAndAsksToConnect`. 保存した問題を削除することは `TrainingWidgetUpdaterTest` の `forgetsProblemAndStateWhenConnectionIsCleared`
 - 接続し直した後に, 選んだ問題の状態だけが表示されること: `reconnectedWidgetShowsOnlyTheNewProblem`
 - 横 2 マス × 縦 1 マスでは, 状態の 1 行だけが表示され「更新」のボタンが表示されないこと, 小さくしてタップすると学習のタブを開くこと, 古い状態には「(古い)」が付くこと: `smallShowsOnlyOneStatusLineWithoutRefreshButton`, `smallBodyOpensTrainingOfThatProblem`, `smallMarksStaleStatus`
 - 大きさを戻すと, 問題の名前と「更新」のボタンが戻ること: `backToRegularShowsAllPartsAgain`
 - 接続先が切り替わるか削除されると, 保存済みの問題が自動で削除され, 同じ接続先のままなら残ること: `TrainingWidgetUpdaterTest` の `watchDeletesProblemWhenActiveConnectionIsSwitched`, `watchDeletesProblemWhenActiveConnectionIsRemoved`, `watchKeepsProblemWhenOnlyTokenChanges`, `watchDoesNotReloadWhenSameConnectionIsSavedAgain`. 実行中の 1 件と起動時の 1 回目の再読み込みは `watchDeletesRunningJobWhenConnectionIsSwitched`, `watchKeepsRunningJobWhenOnlyTokenChanges`, `watchDeletesProblemOfOtherStudioAtStart`. 接続先の変更を受けて再読み込みする処理 (`watchConnection`) を, ML-Studio を使わずに確認する
-- 問題を選んでいないときに, 実行中の 1 本が問題の名前つきで表示されること: `noProblemShowsRunningJobWithItsProblemName`。再読み込みの条件は `TrainingWidgetUpdaterTest` の `noProblemReadsRunningJobsAndKeepsNewest`
+- 問題を選んでいないときに, 実行中の 1 本が問題の名前つきで表示されること: `noProblemShowsRunningJobWithItsProblemName`. 再読み込みの条件は `TrainingWidgetUpdaterTest` の `noProblemReadsRunningJobsAndKeepsNewest`
 - 実行中の学習が 2 本あるときに「(ほか 1 件)」が表示され, 1 本に戻ると消えること: `otherRunningJobsAreShownAsOthersAndDisappearAfterwards`
 - 問題を選んでいないときに実行中の学習をタップすると, Intent にその学習の ID も入ること: `runningJobBodyOpensTheCurveOfThatJob`. Intent を受けて曲線が開くことは `NotificationOpensJobTest`
 - 読み上げの文が, 「12 / 20」の「/」を読まず, タップすると学習のタブが開くことを伝えること: `spokenTextReadsEpochWithoutSlashAndTellsWhatPressingDoes`
@@ -598,7 +598,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 
 1. すること: Pixel 8 を家の Wi-Fi から切断し, モバイル回線か別の Wi-Fi に接続する. Pixel 8 の Tailscale が接続していることを確認する
    - [ ] こうなれば良い: Pixel 8 が家のネットワークの外 (モバイル回線) にあり, Tailscale が接続している
-2. すること: 問題のタブを下にスワイプして更新する
+2. すること: 問題のタブを下にスワイプして再読み込みする
    - [ ] こうなれば良い: 一覧と進捗が表示される
 3. すること: 学習, 結果のタブを順に開く
    - [ ] こうなれば良い: 家の中と同じように表示される
@@ -608,9 +608,9 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
    - [ ] こうなれば良い: 完了させてから 30 分以内に, 外でも通知が表示される
 6. すること: ウィジェットの「更新」をタップする
    - [ ] こうなれば良い: 外でも時刻が更新される
-7. すること: 外で Tailscale をオフにし, 問題のタブを更新する
+7. すること: 外で Tailscale をオフにし, 問題のタブを再読み込みする
    - [ ] こうなれば良い: 「ML-Studio に接続できません. …」が表示される. 前に読めた一覧があれば, 「<時刻> の時点の一覧です」の帯と一緒に表示される (13 章)
-8. すること: Tailscale をオンに戻して更新する
+8. すること: Tailscale をオンに戻して再読み込みする
    - [ ] こうなれば良い: 一覧が戻る
 
 ## 10. 署名した Release の APK をインストールする
@@ -619,7 +619,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 
 - [ ] GitHub の Releases に, 署名した APK (`ML-Mobile-v主.副.修.apk`) と SHA-256 の値 (`.sha256`) がアップロードされている
 
-1. すること: debug 版をアンインストールする (`adb uninstall io.github.victor_von_pooh.mlmobile`)
+1. すること: debug ビルドをアンインストールする (`adb uninstall io.github.victor_von_pooh.mlmobile`)
    - [ ] こうなれば良い: ML-Mobile が端末から無くなる (署名が違うので, アンインストールせずに上書きではインストールできない)
 2. すること: Mac で APK と `.sha256` をダウンロードし, 同じフォルダで `shasum -a 256 -c ML-Mobile-v主.副.修.apk.sha256` を実行する
    - [ ] こうなれば良い: `OK` と表示される
@@ -716,7 +716,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
    - [ ] こうなれば良い: 問題の一覧が表示される
 3. すること: Pixel 8 の Tailscale をオフにする (Mac は動かしたままにする)
    - [ ] こうなれば良い: Tailscale が接続していない表示になる
-4. すること: 問題のタブを下にスワイプして更新する
+4. すること: 問題のタブを下にスワイプして再読み込みする
    - [ ] こうなれば良い: 「ML-Studio に接続できません. …」の文と「再読み込み」の下に, 前に読めた問題のカードが残る. 帯は表示されない
 5. すること: 学習のタブを初めて開く
    - [ ] こうなれば良い: エラーの文の下に, 「<時刻> の時点の一覧です. ML-Studio に接続すると更新されます」の帯と, 保存した実行中のジョブのカードが表示される. 帯に「接続するまで「学習を止める」は使えません」が付き, 「学習を止める」は表示されない. 時刻は手順 1 で一覧が表示された頃になっている
@@ -738,7 +738,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 
 次の確認は, 実際の ML-Studio に接続した `StudioE2ETest` の `walksFourTabsAgainstRealStudio` で行います.
 手順 2 のアプリの終了と, 保存した一覧をディスクから読み込み直すことは, 実機で確認します.
-テストは, Tailscale をオフにする代わりに ML-Studio を一時停止します. 下にスワイプして更新する代わりに, アクセシビリティの操作「再読み込み」で再取得します.
+テストは, Tailscale をオフにする代わりに ML-Studio を一時停止します. 下にスワイプして再読み込みする代わりに, アクセシビリティの操作「再読み込み」で再取得します.
 画面を作り直したときに ML-Studio が応答しないと, 接続の画面で止まります.
 そのため, 一時停止の前に画面を作り直して問題のタブまでを開き, 学習と結果のタブは一時停止の後で初めて開きます.
 
@@ -803,7 +803,7 @@ TileService は, システムがバインドするまで使えません. その�
    - [ ] こうなれば良い: 見出し, 「実行中の学習」の欄, 問題のタブで選ぶ案内が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
 2. すること: アプリを終了して開き直し, 問題のタブまでを開く. 学習のタブはまだ開かず, Pixel 8 の Tailscale をオフにしてから, 学習のタブを初めて開く
    - [ ] こうなれば良い: 実行中の学習の欄に, エラーメッセージ, 「<時刻> の時点の一覧です. …」の帯, 保存した一覧のカードが表示される. 帯に「接続するまで曲線は開けません」が付き, カードをタップしても何も起きない
-3. すること: Tailscale をオンにして再接続し, 学習のタブで「再読み込み」を実行するか, 下にスワイプして更新する
+3. すること: Tailscale をオンにして再接続し, 学習のタブで「再読み込み」を実行するか, 下にスワイプして再読み込みする
    - [ ] こうなれば良い: 帯が消え, カードをタップできる
 
 ### 自動テストで確認する
@@ -816,7 +816,7 @@ TileService は, システムがバインドするまで使えません. その�
 - 欄のカードをタップすると, 選んでいる問題が切り替わり, 損失の曲線が表示されること. 結果と写真のタブに, その問題の名前が表示されること
 - 学習を止めると, 再取得した後に欄から消え, 動かしている 2 つ目の問題の学習は残ること
 - 問題のタブで選んでいる問題を変えても, 欄には全ての問題の学習が表示されること
-- 問題が 5 つあるとき, 学習のタブを開くと, 下にスワイプして更新しなくても欄のカードが表示されること. 読み込みが長く止まらないこと
+- 問題が 5 つあるとき, 学習のタブを開くと, 下にスワイプして再読み込みしなくても欄のカードが表示されること. 読み込みが長く止まらないこと
 - 経過時間が, 再取得しなくても 1 分ごとに進むこと. 欄の 1 つ目の問題のカードと, 学習のジョブのカードで同じ値になること
 - 画面を作り直し, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示されること. 欄のカードをタップすると曲線が表示されること
 - ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示され, 前に読めたカードが残ること. 画面を開いたままのときは, 帯は付かない
