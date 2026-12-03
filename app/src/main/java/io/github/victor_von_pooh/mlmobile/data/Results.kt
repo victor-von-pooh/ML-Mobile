@@ -184,5 +184,43 @@ suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<Inference
         is ApiResult.Failed -> result
     }
 
+/**
+ * 新しい結果 1 件 (`GET /results/recent` の `items` の 1 件). [InferenceResult] の項目に問題の識別子を足した形.
+ * 問題の名前は応答に含まれない (ML-Studio が持たせない決まり) ので, 名前は `GET /problems` から取得する.
+ */
+@Serializable
+data class RecentResult(
+    val problem: String,
+    val id: String,
+)
+
+/**
+ * `GET /results/recent` の応答.
+ *
+ * 通知に要るのは問題と結果の識別子だけなので, 他の項目 (`bundle`, `brief` など) は読み飛ばす.
+ *
+ * @property now ML-Studio が「ここまでを読んだ」とする時刻. 次の `since` の候補
+ * @property items `since` より後の結果. 作成時刻の古い順
+ * @property truncated 50 件で切ったか. 真のときは `now` が最後の項目の時刻まで進み, 続きを次の回に返す
+ * @property incomplete 一部の推論パッケージの結果を取得できなかったか
+ */
+@Serializable
+data class RecentResultsResponse(
+    val now: String? = null,
+    val items: List<RecentResult> = emptyList(),
+    val truncated: Boolean = false,
+    val incomplete: Boolean = false,
+)
+
+/** 新しい結果をまとめて返す経路. */
+const val RECENT_RESULTS_PATH = "/results/recent"
+
+/**
+ * [since] より後の結果を, 全ての問題からまとめて読む. 拡張関数の書き方は [fetchProblems] と同じ.
+ * 古い ML-Studio には経路が無く, [ApiProblem.NotFound] で失敗する.
+ */
+suspend fun StudioClient.fetchRecentResults(since: String): ApiResult<RecentResultsResponse> =
+    get(RECENT_RESULTS_PATH, RecentResultsResponse.serializer(), query = mapOf("since" to since))
+
 /** ML-Studio の API が返す学習のジョブの識別子の形 (12 桁の 16 進数). [InferenceResult.job] の検査に使う. */
 private val JOB_FORM = Regex("^[0-9a-f]{12}$")

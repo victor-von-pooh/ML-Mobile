@@ -890,6 +890,9 @@ class TrainingEventsPollerTest {
             "/problems/p2/results" to resultsJson(*p2.toTypedArray()),
         )
         f.store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00")
+        // 古い ML-Studio (新しい結果をまとめて返す経路が無い) として, 問題ごとの取得を試す
+        f.statuses["/results/recent"] = HttpStatusCode.NotFound
+        f.store.saveResultsSince(connection, "2026-12-01T10:00:00+09:00")
         return f
     }
 
@@ -1039,8 +1042,11 @@ class TrainingEventsPollerTest {
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
         assertNull(f.store.resultsSeen())
 
-        // オンに戻した回は記録するだけで, オフにしていた間の結果 (r2) は通知しない
+        // オンに戻した後は記録するだけで, オフにしていた間の結果 (r2) は通知しない (最初の回は基準の時刻を決め, 次の回で記録する)
         f.kinds = NotificationKinds()
+        f.bodies["/info"] = infoJson
+        f.poller.poll()
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
         f.poller.poll()
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
         assertEquals(listOf("p1/r2", "p1/r1"), f.store.resultsSeen())
@@ -1102,5 +1108,215 @@ class TrainingEventsPollerTest {
         f.store.save(Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
 
         assertNull(f.store.resultsSeen())
+    }
+
+    // ---- 新しい結果をまとめて返す経路 (GET /results/recent) ----
+
+    private fun recentJson(
+        now: String,
+        vararg items: Pair<String, String>,
+        truncated: Boolean = false,
+        incomplete: Boolean = false,
+    ) = """{"now": "$now", "items": [${items.joinToString(",") { (p, id) -> """{"problem": "$p", "id": "$id", "bundle": "b1", "kind": "image", "created_at": "2026-12-01T10:05:00+09:00", "brief": null}""" }}], "truncated": $truncated, "incomplete": $incomplete}"""
+
+    private val sinceStart = "2026-12-01T10:00:00+09:00"
+
+    /** 新しい ML-Studio として, 基準の時刻まで決めた状態の準備. 問題ごとの結果の経路は応答を決めない (呼ばれたら見つかる). */
+    private suspend fun recentFixture(): Fixture {
+        val f = fixture(
+            "/events" to eventsJson("2026-12-01T10:15:00+09:00"),
+            "/problems" to problemsJson,
+            "/training/running" to runningJson(),
+            "/results/recent" to recentJson("2026-12-01T10:10:00+09:00"),
+        )
+        f.store.saveEventsSince(connection, sinceStart)
+        f.store.saveResultsSince(connection, sinceStart)
+        f.store.saveResultsSeen(connection, listOf("p1/r0"))
+        return f
+    }
+
+    @Test
+    fun recentResultsNeedTwoRequestsNoMatterHowManyProblems() = runTest {
+        val f = recentFixture()
+        f.bodies["/problems"] = """{"items": [${(1..30).joinToString(",") { """{"id": "q$it", "name": "q$it", "progress": {}}""" }}]}"""
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "q7" to "r1")
+
+        assertEquals(PollResult.Checked(0, 0, 1), f.poller.poll())
+
+        assertEquals(1, f.requested("/problems").size)
+        assertEquals(1, f.requested("/results/recent").size)
+        assertEquals(0, f.engine.requestHistory.count { it.url.encodedPath.contains("/results") && it.url.encodedPath.startsWith("${StudioApi.BASE_PATH}/problems/") })
+        assertEquals(listOf(ResultAlert("q7", "q7", "r1", key)), f.resultAlerts)
+        assertEquals(sinceStart, f.requested("/results/recent").single().url.parameters["since"])
+    }
+
+    @Test
+    fun recentResultsAdvanceSinceToNowAndSeparateFromEventsSince() = runTest {
+        val f = recentFixture()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "r1")
+
+        f.poller.poll()
+
+        assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+        assertEquals(listOf("p1/r0", "p1/r1"), f.store.resultsSeen())
+        // 次の回は進んだ since で問い合わせ, 同じ結果は通知しない
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:20:00+09:00", "p1" to "r1")
+        f.poller.poll()
+        assertEquals("2026-12-01T10:10:00+09:00", f.requested("/results/recent").last().url.parameters["since"])
+        assertEquals(listOf("r1"), f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun incompleteRoundDoesNotAdvanceSinceButStillNotifies() = runTest {
+        val f = recentFixture()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "r1", incomplete = true)
+
+        f.poller.poll()
+
+        assertEquals(sinceStart, f.store.resultsSince())
+        assertEquals(listOf("r1"), f.resultAlerts.map { it.resultId })
+        // 次の回に同じ結果が戻っても, 確認済みなので重ねて通知しない. 取得できた回で進む
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:12:00+09:00", "p1" to "r1", "p2" to "r2")
+        f.poller.poll()
+        assertEquals(listOf("r1", "r2"), f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:12:00+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun truncatedAndIncompleteRoundStillAdvancesSince() = runTest {
+        val f = recentFixture()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:08:00+09:00", "p1" to "r1", truncated = true, incomplete = true)
+
+        f.poller.poll()
+
+        assertEquals("2026-12-01T10:08:00+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun resultsBeyondTheNotificationLimitKeepSinceUntilAllAreNotified() = runTest {
+        val f = recentFixture()
+        val items = (1..12).map { "p1" to "n$it" }.toTypedArray()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", *items)
+
+        f.poller.poll()
+        assertEquals(10, f.resultAlerts.size)
+        assertEquals(sinceStart, f.store.resultsSince())
+
+        f.poller.poll()
+        assertEquals((1..12).map { "n$it" }, f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun oldStudioWithoutRecentRouteFallsBackToPerProblemReadsAndKeepsSince() = runTest {
+        val f = resultFixture(listOf("r1"), listOf("r3"))
+        f.poller.poll()
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+
+        f.poller.poll()
+
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        assertEquals(2, f.requested("/problems/p1/results").size)
+    }
+
+    @Test
+    fun updatingStudioAfterFallbackContinuesFromTheKeptSinceWithoutRepeating() = runTest {
+        val f = resultFixture(listOf("r1"))
+        f.poller.poll()
+        f.bodies["/problems/p1/results"] = resultsJson("r2", "r1")
+        f.poller.poll()
+
+        // ML-Studio が更新され, 経路が使えるようになる. 前の回に通知した r2 は重ねず, 新しい r4 だけを通知する
+        f.statuses.remove("/results/recent")
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:30:00+09:00", "p1" to "r2", "p1" to "r4")
+        f.poller.poll()
+
+        assertEquals(listOf("r2", "r4"), f.resultAlerts.map { it.resultId })
+        assertEquals("2026-12-01T10:30:00+09:00", f.store.resultsSince())
+    }
+
+    @Test
+    fun firstCheckWithoutSinceDoesNotNotifyPastResultsAndSetsTheBaseline() = runTest {
+        val f = recentFixture()
+        f.store.saveResultsSince(connection, null)
+        f.store.saveResultsSeen(connection, listOf("p1/r0"))
+        f.bodies["/info"] = infoJson
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "old")
+
+        f.poller.poll()
+
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        assertEquals(0, f.requested("/results/recent").size)
+    }
+
+    @Test
+    fun startSavesBothSinceValuesFromInfoNow() = runTest {
+        val f = fixture(
+            "/info" to infoJson,
+            "/problems" to problemsJson,
+            "/training/running" to runningJson(),
+            // 基準の時刻より後の結果は無い (接続する前にあった結果は返らない)
+            "/results/recent" to recentJson("2026-12-01T10:00:00+09:00"),
+        )
+
+        assertEquals(PollResult.Started, f.poller.poll())
+
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
+        assertEquals("2026-12-01T10:00:00+09:00", f.store.resultsSince())
+        assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
+    }
+
+    @Test
+    fun badRequestResetsResultsSince() = runTest {
+        val f = recentFixture()
+        f.statuses["/results/recent"] = HttpStatusCode.BadRequest
+
+        f.poller.poll()
+
+        assertNull(f.store.resultsSince())
+    }
+
+    @Test
+    fun badGatewayKeepsSinceAndSeen() = runTest {
+        val f = recentFixture()
+        f.statuses["/results/recent"] = HttpStatusCode.BadGateway
+
+        assertEquals(PollResult.Checked(0, 0, 0), f.poller.poll())
+
+        assertEquals(sinceStart, f.store.resultsSince())
+        assertEquals(listOf("p1/r0"), f.store.resultsSeen())
+    }
+
+    @Test
+    fun resultsSwitchOffForgetsResultsSince() = runTest {
+        val f = recentFixture()
+        f.kinds = NotificationKinds(results = false)
+
+        f.poller.poll()
+
+        assertNull(f.store.resultsSince())
+        assertEquals(0, f.requested("/results/recent").size)
+    }
+
+    @Test
+    fun switchingStudioForgetsResultsSince() = runTest {
+        val f = recentFixture()
+
+        f.store.save(Connection("http://other.example.ts.net:8000", "abcdefghijklmnopqrstuvwxyz012345"))
+
+        assertNull(f.store.resultsSince())
+    }
+
+    @Test
+    fun skipsResultsOfProblemsThatAreNotListed() = runTest {
+        val f = recentFixture()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "gone" to "r1", "p1" to "r2")
+
+        f.poller.poll()
+
+        assertEquals(listOf("r2"), f.resultAlerts.map { it.resultId })
     }
 }

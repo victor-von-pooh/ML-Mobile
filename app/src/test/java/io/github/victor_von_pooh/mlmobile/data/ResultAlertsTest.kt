@@ -116,4 +116,16 @@ class ResultAlertsTest {
         assertEquals("p1/new", decision.seen?.last())
         assertEquals("p1/o2", decision.seen?.first())
     }
+
+    @Test
+    fun sinceAdvancesOnlyWhenNothingIsHeldBack() {
+        fun response(truncated: Boolean = false, incomplete: Boolean = false, now: String? = "t") =
+            RecentResultsResponse(now, emptyList(), truncated, incomplete)
+
+        assertEquals(true, shouldAdvanceResultsSince(response(), deferred = false))
+        assertEquals(false, shouldAdvanceResultsSince(response(incomplete = true), deferred = false))
+        assertEquals(true, shouldAdvanceResultsSince(response(truncated = true, incomplete = true), deferred = false))
+        assertEquals(false, shouldAdvanceResultsSince(response(), deferred = true))
+        assertEquals(false, shouldAdvanceResultsSince(response(now = null), deferred = false))
+    }
 }

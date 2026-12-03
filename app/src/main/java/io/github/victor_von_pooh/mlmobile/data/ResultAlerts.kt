@@ -173,3 +173,14 @@ suspend fun collectListedResults(
     }
     return ListedResults(items, results.count { it is ApiResult.Failed }, problems.size)
 }
+
+/**
+ * `GET /results/recent` の応答 [response] を受けた後に, `since` を [response] の `now` に進めてよいか.
+ *
+ * - `now` が無い応答は進めない (次の `since` にできないため)
+ * - [deferred] (通知の上限を超えて, 次の確認に回した結果がある) 回は進めない. 進めると, 回した結果を二度と読めないため
+ * - `incomplete` で `truncated` でない回は進めない. 進めると, 一時の失敗で取得できなかった推論パッケージの新しい結果を落とすため
+ * - `truncated` の回は `incomplete` でも進める. 進めないと, 同じ 50 件だけを受け取り続けるため
+ */
+fun shouldAdvanceResultsSince(response: RecentResultsResponse, deferred: Boolean): Boolean =
+    response.now != null && !deferred && (!response.incomplete || response.truncated)

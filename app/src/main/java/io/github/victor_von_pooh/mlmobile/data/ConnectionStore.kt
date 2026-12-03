@@ -163,6 +163,7 @@ class ConnectionStore(
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
                 preferences.remove(RESULTS_SEEN)
+                preferences.remove(RESULTS_SINCE)
                 changed = activeUrl != null
             } else if (same != null) {
                 writeOthers(preferences, others - same)
@@ -279,6 +280,28 @@ class ConnectionStore(
      */
     suspend fun activeUrl(): String? = dataStore.data.first()[URL]
 
+    /**
+     * 新しい結果を読んだ所までの時刻 (`GET /results/recent` が返した `now`. 最初は `GET /info` の `now`). まだ無ければ null.
+     * 学習の終わりの `since` ([eventsSince]) とは進み方が違う (`incomplete` の回は進めない) ので別に保存する.
+     */
+    suspend fun resultsSince(): String? = dataStore.data.first()[RESULTS_SINCE]
+
+    /**
+     * 新しい結果の `since` を [since] に替える (null なら消す). [saveEventsSince] と同じに, [connection] が今の接続先と同じときだけ書く.
+     *
+     * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
+     */
+    suspend fun saveResultsSince(connection: Connection, since: String?): Boolean {
+        var written = false
+        dataStore.edit { preferences ->
+            if (preferences[URL] == connection.url && storedToken(preferences) == connection.token) {
+                if (since == null) preferences.remove(RESULTS_SINCE) else preferences[RESULTS_SINCE] = since
+                written = true
+            }
+        }
+        return written
+    }
+
     /** 学習の終わりを読んだ所までの時刻 (ML-Studio が返した `now`). まだ無ければ null. */
     suspend fun eventsSince(): String? = dataStore.data.first()[EVENTS_SINCE]
 
@@ -351,6 +374,7 @@ class ConnectionStore(
 
     /**
      * 確認済みの結果を [seen] に置き換えて保存する. null なら削除し, 次の確認を初回 (記録するだけ) にする.
+     * null のときは新しい結果の `since` ([resultsSince]) も消す (結果の確認を初めからにするため).
      * [saveEventsSince] と同じように, [connection] が今の接続先と同じときだけ書く.
      *
      * @return 書いたら true. 接続先が切り替わっていて書かなかったら false
@@ -359,7 +383,12 @@ class ConnectionStore(
         var written = false
         dataStore.edit { preferences ->
             if (preferences[URL] == connection.url && storedToken(preferences) == connection.token) {
-                if (seen == null) preferences.remove(RESULTS_SEEN) else preferences[RESULTS_SEEN] = json.encodeToString(seen)
+                if (seen == null) {
+                    preferences.remove(RESULTS_SEEN)
+                    preferences.remove(RESULTS_SINCE)
+                } else {
+                    preferences[RESULTS_SEEN] = json.encodeToString(seen)
+                }
                 written = true
             }
         }
@@ -379,6 +408,7 @@ class ConnectionStore(
         preferences.remove(EVENTS_SINCE)
         preferences.remove(WARNINGS_NOTIFIED)
         preferences.remove(RESULTS_SEEN)
+        preferences.remove(RESULTS_SINCE)
         preferences.remove(DISCARDED)
         preferences.remove(MIGRATION_FAILURES)
     }
@@ -392,6 +422,7 @@ class ConnectionStore(
         preferences.remove(EVENTS_SINCE)
         preferences.remove(WARNINGS_NOTIFIED)
         preferences.remove(RESULTS_SEEN)
+        preferences.remove(RESULTS_SINCE)
         preferences.remove(DISCARDED)
         preferences.remove(MIGRATION_FAILURES)
     }
@@ -486,6 +517,7 @@ class ConnectionStore(
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
                 preferences.remove(RESULTS_SEEN)
+                preferences.remove(RESULTS_SINCE)
                 preferences.remove(MIGRATION_FAILURES)
                 preferences[DISCARDED] = true
                 usable = false
@@ -513,6 +545,7 @@ class ConnectionStore(
                 preferences.remove(EVENTS_SINCE)
                 preferences.remove(WARNINGS_NOTIFIED)
                 preferences.remove(RESULTS_SEEN)
+                preferences.remove(RESULTS_SINCE)
                 preferences[DISCARDED] = true
             }
         }
@@ -555,6 +588,9 @@ class ConnectionStore(
         /** 警告を通知したジョブ (ジョブの ID から警告の値への JSON). 接続先ごとの値で, `since` と同じ所で削除する. */
         private val WARNINGS_NOTIFIED = stringPreferencesKey("warnings_notified")
         private val RESULTS_SEEN = stringPreferencesKey("results_seen")
+
+        /** 新しい結果を読んだ所までの時刻. 接続先ごとの値で, `since` と同じ所で削除する. */
+        private val RESULTS_SINCE = stringPreferencesKey("results_since")
 
         /** 今使う ML-Studio の名前 (`GET /info`). 一覧に表示するだけで, 無くても動く. */
         private val NAME = stringPreferencesKey("studio_name")

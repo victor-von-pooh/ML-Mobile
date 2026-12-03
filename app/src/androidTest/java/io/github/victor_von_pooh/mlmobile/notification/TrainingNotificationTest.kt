@@ -490,7 +490,9 @@ class TrainingNotificationTest {
         events = emptyList()
         results = mapOf("p1" to listOf("r1"), "p2" to listOf("r3"))
 
-        // 確認済みの結果をまだ記録していない初回は, 今ある結果を通知しない
+        // 確認済みの結果をまだ記録していない初回は, 今ある結果を通知しない.
+        // この ML-Studio は新しい結果をまとめて返す経路が無い (404) ので, 最初の回は結果の基準の時刻を決め, 次の回が今ある結果を記録する
+        assertEquals(PollResult.Checked(0, 0, 0), poll())
         assertEquals(PollResult.Checked(0, 0, 0), poll())
         assertEquals(0, awaitShown(0).size)
 
