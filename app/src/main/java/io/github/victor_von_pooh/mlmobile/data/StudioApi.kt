@@ -316,7 +316,7 @@ class StudioApi(engine: HttpClientEngine) {
         try {
             sendOrThrow(url, path, deserializer, build)
         } catch (e: IOException) {
-            // 名前が引けない, つながらない, 時間切れ, 本文の途中で切れた (Ktor の時間切れの例外も IOException の仲間).
+            // 名前を解決できない, 接続できない, 時間切れ, 本文の途中で切れた (Ktor の時間切れの例外も IOException の仲間).
             // 送った後の時間切れと送った後の切断は, ML-Studio に届いていることがあるので, 送る前の失敗と別の理由にする
             ApiResult.Failed(
                 when {
