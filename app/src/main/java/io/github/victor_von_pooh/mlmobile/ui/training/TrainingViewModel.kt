@@ -20,6 +20,7 @@ import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
 import io.github.victor_von_pooh.mlmobile.data.rerunJob
 import io.github.victor_von_pooh.mlmobile.data.stopJob
+import io.github.victor_von_pooh.mlmobile.ui.common.AutoRetry
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Loader
 import kotlinx.coroutines.CancellationException
@@ -70,6 +71,7 @@ data class RerunState(
  *   単体テストでは決めた値を返すものを渡す (Android の部品を呼ばないため)
  * @param openSnapshot 最後に読めたジョブの一覧を読み書きする SnapshotSlot を作る処理 ([Loader] を見る). 既定は一覧のキャッシュを使わない.
  *   曲線は保存しない (点が多く, キャッシュの上限 ([SnapshotStore.MAX_BYTES]) に収まらないため)
+ * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定では再読み込みしない
  */
 class TrainingViewModel(
     loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
@@ -77,9 +79,10 @@ class TrainingViewModel(
     clock: () -> Long,
     openSnapshot: (suspend () -> SnapshotSlot<List<TrainingJob>>?)? = null,
     private val rerunJob: suspend (String) -> ApiResult<TrainingJob> = { ApiResult.Failed(ApiProblem.NotFound) },
+    autoRetry: AutoRetry? = null,
 ) : ViewModel() {
     // 読み込んだ時刻を ViewModel の側で保持する (カードの側で保持すると, 画面の回転や他のタブから戻ったときに経過時間が巻き戻るため)
-    private val loader = Loader(viewModelScope, openSnapshot, clock, loadJobs)
+    private val loader = Loader(viewModelScope, openSnapshot, clock, autoRetry, loadJobs)
 
     /** ジョブの一覧を読む状態. 読めたデータは新しい順のジョブの並び. */
     val state: StateFlow<Loadable<List<TrainingJob>>> = loader.state
@@ -202,6 +205,7 @@ class TrainingViewModel(
                         rerunJob = { container.studioClient.rerunJob(it) },
                         openSnapshot = SnapshotStore.training(problem)
                             ?.let { container.snapshotAccess(it, TrainingJob.serializer()) },
+                        autoRetry = AutoRetry.Default,
                     )
                 }
             }
@@ -240,11 +244,13 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
  * @param loadRunning 実行中の学習を 1 回集める処理. 単体テストでは決めた応答を返す処理を渡す
  * @param clock 読み込んだ時刻を決める時計 ([TrainingViewModel] と同じ)
  * @param openSnapshot 最後に読めた一覧を読み書きする SnapshotSlot を作る処理. 既定は一覧のキャッシュを使わない
+ * @param autoRetry ネットワークのエラーで読めなかったときの自動の再読み込み ([Loader] を見る). 既定では再読み込みしない
  */
 class RunningJobsViewModel(
     loadRunning: suspend () -> ApiResult<RunningJobs>,
     clock: () -> Long,
     openSnapshot: (suspend () -> SnapshotSlot<List<RunningJob>>?)? = null,
+    autoRetry: AutoRetry? = null,
 ) : ViewModel() {
     private val _failed = MutableStateFlow(0)
 
@@ -256,7 +262,7 @@ class RunningJobsViewModel(
     /** 前の読み込みで, 新しい経路が 50 件で切ったか. */
     val truncated: StateFlow<Boolean> = _truncated.asStateFlow()
 
-    private val loader = Loader(viewModelScope, openSnapshot, clock) {
+    private val loader = Loader(viewModelScope, openSnapshot, clock, autoRetry) {
         when (val result = loadRunning()) {
             is ApiResult.Ok -> {
                 _failed.value = result.value.failed
@@ -287,6 +293,7 @@ class RunningJobsViewModel(
                         loadRunning = { container.studioClient.fetchRunningJobs() },
                         clock = SystemClock::elapsedRealtime,
                         openSnapshot = container.snapshotAccess(SnapshotStore.RUNNING_JOBS, RunningJob.serializer()),
+                        autoRetry = AutoRetry.Default,
                     )
                 }
             }
