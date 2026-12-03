@@ -462,7 +462,7 @@ class StudioE2ETest {
         // 12e. 赤の判定の結果は, 元になったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
         // 「損失の曲線を開く」をタップすると学習のタブへ移り, この Mac に無いジョブなので一覧に無いことを表示する
         composeRule.onNode(hasText("損失の曲線を開く") and hasClickAction()).performScrollTo().performClick()
-        waitForText("学習の進み具合")
+        waitForText("学習の進捗")
         waitForText("この結果の元になった学習は, この問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細を開いたまま戻ったときは一覧に戻し, 次の手順のために 1 つ目の問題を選び直す
         composeRule.onNodeWithText("結果").performClick()
