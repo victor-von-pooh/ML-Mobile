@@ -173,3 +173,31 @@ suspend fun collectListedResults(
     }
     return ListedResults(items, results.count { it is ApiResult.Failed }, problems.size)
 }
+
+/**
+ * `GET /results/recent` の応答 [response] を受けた後に, `since` を [response] の `now` に進めてよいか.
+ *
+ * - `now` が無い応答は進めない (次の `since` にできないため)
+ * - [deferred] (通知の上限を超えて, 次の確認に持ち越した結果がある) 回は進めない. 進めると, 持ち越した結果を二度と取得できないため
+ * - `incomplete` で `truncated` でない回は進めない. 進めると, 一時的な失敗で取得できなかった推論パッケージの新しい結果を取りこぼすため
+ * - `truncated` の回は `incomplete` でも進める. 進めないと, 同じ 50 件だけを受け取り続けるため
+ */
+fun shouldAdvanceResultsSince(response: RecentResultsResponse, deferred: Boolean): Boolean =
+    response.now != null && !deferred && (!response.incomplete || response.truncated)
+
+/** 最初の `since` を `GET /info` の `now` から決めるときに引く秒数. `GET /results/recent` の `now` と同じ 5 秒. */
+const val RESULTS_SINCE_SETTLE_SEC = 5L
+
+/**
+ * 最初の `since` を, `GET /info` の [now] より [RESULTS_SINCE_SETTLE_SEC] 秒前にする.
+ * `created_at` は推論の段階が結果を作った時点の時刻で, 一覧に載るのはその後なので,
+ * `now` のままだと直前に作られた結果を取りこぼす. 引いた分だけ重なる結果は, 確認済みの記録 (キー) があれば二重に通知しない.
+ * [now] を時刻として読めなければそのまま返す.
+ */
+fun initialResultsSince(now: String): String =
+    try {
+        java.time.OffsetDateTime.parse(now).minusSeconds(RESULTS_SINCE_SETTLE_SEC)
+            .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    } catch (_: java.time.format.DateTimeParseException) {
+        now
+    }
