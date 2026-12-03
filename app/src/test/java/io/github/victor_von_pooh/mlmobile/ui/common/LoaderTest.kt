@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -274,5 +276,139 @@ class LoaderTest {
         loader.refresh()
         runCurrent()
         assertEquals(Loadable(value = "一覧"), loader.state.value)
+    }
+
+    private fun <T> retrying(scope: CoroutineScope, answers: ArrayDeque<ApiResult<T>>, onCall: () -> Unit = {}) =
+        Loader(scope, autoRetry = AutoRetry.Default) {
+            onCall()
+            answers.removeFirst()
+        }
+
+    @Test
+    fun retriesNetworkErrorUntilItSucceeds() = runTest {
+        var calls = 0
+        val answers = ArrayDeque(
+            listOf<ApiResult<String>>(
+                ApiResult.Failed(ApiProblem.Unreachable),
+                ApiResult.Failed(ApiProblem.TimedOut),
+                ApiResult.Ok("一覧"),
+            ),
+        )
+        val loader = retrying(backgroundScope, answers) { calls++ }
+
+        loader.refresh()
+        runCurrent()
+        // 待っている間は失敗の理由を残したまま読んでいる途中
+        assertEquals(Loadable<String>(problem = ApiProblem.Unreachable, loading = true), loader.state.value)
+        assertEquals(1, calls)
+
+        advanceTimeBy(1_999)
+        runCurrent()
+        assertEquals(1, calls)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, calls)
+
+        // 2 回目は 4 秒後
+        advanceTimeBy(3_999)
+        runCurrent()
+        assertEquals(2, calls)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(3, calls)
+        assertEquals(Loadable(value = "一覧"), loader.state.value)
+    }
+
+    @Test
+    fun stopsAtTheLimitAndKeepsTheProblem() = runTest {
+        var calls = 0
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.LostAfterSending)
+        }
+
+        loader.refresh()
+        advanceTimeBy(2_000 + 4_000 + 8_000)
+        runCurrent()
+
+        // 最初の 1 回と読み直しの 3 回で止まり, 今までと同じ失敗の状態に戻る
+        assertEquals(4, calls)
+        assertEquals(Loadable<String>(problem = ApiProblem.LostAfterSending), loader.state.value)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(4, calls)
+    }
+
+    @Test
+    fun doesNotRetryOtherProblems() = runTest {
+        for (problem in listOf(ApiProblem.Unauthorized, ApiProblem.NotFound, ApiProblem.TooManyFailures, ApiProblem.ServerError(502))) {
+            var calls = 0
+            val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+                calls++
+                ApiResult.Failed(problem)
+            }
+            loader.refresh()
+            advanceTimeBy(30_000)
+            runCurrent()
+            assertEquals(problem.toString(), 1, calls)
+            assertEquals(Loadable<String>(problem = problem), loader.state.value)
+        }
+    }
+
+    @Test
+    fun doesNotRetryWithoutAutoRetry() = runTest {
+        var calls = 0
+        val loader = Loader<String>(backgroundScope) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        loader.refresh()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun manualRefreshSkipsTheWaitAndResetsTheCount() = runTest {
+        var calls = 0
+        val loader = Loader<String>(backgroundScope, autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        loader.refresh()
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(2, calls)
+
+        // 4 秒の待ちの途中でユーザーが再読み込みすると, すぐに読み, 回数を数え直す
+        advanceTimeBy(1_000)
+        loader.refresh()
+        runCurrent()
+        assertEquals(3, calls)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(4, calls)
+        advanceTimeBy(4_000 + 8_000)
+        runCurrent()
+        assertEquals(6, calls)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(6, calls)
+    }
+
+    @Test
+    fun stopsWhenScopeIsCancelled() = runTest {
+        var calls = 0
+        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val loader = Loader<String>(scope, autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unreachable)
+        }
+        loader.refresh()
+        runCurrent()
+        scope.cancel()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(1, calls)
     }
 }

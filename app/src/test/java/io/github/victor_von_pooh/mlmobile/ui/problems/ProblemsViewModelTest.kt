@@ -5,6 +5,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
+import io.github.victor_von_pooh.mlmobile.ui.common.AutoRetry
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +33,37 @@ class ProblemsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun reloadsAutomaticallyAfterNetworkError() = runTest {
+        val problems = listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
+        val answers = ArrayDeque(
+            listOf<ApiResult<List<Problem>>>(ApiResult.Failed(ApiProblem.Unreachable), ApiResult.Ok(problems)),
+        )
+        val viewModel = ProblemsViewModel(autoRetry = AutoRetry.Default) { answers.removeFirst() }
+
+        // ML-Studio を起動し直した直後の失敗. 理由を残したまま読み直しを待つ
+        viewModel.refresh()
+        assertEquals(Loadable<List<Problem>>(problem = ApiProblem.Unreachable, loading = true), viewModel.state.value)
+        testScheduler.advanceTimeBy(2_000)
+        testScheduler.runCurrent()
+        assertEquals(Loadable(value = problems), viewModel.state.value)
+    }
+
+    @Test
+    fun doesNotReloadAutomaticallyWhenTokenIsRejected() = runTest {
+        var calls = 0
+        val viewModel = ProblemsViewModel(autoRetry = AutoRetry.Default) {
+            calls++
+            ApiResult.Failed(ApiProblem.Unauthorized)
+        }
+
+        viewModel.refresh()
+        testScheduler.advanceTimeBy(30_000)
+        testScheduler.runCurrent()
+        assertEquals(1, calls)
+        assertEquals(Loadable<List<Problem>>(problem = ApiProblem.Unauthorized), viewModel.state.value)
     }
 
     @Test
