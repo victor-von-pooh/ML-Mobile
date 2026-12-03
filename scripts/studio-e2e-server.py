@@ -16,6 +16,7 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
   POST /start   ML-Studio を起動し直し, 新しい接続コードを返す (スマホのトークンは ML-Studio のメモリにだけあるので, 前のトークンは使えなくなる)
   POST /pause   ML-Studio のプロセスグループを一時停止する (SIGSTOP). トークンを残したまま, 応答しない状態を作る
   POST /resume  一時停止したプロセスグループを再開する (SIGCONT)
+  POST /stop?force=1  ML-Studio を SIGKILL で停止する (応答を待っている要求を, 終わらせずに切る. 一時停止したままでも停止できる)
   POST /predict?bundle=名前  本文の写真 (JPEG か PNG) を, 名前が一致するパッケージで ML-Studio の API (推論の段階) を使って推論し, 結果の JSON を返す
 
 /train は ML-Studio の画面と同じ API を, 環境変数 ML_STUDIO_TOKEN のトークンで呼ぶ (--studio-port が ML-Studio のポート).
@@ -307,10 +308,11 @@ class Studio:
             except (ProcessLookupError, PermissionError):
                 pass
 
-    def terminate(self, wait_seconds):
+    def terminate(self, wait_seconds, force=False):
         """
         プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, グループのプロセスが全て終わるまで待つ.
         一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループのプロセスが全て終わったかを返す.
+        [force] のときは再開も SIGTERM もせず, すぐ SIGKILL を送る (応答を待っている要求を, 終わらせずに切るため).
         子プロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
         回収 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
         プロセスが残っているかを確認できないときは, SIGKILL を送ってから RuntimeError にする.
@@ -321,8 +323,11 @@ class Studio:
         if pid is None:
             return True
         stopping.set()
-        self.kill_group(pid, signal.SIGCONT)
-        self.kill_group(pid, signal.SIGTERM)
+        if not force:
+            self.kill_group(pid, signal.SIGCONT)
+            self.kill_group(pid, signal.SIGTERM)
+        else:
+            self.kill_group(pid, signal.SIGKILL)
         try:
             deadline = time.monotonic() + wait_seconds
             while group_alive(pid) and time.monotonic() < deadline:
@@ -436,13 +441,13 @@ class Studio:
                 raise RuntimeError("ML-Studio が起動できませんでした. ログを確認してください")
             raise RuntimeError(f"ML-Studio の接続コードが {START_WAIT_SECONDS} 秒で表示されませんでした")
 
-    def stop(self):
+    def stop(self, force=False):
         """
         停止し, プロセスが全て終わってポートが閉じるまで待つ.
         プロセスが残ったときは, 回収せずに pid を残す. 次の /stop でもう一度停止でき, その間の /start はエラーを返す.
         """
         with self.lock:
-            if not self.terminate(STOP_WAIT_SECONDS):
+            if not self.terminate(STOP_WAIT_SECONDS, force):
                 raise RuntimeError("ML-Studio を停止できませんでした (プロセスが残っています)")
             try:
                 for _ in range(10):
@@ -499,10 +504,10 @@ def make_handler(studio, state, studio_port):
             self.end_headers()
             self.wfile.write(body)
 
-        def operate(self, action):
+        def operate(self, action, query):
             try:
                 if action == "stop":
-                    studio.stop()
+                    studio.stop(force=query.get("force") == ["1"])
                     self.reply(200, "")
                 elif action == "start":
                     self.reply(200, studio.start())
@@ -516,9 +521,11 @@ def make_handler(studio, state, studio_port):
                 self.reply(500, str(error))
 
         def do_POST(self):
-            action = self.path.strip("/")
+            parsed = urllib.parse.urlparse(self.path)
+            action = parsed.path.strip("/")
+            query = urllib.parse.parse_qs(parsed.query)
             if action in ("stop", "start", "pause", "resume"):
-                self.operate(action)
+                self.operate(action, query)
             elif urllib.parse.urlparse(self.path).path == "/predict":
                 query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 data = self.rfile.read(int(self.headers.get("content-length", "0")))

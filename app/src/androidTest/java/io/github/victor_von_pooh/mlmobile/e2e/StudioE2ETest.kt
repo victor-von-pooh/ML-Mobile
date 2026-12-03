@@ -5,12 +5,14 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ContentProviderClient
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -97,6 +99,9 @@ import java.time.LocalTime
  * それぞれで ML-Studio の結果が画面に表示されることと, 履歴が増えることを確認する.
  * 1 枚目と縦の写真は, 制御サーバーの `POST /predict` で ML-Studio の API (推論の段階) でも推論し, 画面の結果と同じことを確認する.
  * 1 枚目は結果が表示されるまでが 150 秒以内なことも確認する. 3 枚の一括は ML-Studio を一時停止して送り始め, 1 枚目の表示と, ボタンが無効になることを確認してから再開する.
+ * 2 枚目と 3 枚目は, アプリが写真を開くところで待たせる (androidTest の `GatedPhotoProvider`) ので, 「2 枚目」「3 枚目」の表示を確認してから進める (5 章の手順 22).
+ * 4 枚の一括では, 2 枚目を待たせている間に ML-Studio を一時停止し, 2 枚目を許してから強制停止する.
+ * 1 枚目の結果が残って送信が止まることを確認する (1 枚目が成功した後の停止).
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
@@ -181,6 +186,10 @@ class StudioE2ETest {
 
     @After
     fun tearDown() {
+        // テストが途中で失敗しても, アプリが写真を開くところで待ち続けないよう, 待たせる指定を全て外す
+        runCatching { gate("reset", null) }
+        gateClient?.close()
+        gateClient = null
         if (code != null) runBlocking { container.connectionStore.clear() }
     }
 
@@ -383,15 +392,18 @@ class StudioE2ETest {
         // 11d. 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が表示される (EXIF の向きを持つ写真を含む)
         // ML-Studio を一時停止して送り始め, 1 枚目の途中で表示 (5 章の手順 22 の進捗と, 送信中のボタンが無効になること) を確認してから再開する
         // 一時停止の間は 1 枚目の結果が来ないので, 進捗の表示とボタンが無効な状態が確実に残る
+        // 2 枚目と 3 枚目は, アプリが写真を開くときにテストが許すまで待たせる (GatedPhotoProvider). 1 枚目の結果が表示された後の「2 枚目」「3 枚目」の表示を,
+        // 時刻に頼らず決まった順序で確認するため (アプリは「2 枚目を推論しています」のように表示してから写真を開く)
+        val batch = listOf(
+            gatedPhoto("dark.png", writePhoto("dark.png", 48, 64, 30)),
+            gatedPhoto("portrait2.jpg", writePhoto("portrait2.jpg", 80, 40, 120, exifOrientation = ExifInterface.ORIENTATION_ROTATE_90)),
+            gatedPhoto("mid.png", writePhoto("mid.png", 64, 64, 160)),
+        )
+        gate("hold", "portrait2.jpg")
+        gate("hold", "mid.png")
         controlStudio("pause")
         try {
-            pickPhotos(
-                listOf(
-                    writePhoto("dark.png", 48, 64, 30),
-                    writePhoto("portrait2.jpg", 80, 40, 120, exifOrientation = ExifInterface.ORIENTATION_ROTATE_90),
-                    writePhoto("mid.png", 64, 64, 160),
-                ),
-            )
+            pickPhotos(batch)
             // 負荷のある環境では, 選んだ後に画面が描かれるまで数秒から数十秒かかることがある (1 フレームが 5 秒かかった例がある).
             // そのため, 写真の推論の待ちと同じく長めに待つ. 推論の失敗の文が出たときは, すぐ失敗させる
             waitOrReport("3 枚の一括推論の進捗が表示されませんでした", BATCH_START_TIMEOUT_MILLIS) {
@@ -407,6 +419,15 @@ class StudioE2ETest {
         } finally {
             controlStudio("resume")
         }
+        // 手順 22 の 2 枚目と 3 枚目への進捗. 1 枚目が成功すると「2 枚目」を表示して, 2 枚目の写真を開くところで待つ. 許すと 3 枚目へ進む
+        waitOrReport("3 枚の一括推論が 2 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+            exists("3 枚中 2 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+        }
+        gate("release", "portrait2.jpg")
+        waitOrReport("3 枚の一括推論が 3 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+            exists("3 枚中 3 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+        }
+        gate("release", "mid.png")
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
         waitForText("3 枚のうち 3 枚の推論が成功しました", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
@@ -496,6 +517,43 @@ class StudioE2ETest {
         // 1 枚目と 2 枚目は届かず, 3 枚目は送らない (履歴は増えない)
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
+
+        // 一括の送信の途中 (1 枚目が成功した後) に ML-Studio が止まると, 2 枚目から続けて失敗して送信が止まり, 1 枚目の結果は残る
+        // 2 枚目は, アプリが写真を開くところで待たせる (GatedPhotoProvider). 「2 枚目」の表示を確認し, ML-Studio を一時停止してから許すので,
+        // 2 枚目の要求は, 応答しない ML-Studio か, 既に止まった ML-Studio に出る (どちらでも結果は同じ). その状態で SIGKILL で停止して要求を切る (時刻に頼らない順序)
+        val rowsBeforeMidStop = historyRowCount()
+        gate("hold", "mid2.png")
+        pickPhotos(
+            listOf(
+                gatedPhoto("mid1.png", writePhoto("mid1.png", 48, 64, 30)), gatedPhoto("mid2.png", writePhoto("mid2.png", 64, 48, 120)),
+                gatedPhoto("mid3.png", writePhoto("mid3.png", 64, 64, 200)), gatedPhoto("mid4.png", writePhoto("mid4.png", 32, 32, 90)),
+            ),
+        )
+        waitOrReport("4 枚の一括推論が 2 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+            exists("4 枚中 2 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+        }
+        // 失敗したときに ML-Studio が一時停止のまま残らないよう, 強制停止していなければ再開する (停止した後の resume はエラーなので無視する)
+        var stopped = false
+        try {
+            controlStudio("pause")
+            gate("release", "mid2.png")
+            controlStudio("stop?force=1")
+            stopped = true
+        } finally {
+            if (!stopped) runCatching { controlStudio("resume") }
+        }
+        waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
+        waitForText("4 枚のうち 1 枚の推論が成功しています", substring = true)
+        waitForText("写真を選び直してください", substring = true)
+        // 1 枚目は結果が残り, 2 枚目と 3 枚目は失敗し, 4 枚目は送っていない. 履歴は 1 件だけ増える
+        waitForText("1 枚目: ", substring = true)
+        check(!exists("1 枚目: 推論できませんでした")) { "1 枚目が失敗として表示されています" }
+        waitForText("2 枚目: 推論できませんでした")
+        waitForText("3 枚目: 推論できませんでした")
+        waitForText("4 枚目: 送っていません")
+        waitForHistoryRows(rowsBeforeMidStop + 1)
+
+        // 強制停止の後も, 念のため stop を送ってから, 停止した ML-Studio に 3 枚を送る (止まっていれば何もしない)
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
         waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
@@ -925,6 +983,26 @@ class StudioE2ETest {
 
     /** 制御サーバーに ML-Studio の操作 [action] (stop, start, pause, resume) を要求する. start では新しい接続コードを返す. */
     private fun controlStudio(action: String): String = controlStudio(emulatorDns, STUDIO_HOST, controlPort, action)
+
+    /** GatedPhotoProvider の Uri を作る前の, 操作の送り先 (テストの APK の ContentProvider). */
+    private val gatedBase: Uri =
+        Uri.parse("content://${InstrumentationRegistry.getInstrumentation().context.packageName}.gatedphotos")
+
+    /** GatedPhotoProvider の操作 [method] (put, hold, release, reset) を, 写真の名前 [name] に対して送る. */
+    /** provider のプロセスを, テストの間は生かしておく (メモリ不足で止められて, 登録した写真と待たせる指定が消えないように). */
+    private var gateClient: ContentProviderClient? = null
+
+    private fun gate(method: String, name: String?, extras: Bundle? = null) {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        if (gateClient == null) gateClient = resolver.acquireContentProviderClient(gatedBase)
+        checkNotNull(resolver.call(gatedBase, method, name, extras)) { "GatedPhotoProvider の $method に失敗しました" }
+    }
+
+    /** [file] の写真を GatedPhotoProvider に登録し, アプリに渡す Uri (content://) を返す. 名前は [name]. */
+    private fun gatedPhoto(name: String, file: Uri): Uri {
+        gate("put", name, Bundle().apply { putByteArray("data", File(file.path!!).readBytes()) })
+        return gatedBase.buildUpon().appendPath(name).build()
+    }
 
     /** 「ギャラリーから選ぶ」をタップする. 選択画面は開かず, [uris] がそのまま選んだ写真になる. */
     private fun pickPhotos(uris: List<Uri>) {
