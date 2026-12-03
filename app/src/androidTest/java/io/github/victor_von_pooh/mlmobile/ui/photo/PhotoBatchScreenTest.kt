@@ -9,10 +9,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
-import kotlinx.serialization.json.Json
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -107,7 +107,7 @@ class PhotoBatchScreenTest {
         )
         show(PhotoBatch(total = 2, items = listOf(done(1, "丸", "丸の可能性が高いです"), red), running = false))
 
-        // 一覧の行は種類の代わりに「結論はまだ出していません」と判定の見出しを表示する. 緑などの行は今のまま
+        // 一覧の行には種類ではなく「結論はまだ出していません」と判定の見出しを表示する. 緑などの行は今のまま
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2 枚目: 結論はまだ出していません").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()

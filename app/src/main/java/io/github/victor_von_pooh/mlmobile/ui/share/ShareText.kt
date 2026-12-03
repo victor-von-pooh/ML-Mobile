@@ -115,7 +115,7 @@ fun resultShareText(
  * @param time 推論した時刻の文字. 無ければ null (「-」)
  * @param classes 種類と確からしさ (大きい順)
  * @param conclusion 結論. 無いか空白だけなら含めない
- * @param heldVerdict 赤の判定. あれば種類と結論の代わりに, 「結論はまだ出していません」と判定の見出しと 1 文を含める
+ * @param heldVerdict 赤の判定. あれば種類と結論を含めず, 「結論はまだ出していません」と判定の見出しと 1 文を含める
  */
 fun photoShareText(
     words: Words,
@@ -129,16 +129,18 @@ fun photoShareText(
     add(words.text(R.string.share_photo_title, bundleName.orNone()))
     add(words.text(R.string.share_problem, problemName.orNone()))
     add(words.text(R.string.share_photo_time, time.orNone()))
+    if (heldVerdict != null) {
+        // 赤のときは画面と同じく種類と結論を入れない (応答が約束と違って持っていても, 結論を共有しないため)
+        add(words.text(R.string.results_held_title))
+        heldVerdict.reason?.let { add(it) }
+        heldVerdict.text?.let { add(it) }
+        return@buildList
+    }
     if (classes.isNotEmpty()) {
         add(words.text(R.string.share_photo_classes))
         classes.take(SHARE_TOP_CLASSES).forEach { add(words.text(R.string.share_photo_class, it.name, percentText(it.probability))) }
     }
     conclusion?.takeUnless { it.isBlank() }?.let { add(words.text(R.string.share_photo_conclusion, it)) }
-    if (heldVerdict != null) {
-        add(words.text(R.string.results_held_title))
-        heldVerdict.reason?.let { add(it) }
-        heldVerdict.text?.let { add(it) }
-    }
 }.joinToString("\n")
 
 /** 空か空白だけなら「-」, でなければそのまま. */

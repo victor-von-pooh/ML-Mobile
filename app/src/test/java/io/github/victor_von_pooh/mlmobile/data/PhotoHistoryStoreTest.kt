@@ -61,11 +61,25 @@ class PhotoHistoryStoreTest {
         val held = PhotoHeldVerdict("見出し", "1 文")
         store().add(entry(at = 100).copy(classes = emptyList(), conclusion = null, heldVerdict = held), null)
 
-        // 新しい保存先のインスタンスで読み直しても判定が残る. 判定の無い以前の履歴は null で読める
+        // 新しい保存先のインスタンスで再読み込みしても判定が残る. 判定の無い以前の履歴は null で読める
         val loaded = store().observe("p1").first().single()
         assertEquals(held, loaded.heldVerdict)
         store().add(entry(at = 200), null)
         assertEquals(listOf(null, held), store().observe("p1").first().map { it.heldVerdict })
+    }
+
+    @Test
+    fun readsIndexWrittenBeforeHeldVerdictExisted() = runTest {
+        dir.mkdirs()
+        File(dir, "index.json").writeText(
+            """{"version": 1, "entries": [{"id": "old-1", "problemId": "p1", "problemName": "図形の仕分け", "bundleId": "b1",
+               "savedAtMillis": 100, "classes": [{"name": "丸", "probability": 0.9}], "conclusion": "丸です"}]}""",
+        )
+
+        val loaded = store().observe("p1").first().single()
+
+        assertEquals("丸です", loaded.conclusion)
+        assertNull(loaded.heldVerdict)
     }
 
     @Test

@@ -141,6 +141,13 @@ class ShareTextTest {
     }
 
     @Test
+    fun photoTextOmitsClassesAndConclusionForHeldVerdictEvenIfGiven() {
+        val classes = listOf(PhotoClass("丸", 0.9))
+        val text = photoShareText(words, "図形の分類", null, null, classes, "丸です", PhotoHeldVerdict(reason = "見出し"))
+        assertEquals("写真の推論の結果: 図形の分類\n問題: -\n推論した時刻: -\n結論はまだ出していません\n見出し", text)
+    }
+
+    @Test
     fun photoTextHandlesMissingValues() {
         assertEquals(
             "写真の推論の結果: -\n問題: -\n推論した時刻: -",

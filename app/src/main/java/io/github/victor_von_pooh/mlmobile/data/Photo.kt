@@ -48,7 +48,7 @@ data class PhotoClass(
  * @property classes 種類ごとの確からしさ. ML-Studio が大きい順に 5 つまでに並べて返す
  * @property conclusion 結論の文. 無ければ空か null
  * @property experimentVerdictJson 元の実験の判定 (`experiment_verdict`). ML-Studio は赤のときだけ付け, そのとき
- *   `classes` と `conclusion` を付けない (どちらも既定の値で読む). 型の合わない値で応答の全体を読めなくしないため, JSON の木のまま受ける
+ *   `classes` と `conclusion` を付けない (どちらも既定の値で読む). 型が違う値で応答全体を読み込めなくならないように, JSON のまま受け取る
  */
 @Serializable
 data class PhotoPrediction(
@@ -67,7 +67,7 @@ data class PhotoPrediction(
  * 結論を出していない (赤の) 判定. 赤のときだけ ML-Studio が返し, 種類の確からしさと結論の代わりに表示する.
  *
  * @property reason 判定の見出しの文. 無ければ null (画面は既定の見出しを使う)
- * @property text 数を入れた 1 文. 無ければ null (表示しない)
+ * @property text 結果の数を入れた 1 文. 無ければ null (表示しない)
  */
 @Serializable
 data class PhotoHeldVerdict(

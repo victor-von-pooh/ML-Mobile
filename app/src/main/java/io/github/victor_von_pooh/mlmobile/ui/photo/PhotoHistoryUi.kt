@@ -228,6 +228,10 @@ private fun HistoryRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { contentDescription = spokenSub },
             )
+            // 赤の判定のときは, 一括の行と同じく判定の見出しを副題の次の行に表示する
+            entry.heldVerdict?.reason?.let {
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

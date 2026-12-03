@@ -56,8 +56,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
-import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
@@ -66,13 +66,13 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.results.ExperimentVerdictLine
+import io.github.victor_von_pooh.mlmobile.ui.results.HeldNotice
+import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
 import io.github.victor_von_pooh.mlmobile.ui.share.words
-import io.github.victor_von_pooh.mlmobile.ui.results.ExperimentVerdictLine
-import io.github.victor_von_pooh.mlmobile.ui.results.HeldNotice
-import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 
 /**
  * 写真で推論の画面. ViewModel から状態を読み, 描画は [PhotoContent] に任せる.
@@ -454,7 +454,7 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
 }
 
 /**
- * 赤の判定 (結論を出していない結果) の表示. 結果のタブと同じ「学習の評価」の行, 「結論はまだ出していません」の理由, 数を入れた 1 文を並べる.
+ * 赤の判定 (結論を出していない結果) の表示. 結果のタブと同じ「学習の評価」の行, 「結論はまだ出していません」の見出しと理由, 結果の数を入れた 1 文を並べる.
  * 結論そのものは応答に無いので, 結果のタブの「承知の上で結論を見る」は表示しない. 1 文 ([PhotoHeldVerdict.text]) が無ければ表示しない.
  */
 @Composable

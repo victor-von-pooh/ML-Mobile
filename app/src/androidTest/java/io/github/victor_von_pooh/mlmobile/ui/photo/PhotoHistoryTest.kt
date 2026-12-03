@@ -155,10 +155,13 @@ class PhotoHistoryTest {
 
         // 行は種類の代わりに「結論はまだ出していません」を題にする
         composeRule.waitUntilCount(hasText("結論はまだ出していません"))
+        // 行の副題の次の行に判定の見出しも表示する (一括の行と同じ)
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません").performScrollTo().performClick()
 
         composeRule.waitUntilCount(hasText("履歴の詳細"))
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").assertIsDisplayed()
+        // 見出しは行と詳細の 2 か所に表示される
+        assertEquals(2, composeRule.onAllNodesWithTextCount("比べる相手を明らかに下回りました"))
         composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").assertIsDisplayed()
         composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()

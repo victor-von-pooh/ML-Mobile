@@ -309,6 +309,20 @@ class PhotoViewModelTest {
     }
 
     @Test
+    fun doesNotRecordClassesAndConclusionForRedResultEvenIfGiven() = runTest {
+        val store = historyStore()
+        val red = prediction.copy(experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "見出し"}"""))
+        val viewModel = withHistory(store) { _, _ -> ApiResult.Ok(red) }
+
+        viewModel.submit { ready }
+
+        val entry = awaitHistory(store, 1).single()
+        assertEquals(PhotoHeldVerdict("見出し", null), entry.heldVerdict)
+        assertEquals(emptyList<PhotoClass>(), entry.classes)
+        assertNull(entry.conclusion)
+    }
+
+    @Test
     fun keepsOnlyNewestWithinLimit() = runTest {
         val store = historyStore()
         val viewModel = withHistory(store)

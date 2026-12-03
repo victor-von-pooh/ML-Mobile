@@ -20,10 +20,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
-import kotlinx.serialization.json.Json
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -204,6 +204,16 @@ class PhotoScreenTest {
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true).assertCountEquals(0)
         composeRule.onNodeWithText("結論").assertDoesNotExist()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsDefaultHeadlineWhenRedReasonIsMissing() {
+        val red = PhotoPrediction(id = "r4", bundle = "図形の分類", experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad"}"""))
+        show(send = PhotoSend.Done(red))
+
+        // 見出しが無い赤は, 結果のタブと同じ既定の見出しを表示する
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

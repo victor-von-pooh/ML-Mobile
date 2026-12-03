@@ -231,6 +231,7 @@ class PhotoViewModel(
         withContext(NonCancellable) {
             runHistory {
                 val thumbnail = thumbnailOf()
+                val held = prediction.heldVerdict
                 val bundleName = prediction.bundle?.takeUnless { it.isBlank() }
                     ?: bundles.value.value?.firstOrNull { it.id == bundle }?.name
                 // 書く直前 (履歴の書き込みの順番待ちの中) に, 接続先が替わっていないかを比べる.
@@ -243,9 +244,10 @@ class PhotoViewModel(
                         bundleId = bundle,
                         bundleName = bundleName,
                         savedAtMillis = savedAtMillis,
-                        classes = prediction.classes.take(HISTORY_CLASSES),
-                        conclusion = prediction.conclusion?.takeUnless { c -> c.isBlank() },
-                        heldVerdict = prediction.heldVerdict,
+                        // 赤のときは種類と結論を残さない (画面に出さないものを履歴にも残さないため)
+                        classes = if (held != null) emptyList() else prediction.classes.take(HISTORY_CLASSES),
+                        conclusion = if (held != null) null else prediction.conclusion?.takeUnless { c -> c.isBlank() },
+                        heldVerdict = held,
                     ),
                     thumbnail,
                     allow = { !changedSince(start) },
