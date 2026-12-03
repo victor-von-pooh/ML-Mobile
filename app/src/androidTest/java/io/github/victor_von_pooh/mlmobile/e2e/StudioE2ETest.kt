@@ -97,6 +97,8 @@ import java.time.LocalTime
  * それぞれで ML-Studio の結果が画面に表示されることと, 履歴が増えることを確認する.
  * 1 枚目と縦の写真は, 制御サーバーの `POST /predict` で ML-Studio の API (推論の段階) でも推論し, 画面の結果と同じことを確認する.
  * 1 枚目は結果が表示されるまでが 150 秒以内なことも確認する. 3 枚の一括は ML-Studio を一時停止して送り始め, 1 枚目の表示と, ボタンが無効になることを確認してから再開する.
+ * その後は, 制御サーバーが 1 枚ごとの応答の直後に一時停止するので, 2 枚目と 3 枚目の表示も確認する (5 章の手順 22).
+ * 4 枚の一括では, 1 枚目が成功した後に ML-Studio を停止し, 1 枚目の結果が残って送信が止まることを確認する.
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
@@ -404,6 +406,19 @@ class StudioE2ETest {
             listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
                 scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
             }
+            // 手順 22 の 2 枚目と 3 枚目への進捗. 画像のパッケージは推論が速いので, 時刻を合わせず, 制御サーバーに止めさせる.
+            // 制御サーバーは, 写真 1 枚の応答の記録を読んだ直後に ML-Studio を一時停止する. 応答は返した後なので, スマホは結果を受け取り,
+            // 次の写真の要求は応答しない状態になる. 再開する前に予約するので, 再開した後の 1 枚目 (全体の 1 枚目) の応答で止まる
+            controlStudio("pause-after-photo?count=1")
+            controlStudio("resume")
+            waitOrReport("3 枚の一括推論が 2 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+                exists("3 枚中 2 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+            }
+            controlStudio("pause-after-photo?count=1")
+            controlStudio("resume")
+            waitOrReport("3 枚の一括推論が 3 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+                exists("3 枚中 3 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+            }
         } finally {
             controlStudio("resume")
         }
@@ -496,6 +511,33 @@ class StudioE2ETest {
         // 1 枚目と 2 枚目は届かず, 3 枚目は送らない (履歴は増えない)
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
+
+        // 一括の送信の途中 (1 枚目が成功した後) に ML-Studio が止まると, 2 枚目から続けて失敗して送信が止まり, 1 枚目の結果は残る
+        // 制御サーバーに, 1 枚目の応答の直後に一時停止させる (2 枚目の要求は応答しない). その状態で SIGKILL で停止し, 2 枚目の要求を切る
+        val rowsBeforeMidStop = historyRowCount()
+        controlStudio("pause-after-photo?count=1")
+        pickPhotos(
+            listOf(
+                writePhoto("mid1.png", 48, 64, 30), writePhoto("mid2.png", 64, 48, 120),
+                writePhoto("mid3.png", 64, 64, 200), writePhoto("mid4.png", 32, 32, 90),
+            ),
+        )
+        waitOrReport("4 枚の一括推論が 2 枚目へ進みませんでした", BATCH_START_TIMEOUT_MILLIS) {
+            exists("4 枚中 2 枚目を推論しています", substring = true) || photoFailureTexts.any { exists(it, substring = true) }
+        }
+        controlStudio("stop?force=1")
+        waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
+        waitForText("4 枚のうち 1 枚の推論が成功しています", substring = true)
+        waitForText("写真を選び直してください", substring = true)
+        // 1 枚目は結果が残り, 2 枚目と 3 枚目は失敗し, 4 枚目は送っていない. 履歴は 1 件だけ増える
+        waitForText("1 枚目: ", substring = true)
+        check(!exists("1 枚目: 推論できませんでした")) { "1 枚目が失敗として表示されています" }
+        waitForText("2 枚目: 推論できませんでした")
+        waitForText("3 枚目: 推論できませんでした")
+        waitForText("4 枚目: 送っていません")
+        waitForHistoryRows(rowsBeforeMidStop + 1)
+
+        // 次の確認は, 停止した ML-Studio に 3 枚を送る (停止済みの ML-Studio をもう一度停止しても何も起きない)
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
         waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)

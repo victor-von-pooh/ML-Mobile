@@ -16,6 +16,9 @@ ML-Studio のプロセスを管理するのは, このヘルパーだけにす�
   POST /start   ML-Studio を起動し直し, 新しい接続コードを返す (スマホのトークンは ML-Studio のメモリにだけあるので, 前のトークンは使えなくなる)
   POST /pause   ML-Studio のプロセスグループを一時停止する (SIGSTOP). トークンを残したまま, 応答しない状態を作る
   POST /resume  一時停止したプロセスグループを再開する (SIGCONT)
+  POST /pause-after-photo?count=N  写真 1 枚の推論の応答の記録 (アクセスのログ) が N 件目に達した 0.01 秒後に, 一時停止する (SIGSTOP).
+      応答は返した後なので, スマホは結果を受け取り, 次の写真の要求は ML-Studio が止まったまま応答しない. 一括の送信の途中を捉えるために使う
+  POST /stop?force=1  ML-Studio を SIGKILL で停止する (応答の途中の要求を, 終わらせずに切る. 一時停止したままでも停止できる)
   POST /predict?bundle=名前  本文の写真 (JPEG か PNG) を, 名前が一致するパッケージで ML-Studio の API (推論の段階) を使って推論し, 結果の JSON を返す
 
 /train は ML-Studio の画面と同じ API を, 環境変数 ML_STUDIO_TOKEN のトークンで呼ぶ (--studio-port が ML-Studio のポート).
@@ -48,6 +51,11 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CODE = re.compile(rb"code=([A-Za-z0-9_-]+)")
+# uvicorn のアクセスのログの 1 行 (色の制御文字を含む). スマホ用の API の写真 1 枚の推論が, 201 で応答された記録
+# uvicorn は, 応答の開始を送るときにアクセスのログを書く (本文は直後に送る). 本文を送る前に止めないよう, ログを読んでから少し待って止める.
+# スマホが結果を受け取って次の写真を送るまでには, これより長くかかる
+PAUSE_DELAY_SECONDS = 0.01
+PHOTO_DONE = re.compile(rb"POST /api/mobile/v1/bundles/[A-Za-z0-9_-]+/photo HTTP/1\.1[^\n]{0,20}201")
 WAIT_SECONDS = 15
 KILL_AFTER_SECONDS = 5
 # 停止は 30 秒で終わらなければ SIGKILL を送る. 起動は接続コードが表示されてポートが応答するまで最大 3 分待つ
@@ -64,6 +72,22 @@ class State:
         self.condition = threading.Condition()
         self.code = None
         self.project = None
+        # 写真の応答の記録があと何件で一時停止するか (None なら待っていない) と, 一時停止する関数
+        self.pause_after_photos = None
+        self.pause = None
+
+    def photo_done(self):
+        """写真の応答の記録が 1 件増えた. 待っていた件数に達したら, 別のスレッドで一時停止する (読み取りを止めないため)."""
+        with self.condition:
+            if self.pause_after_photos is None:
+                return
+            self.pause_after_photos -= 1
+            if self.pause_after_photos > 0:
+                return
+            self.pause_after_photos = None
+            pause = self.pause
+        if pause:
+            threading.Timer(PAUSE_DELAY_SECONDS, pause).start()
 
 
 def call_studio(port, method, path, body=None):
@@ -145,6 +169,8 @@ def read_output(fd, log_path, state):
             log.write(CODE.sub(b"code=***", complete))
             log.flush()
             for line in re.split(rb"[\r\n]", complete):
+                if PHOTO_DONE.search(line):
+                    state.photo_done()
                 found = CODE.search(line)
                 if found:
                     with state.condition:
@@ -264,6 +290,7 @@ class Studio:
             log.write("--- ML-Studio を起動します ---\n".encode("utf-8"))
         with self.state.condition:
             self.state.code = None
+            self.state.pause_after_photos = None
         # ヘルパー全体の終了処理は, process_lock の下で shutting_down をセットしてから pid を読む.
         # この関数は確認と fork を同じロックの下で行うので, 終了処理が pid を読んだ後に, 新しいプロセスを起動することはない
         with self.process_lock:
@@ -307,10 +334,11 @@ class Studio:
             except (ProcessLookupError, PermissionError):
                 pass
 
-    def terminate(self, wait_seconds):
+    def terminate(self, wait_seconds, force=False):
         """
         プロセスグループ全体に SIGTERM を送り, 残っていれば SIGKILL を送って, グループのプロセスが全て終わるまで待つ.
         一時停止したままだと SIGTERM を処理できないので, 先に再開する. グループのプロセスが全て終わったかを返す.
+        [force] のときは再開も SIGTERM もせず, すぐ SIGKILL を送る (応答の途中の要求を, 終わらせずに切るため).
         子プロセス (uv run) が先に終わっても, その下の ML-Studio が残ることがあるので, グループ全体を待つ.
         回収 ([release]) は呼び出し側が, ポートが閉じたことを確認してから行う.
         プロセスが残っているかを確認できないときは, SIGKILL を送ってから RuntimeError にする.
@@ -321,8 +349,11 @@ class Studio:
         if pid is None:
             return True
         stopping.set()
-        self.kill_group(pid, signal.SIGCONT)
-        self.kill_group(pid, signal.SIGTERM)
+        if not force:
+            self.kill_group(pid, signal.SIGCONT)
+            self.kill_group(pid, signal.SIGTERM)
+        else:
+            self.kill_group(pid, signal.SIGKILL)
         try:
             deadline = time.monotonic() + wait_seconds
             while group_alive(pid) and time.monotonic() < deadline:
@@ -436,13 +467,13 @@ class Studio:
                 raise RuntimeError("ML-Studio が起動できませんでした. ログを確認してください")
             raise RuntimeError(f"ML-Studio の接続コードが {START_WAIT_SECONDS} 秒で表示されませんでした")
 
-    def stop(self):
+    def stop(self, force=False):
         """
         停止し, プロセスが全て終わってポートが閉じるまで待つ.
         プロセスが残ったときは, 回収せずに pid を残す. 次の /stop でもう一度停止でき, その間の /start はエラーを返す.
         """
         with self.lock:
-            if not self.terminate(STOP_WAIT_SECONDS):
+            if not self.terminate(STOP_WAIT_SECONDS, force):
                 raise RuntimeError("ML-Studio を停止できませんでした (プロセスが残っています)")
             try:
                 for _ in range(10):
@@ -499,10 +530,10 @@ def make_handler(studio, state, studio_port):
             self.end_headers()
             self.wfile.write(body)
 
-        def operate(self, action):
+        def operate(self, action, query):
             try:
                 if action == "stop":
-                    studio.stop()
+                    studio.stop(force=query.get("force") == ["1"])
                     self.reply(200, "")
                 elif action == "start":
                     self.reply(200, studio.start())
@@ -516,9 +547,22 @@ def make_handler(studio, state, studio_port):
                 self.reply(500, str(error))
 
         def do_POST(self):
-            action = self.path.strip("/")
+            parsed = urllib.parse.urlparse(self.path)
+            action = parsed.path.strip("/")
+            query = urllib.parse.parse_qs(parsed.query)
             if action in ("stop", "start", "pause", "resume"):
-                self.operate(action)
+                self.operate(action, query)
+            elif action == "pause-after-photo":
+                try:
+                    count = int(query.get("count", ["1"])[0])
+                except ValueError:
+                    count = 0
+                if count < 1:
+                    self.reply(400, "count は 1 以上の整数で指定してください")
+                else:
+                    with state.condition:
+                        state.pause_after_photos = count
+                    self.reply(200, "")
             elif urllib.parse.urlparse(self.path).path == "/predict":
                 query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 data = self.rfile.read(int(self.headers.get("content-length", "0")))
@@ -580,6 +624,14 @@ def main():
 
     state = State()
     studio = Studio(args, state)
+
+    def pause_studio():
+        try:
+            studio.signal(signal.SIGSTOP)
+        except RuntimeError:
+            pass  # 止まっていれば, 一時停止する相手がいない
+
+    state.pause = pause_studio
     studio.spawn()
     server = ThreadingHTTPServer(("127.0.0.1", args.control_port), make_handler(studio, state, args.studio_port))
     threading.Thread(target=server.serve_forever, daemon=True).start()
