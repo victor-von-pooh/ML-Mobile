@@ -40,7 +40,7 @@ sealed interface ApiProblem {
  */
     data object TooManyFailures : ApiProblem
 
-    /** ML-Studio に届かない (Tailscale が切れている, 動いていない, つながるまでの時間切れなど). 原則として要求は送っていない. 想定外の例外を受けた読む処理などでも使い, その場合は送った後のこともある. */
+    /** ML-Studio に届かない (Tailscale が切れている, 動いていない, 接続するまでの時間切れなど). 原則として要求は送っていない. 想定外の例外を受けた読む処理などでも使い, その場合は送った後のこともある. */
     data object Unreachable : ApiProblem
 
     /**

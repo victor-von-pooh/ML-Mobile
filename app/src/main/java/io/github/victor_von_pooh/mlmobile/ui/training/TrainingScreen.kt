@@ -203,7 +203,7 @@ fun TrainingScreen(
  * @param onCompare 比べる相手を選ぶとき (識別子), やめるとき (null)
  * @param onRefreshCompare 比べる相手の曲線を再読み込みするとき
  * @param onSelect ジョブのカードをタップしたとき
- * @param onStop 確認の窓で「止める」をタップしたとき
+ * @param onStop 確認のダイアログで「止める」をタップしたとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
  * @param rerun 同じ設定でやり直す操作の状態
  * @param onRerun 確認ダイアログで「やり直す」をタップしたとき (元のジョブの識別子)
