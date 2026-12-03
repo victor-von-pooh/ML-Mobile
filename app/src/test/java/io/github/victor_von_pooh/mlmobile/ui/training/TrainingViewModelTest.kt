@@ -311,7 +311,7 @@ class TrainingViewModelTest {
     }
 
     @Test
-    fun rerunTurnsUnexpectedExceptionIntoUnreachable() = runTest {
+    fun rerunTurnsUnexpectedExceptionIntoLostAfterSending() = runTest {
         val viewModel = TrainingViewModel(
             clock = { 0L },
             loadJobs = { ApiResult.Ok(listOf(stopped)) },
