@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- アプリの印の前景 (仮). 108dp の枠の中央 72dp に収める -->
+<!-- アプリのアイコンの前景 (仮). 108dp の枠の中央 72dp に収める -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3 本の棒 (学習の進みのグラフに見立てる) -->
+    <!-- 3 本の棒 (学習の進捗のグラフに見立てる) -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M36,62h8v12h-8z" />

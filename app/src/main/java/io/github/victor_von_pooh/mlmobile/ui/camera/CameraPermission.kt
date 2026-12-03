@@ -32,13 +32,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.victor_von_pooh.mlmobile.R
 
 /**
- * カメラの許可を求めてから [content] (カメラを使う部品) を出す.
+ * カメラの許可を求めてから [content] (カメラを使うコンポーネント) を表示する.
  *
- * Android 6 以上では, カメラのような利用者の秘密に触れる許可は, 入れたときでなく使うときに
+ * Android 6 以上では, カメラのような利用者の秘密に触れる許可は, インストールしたときでなく使うときに
  * 利用者に聞く決まり (実行時の許可). 流れは次のとおり.
- * 1. 許可があれば, すぐ [content] を出す
- * 2. 無ければ, Android の許可の窓を出す
- * 3. 断られたら, 理由と次の手 (端末の設定で許す) を出す. 設定から戻ったら許可を見直す
+ * 1. 許可があれば, すぐ [content] を表示する
+ * 2. 無ければ, Android の許可のダイアログを表示する
+ * 3. 断られたら, 理由と次の操作 (端末の設定で許可する) を表示する. 設定から戻ったら許可を確認し直す
  *
  * @param onCancel カメラを使うのをやめるときに呼ぶ
  * @param deniedModifier 断られた画面に渡す [Modifier]. 置く側が高さを決めてスクロールさせるときに使う
@@ -50,12 +50,12 @@ fun CameraPermissionGate(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    // remember は再描画をまたいで値を持つ. 値が変わると, それを読む部品が描き直される
+    // remember は再描画をまたいで値を保持する. 値が変わると, それを読むコンポーネントが再描画される
     var granted by remember { mutableStateOf(hasCameraPermission(context)) }
-    // rememberSaveable は画面の回転をまたいでも値を持つ (断られた画面を回転で失わないため)
+    // rememberSaveable は画面の回転をまたいでも値を保持する (断られた画面を回転で失わないため)
     var denied by rememberSaveable { mutableStateOf(false) }
 
-    // 許可の窓を出す口. 結果は Android が後で知らせるので, 受け取る所をここで決めておく
+    // 許可のダイアログを表示するランチャー. 結果は Android が後で返すので, 受け取るコールバックをここで決めておく
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { ok ->
@@ -63,13 +63,13 @@ fun CameraPermissionGate(
         denied = !ok
     }
 
-    // この部品が出たときに 1 度だけ許可の窓を出す (LaunchedEffect は描くたびでなく, 鍵が変わったときだけ動く).
-    // 断られた後に画面を回転したときは, 窓を出し直さずに断られた画面のままにする
+    // このコンポーネントが表示されたときに 1 度だけ許可のダイアログを表示する (LaunchedEffect は再描画のたびでなく, キーが変わったときだけ動く).
+    // 断られた後に画面を回転したときは, ダイアログを表示し直さずに断られた画面のままにする
     LaunchedEffect(Unit) {
         if (!granted && !denied) launcher.launch(Manifest.permission.CAMERA)
     }
 
-    // 端末の設定から戻ったとき (画面が前に出たとき) に, 許可が変わったかを見直す
+    // 端末の設定から戻ったとき (画面が前面に来たとき) に, 許可が変わったかを確認し直す
     LifecycleResumeEffect(Unit) {
         if (hasCameraPermission(context)) {
             granted = true
@@ -93,9 +93,9 @@ fun CameraPermissionGate(
 }
 
 /**
- * カメラの許可を断られたときの画面. 何が起きたかと次の手を出す.
+ * カメラの許可を断られたときの画面. 何が起きたかと次の操作を表示する.
  *
- * 2 度断られると Android はもう許可の窓を出さないので, 次の手は端末の設定で許すことにする.
+ * 2 度断られると Android はもう許可のダイアログを表示しないので, 次の操作は端末の設定で許可することにする.
  */
 @Composable
 fun CameraPermissionDenied(
@@ -103,7 +103,7 @@ fun CameraPermissionDenied(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // この部品自体はスクロールさせない (写真の画面のようにスクロールする列の中に置かれることがあり, 入れ子にすると落ちるため).
+    // このコンポーネント自体はスクロールさせない (写真の画面のようにスクロールする列の中に置かれることがあり, 入れ子にするとクラッシュするため).
     // 低い高さで押し出されるときは, 置く側が [modifier] でスクロールさせる
     Column(
         modifier = modifier.padding(16.dp),
@@ -127,7 +127,7 @@ private fun hasCameraPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
         PackageManager.PERMISSION_GRANTED
 
-/** 端末の設定の, このアプリの頁を開く (許可を利用者が自分で入れられる所). */
+/** 端末の設定で, このアプリのページを開く (利用者が自分で許可を有効にできる画面). */
 private fun openAppSettings(context: Context) {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

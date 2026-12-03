@@ -34,7 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 共有の操作のテスト. 共有の窓は開かず, 渡された文と Intent の形を確かめる. */
+/** 共有の操作のテスト. 共有シートは開かず, 渡された文と Intent の形を確認する. */
 @RunWith(AndroidJUnit4::class)
 class ShareTest {
     @get:Rule
@@ -79,7 +79,7 @@ class ShareTest {
                 }
             }
         }
-        // 読み上げの名前と押せる大きさ
+        // 読み上げの名前とタップできる大きさ
         val button = composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する")
         button.performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         button.performClick()

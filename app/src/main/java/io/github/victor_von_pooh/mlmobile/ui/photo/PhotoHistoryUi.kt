@@ -61,12 +61,12 @@ import java.time.Instant
 
 private const val PAGE_SIZE = 10
 
-// 写真の推論の履歴の画面の部品. 保存と上限は data/PhotoHistory.kt, 呼ぶ流れは PhotoViewModel.
+// 写真の推論の履歴の画面のコンポーネント. 保存と上限は data/PhotoHistory.kt, 呼ぶ流れは PhotoViewModel.
 
-/** 履歴 [entry] を残した時刻の文字 (端末の時刻帯の「12/1 09:30」). 読めなければ「-」. */
+/** 履歴 [entry] を残した時刻の文字 (端末のタイムゾーンの「12/1 09:30」). 読めなければ「-」. */
 fun historyTimeText(entry: PhotoHistoryEntry): String = millisTimeText(entry.savedAtMillis)
 
-/** 端末の時刻 [millis] (1970 年からのミリ秒) の文字 (端末の時刻帯の「12/1 09:30」). 履歴と共有の文で書式をそろえる. 読めなければ「-」. */
+/** 端末の時刻 [millis] (1970 年からのミリ秒) の文字 (端末のタイムゾーンの「12/1 09:30」). 履歴と共有の文で書式をそろえる. 読めなければ「-」. */
 fun millisTimeText(millis: Long): String =
     formatTime(Instant.ofEpochMilli(millis).toString()) ?: "-"
 
@@ -75,12 +75,12 @@ fun historyTopClassText(entry: PhotoHistoryEntry): String? =
     entry.classes.firstOrNull()?.let { "${it.name} ${percentText(it.probability)}" }
 
 /**
- * 写真の画面の下に出す履歴の区画. 今の問題の履歴を新しい順に並べ, 押すと詳細を開く. 全てを消す操作もここに置く.
+ * 写真の画面の下に表示する履歴のセクション. 今の問題の履歴を新しい順に並べ, タップすると詳細を開く. 全てを消す操作もここに置く.
  *
  * @param history 今の問題の履歴 (新しい順)
- * @param limit 問題ごとに残す件数の上限 (注意書きに出す)
+ * @param limit 問題ごとに残す件数の上限 (注意書きに表示する)
  * @param loadThumbnail 履歴の縮小画像を読む. 無ければ null
- * @param filter 履歴の絞り込み (持ち主は `MainViewModel`. 回転しても保つため)
+ * @param filter 履歴の絞り込み (保持するのは `MainViewModel`. 回転しても残すため)
  * @param onFilterChange 絞り込みを替えるとき
  * @param onDelete 履歴を 1 件消すとき (識別子)
  * @param onClear 今の問題の履歴を全て消すとき. 絞り込みに関わらず, 今の問題の全てを消す
@@ -110,7 +110,7 @@ fun ColumnScope.PhotoHistorySection(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    // 絞り込みを替える入り口はここ 1 か所. 替えたら先頭の 10 件から出し直す (利用者の操作, 自動で外すとき, 全て消すときの全てで同じ)
+    // 絞り込みを替える入り口はここ 1 か所. 替えたら先頭の 10 件から表示し直す (利用者の操作, 自動で外すとき, 全て消すときの全てで同じ)
     val changeFilter: (PhotoHistoryFilter) -> Unit = {
         shown = PAGE_SIZE
         onFilterChange(it)
@@ -135,7 +135,7 @@ fun ColumnScope.PhotoHistorySection(
         Text(stringResource(R.string.photo_history_empty))
     } else {
         PhotoHistoryFilterBar(history, matched.size, effective, changeFilter)
-        // 最初は新しい 10 件だけ出し, 続きは「もっと見る」で出す (縮小画像を一度に大量に読まないため).
+        // 最初は新しい 10 件だけ表示し, 続きは「もっと見る」で表示する (縮小画像を一度に大量に読まないため).
         // 「もっと見る」は絞り込んだ後の一覧に効く
         matched.take(shown).forEach { entry ->
             HistoryRow(entry, loadThumbnail, onClick = { openedId = entry.id })
@@ -167,7 +167,7 @@ fun ColumnScope.PhotoHistorySection(
         AlertDialog(
             onDismissRequest = { confirmingClear = false },
             title = { Text(stringResource(R.string.photo_history_clear_title)) },
-            // 絞り込んでいても全てを消す. 窓の文で, 出ている件数だけでないと分かるようにする
+            // 絞り込んでいても全てを消す. ダイアログの文で, 表示中の件数だけでないと分かるようにする
             text = {
                 val message = if (effective.isActive) R.string.photo_history_clear_message_filtered else R.string.photo_history_clear_message
                 Text(stringResource(message, history.size))
@@ -190,7 +190,7 @@ fun ColumnScope.PhotoHistorySection(
 }
 
 /**
- * 履歴 1 件の行. 行の全体が押せ (高さ 48dp 以上), 縮小画像と, 最も確からしい種類と, 時刻とパッケージの名前を出す.
+ * 履歴 1 件の行. 行の全体をタップでき (高さ 48dp 以上), 縮小画像, 最も確からしい種類, 時刻, パッケージの名前を表示する.
  * 読み上げは行の文を 1 つにまとめて読む. 縮小画像は隣の文と同じ内容なので, 一覧では読ませない.
  */
 @Composable
@@ -231,9 +231,9 @@ private fun HistoryRow(
 }
 
 /**
- * 縮小画像. 一覧 ([detail] が偽) は [size] dp の正方形に切り抜いて出す. 詳細は切らずに全体を出し,
- * 幅は窓に合わせ, 高さは 256dp まで. 読み込み中と読めなかったときは枠を出す.
- * 一覧の枠の「-」は読み上げない. 詳細の枠は読めなかったことを文で伝える. [description] が null なら読み上げない飾りにする.
+ * 縮小画像. 一覧 ([detail] が偽) は [size] dp の正方形に切り抜いて表示する. 詳細は切らずに全体を表示し,
+ * 幅は画面に合わせ, 高さは 256dp まで. 読み込み中と読めなかったときは枠を表示する.
+ * 一覧の枠の「-」は読み上げない. 詳細の枠は読めなかったことを文で伝える. [description] が null なら読み上げない装飾にする.
  */
 @Composable
 private fun HistoryImage(
@@ -267,7 +267,7 @@ private fun HistoryImage(
     }
 }
 
-/** 履歴 1 件の詳細. 縮小画像 (読み上げは結果の要約), 時刻, パッケージ, 確からしさの高い種類, 結論を出し, 閉じる操作と消す操作を置く. */
+/** 履歴 1 件の詳細. 縮小画像 (読み上げは結果の要約), 時刻, パッケージ, 確からしさの高い種類, 結論を表示し, 閉じる操作と消す操作を置く. */
 @Composable
 private fun HistoryDetailDialog(
     entry: PhotoHistoryEntry,
@@ -347,9 +347,9 @@ private fun HistoryDetailDialog(
 
 /**
  * 履歴の一覧の上に置く絞り込み. パッケージのチップと, 最も確からしい種類のチップを並べる.
- * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilterBar]) と同じ部品と決まりにそろえる.
- * 選んでいないチップは「全て」の意味 (何も選ばなければ絞り込まない). 組は, 選べる物が 2 つ以上あるとき (か, 選んでいるとき) だけ出す.
- * 件数の文は常にある入れ物 (liveRegion) の中に出し, 0 件のときは案内と「絞り込みを外す」を出す.
+ * 結果のタブの絞り込み ([io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilterBar]) と同じコンポーネントと決まりにそろえる.
+ * 選んでいないチップは「全て」の意味 (何も選ばなければ絞り込まない). チップの組は, 選べる項目が 2 つ以上あるとき (か, 選んでいるとき) だけ表示する.
+ * 件数の文は常にあるコンテナ (liveRegion) の中に表示し, 0 件のときは案内と「絞り込みを外す」を表示する.
  *
  * @param history 絞り込む前の履歴
  * @param shownCount 絞り込みの条件に合う履歴の数
@@ -397,7 +397,7 @@ internal fun PhotoHistoryFilterBar(
                 }
             }
         }
-        // 件数の変化を知らせる入れ物. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
+        // 件数の変化を読み上げで伝えるコンテナ. 絞り込んでいないときは中身が空. 文だけを 1 まとまりで読ませる
         Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             if (filter.isActive) {
                 Text(

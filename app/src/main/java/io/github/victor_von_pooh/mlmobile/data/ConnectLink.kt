@@ -3,13 +3,13 @@ package io.github.victor_von_pooh.mlmobile.data
 import java.net.URLDecoder
 
 /**
- * つなぐ先の ML-Studio. [url] は `http://<名前>.ts.net:<ポート>` の形, [token] はスマホ用のトークン
- * (QR コードの接続コードと交換して受け取る物).
+ * 接続先の ML-Studio. [url] は `http://<名前>.ts.net:<ポート>` の形, [token] はスマホ用のトークン
+ * (QR コードの接続コードと交換して受け取るもの).
  *
- * `data class` は値を入れる箱の型. 中身が同じなら `==` で等しくなり, `toString` も作られる.
+ * `data class` は値を持つ型. 中身が同じなら `==` で等しくなり, `toString` も作られる.
  */
 data class Connection(val url: String, val token: String) {
-    /** トークンを記録や画面に出さないように, toString から外す. */
+    /** トークンを記録や画面に表示しないように, toString から外す. */
     override fun toString(): String = "Connection(url=$url, token=***)"
 }
 
@@ -17,13 +17,13 @@ data class Connection(val url: String, val token: String) {
  * QR コードから読んだ, 一度きりの接続コードと ML-Studio の宛先.
  *
  * QR コードにはスマホ用のトークンが載っていない. [code] を ML-Studio の `POST /pair` に送り,
- * 返ってきたトークンで [Connection] を作る (QR コードを見られても, 後からつなげないようにするため).
+ * 返ってきたトークンで [Connection] を作る (QR コードを見られても, 後から接続できないようにするため).
  *
  * @property url ML-Studio の宛先. `http://<名前>.ts.net:<ポート>` の形
  * @property code 接続コード. 5 分を過ぎた後や一度使われた後は, ML-Studio が受け付けない
  */
 data class PairingLink(val url: String, val code: String) {
-    /** 接続コードを記録や画面に出さないように, toString から外す. */
+    /** 接続コードを記録や画面に表示しないように, toString から外す. */
     override fun toString(): String = "PairingLink(url=$url, code=***)"
 }
 
@@ -34,7 +34,7 @@ sealed interface LinkResult {
 }
 
 /**
- * ML-Studio が出す QR コードの中身を解く.
+ * ML-Studio が表示する QR コードの中身を解く.
  *
  * 中身の形は `mlstudio://connect?v=2&url=<ML-Studio の URL>&code=<接続コード>` (値は URL の形に符号化).
  * 約束は ML-Studio の docs/DESIGN.md の「スマホ用の API」の「起動と QR コード」にある.
@@ -46,12 +46,12 @@ object ConnectLink {
     /** QR コードの頭. この後ろに `?` と値が続く. */
     const val PREFIX = "mlstudio://connect?"
 
-    /** このアプリが解ける QR コードの形の版. */
+    /** このアプリが解ける QR コードの形式のバージョン. */
     const val VERSION = "2"
 
     /**
-     * 古い QR コードの形の版. トークンをそのまま載せていた形で, 今の ML-Studio は出さない.
-     * 読んだときは「知らない版」と分けて, ML-Studio を新しい版にするよう案内する.
+     * 古い QR コードの形式のバージョン. トークンをそのまま載せていた形で, 今の ML-Studio は表示しない.
+     * 読んだときは「未知のバージョン」と分けて, ML-Studio を最新のバージョンに更新するよう案内する.
      */
     const val OLD_VERSION = "1"
 
@@ -63,15 +63,15 @@ object ConnectLink {
 
     /**
      * トークンの長さの上限. ML-Studio が作るトークンは 32 字で, 決めて渡すトークンも 24 字以上.
-     * 上限を置くのは, 交換で受け取った長すぎる値を覚えたり, ヘッダーに入れて送ったりしないため.
+     * 上限を置くのは, 交換で受け取った長すぎる値を保存したり, ヘッダーに入れて送ったりしないため.
      */
     const val MAX_TOKEN_LENGTH = 256
 
     /**
      * Tailscale の MagicDNS の名前の宛先の形.
      *
-     * 名前の区切り (英数字で始まって終わり, 中に `-` を含めてよい) を `.` でつなぎ, `.ts.net` で終わる.
-     * その後ろに `:` とポートが要り, 道 (`/...`), `?`, `#`, 利用者の名前 (`user@`) は許さない.
+     * 名前の区切り (英数字で始まって終わり, 中に `-` を含めてよい) を `.` で連結し, `.ts.net` で終わる.
+     * その後ろに `:` とポートが必要で, パス (`/...`), `?`, `#`, 利用者の名前 (`user@`) は許さない.
      * ML-Studio が `--mobile-host` に受け付ける名前の決まりと同じにしている.
      */
     private val TAILSCALE_ADDRESS = Regex(
@@ -87,7 +87,7 @@ object ConnectLink {
         val query = readQuery(text.removePrefix(PREFIX))
             ?: return LinkResult.Failed(ConnectProblem.BrokenLink)
 
-        // 版を先に見る. 知らない版なら, 他の値の形が違っても版の違いとして知らせる
+        // バージョンを先に見る. 未知のバージョンなら, 他の値の形が違ってもバージョンの違いとして返す
         val version = query["v"].orEmpty()
         if (version == OLD_VERSION) {
             return LinkResult.Failed(ConnectProblem.OldLink)
@@ -121,10 +121,10 @@ object ConnectLink {
         }
 
     /**
-     * つなぐ先 [connection] の宛先とトークンの形を確かめる. 合えば null, 合わなければ理由を返す.
+     * 接続先 [connection] の宛先とトークンの形を確認する. 合えば null, 合わなければ理由を返す.
      *
-     * 接続コードと交換したトークンを受け取ったときに加えて, 覚えた値を読み戻したときと, ML-Studio に送る直前にも使う
-     * (覚えた値がどこかで書き換わっていても, ts.net の外にトークンを送らないため).
+     * 接続コードと交換したトークンを受け取ったときに加えて, 保存した値を読み戻したときと, ML-Studio に送る直前にも使う
+     * (保存した値がどこかで書き換わっていても, ts.net の外にトークンを送らないため).
      */
     fun problemOf(connection: Connection): ConnectProblem? =
         when {
@@ -138,10 +138,10 @@ object ConnectLink {
         }
 
     /**
-     * 宛先 [url] が `http://<名前>.ts.net:<ポート>` の形かを確かめる.
+     * 宛先 [url] が `http://<名前>.ts.net:<ポート>` の形かを確認する.
      *
      * アプリは平文の http を `ts.net` の名前にだけ許している (res/xml/network_security_config.xml).
-     * 他の宛先は Android が通信を止めるので, つなぐ前にここで断り, 理由を画面に出す.
+     * 他の宛先は Android が通信を止めるので, 接続する前にここで断り, 理由を画面に表示する.
      */
     fun isTailscaleAddress(url: String): Boolean {
         val match = TAILSCALE_ADDRESS.matchEntire(url) ?: return false
@@ -153,7 +153,7 @@ object ConnectLink {
     /**
      * `a=1&b=2` の形を名前と値の表にする. 値の `%xx` を元の文字に戻す.
      *
-     * 同じ名前が 2 度出る, `=` が無い, `%` の後が崩れている, のどれかなら null を返す
+     * 同じ名前が 2 回現れる, `=` が無い, `%` の後が崩れている, のどれかなら null を返す
      * (どちらの値を使うかで迷う中身は読まないため).
      */
     private fun readQuery(query: String): Map<String, String>? {
@@ -179,6 +179,6 @@ object ConnectLink {
             null
         }
 
-    /** HTTP のヘッダーにそのまま入れられる文字 (ASCII の表示できる文字. 空白を除く) だけかを確かめる. */
+    /** HTTP のヘッダーにそのまま入れられる文字 (ASCII の表示できる文字. 空白を除く) だけかを確認する. */
     private fun isHeaderSafe(token: String): Boolean = token.all { it in '!'..'~' }
 }

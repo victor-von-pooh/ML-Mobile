@@ -18,9 +18,9 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * 問題の一覧と進捗の画面の ViewModel を確かめる.
+ * 問題の一覧と進捗の画面の ViewModel を確認する.
  *
- * viewModelScope は画面の糸 (Dispatchers.Main) で動くので, テストの糸に差し替える.
+ * viewModelScope は画面のスレッド (Dispatchers.Main) で動くので, テストのスレッドに差し替える.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProblemsViewModelTest {
@@ -50,7 +50,7 @@ class ProblemsViewModelTest {
         val problems = listOf(Problem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
         assertEquals(Loadable(value = problems), viewModel.state.value)
 
-        // 読み直しが失敗しても, 前に読めた一覧は残す
+        // 再読み込みが失敗しても, 前に読めた一覧は残す
         viewModel.refresh()
         assertEquals(Loadable(value = problems, problem = ApiProblem.Unreachable), viewModel.state.value)
     }

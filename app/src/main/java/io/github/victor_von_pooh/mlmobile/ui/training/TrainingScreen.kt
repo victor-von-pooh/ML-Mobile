@@ -74,19 +74,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * 学習の進み具合の画面 (下のタブ「学習」). ViewModel から様子を読み, 描くのは [TrainingContent] に任せる.
+ * 学習の進捗の画面 (下のタブ「学習」). ViewModel から状態を読み, 描くのは [TrainingContent] に任せる.
  *
- * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に読み直す
- * (Mac で進んだ学習を, 引かずに見られるようにするため). 曲線を見せているジョブがあれば, その曲線も同時に読み直す.
+ * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に再読み込みする
+ * (Mac で進んだ学習を, スワイプしなくても見られるようにするため). 曲線を見せているジョブがあれば, その曲線も同時に再読み込みする.
  *
  * @param viewModel ジョブの一覧を読んで, 止める操作を受ける ViewModel
  * @param problemName 選んだ問題の名前
- * @param curveViewModelFactory ジョブ (識別子) の曲線の ViewModel の作り方. 画面のテストでは決まった曲線を返す物を渡す
+ * @param curveViewModelFactory ジョブ (識別子) の曲線の ViewModel の作り方. 画面のテストでは決まった曲線を返すものを渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの一覧と曲線を左右に並べるか (広い画面)
- * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を出し,
- *   一覧と一緒に読み直す. 無ければ欄を出さない
- * @param onOpenRunning 「実行中の学習」の 1 件を押したとき
+ * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を表示し,
+ *   一覧と一緒に再読み込みする. 無ければ欄を表示しない
+ * @param onOpenRunning 「実行中の学習」の 1 件をタップしたとき
  * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] と同じ時計を渡す. 画面のテストでは, 時刻を自由に進められる時計を渡す
  */
 @Composable
@@ -105,8 +105,8 @@ fun TrainingScreen(
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
     val stop by viewModel.stop.collectAsStateWithLifecycle()
     val rerun by viewModel.rerun.collectAsStateWithLifecycle()
-    // 止める要求とやり直しの要求の応答を受け取ったら, 実行中の学習の欄も読み直す (ジョブの一覧は ViewModel が読み直す).
-    // 欄のカードの増減を, 次の読み直しを待たずに反映するため
+    // 止める要求とやり直しの要求の応答を受け取ったら, 実行中の学習の欄も再読み込みする (ジョブの一覧は ViewModel が再読み込みする).
+    // 欄のカードの増減を, 次の再読み込みを待たずに反映するため
     LaunchedEffect(stop.requestedJob, stop.problem, rerun.startedFrom, rerun.problem) {
         if (stop.requestedJob != null || stop.problem != null || rerun.startedFrom != null || rerun.problem != null) {
             runningJobs?.refresh()
@@ -114,8 +114,8 @@ fun TrainingScreen(
     }
     val resultJob by viewModel.resultJob.collectAsStateWithLifecycle()
 
-    // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別の物になる). 選んでいなければ作らない.
-    // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに覚えるため)
+    // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別のものになる). 選んでいなければ作らない.
+    // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに状態を保持するため)
     val curveViewModel: CurveViewModel? = selectedJob?.let { job ->
         viewModel(key = "curve-$job", factory = curveViewModelFactory(job))
     }
@@ -133,7 +133,7 @@ fun TrainingScreen(
     // 曲線を開いていないのに相手だけが戻ったとき (プロセスが終わった後など) は外す
     LaunchedEffect(selectedJob, compareJob) { if (selectedJob == null && compareJob != null) compareJob = null }
 
-    // 一覧と曲線を一緒に読み直す
+    // 一覧と曲線を一緒に再読み込みする
     val refreshAll: () -> Unit = {
         viewModel.refresh()
         curveViewModel?.refresh()
@@ -189,21 +189,21 @@ fun TrainingScreen(
  * (今の状態が分からないまま要求を送らないため), 曲線も表示しない (曲線は保存しないため. 2 列のときの右の欄も空にする).
  * カードはタップできず, 「選択中」も表示しない.
  *
- * @param state ジョブの一覧を読む様子
+ * @param state ジョブの一覧を読む状態
  * @param problemName 選んだ問題の名前
  * @param selectedJob 曲線を見せているジョブの識別子. 無ければ null
- * @param curve 選んだジョブの曲線を読む様子
- * @param stop 止める操作の様子
+ * @param curve 選んだジョブの曲線を読む状態
+ * @param stop 止める操作の状態
  * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を, 読み込んだ時刻 ([Loadable.loadedAtMs]) から数える.
  *   画面のテストでは決めた値を渡す
- * @param onRefresh 一覧を読み直すとき
- * @param onRefreshCurve 曲線を読み直すとき
+ * @param onRefresh 一覧を再読み込みするとき
+ * @param onRefreshCurve 曲線を再読み込みするとき
  * @param compareJob 曲線を重ねて比べる相手のジョブの識別子. 比べていなければ null
- * @param compareCurve 比べる相手の曲線を読む様子
+ * @param compareCurve 比べる相手の曲線を読む状態
  * @param onCompare 比べる相手を選ぶとき (識別子), やめるとき (null)
- * @param onRefreshCompare 比べる相手の曲線を読み直すとき
+ * @param onRefreshCompare 比べる相手の曲線を再読み込みするとき
  * @param onSelect ジョブのカードをタップしたとき
- * @param onStop 確認の窓で「止める」をタップしたとき
+ * @param onStop 確認のダイアログで「止める」をタップしたとき
  * @param onDismissStopProblem 止める操作の失敗の表示を閉じるとき
  * @param rerun 同じ設定でやり直す操作の状態
  * @param onRerun 確認ダイアログで「やり直す」をタップしたとき (元のジョブの識別子)
@@ -239,7 +239,7 @@ fun TrainingContent(
     onDismissRerunProblem: () -> Unit = {},
     resultJob: String? = null,
 ) {
-    // 確認の窓を出しているジョブの識別子. 画面を回しても窓を残すため rememberSaveable に置く
+    // 確認のダイアログを表示しているジョブの識別子. 画面を回してもダイアログを残すため rememberSaveable に置く
     var confirmJob by rememberSaveable { mutableStateOf<String?>(null) }
     // やり直しの確認ダイアログを表示しているジョブの識別子. 止める確認ダイアログと同じく, 画面を回転しても残す
     var confirmRerunJob by rememberSaveable { mutableStateOf<String?>(null) }
@@ -253,16 +253,16 @@ fun TrainingContent(
             confirmRerunJob = null
         }
     }
-    // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で覚える.
+    // 曲線の見え方 (拡大, 隠した系列, 値の表示). 縦向きと横向きで曲線を置く場所が違うので, 置き場所より上で保持する.
     // ここに置かないと, 向きを替えたときに見え方が初めに戻る. ジョブを替えたときは初めに戻す
     var curveView by rememberSaveable(selectedJob, stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
-    // 比べ始めたときと相手を替えたときは, 隠していた系列を全て出す (系列の名前が変わり, 隠した状態が合わなくなるため)
+    // 比べ始めたときと相手を替えたときは, 隠していた系列を全て表示する (系列の名前が変わり, 隠した状態が合わなくなるため)
     val onCompareChange: (String?) -> Unit = { job ->
         if (job != null) curveView = curveView.copy(hidden = emptySet())
         onCompare(job)
     }
 
-    // 札の欄 (見出しから札まで). 並べないときは, 選んだジョブの曲線も札の下に続ける
+    // カードの欄 (見出しからカードまで). 並べないときは, 選んだジョブの曲線もカードの下に続ける
     val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
         LoadableColumn(
             title = stringResource(R.string.training_title),
@@ -303,7 +303,7 @@ fun TrainingContent(
             }
             val showingSnapshot = LocalShowingSnapshot.current
             // 結果の元になった学習が一覧に無い (ジョブを消した, 別の Mac で学習したなど).
-            // 最後に読めた一覧と, 読み直している間の古い一覧では判断しない
+            // 最後に読めた一覧と, 再読み込みている間の古い一覧では判断しない
             if (!showingSnapshot && !state.loading && resultJob != null && jobs.none { it.job == resultJob }) {
                 Text(
                     text = stringResource(R.string.training_result_job_missing),
@@ -323,7 +323,7 @@ fun TrainingContent(
                 }
                 // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
-                    // key は, 新しいジョブが上に増えても札ごとの状態 (確認の窓など) を取り違えないため
+                    // key は, 新しいジョブが上に増えてもカードごとの状態 (確認のダイアログなど) を取り違えないため
                     key(job.job) {
                         JobCard(
                             job = job,
@@ -363,8 +363,8 @@ fun TrainingContent(
     }
 
     if (sideBySide) {
-        // 広い画面では左に札, 右に曲線を置く. 左右は別々に流せ, 札を選ぶ前も左右の幅を変えない
-        // (選んだ途端に札の置き場所が動かないため). 読み上げは左から右の順 (札を選んでから曲線へ進む)
+        // 広い画面では左にカード, 右に曲線を置く. 左右は別々にスクロールでき, カードを選ぶ前も左右の幅を変えない
+        // (選んだ途端にカードの置き場所が動かないため). 読み上げは左から右の順 (カードを選んでから曲線へ進む)
         Row(modifier = modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
                 jobsColumn(Modifier)
@@ -395,7 +395,7 @@ fun TrainingContent(
                         onRefreshCompare = onRefreshCompare,
                     )
                 } else if (jobs.isNotEmpty()) {
-                    // 札が 1 つも無いときは案内を出さない (選ぶ札が無いため)
+                    // カードが 1 つも無いときは案内を表示しない (選ぶカードが無いため)
                     Text(stringResource(R.string.training_pick_curve), style = MaterialTheme.typography.bodyLarge)
                 }
             }
@@ -405,7 +405,7 @@ fun TrainingContent(
     }
 
     confirmJob?.takeIf { job -> liveJobs?.any { it.job == job && it.canStop } == true }?.let { job ->
-        // AlertDialog は確認の窓. 窓の外を押したり「戻る」を押したりしたら onDismissRequest が呼ばれる
+        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」をタップしたりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmJob = null },
             title = { Text(stringResource(R.string.training_stop_confirm_title)) },
@@ -455,19 +455,19 @@ fun TrainingContent(
 }
 
 /**
- * ジョブ 1 つの札. 状態, エポックと進みの棒, 開始時刻を出し, 動いているジョブには経過時間と残り時間を,
- * 終わったジョブには終了時刻と掛かった時間を出す. 札の上の部分を押すと曲線を見せる.
- * 実行中のジョブには「学習を止める」を表示し, 完了, 中断, 失敗のジョブには「同じ設定でやり直す」を表示する.
+ * ジョブ 1 つのカード. 状態, エポックと進捗バー, 開始時刻を表示し, 動いているジョブには経過時間と残り時間を,
+ * 終わったジョブには終了時刻と所要時間を表示する. カードの上の部分をタップすると曲線を見せる.
+ * 実行中のジョブには「学習を止める」を表示する.
  *
- * 札全体を押せる物にすると, 中の止めるボタンと押す所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけを押せる物 (`selectable`) にする.
- * `selectable` は選んだ印 (読み上げの「選択済み」) も付ける.
+ * カード全体をタップできるようにすると, 中の止めるボタンとタップする所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけをタップできる欄 (`selectable`) にする.
+ * `selectable` は選んだ状態 (読み上げの「選択済み」) も付ける.
  *
  * @param stopping このジョブに止める要求を送っている途中か
- * @param stopRequested このジョブに止める要求が通ったか
+ * @param stopRequested このジョブに止める要求が成功したか
  * @param rerunning このジョブのやり直しの要求を送っている途中か
  * @param rerunBusy いずれかのジョブで, やり直しの要求を送っている途中か (送っている間はボタンをタップできなくする)
  * @param rerunStarted このジョブのやり直しで新しい学習を開始できたか
- * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を出している間は null
+ * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を表示している間は null
  * @param nowMs 今の時刻
  */
 @Composable
@@ -485,16 +485,16 @@ private fun JobCard(
     rerunStarted: Boolean = false,
     onRerun: () -> Unit = {},
 ) {
-    // 最後に読めた一覧を表示している間は, カードをタップできず, 止める操作とやり直す操作も表示しない
+    // 一覧のキャッシュを表示している間は, カードをタップできず, 止める操作も表示しない
     val showingSnapshot = LocalShowingSnapshot.current
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // 選んだ札は枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も出す)
+        // 選んだカードは枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も表示する)
         border = if (selected && !showingSnapshot) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
-            // 札は 1 つの押せる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
-            // (付けると, 中の文が変わるたびに札全体が読み上げ直されるため)
+            // カードは 1 つのタップできる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
+            // (付けると, 中の文が変わるたびにカード全体が読み上げ直されるため)
             val stateName = stringResource(jobStateName(job.jobState))
             Column(
                 modifier = Modifier
@@ -522,7 +522,7 @@ private fun JobCard(
                 }
                 TrainingWarningRow(job.trainingWarning)
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
-                // 進みの棒. 全体のエポック数が分かるときだけ出す. 数は上の行が読むので, 棒は割合だけを読む
+                // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)
                 if (fraction != null && progressText != null) {
@@ -547,13 +547,13 @@ private fun JobCard(
                 }
             }
             if (!job.isFinished) {
-                // 経過時間と残り時間は毎分変わるので, 押せる欄のまとめの外に置く (まとめに入れると, 変わるたびに札全体が読み直されるため).
-                // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても知らせない
+                // 経過時間と残り時間は毎分変わるので, タップできる欄のまとめの外に置く (まとめに入れると, 変わるたびにカード全体が再読み上げされるため).
+                // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても伝えない
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // 経過時間は, 読み込んだ時刻から今までを足して出す. 最後に読めた一覧を出している間は
+                    // 経過時間は, 読み込んだ時刻から今までを加えて表示する. 最後に読めた一覧を表示している間は
                     // (読み込んだ時刻が無いので) 読めた時点の値のままにする
                     val elapsed = if (showingSnapshot || loadedAtMs == null) {
                         job.elapsedSec
@@ -564,8 +564,8 @@ private fun JobCard(
                     InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
                 }
             }
-            // 状態の名前が変わったときだけ知らせる, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.
-            // 最初に描いたときの状態は知らせない (画面を開くたびに全ての札を読まないため)
+            // 状態の名前が変わったときだけ伝える, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.
+            // 最初に描いたときの状態は伝えない (画面を開くたびに全てのカードを読まないため)
             val firstState = remember(job.job) { job.jobState }
             Spacer(
                 Modifier.size(1.dp).semantics {
@@ -580,13 +580,13 @@ private fun JobCard(
                 ) {
                     OutlinedButton(
                         onClick = onStop,
-                        // 要求を送っている間と, 要求が通った後は押せなくする (重ねて送らないため)
+                        // 要求を送っている間と, 要求が成功した後はタップできなくする (重ねて送らないため)
                         enabled = !stopping && !stopRequested,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
                     }
-                    // 要求が通ったことを読み上げで知らせる. 後から出る文でなく, 常に在る入れ物に liveRegion を付ける
+                    // 要求が成功したことを読み上げで伝える. 後から表示される文でなく, 常に在る入れ物に liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (stopRequested) {
                             Text(
@@ -626,8 +626,8 @@ private fun JobCard(
 }
 
 /**
- * 選んだジョブの損失の曲線の区画. 見出し, 読めなかったときの札, グラフの順に並べる.
- * 初めて読む間は「読んでいます…」を出し, 読み直す間は前のグラフを残す.
+ * 選んだジョブの損失の曲線の区画. 見出し, 読めなかったときのカード, グラフの順に並べる.
+ * 初めて読む間は「ML-Studio から読み込んでいます…」を表示し, 再読み込みする間は前のグラフを残す.
  *
  * @param view 曲線の見え方
  * @param onViewChange 見え方を変えるとき
@@ -681,12 +681,12 @@ private fun CurveSection(
                     stringResource(R.string.curve_compare_now, partnerLabel!!),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                // 相手を読めていないときは, 元の曲線を残したまま短い文で知らせる
-                // 読めた後の読み直しに失敗したときは, 前に読めた曲線が残っていることも伝える
+                // 相手を読めていないときは, 元の曲線を残したまま短い文で伝える
+                // 読めた後の再読み込みに失敗したときは, 前に読めた曲線が残っていることも伝える
                 val failed = compareState.problem != null
                 Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     if (compareState.loading && (failed || other == null)) {
-                        // 読み直している間は, 失敗の文を残さず「読んでいます」を出す
+                        // 再読み込みしている間は, 失敗の文を残さず「比べる学習の曲線を読み込んでいます」を表示する
                         Text(stringResource(R.string.curve_compare_loading))
                     } else if (failed) {
                         Text(
@@ -696,7 +696,7 @@ private fun CurveSection(
                     }
                 }
                 if (failed) {
-                    // 読み直している間は押せない (重ねて読まないため)
+                    // 再読み込みしている間はタップできない (重ねて読まないため)
                     OutlinedButton(onClick = onRefreshCompare, enabled = !compareState.loading, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.curve_compare_retry))
                     }
@@ -745,7 +745,7 @@ private fun CurveSection(
 }
 
 /**
- * ジョブごとの表示名を返す. 比べる相手を選ぶ窓と凡例に使う.
+ * ジョブごとの表示名を返す. 比べる相手を選ぶダイアログと凡例に使う.
  * 開始時刻 (「11/30 21:05」) を使い, 開始時刻が無いか他のジョブと重なるときは識別子にする.
  */
 internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
@@ -761,8 +761,8 @@ internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
  * 動いているジョブの経過時間を進める時計. 今の時刻 (端末が起きてからのミリ秒) を流す.
  *
  * 画面が見えている間 (`STARTED`) だけ動かす (見えない間は電池を使わないため. 戻ってきたら, 動かし始めに今の時刻へ直す).
- * 札ごとでなく画面で 1 つにし, 次の分の境目 ([millisUntilNextMinute]) に合わせて起きる.
- * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 控えを出している間 ([loadedAtMs] が無い) は動かさない.
+ * カードごとでなく画面で 1 つにし, 次の分の境目 ([millisUntilNextMinute]) に合わせて起きる.
+ * 読み込みが新しくなったとき ([loadedAtMs] が変わったとき) は数え直す. 一覧のキャッシュを表示している間 ([loadedAtMs] が無い) は動かさない.
  *
  * @param clock 今の時刻を返す時計. アプリでは `SystemClock.elapsedRealtime()`. 画面のテストでは, 時刻を自由に進められる時計を渡す
  */
@@ -791,10 +791,10 @@ internal fun rememberElapsedClock(
     return now
 }
 
-/** 曲線を見せるジョブを選んでいないときに, 曲線の様子として読む空の流れ. */
+/** 曲線を見せるジョブを選んでいないときに, 曲線の状態として読む空の Flow. */
 private val EMPTY_CURVE = MutableStateFlow(Loadable<Curve>())
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun TrainingContentPreview() {

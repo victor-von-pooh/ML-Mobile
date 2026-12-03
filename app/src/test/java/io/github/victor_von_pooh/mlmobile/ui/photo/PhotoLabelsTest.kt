@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 写真で推論の値から文への振り分けを確かめる. */
+/** 写真で推論の値から文への振り分けを確認する. */
 class PhotoLabelsTest {
     @Test
     fun formatsPercentWithOneDecimal() {
@@ -41,7 +41,7 @@ class PhotoLabelsTest {
 
     @Test
     fun batchMessagesNeverAskToSendAgain() {
-        // まとめて送るときは送り直す物が無いので, 待つ理由は「写真を選び直してください」で終える
+        // まとめて送るときは送り直す写真が無いので, 待つ理由は「写真を選び直してください」で終える
         val retryable = listOf(
             ApiProblem.TooManyFailures, ApiProblem.NoConnection, ApiProblem.Unreachable,
             ApiProblem.TimedOut, ApiProblem.ServerError(502),
@@ -81,7 +81,7 @@ class PhotoLabelsTest {
 
     @Test
     fun otherProblemsUseCommonMessages() {
-        // つなぐ先の問題と, 思わない答えは他の画面と同じ文
+        // 接続先の問題と, 思わない応答は他の画面と同じ文
         val common = listOf(
             ApiProblem.NoConnection,
             ApiProblem.BadConnection(ConnectProblem.BrokenLink),
@@ -96,11 +96,11 @@ class PhotoLabelsTest {
 
     @Test
     fun resendsOnlyWhenWaitingCanHelp() {
-        // 待てば通るかもしれない理由
+        // 待てば成功するかもしれない理由
         for (problem in listOf(ApiProblem.Unreachable, ApiProblem.TimedOut, ApiProblem.TooManyFailures, ApiProblem.ServerError(502), ApiProblem.UnreadableBody, ApiProblem.UnexpectedStatus(302))) {
             assertTrue(problem.toString(), canResend(problem))
         }
-        // 同じ写真を送り直しても同じ結果の理由と, つなぐ先を見直す理由
+        // 同じ写真を送り直しても同じ結果の理由と, 接続先を見直す理由
         for (problem in listOf(
             ApiProblem.UnexpectedStatus(400), ApiProblem.UnexpectedStatus(413), ApiProblem.UnexpectedStatus(415),
             ApiProblem.NotFound, ApiProblem.Unauthorized, ApiProblem.NoConnection,

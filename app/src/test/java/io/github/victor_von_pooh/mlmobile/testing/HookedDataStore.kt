@@ -4,7 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 
 /**
- * 書き込みの前後に口を出せる DataStore. 書き込みの直後に呼び元を取り消す, 書き込みを失敗させる,
+ * 書き込みの前後に処理を差し込める DataStore. 書き込みの直後に呼び元を取り消す, 書き込みを失敗させる,
  * といった場面を単体テストで作るために使う.
  */
 class HookedDataStore(private val inner: DataStore<Preferences> = MemoryDataStore()) : DataStore<Preferences> {

@@ -18,12 +18,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * クイック設定の「学習の進み」のタイル. AndroidManifest.xml の service が指す.
+ * クイック設定の「学習の進捗」のタイル. AndroidManifest.xml の service が指す.
  *
  * Android は, 利用者が通知の帯を下ろしてクイック設定を開いたときに [onStartListening] を, 閉じたときに
  * [onStopListening] を呼ぶ. タイルを描けるのはこの間だけ.
- * 様子はホーム画面のウィジェットと同じ物 ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読む.
- * タイル専用の通信は持たない. 読み直すときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に任せる.
+ * 状態はホーム画面のウィジェットと同じもの ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読む.
+ * タイル専用の通信は持たない. 再読み込みするときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に任せる.
  */
 class TrainingTileService : TileService() {
     /** タイルを描く処理の CoroutineScope. 描くのは主スレッドで行う決まりなので Main を使う. */
@@ -38,7 +38,7 @@ class TrainingTileService : TileService() {
         listening?.cancel()
         listening = scope.launch {
             try {
-                // 読み直しはアプリが動いている間続く処理として走るので, クイック設定を閉じても読んだ様子は覚える
+                // 再読み込みはアプリが動いている間続く処理として走るので, クイック設定を閉じても読んだ状態は保存する
                 refreshTile(
                     readRemembered = { container.widgetStore.snapshot() },
                     reload = { container.widgetUpdater.reloadForTile() },
@@ -48,7 +48,7 @@ class TrainingTileService : TileService() {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 下の層は失敗を捨てる作りだが, 万一の例外でもアプリを落とさない. 次に開いたときに読み直す
+                // 下の層は失敗を捨てる作りだが, 万一の例外でもアプリを落とさない. 次に開いたときに再読み込みする
             }
         }
     }
@@ -73,7 +73,7 @@ class TrainingTileService : TileService() {
 
     /**
      * 学習のタブを開き, クイック設定を閉じる.
-     * Android 14 以降は PendingIntent を渡す. Intent を渡す版は, targetSdk が 34 以上のアプリでは例外になるため.
+     * Android 14 以降は PendingIntent を渡す. Intent を渡すオーバーロードは, targetSdk が 34 以上のアプリでは例外になるため.
      */
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openTraining() {
@@ -93,7 +93,7 @@ class TrainingTileService : TileService() {
         }
     }
 
-    /** 様子 [snapshot] をタイルに描く. */
+    /** 状態 [snapshot] をタイルに描く. */
     private fun render(snapshot: WidgetSnapshot?) {
         val tile = qsTile ?: return
         val display = tileDisplayOf(this, snapshot)
@@ -102,7 +102,7 @@ class TrainingTileService : TileService() {
         tile.subtitle = display.subtitle
         tile.state = if (display.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // 見出しと状態を分けて渡すと, 読み上げは「学習の進み」の後に状態を読む
+            // 見出しと状態を分けて渡すと, 読み上げは「学習の進捗」の後に状態を読む
             tile.contentDescription = display.label
             tile.stateDescription = display.spoken
         } else {
@@ -113,9 +113,9 @@ class TrainingTileService : TileService() {
 }
 
 /**
- * タイルを押したときに開く Intent. アイコンのショートカットと同じく, action だけを載せる.
+ * タイルをタップしたときに開く Intent. アイコンのショートカットと同じく, action だけを載せる.
  *
- * [MainActivity] は action からショートカットの要求を預け, 学習のタブへ移る. 選んでいた問題を戻す動きも, ショートカットと同じ.
+ * [MainActivity] は action からショートカットの要求を渡し, 学習のタブへ移る. 選んでいた問題を戻す動きも, ショートカットと同じ.
  * 問題の名前などの extra は載せない. アプリが開いていれば, `singleTop` の [MainActivity] を作り直さず (FLAG_ACTIVITY_CLEAR_TOP), 選んでいる問題を残す.
  */
 fun trainingTileIntent(context: Context): Intent =

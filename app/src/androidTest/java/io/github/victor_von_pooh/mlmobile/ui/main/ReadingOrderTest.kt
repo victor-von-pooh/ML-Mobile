@@ -56,7 +56,7 @@ import org.junit.runner.RunWith
 /**
  * 主な画面を TalkBack が読み上げる順番のテスト.
  * 画面にある文を読み上げる順に並べ, 期待する並びと比べる.
- * 期待する並びは固定の文字列で書く. 本体と同じ関数で作ると, 本体が壊れても通ってしまうため.
+ * 期待する並びは固定の文字列で書く. 本体と同じ関数で作ると, 本体が壊れてもテストが成功してしまうため.
  * 並べ方は [talkBackOrderOfAll] を参照. 実際の TalkBack での聞こえ方は, 実機で確認する.
  */
 @RunWith(AndroidJUnit4::class)
@@ -328,7 +328,7 @@ class ReadingOrderTest {
     /**
      * 選択肢の読み上げに, 何の選択肢か ([group]) が入っていることを確認する.
      * タッチで探索するときは見出しに触れないので, 選択肢だけで何の選択肢か分かる必要がある.
-     * 見出しの文だけのノードは, 読み上げの順番に 1 回だけ出ることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
+     * 見出しの文だけのノードは, 読み上げの順番に 1 回だけ現れることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
      */
     private fun assertChoicesNameTheirGroup(group: String, choiceCount: Int) {
         val radios = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))

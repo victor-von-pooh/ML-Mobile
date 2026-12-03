@@ -8,9 +8,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 結果の要約の「この結果の判定」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 知らない値の [Unrecognized].
+ * 結果の要約の「この結果の判定」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 未知の値の [Unrecognized].
  *
- * @property value 答えの JSON の中の値. [Unrecognized] は答えに出ない
+ * @property value 応答の JSON の中の値. [Unrecognized] は応答に含まれない
  */
 enum class Verdict(val value: String?) {
     /** 当てになる. */
@@ -22,12 +22,12 @@ enum class Verdict(val value: String?) {
     /** 確認できない. */
     Unknown("unknown"),
 
-    /** このアプリが知らない値. 値の種類は v1 の中で足されることがあるので, 読み飛ばさずに [Unknown] と同じ言葉で出す. */
+    /** このアプリにとって未知の値. 値の種類は v1 の中で追加されることがあるので, 読み飛ばさずに [Unknown] と同じ言葉で表示する. */
     Unrecognized(null),
     ;
 
     companion object {
-        /** 答えの値 [value] に当たるこの結果の判定. 値が無いか知らない値なら [Unrecognized]. */
+        /** 応答の値 [value] に当たるこの結果の判定. 値が無いか未知の値なら [Unrecognized]. */
         fun of(value: String?): Verdict = entries.firstOrNull { it.value == value } ?: Unrecognized
     }
 }
@@ -36,7 +36,7 @@ enum class Verdict(val value: String?) {
  * 推論の結果の 3 行の要約 (`brief`).
  *
  * ML-Studio は 4 つの項目がそろわない要約を `null` にして返すが, 形が崩れた 1 件で一覧の全体を
- * 読めなくしないように, ここでは全ての項目に null を許す (無い項目は画面が「-」を出す).
+ * 読めなくしないように, ここでは全ての項目に null を許す (無い項目は画面が「-」を表示する).
  *
  * @property decided 決めたこと
  * @property verdict この結果の判定の値 (`reliable`, `unreliable`, `unknown`). 読むときに [verdictType] で型にする
@@ -55,9 +55,9 @@ data class Brief(
 }
 
 /**
- * パッケージの種類. 値は ML-Studio の結果の `kind` と同じ 2 つと, 無いか知らない値の [Unrecognized].
+ * パッケージの種類. 値は ML-Studio の結果の `kind` と同じ 2 つと, 無いか未知の値の [Unrecognized].
  *
- * @property value 答えの JSON の中の値. [Unrecognized] は答えに出ない
+ * @property value 応答の JSON の中の値. [Unrecognized] は応答に含まれない
  */
 enum class BundleKind(val value: String?) {
     /** 画像. */
@@ -66,12 +66,12 @@ enum class BundleKind(val value: String?) {
     /** 既製のモデル. */
     Ready("ready"),
 
-    /** 種類が無いか, このアプリが知らない値. 画面は「不明」を出す. */
+    /** 種類が無いか, このアプリにとって未知の値. 画面は「不明」を表示する. */
     Unrecognized(null),
     ;
 
     companion object {
-        /** 答えの値 [value] に当たる種類. 無いか知らない値なら [Unrecognized]. */
+        /** 応答の値 [value] に当たる種類. 無いか未知の値なら [Unrecognized]. */
         fun of(value: String?): BundleKind = entries.firstOrNull { it.value == value } ?: Unrecognized
     }
 }
@@ -79,7 +79,7 @@ enum class BundleKind(val value: String?) {
 /**
  * 結果の元の実験の判定の段階. 値は ML-Studio の `experiment_verdict.level` と同じ 3 つと, 判定が無い [None].
  *
- * @property value 答えの JSON の中の値. [None] は答えに出ない (`null`)
+ * @property value 応答の JSON の中の値. [None] は応答に含まれない (`null`)
  */
 enum class VerdictLevel(val value: String?) {
     /** 緑. 比べる相手を上回った. */
@@ -91,12 +91,12 @@ enum class VerdictLevel(val value: String?) {
     /** 赤. 比べる相手を明らかに下回った. */
     Bad("bad"),
 
-    /** 灰. 判定が無いか, 判定できないか, このアプリが知らない値 (知らない値は v1 の中で足されることがあるため灰と同じに扱う). */
+    /** 灰. 判定が無いか, 判定できないか, このアプリにとって未知の値 (未知の値は v1 の中で追加されることがあるため灰と同じに扱う). */
     None(null),
     ;
 
     companion object {
-        /** 答えの値 [value] に当たる段階. 無いか知らない値なら [None]. */
+        /** 応答の値 [value] に当たる段階. 無いか未知の値なら [None]. */
         fun of(value: String?): VerdictLevel = entries.firstOrNull { it.value == value } ?: None
     }
 }
@@ -111,14 +111,14 @@ data class ExperimentVerdict(
     val level: String? = null,
     val reason: String? = null,
 ) {
-    /** 段階を型にした物. */
+    /** 段階を型にしたもの. */
     val levelType: VerdictLevel get() = VerdictLevel.of(level)
 }
 
 /**
  * 判定の JSON [element] を [ExperimentVerdict] にする. 崩れた値でも例外にせず, 読めない項目を null にして読む.
  *
- * - 項目が無いか `null` なら null (判定を出さない. 古い ML-Studio)
+ * - 項目が無いか `null` なら null (判定を表示しない. 古い ML-Studio)
  * - オブジェクトでなければ, 何も読めない判定 (灰)
  * - `level` と `reason` は文字だけを読み, 数や配列などは null. 空白だけの `reason` も null
  *
@@ -141,7 +141,7 @@ private fun JsonObject.text(name: String): String? =
  * @property id 結果の識別子
  * @property bundle パッケージの名前
  * @property kind パッケージの種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
- * @property createdAt 結果を作った時刻. 無ければ null
+ * @property createdAt 結果の作成日時. 無ければ null
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
@@ -158,10 +158,10 @@ data class InferenceResult(
     @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
     @SerialName("job") val jobJson: JsonElement? = null,
 ) {
-    /** 元の実験の判定を型にした物. 項目が無いか null なら null (画面は判定を出さない). */
+    /** 元の実験の判定を型にしたもの. 項目が無いか null なら null (画面は判定を表示しない). */
     val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
 
-    /** パッケージの種類を型にした物. */
+    /** パッケージの種類を型にしたもの. */
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 
     /**

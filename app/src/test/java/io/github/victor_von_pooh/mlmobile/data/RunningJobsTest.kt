@@ -23,7 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** 全ての問題の実行中の学習を集める関数を確かめる. */
+/** 全ての問題の実行中の学習を集める関数を確認する. */
 class RunningJobsTest {
     private val p1 = Problem(id = "p1", name = "解約の引き止め")
     private val p2 = Problem(id = "p2", name = "図形の仕分け")
@@ -144,7 +144,7 @@ class RunningJobsTest {
             ApiResult.Ok(emptyList())
         }
 
-        // 上限ちょうどまで同時に動き (直列でも, 上限を超えても通らない), 全ての問題を呼ぶ
+        // 上限ちょうどまで同時に動き (直列でも, 上限を超えても成功しない), 全ての問題を呼ぶ
         assertEquals(3, peak.get())
         assertEquals(problems.map { it.id }.toSet(), called.toSet())
         assertEquals(10, called.size)
@@ -189,7 +189,7 @@ class RunningJobsTest {
 
     private val trainingJson2 = """{"items": [{"job": "old-c", "state": "finishing", "started_at": "2026-12-01T10:00:00+09:00"}]}"""
 
-    /** 経路の末尾ごとに決めた答えを返す MockEngine で, つないだ StudioClient と呼ばれた経路の記録を作る. */
+    /** 経路の末尾ごとに決めた応答を返す MockEngine で, 接続した StudioClient と呼ばれた経路の記録を作る. */
     private suspend fun clientFor(answers: Map<String, Pair<HttpStatusCode, String>>): Pair<StudioClient, MockEngine> {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath.removePrefix("/api/mobile/v1")
@@ -227,7 +227,7 @@ class RunningJobsTest {
         val result = client.fetchRunningList(now = { Instant.parse("2026-12-01T01:02:00Z") })
 
         val items = (result as ApiResult.Ok).value.items
-        // 10:00 (+09:00) は 01:00 (UTC) なので 120 秒. 開始時刻が無い物は null (画面は「-」)
+        // 10:00 (+09:00) は 01:00 (UTC) なので 120 秒. 開始時刻が無いものは null (画面は「-」)
         assertEquals(120.0, items[0].job.elapsedSec!!, 0.0)
         assertEquals(null, items[1].job.elapsedSec)
     }
@@ -257,7 +257,7 @@ class RunningJobsTest {
         val ok = result as ApiResult.Ok
         assertEquals("/training/running", paths(engine).first())
         assertEquals(setOf("/training/running", "/problems", "/problems/p1/training", "/problems/p2/training"), paths(engine).toSet())
-        // 問題ごとに別の答え. 新しい順に並び, 問題の名前は問題の一覧から付く
+        // 問題ごとに別の応答. 新しい順に並び, 問題の名前は問題の一覧から付く
         assertEquals(listOf("old-c", "old-a"), ok.value.items.map { it.job.job })
         assertEquals(listOf("図形", "解約"), ok.value.items.map { it.problemName })
         assertEquals(0, ok.value.failed)

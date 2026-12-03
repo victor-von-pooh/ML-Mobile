@@ -16,7 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 曲線の端の知らせ (見えない liveRegion のノード) のテスト. 時間は仮想で進める. */
+/** 曲線の端のアナウンス (見えない liveRegion のノード) のテスト. 時間は仮想で進める. */
 @RunWith(AndroidJUnit4::class)
 class CurveEdgeNoticeTest {
     @get:Rule
@@ -30,7 +30,7 @@ class CurveEdgeNoticeTest {
         val chart = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
         val action = chart.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
         composeRule.runOnUiThread { action.action() }
-        // 操作の直後の 1 フレームだけ進める. 空にする処理はここで走り, 入れ直しは待ちの後になる
+        // 操作の直後の 1 フレームだけ進める. 空にする処理はここで走り, 文を入れ直すのは待ちの後になる
         composeRule.mainClock.advanceTimeByFrame()
     }
 
@@ -47,7 +47,7 @@ class CurveEdgeNoticeTest {
         composeRule.mainClock.autoAdvance = false
         assertNull(notice())
 
-        // 何も選んでいないときの「次」は最初のエポックへ動くだけで, 端の知らせは出ない
+        // 何も選んでいないときの「次」は最初のエポックへ動くだけで, 端のアナウンスは読まれない
         act("次のエポックの値を読む")
         waitForNotice()
         assertNull(notice())
@@ -68,7 +68,7 @@ class CurveEdgeNoticeTest {
         act("次のエポックの値を読む")
         waitForNotice()
         assertNull(notice())
-        // 離れた後に同じエポックへ戻っても, 古い知らせは入らない
+        // 離れた後に同じエポックへ戻っても, 古いアナウンスは入らない
         act("前のエポックの値を読む")
         waitForNotice()
         assertNull(notice())

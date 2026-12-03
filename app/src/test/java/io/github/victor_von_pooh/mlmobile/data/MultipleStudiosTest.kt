@@ -20,7 +20,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 複数の ML-Studio を覚える保存 (足す, 上書き, 上限, 切り替え, 削除, 前の版の保存の読み込み) を確認する. */
+/** 複数の ML-Studio を保存する処理 (追加, 上書き, 上限, 切り替え, 削除, 前のバージョンの保存の読み込み) を確認する. */
 class MultipleStudiosTest {
     private val dataStore = MemoryDataStore()
     private val cipher = FakeTokenCipher()
@@ -34,7 +34,7 @@ class MultipleStudiosTest {
 
     @Test
     fun readsThePreviousSingleConnectionAsTheFirstStudio() = runTest {
-        // 前の版の保存の形 (url と暗号にしたトークンだけ) をそのまま置く
+        // 前のバージョンの保存の形 (url と暗号にしたトークンだけ) をそのまま置く
         val sealed = cipher.encrypt("home-token").encode()
         dataStore.edit {
             it[stringPreferencesKey("url")] = home.url
@@ -272,7 +272,7 @@ class MultipleStudiosTest {
         val saved = io.github.victor_von_pooh.mlmobile.widget.WidgetProblem(
             "p1", "問題", io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf(home.url),
         )
-        // lab が今使う件なので, home で覚えた問題は戻さない
+        // lab が今使う件なので, home で保存した問題は戻さない
         assertNull(io.github.victor_von_pooh.mlmobile.shortcut.restorableProblem(saved, store.connection.first()?.url))
         store.switchTo(home.url)
         assertEquals("p1", io.github.victor_von_pooh.mlmobile.shortcut.restorableProblem(saved, store.connection.first()?.url)?.id)
@@ -280,7 +280,7 @@ class MultipleStudiosTest {
 
     /**
      * 書き込みが済んだ直後に呼び元を取り消しても, [onForget] が最後まで呼ばれることを確認する.
-     * [onForget] は取り消されると投げる作りにし, 守りが無いと最後まで呼ばれないことを確かめられるようにした.
+     * [onForget] は取り消されると投げる作りにし, 守りが無いと最後まで呼ばれないことを確認できるようにした.
      */
     private fun runCancelledAfterEdit(prepare: suspend (ConnectionStore) -> Unit, action: suspend (ConnectionStore) -> Unit) =
         kotlinx.coroutines.test.runTest {
@@ -333,7 +333,7 @@ class MultipleStudiosTest {
         val homeId = store.identity()
         store.save(lab, "研究室")
         val labId = store.identity()
-        // 印は宛先と暗号文で決まり, トークンの平文は含まない. 読むだけでは履歴を消さない
+        // タグは宛先と暗号文で決まり, トークンの平文は含まない. 読むだけでは履歴を消さない
         assertTrue(homeId != null && labId != null && homeId != labId)
         assertFalse(homeId!!.contains("home-token"))
         val forgotBefore = forgot

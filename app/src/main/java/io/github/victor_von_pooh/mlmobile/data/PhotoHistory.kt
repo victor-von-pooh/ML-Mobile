@@ -21,7 +21,7 @@ import java.util.UUID
  * 写真で推論した結果の履歴 1 件. 端末の中だけに残す.
  *
  * @property id 履歴の識別子 (端末で付ける. 縮小画像のファイル名にもなる)
- * @property problemId 問題の識別子. 履歴は問題ごとに分けて出す
+ * @property problemId 問題の識別子. 履歴は問題ごとに分けて表示する
  * @property problemName 推論したときの問題の名前
  * @property bundleId 推論に使ったパッケージの識別子
  * @property bundleName パッケージの名前. 無ければ null
@@ -41,7 +41,7 @@ data class PhotoHistoryEntry(
     val conclusion: String? = null,
 )
 
-/** 履歴の索引ファイルの中身. 形を変えるときに読み分けられるよう版を持つ. */
+/** 履歴の索引ファイルの中身. 形を変えるときに読み分けられるようバージョンを持つ. */
 @Serializable
 private data class PhotoHistoryIndex(val version: Int = 1, val entries: List<PhotoHistoryEntry> = emptyList())
 
@@ -52,9 +52,9 @@ private data class PhotoHistoryIndex(val version: Int = 1, val entries: List<Pho
  * - `<識別子>.jpg`: 履歴 1 件の縮小画像 (EXIF を持たない JPEG)
  *
  * 保存場所を Room や DataStore でなくファイルにした理由は, DESIGN.md の「写真の履歴」に書いてある.
- * 内部の保存場所は他のアプリから読めず, 控え (backup) の規則でも写さない.
+ * 内部の保存場所は他のアプリから読めず, バックアップ (backup) の規則でもコピーしない.
  *
- * 件数は問題ごとに新しい [limitPerProblem] 件までで, 超えたら古い物から消す.
+ * 件数は問題ごとに新しい [limitPerProblem] 件までで, 超えたら古いものから消す.
  * 全ての書き込みは [Mutex] で 1 つずつ順に行い, 索引は一時のファイルに書いてから置き換える
  * (途中で止まっても索引が半分だけ書かれた形にならないため).
  * 読み込みは最初に使うときに 1 度だけ行い, 以降は記憶の中の一覧に反映する.
@@ -72,18 +72,18 @@ class PhotoHistoryStore(
 ) {
     private val mutex = Mutex()
 
-    /** 全ての問題の履歴. 読み込む前は null. 並びは追加した順. 同じ時刻なら後に足した物を新しいとする. */
+    /** 全ての問題の履歴. 読み込む前は null. 並びは追加した順. 同じ時刻なら後に追加したものを新しいとする. */
     private val all = MutableStateFlow<List<PhotoHistoryEntry>?>(null)
 
     /** 問題 [problemId] の履歴を新しい順に流す. 最初に使うとき, 保存場所から読み込む. */
     fun observe(problemId: String): Flow<List<PhotoHistoryEntry>> =
         all.onStart { load() }
-            // 読み込みに失敗した (一時の入出力の失敗) ときは, 待ち続けずに空の履歴として出す. 読めたら続きを流す
+            // 読み込みに失敗した (一時の入出力の失敗) ときは, 待ち続けずに空の履歴として返す. 読めたら続きを流す
             .map { it ?: emptyList() }
             .map { list -> list.filter { it.problemId == problemId }.reversed().sortedByDescending { it.savedAtMillis } }
 
     /**
-     * 履歴を 1 件足す. [thumbnail] は縮小画像の JPEG の中身 (無ければ画像無しで残す).
+     * 履歴を 1 件追加する. [thumbnail] は縮小画像の JPEG の中身 (無ければ画像無しで残す).
      * 上限を超えた問題の古い履歴は, 縮小画像とともに消す.
      *
      * @return 残した履歴. 書けなければ [IOException]
@@ -92,8 +92,8 @@ class PhotoHistoryStore(
         addIf(entry, thumbnail) { true }!!
 
     /**
-     * [allow] が真のときだけ履歴を足す. [allow] は書き込みの順番待ちの中 (他の書き込みと同時に動かない所) で呼ぶ.
-     * つなぐ先が替わったかを調べるのに使う. つなぐ先を替えると履歴は全て消される ([clearAll]) が,
+     * [allow] が真のときだけ履歴を追加する. [allow] は書き込みの順番待ちの中 (他の書き込みと同時に動かない所) で呼ぶ.
+     * 接続先が替わったかを調べるのに使う. 接続先を替えると履歴は全て消される ([clearAll]) が,
      * その消す書き込みも同じ順番待ちを通るので, 消した後に前の結果が書かれることがない.
      *
      * @return 残した履歴. [allow] が偽で足さなかったら null
@@ -127,7 +127,7 @@ class PhotoHistoryStore(
     /** 問題 [problemId] の履歴を全て消す. */
     suspend fun clearProblem(problemId: String) = write { commit(current.filterNot { it.problemId == problemId }) }
 
-    /** 全ての問題の履歴を消す. つなぐ先を消したときと替えたときに呼ぶ (別の ML-Studio の履歴を残さないため). */
+    /** 全ての問題の履歴を消す. 接続先を消したときと替えたときに呼ぶ (別の ML-Studio の履歴を残さないため). */
     suspend fun clearAll() =
         withContext(ioDispatcher) {
             mutex.withLock {
@@ -139,7 +139,7 @@ class PhotoHistoryStore(
     // 以下の write のブロックの中でだけ使う. mutex を取った後の状態を扱う
 
     private inner class Scope(val current: List<PhotoHistoryEntry>) {
-        /** 問題ごとに新しい [limitPerProblem] 件だけ残した一覧 (並びは元のまま. 外す物は識別子で比べる). */
+        /** 問題ごとに新しい [limitPerProblem] 件だけ残した一覧 (並びは元のまま. 外すものは識別子で比べる). */
         fun trimmed(list: List<PhotoHistoryEntry>): List<PhotoHistoryEntry> {
             val drop = list.groupBy { it.problemId }.values.flatMap { group ->
                 group.reversed().sortedByDescending { it.savedAtMillis }.drop(limitPerProblem).map { it.id }
@@ -148,8 +148,8 @@ class PhotoHistoryStore(
         }
 
         /**
-         * 全ての履歴を消す. 先に「消す途中」の印のファイルを置き, 縮小画像を全て消し, 最後に空の索引を書いて印を外す.
-         * 索引を書けないなど途中で失敗しても印が残り, 次の読み込みで続きを行う
+         * 全ての履歴を消す. 先に「消す途中」を示すフラグのファイルを置き, 縮小画像を全て消し, 最後に空の索引を書いてフラグを外す.
+         * 索引を書けないなど途中で失敗してもフラグが残り, 次の読み込みで続きを行う
          * (古い ML-Studio の履歴を残さないため). 記憶の中の一覧は失敗しても空にする.
          */
         fun clearEverything() {
@@ -157,7 +157,7 @@ class PhotoHistoryStore(
             try {
                 writeDurably(File(directory, CLEAR_MARKER), "")
             } catch (_: IOException) {
-                // 印を置けなくても, 消せるところまで消す
+                // フラグを置けなくても, 消せるところまで消す
             }
             try {
                 finishClear()
@@ -166,7 +166,7 @@ class PhotoHistoryStore(
             }
         }
 
-        /** 索引を書き, 一覧から外れた履歴 (今までの物と, 今足した [also]) の縮小画像を消し, 記憶の中の一覧を替える. */
+        /** 索引を書き, 一覧から外れた履歴 (今までのものと, 今追加した [also]) の縮小画像を消し, 記憶の中の一覧を替える. */
         fun commit(next: List<PhotoHistoryEntry>, also: List<PhotoHistoryEntry> = emptyList()) {
             writeIndex(next)
             val keep = next.map { it.id }.toSet()
@@ -196,7 +196,7 @@ class PhotoHistoryStore(
     /**
      * 索引を読み, 索引に無い縮小画像と書きかけの一時のファイルを消す.
      *
-     * - 「全て消す」の途中の印があれば, 続きを行って空から始める ([finishClear])
+     * - 「全て消す」の途中を示すフラグがあれば, 続きを行って空から始める ([finishClear])
      * - 一時の失敗 ([IOException]) のときは null を返し, 片付けも索引の上書きもしない (読めなかっただけの履歴を失わないため)
      * - 索引の形が壊れている (JSON として読めない) ときは, 別名 (`index.json.broken`) に退避してから空で始める
      */
@@ -223,7 +223,7 @@ class PhotoHistoryStore(
             quarantine(file)
             emptyList()
         } catch (_: IllegalArgumentException) {
-            // 形の読み違いは SerializationException の他に, この例外で出ることもある
+            // 形の読み違いは SerializationException の他に, この例外が発生することもある
             quarantine(file)
             emptyList()
         }
@@ -239,7 +239,7 @@ class PhotoHistoryStore(
         if (!file.renameTo(target)) file.delete()
     }
 
-    /** 縮小画像と一時のファイルを全て消し, 空の索引を書き, 「消す途中」の印を外す. 失敗すれば [IOException] (印は残る). */
+    /** 縮小画像と一時のファイルを全て消し, 空の索引を書き, 「消す途中」のフラグを外す. 失敗すれば [IOException] (フラグは残る). */
     private fun finishClear() {
         val files = directory.listFiles().orEmpty()
         // 縮小画像を先に消す (一時のファイルが消せなくても, 画像は消えているように)
@@ -273,7 +273,7 @@ class PhotoHistoryStore(
 
     private fun indexFile() = File(directory, INDEX_NAME)
 
-    /** 縮小画像のファイル. 識別子は [isValidId] を通った物だけを渡す (ファイル名に使うため). */
+    /** 縮小画像のファイル. 識別子は [isValidId] の確認に成功したものだけを渡す (ファイル名に使うため). */
     private fun thumbnailFile(id: String) = File(directory, "$id.jpg")
 
     /** 識別子が端末で作る形 (英数字とハイフン) か. 索引が書き換わっていても, 場所の外のファイルを触らないため. */
@@ -288,7 +288,7 @@ class PhotoHistoryStore(
         /** 壊れた索引の退避先の名前. */
         private const val BROKEN_NAME = "index.json.broken"
 
-        /** 「全て消す」の途中の印のファイル名. */
+        /** 「全て消す」の途中を示すフラグのファイル名. */
         private const val CLEAR_MARKER = "clear.pending"
 
         private val json = Json { ignoreUnknownKeys = true }

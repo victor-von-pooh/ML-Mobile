@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 端末が暗い表示のときの枠の見た目. 起動の直後に白い枠が一瞬出ないように, 暗い枠にする -->
+<!-- 端末が暗い表示のときの枠の見た目. 起動の直後に白い枠が一瞬表示されないように, 暗い枠にする -->
 <resources>
     <style name="Theme.MLMobile" parent="android:Theme.Material.NoActionBar" />
 </resources>

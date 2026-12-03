@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.ZoneOffset
 
-/** ジョブの値から画面の文への振り分けを確かめる. */
+/** ジョブの値から画面の文への振り分けを確認する. */
 class TrainingLabelsTest {
     @Test
     fun namesEveryState() {
@@ -153,10 +153,10 @@ class TrainingLabelsTest {
         assertEquals(600.0, takenSec(withElapsed, utc)!!, 0.0)
         val withoutElapsed = withElapsed.copy(elapsedSec = null)
         assertEquals(1800.0, takenSec(withoutElapsed, utc)!!, 0.0)
-        // 時差の無い時刻どうしでも差は出る
+        // 時差の無い時刻どうしでも差を計算できる
         val local = withoutElapsed.copy(startedAt = "2026-11-30T21:00:00", finishedAt = "2026-11-30T21:01:30")
         assertEquals(90.0, takenSec(local, utc)!!, 0.0)
-        // 終わりが始めより前なら出さない
+        // 終わりが始めより前なら表示しない
         assertNull(takenSec(withoutElapsed.copy(finishedAt = "2026-11-30T20:00:00+09:00"), utc))
         // 経過の秒が 0 以下なら無いのと同じ (時刻の差を使う)
         assertEquals(1800.0, takenSec(withElapsed.copy(elapsedSec = 0.0), utc)!!, 0.0)
@@ -186,7 +186,7 @@ class TrainingLabelsTest {
             Message(R.string.training_epoch_progress_description, listOf(60)),
             epochProgressMessage(EpochProgress(12.0, 20.0)),
         )
-        // 全体が分からない, 今が分からないときは棒を出さない
+        // 全体が分からない, 今が分からないときは進捗バーを表示しない
         listOf(EpochProgress(3.0, null), EpochProgress(3.0, 0.0), EpochProgress(3.0, 2.0), EpochProgress(null, 20.0), null).forEach {
             assertNull(epochFraction(it))
             assertNull(epochProgressMessage(it))
@@ -213,7 +213,7 @@ class TrainingLabelsTest {
     fun seriesLabelKnowsOnlyTheTwoLossSeries() {
         assertEquals(R.string.series_name_train_loss, curveSeriesLabelRes("train/loss"))
         assertEquals(R.string.series_name_valid_loss, curveSeriesLabelRes("valid/loss"))
-        // 知らない名前は null (呼ぶ側が値のまま出す)
+        // 知らない名前は null (呼ぶ側が値のまま表示する)
         assertNull(curveSeriesLabelRes("test/loss"))
         assertNull(curveSeriesLabelRes(""))
     }

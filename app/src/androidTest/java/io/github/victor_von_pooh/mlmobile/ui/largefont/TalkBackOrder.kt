@@ -36,7 +36,7 @@ private const val EXTRA_TRAVERSAL_AFTER = "android.view.accessibility.extra.EXTR
  * このため, 次の 2 つを前提にしている.
  * - Compose の View が `AndroidComposeView` であること.
  * - extra のキー 2 つが Compose 内部の定数と同じであること (上の 2 つの定数).
- * テストごとに View を作り直すので, 有効にした状態の後片付けは要らない.
+ * テストごとに View を作り直すので, 有効にした状態の後片付けは必要ない.
  */
 fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
     waitForIdle()
@@ -50,10 +50,10 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
 
 /**
  * 画面にある, 文か contentDescription を持つ部品を全て集め, TalkBack が読み上げる順に並べた名前を返す.
- * 名前は, 部品の contentDescription (無ければ文) を " | " でつないだもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
- * 状態の説明 (stateDescription) があれば, 名前の最後に足す. スイッチなどの役割と, 状態の説明の無い状態 (オン, オフ) は含めない.
+ * 名前は, 部品の contentDescription (無ければ文) を " | " で連結したもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
+ * 状態の説明 (stateDescription) があれば, 名前の最後に追加する. スイッチなどの役割と, 状態の説明の無い状態 (オン, オフ) は含めない.
  * 同じ名前の部品があれば, 名前も同じ回数だけ返す. 名前の付いた子の部品を持つ部品 (グループの見出しなど) は, 最初の子の部品の直前に置く.
- * 画面の外にあっても, セマンティクスの木にある部品は含める. LazyColumn のように, 画面の外の部品がセマンティクスの木に出ない場合は含まれない.
+ * 画面の外にあっても, セマンティクスの木にある部品は含める. LazyColumn のように, 画面の外の部品がセマンティクスの木に含まれない場合は含まれない.
  */
 fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
     waitForIdle()
@@ -107,7 +107,7 @@ private fun ComposeContentTestRule.talkBackOrderOf(
             // 全部を対象にする場合は, 順番の指定を無視して位置だけで並べる
             val info = provider.createAccessibilityNodeInfo(id)
             if (info == null) check(!requireTraversalExtras) { "「$name」の AccessibilityNodeInfo を作れなかった" }
-            // 画面の外に出た部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で確認する
+            // 画面の外にはみ出した部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で確認する
             val left = node.positionInRoot.x
             val top = node.positionInRoot.y
             bounds[index] = RectF(left, top, left + node.size.width, top + node.size.height)

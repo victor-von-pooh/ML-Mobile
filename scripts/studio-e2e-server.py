@@ -259,7 +259,7 @@ class Studio:
         return pid is not None and not exited.is_set()
 
     def spawn(self):
-        """ML-Studio を起動する (接続コードは待たない). 接続コードは, 起動のたびに読み直す."""
+        """ML-Studio を起動する (接続コードは待たない). 接続コードは, 起動のたびに読み込み直す."""
         with open(self.args.log, "ab") as log:
             log.write("--- ML-Studio を起動します ---\n".encode("utf-8"))
         with self.state.condition:

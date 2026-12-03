@@ -42,7 +42,7 @@ class TileRefreshTest {
         val run = Run(old, fresh, now)
         run.go()
 
-        // 開いてすぐ前の文が出て, 再取得した後で替わる
+        // 開いてすぐ前の文が表示され, 再取得した後で替わる
         assertEquals(listOf(old, fresh), run.rendered)
         assertEquals(1, run.reloads)
         assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), tileTextOf(run.rendered[0]).status)

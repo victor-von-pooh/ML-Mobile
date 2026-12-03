@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
  * 実行中の学習 1 件. どの問題のジョブかを一緒に持つ (学習のタブの上の「実行中の学習」の 1 件).
  *
  * @property problem 問題の識別子
- * @property problemName 画面に出す問題の名前 ([Problem.displayName])
+ * @property problemName 画面に表示する問題の名前 ([Problem.displayName])
  * @property job ジョブ
  */
 @Serializable
@@ -28,7 +28,7 @@ data class RunningJob(
 )
 
 /**
- * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読んだ結果.
+ * 接続先の ML-Studio にある全ての問題で, 実行中の学習を読んだ結果.
  *
  * @property items 実行中の学習. 開始時刻の新しい順
  * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ.
@@ -41,7 +41,7 @@ data class RunningJobs(
     val truncated: Boolean = false,
 )
 
-/** 実行中の学習として出すか. 実行中と後の処理中のジョブだけ. */
+/** 実行中の学習として表示するか. 実行中と後の処理中のジョブだけ. */
 val TrainingJob.isRunningNow: Boolean
     get() = jobState == JobState.Running || jobState == JobState.Finishing
 
@@ -52,11 +52,11 @@ const val RUNNING_JOBS_CONCURRENCY = 4
  * 問題の並び [problems] の実行中の学習を集める.
  *
  * 新しい経路が無い古い ML-Studio のための読み方. 問題ごとのジョブの一覧 [fetch] を
- * 最大 [concurrency] 件まで同時に呼んで組み立てる. 1 つの問題が失敗しても, ほかの問題の分は返し,
+ * 最大 [concurrency] 件まで同時に呼んでまとめる. 1 つの問題が失敗しても, ほかの問題の分は返し,
  * 失敗した数を [RunningJobs.failed] に入れる. 全ての問題が失敗したときだけ, 最初の問題の失敗を返す
- * (つなぎ直しが要る失敗などを, 画面の札で伝えるため).
+ * (接続し直す必要がある失敗などを, 画面のカードで伝えるため).
  *
- * 並びは開始時刻の新しい順. 開始時刻が無いか読めない物は最後に置き, 同じ時刻の物は問題の名前, ジョブの識別子の順にする.
+ * 並びは開始時刻の新しい順. 開始時刻が無いか読めないものは最後に置き, 同じ時刻のものは問題の名前, ジョブの識別子の順にする.
  *
  * @param fetch 問題の識別子からジョブの一覧を読む処理
  */
@@ -94,7 +94,7 @@ suspend fun collectRunningJobs(
     return ApiResult.Ok(RunningJobs(sortRunning(found), failures.size))
 }
 
-/** 実行中の学習を並べる. 開始時刻の新しい順, 読めない物は最後, 同じ時刻は問題の名前とジョブの識別子の順. */
+/** 実行中の学習を並べる. 開始時刻の新しい順, 読めないものは最後, 同じ時刻は問題の名前とジョブの識別子の順. */
 fun sortRunning(items: List<RunningJob>): List<RunningJob> =
     items.sortedWith(
         compareByDescending<RunningJob> { startMillis(it.job.startedAt) ?: Long.MIN_VALUE }
@@ -126,7 +126,7 @@ data class RunningItem(
     val epoch: EpochProgress? = null,
     val warning: String? = null,
 ) {
-    /** 札に出す 1 件にする. 経過の秒は [now] までの開始時刻からの時間 (読めなければ null). 問題の名前が無ければ識別子を出す. */
+    /** カードに表示する 1 件にする. 経過の秒は [now] までの開始時刻からの時間 (読めなければ null). 問題の名前が無ければ識別子を表示する. */
     fun toRunningJob(now: Instant): RunningJob {
         val elapsed = startedAt?.let {
             try {
@@ -153,7 +153,7 @@ data class RunningList(
 /**
  * 全ての問題で実行中の学習を, 新しい経路 (`GET /training/running`) の 1 回で読む.
  * 経路が無い ML-Studio では 404 の [ApiResult.Failed] を返す. 呼ぶ側の [fetchRunningJobs] は, これを受けて古い読み方に戻る.
- * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と後の処理中でない物は念のため除く.
+ * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と後の処理中でないものは念のため除く.
  */
 suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): ApiResult<RunningJobs> =
     when (val result = get(RUNNING_PATH, RunningList.serializer())) {
@@ -166,9 +166,9 @@ suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): Ap
     }
 
 /**
- * つなぎ先の ML-Studio にある全ての問題で, 実行中の学習を読む.
+ * 接続先の ML-Studio にある全ての問題で, 実行中の学習を読む.
  *
- * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 404 のときだけ, 問題の一覧と問題ごとのジョブの一覧から組み立てる古い読み方 ([collectRunningJobs]) に戻る.
+ * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 404 のときだけ, 問題の一覧と問題ごとのジョブの一覧から作る古い読み方 ([collectRunningJobs]) に戻る.
  * 401 や 502 などほかの失敗は, 戻らずにそのまま返す.
  * 戻っても同じ原因で失敗するか, 呼ぶ数が増えるだけのためである.
  * 古い読み方で問題の一覧を読めなければ, その失敗を返す.

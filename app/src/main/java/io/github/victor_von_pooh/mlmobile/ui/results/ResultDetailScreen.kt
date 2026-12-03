@@ -44,21 +44,21 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * 結果 1 件の詳細の画面. 結果のタブの一覧と同じ [ResultsViewModel] の一覧から結果を探して出す
+ * 結果 1 件の詳細の画面. 結果のタブの一覧と同じ [ResultsViewModel] の一覧から結果を探して表示する
  * (一覧と同じ読み込みを使い, 通信を増やさないため).
  *
  * 詳細だけが戻った場合 (アプリが止められて開き直したときなど) は一覧がまだ読まれていないので,
- * 一覧が無ければここで読む. 読んでいる間, 読めなかったとき, 読めたのに結果が無いときを分けて出す.
+ * 一覧が無ければここで読む. 読んでいる間, 読めなかったとき, 読めたのに結果が無いときを分けて表示する.
  *
  * @param viewModel 結果のタブの ViewModel
- * @param resultId 出す結果の識別子
+ * @param resultId 表示する結果の識別子
  * @param problemName 選んだ問題の名前
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
- * @param acknowledged 「承知の上で結論を見る」を押した結果の識別子の集まり
- * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」を押したとき
+ * @param acknowledged 「承知の上で結論を見る」をタップした結果の識別子の集まり
+ * @param onAcknowledge 結果 (識別子) の「承知の上で結論を見る」をタップしたとき
  * @param onBack 結果の一覧へ戻るとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param showBack 「結果の一覧へ戻る」を出すか. 一覧と並べて出す広い画面では, 一覧が横に見えているので出さない
+ * @param showBack 「結果の一覧へ戻る」を表示するか. 一覧と並べて表示する広い画面では, 一覧が横に見えているので表示しない
  * @param onOpenCurve 「損失の曲線を開く」をタップしたとき (ジョブの識別子)
  */
 @Composable
@@ -95,22 +95,22 @@ fun ResultDetailScreen(
 }
 
 /**
- * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果の札の順に並べる (読み上げが見出しから始まるように,
+ * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果のカードの順に並べる (読み上げが見出しから始まるように,
  * 見出しを最初に置く).
- * カードにはパッケージの名前と種類, 作った時刻 (年つき), 結果の識別子, 学習の評価, 要約の全ての行を表示する.
- * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を出す.
+ * カードにはパッケージの名前と種類, 作成日時 (年つき), 結果の識別子, 学習の評価, 要約の全ての行を表示する.
+ * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を表示する.
  *
- * 一覧がまだ無いときは, 読んでいる間は「読んでいます…」, 読めなかったときは理由と「もう一度読む」を出す.
- * 一覧が読めたのに結果が無いときだけ, 見つからない旨を出す.
+ * 一覧がまだ無いときは, 読んでいる間は「ML-Studio から読み込んでいます…」, 読めなかったときは理由と「再読み込み」を表示する.
+ * 一覧が読めたのに結果が無いときだけ, 見つからない旨を表示する.
  *
- * @param state 結果の一覧を読む様子
- * @param resultId 出す結果の識別子
+ * @param state 結果の一覧を読む状態
+ * @param resultId 表示する結果の識別子
  * @param acknowledged 赤の結論を見ると決めたか
- * @param onAcknowledge 「承知の上で結論を見る」を押したとき
+ * @param onAcknowledge 「承知の上で結論を見る」をタップしたとき
  * @param onBack 結果の一覧へ戻るとき
- * @param onRefresh 読み直すとき
+ * @param onRefresh 再読み込みするとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
- * @param showBack 「結果の一覧へ戻る」を出すか
+ * @param showBack 「結果の一覧へ戻る」を表示するか
  * @param onOpenCurve 「損失の曲線を開く」をタップしたとき (ジョブの識別子). ボタンは結果がジョブの識別子を持つときだけ表示する
  */
 @Composable
@@ -137,7 +137,7 @@ fun ResultDetailContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeading(stringResource(R.string.results_detail_title))
-        // システムの戻る操作と同じ. TextButton は 48dp 以上の押せる大きさを保つ
+        // システムの戻る操作と同じ. TextButton は 48dp 以上のタップできる大きさを保つ
         if (showBack) TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
         Text(
             text = stringResource(R.string.main_selected_problem, problemName),
@@ -149,7 +149,7 @@ fun ResultDetailContent(
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
             state.value == null ->
-                // 常に在る入れ物に liveRegion を付け, 読み込みの様子を知らせる (一覧と同じ)
+                // 常に在る入れ物に liveRegion を付け, 読み込みの状態を伝える (一覧と同じ)
                 Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +164,7 @@ fun ResultDetailContent(
     }
 }
 
-/** 詳細の札. 一覧の札と同じ部品を使い, 時刻に年を足し, 識別子の行を足す. [announce] は一覧と並べているか. */
+/** 詳細のカード. 一覧のカードと同じ部品を使い, 時刻に年を加え, 識別子の行を追加する. [announce] は一覧と並べているか. */
 @Composable
 private fun ResultDetailCard(
     result: InferenceResult,
@@ -187,7 +187,7 @@ private fun ResultDetailCard(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics {
                     heading()
-                    // 一覧と並べているとき, 結果を選び替えたことを読み上げで知らせる (右の欄の名前が替わるため)
+                    // 一覧と並べているとき, 結果を選び替えたことを読み上げで伝える (右の欄の名前が替わるため)
                     if (announce) liveRegion = LiveRegionMode.Polite
                     if (name == null) contentDescription = noneSpoken
                 },
@@ -212,7 +212,7 @@ private fun ResultDetailCard(
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun ResultDetailContentPreview() {

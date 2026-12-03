@@ -10,7 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.DeviceName
  *
  * 端末の設定で付けた名前 (「Taro の Pixel」など) があればそれを, 無い端末や読めない端末では,
  * 製造元と機種名 (`Build.MANUFACTURER` と `Build.MODEL`) を使う.
- * 名前は任意なので, 読めなくても例外を出さず null を返し, 交換は続ける.
+ * 名前は任意なので, 読めなくても例外を投げず null を返し, 交換は続ける.
  *
  * Android に頼る読み出しは引数で受け取る (単体テストで読めない場合を作れるようにするため).
  * 実際の読み出しは [create] が作る. 整え方は [DeviceName] に置いてある.
@@ -22,7 +22,7 @@ class DeviceNameReader(
     private val manufacturer: String?,
     private val model: String?,
 ) {
-    /** 名前を読んで整えた物. 送れる名前が無ければ null. */
+    /** 名前を読んで整えた値. 送れる名前が無ければ null. */
     fun read(): String? = try {
         DeviceName.choose(readSetting(), manufacturer, model)
     } catch (e: RuntimeException) {

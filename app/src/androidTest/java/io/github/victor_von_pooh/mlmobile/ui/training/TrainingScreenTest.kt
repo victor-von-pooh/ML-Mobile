@@ -158,7 +158,7 @@ class TrainingScreenTest {
         // 最後に読めた一覧を表示している間は, 一覧に無いと判断しない
         composeRule.onNodeWithText(missing).assertDoesNotExist()
 
-        // 読み直している間も, 古い一覧では判断しない. 読み終わって初めて表示する
+        // 再読み込みている間も, 古い一覧では判断しない. 読み終わって初めて表示する
         snapshot = false
         loading = true
         composeRule.onNodeWithText(missing).assertDoesNotExist()
@@ -251,13 +251,13 @@ class TrainingScreenTest {
     fun showsFinishedTimeTakenAndProgressBar() {
         showContent()
 
-        // 終わったジョブは終わった時刻と所要時間を出し, 動いているジョブは経過時間を出す
+        // 終わったジョブは終わった時刻と所要時間を表示し, 動いているジョブは経過時間を表示する
         composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
-        // 項目の名前は値と 1 つにつなげて読むので, 読み上げの文で確かめる
+        // 項目の名前は値と 1 つに連結して読むので, 読み上げの文で確認する
         composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻 11/30 21:35")).assertCountEquals(1)
-        // 進みの棒は札ごとに 1 つで, 読み上げは割合だけ
+        // 進捗バーはカードごとに 1 つで, 読み上げは割合だけ
         composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
         composeRule.onAllNodes(hasStateDescription("100%")).assertCountEquals(1)
     }
@@ -267,7 +267,7 @@ class TrainingScreenTest {
         composeRule.setContent {
             MLMobileTheme {
                 TrainingContent(
-                    // 読み込んだのは 1 秒目, 今は 121 秒目. 読み込んだ時点の経過 125 秒に 2 分が足される
+                    // 読み込んだのは 1 秒目, 今は 121 秒目. 読み込んだ時点の経過 125 秒に 2 分が加算される
                     state = Loadable(value = listOf(running), loadedAtMs = 1_000L),
                     nowMs = 121_000L,
                     problemName = "解約の引き止め",
@@ -287,7 +287,7 @@ class TrainingScreenTest {
     fun eachJobCardIsOneSelectableThatIncludesStateName() {
         showContent()
 
-        // 札ごとに押せる欄が 1 つで, 状態の名前を中に含む
+        // カードごとにタップできる欄が 1 つで, 状態の名前を中に含む
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertCountEquals(2)
         composeRule.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText("実行中") and hasText("3 / 20"),
@@ -513,8 +513,8 @@ class TrainingScreenTest {
     fun readsEmptyValueAsNone() {
         showContent()
 
-        // 残り時間が無い実行中の札の値は, 画面では「-」, 読み上げでは「なし」
-        // 札は 2 枚とも残り時間が無いので, 1 つ以上あればよい
+        // 残り時間が無い実行中のカードの値は, 画面では「-」, 読み上げでは「なし」
+        // カードは 2 枚とも残り時間が無いので, 1 つ以上あればよい
         assertTrue(composeRule.onAllNodes(hasContentDescription("残り時間 なし")).fetchSemanticsNodes().isNotEmpty())
         composeRule.onNode(hasContentDescription("エポック 3 / 20")).assertExists()
     }
@@ -531,7 +531,7 @@ class TrainingScreenTest {
     fun showsCurveWithLegendAndDescription() {
         showContent(selectedJob = "j2")
 
-        // 終わったジョブのカードにやり直しのボタンがある分, 曲線が画面の外に出ることがあるので, スクロールしてから見る
+        // 終わったジョブのカードにやり直しのボタンがある分, 曲線が画面の外にはみ出すことがあるので, スクロールしてから見る
         composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("検証の損失").performScrollTo().assertIsDisplayed()
@@ -570,13 +570,13 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("検証の損失").assertIsNotSelected()
         composeRule.onNode(hasDescription("検証の損失: 最新")).assertDoesNotExist()
         composeRule.onNode(hasDescription("学習の損失: 最新")).assertExists()
-        // 最後の 1 つは押せず, 読み上げで理由が分かる
+        // 最後の 1 つはタップできず, 読み上げで理由が分かる
         composeRule.onNodeWithText("学習の損失").assertIsNotEnabled()
         composeRule.onNodeWithText("学習の損失").assertIsSelected()
         composeRule.onNode(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "表示中. 最後の 1 つは非表示にできません"),
         ).assertExists()
-        // もう一度押すと戻る
+        // もう一度タップすると戻る
         composeRule.onNodeWithText("検証の損失").performClick()
         composeRule.onNode(hasDescription("検証の損失: 最新")).assertExists()
         composeRule.onNodeWithText("学習の損失").assertIsEnabled()
@@ -590,7 +590,7 @@ class TrainingScreenTest {
             },
         )
         val changes = mutableListOf<(CurveView) -> CurveView>()
-        // 親が見え方を更新しない (画面を組み直す前に操作が続けて来た状態) まま 2 つの系列を押す
+        // 親が見え方を更新しない (再コンポーズの前に操作が続けて来た状態) まま 2 つの系列をタップする
         composeRule.setContent {
             MLMobileTheme { CurveChart(three, view = CurveView(), onViewChange = { changes += it }) }
         }
@@ -606,7 +606,7 @@ class TrainingScreenTest {
     fun zoomsWithButtonsAndResets() {
         composeRule.setContent { MLMobileTheme { CurveChart(longCurve) } }
 
-        // 全体を見ているときも範囲の文を出す. 「全体を見る」は拡大するまで出ない
+        // 全体を見ているときも範囲の文を表示する. 「全体を見る」は拡大するまで表示されない
         composeRule.onNodeWithText("エポック 1 から 21 を見ています").assertIsDisplayed()
         composeRule.onNodeWithText("全体を見る").assertDoesNotExist()
         composeRule.onNodeWithText("縮小する").assertIsNotEnabled()
@@ -741,7 +741,7 @@ class TrainingScreenTest {
     fun loadsOnShowAndOpensCurveOnPress() {
         showScreen(ArrayDeque(listOf(listOf(running, completed))), ApiResult.Ok(running))
 
-        // 一覧は非同期で読むので, 出るのを待つ
+        // 一覧は非同期で読むので, 表示されるのを待つ
         composeRule.waitUntilCount(hasText("3 / 20"))
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
         composeRule.onNodeWithText("10 / 10").performClick()
@@ -749,7 +749,7 @@ class TrainingScreenTest {
             composeRule.onAllNodesWithText("学習の損失").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("損失の曲線").assertIsDisplayed()
-        // もう一度押すと曲線を閉じる
+        // もう一度タップすると曲線を閉じる
         composeRule.onNodeWithText("10 / 10").performClick()
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
     }
@@ -764,7 +764,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("学習を止める").performClick()
         composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
 
-        // 止めた後に一覧を読み直し, 状態が中断になる
+        // 止めた後に一覧を再読み込みし, 状態が中断になる
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("中断").fetchSemanticsNodes().isNotEmpty()
         }
@@ -781,9 +781,9 @@ class TrainingScreenTest {
                         snapshot = Snapshot(listOf(running, completed), "2026-11-30T21:05:00"),
                     ),
                     problemName = "解約の引き止め",
-                    // 控えの間は今の時刻が進んでも, 経過時間は読めた時点の値のまま
+                    // 一覧のキャッシュを表示している間は今の時刻が進んでも, 経過時間は読めた時点の値のまま
                     nowMs = 9_999_000L,
-                    // 控えを出す前に選んでいたジョブがあっても, 曲線は出さない
+                    // 一覧のキャッシュを表示する前に選んでいたジョブがあっても, 曲線は表示しない
                     selectedJob = "j2",
                     curve = Loadable(value = curve),
                     stop = StopState(),
@@ -798,7 +798,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
         composeRule.onNodeWithText("2 分").assertIsDisplayed()
-        // 実行中のジョブでも, 控えの中では止める操作と曲線を出さない
+        // 実行中のジョブでも, 一覧のキャッシュの中では止める操作と曲線を表示しない
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(0)
         composeRule.onAllNodesWithText("損失の曲線").assertCountEquals(0)
@@ -832,7 +832,7 @@ class TrainingScreenTest {
             }
         }
 
-        // 2 列でも, 帯と案内が出て, 止める操作と曲線は出ない
+        // 2 列でも, 帯と案内が表示され, 止める操作と曲線は表示されない
         composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます").assertIsDisplayed()
         composeRule.onNodeWithText("接続するまで「学習を止める」は使えません").assertIsDisplayed()
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
@@ -877,7 +877,7 @@ class TrainingScreenTest {
         showCompareScreen(ApiResult.Ok(curve))
         startComparing()
 
-        // 相手の曲線は非同期で読むので, 凡例に出るのを待つ
+        // 相手の曲線は非同期で読むので, 凡例に表示されるのを待つ
         composeRule.waitUntilCount(hasText("j1 の 学習の損失"))
         composeRule.onNodeWithText("11/30 21:05 の 学習の損失").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("j1 の 検証の損失").performScrollTo().assertIsDisplayed()
@@ -919,7 +919,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("j1 の 学習の損失: 0.500").assertExists()
         composeRule.onNodeWithText("j1 の 検証の損失: 0.450").assertExists()
 
-        // やめると, 1 つ目のジョブの値だけになる. 右の端 (エポック 2) の値で確かめる
+        // やめると, 1 つ目のジョブの値だけになる. 右の端 (エポック 2) の値で確認する
         composeRule.onNodeWithText("比べるのをやめる").performScrollTo().performClick()
         composeRule.onAllNodesWithText("比べている学習: j1").assertCountEquals(0)
         tapChartAt(atRight = true)
@@ -929,7 +929,7 @@ class TrainingScreenTest {
 
     @Test
     fun comparingIsShownInSideBySideLayout() {
-        // 比較の状態は引数で渡す. 横向きの配置でも比較の表示が出ることを確認する (状態が残ることは comparingSurvivesRestoration)
+        // 比較の状態は引数で渡す. 横向きの配置でも比較の表示が現れることを確認する (状態が残ることは comparingSurvivesRestoration)
         val side = mutableStateOf(false)
         composeRule.setContent {
             MLMobileTheme {
@@ -1166,7 +1166,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("j1 の 検証の損失").performScrollTo().performClick()
         composeRule.onNodeWithText("j1 の 検証の損失").assertIsNotSelected()
 
-        // やめてからもう一度同じ相手と比べ始めると, 隠した系列が全て出る
+        // やめてからもう一度同じ相手と比べ始めると, 隠した系列が全て表示される
         composeRule.onNodeWithText("比べるのをやめる").performScrollTo().performClick()
         composeRule.onNodeWithText("ほかの学習と比べる").performScrollTo().performClick()
         composeRule.onNodeWithText("j1 (完了)").performClick()

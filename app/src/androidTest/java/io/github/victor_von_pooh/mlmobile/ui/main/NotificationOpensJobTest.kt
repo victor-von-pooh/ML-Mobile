@@ -28,7 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 学習の終わりの通知を押したとき, 通知のジョブの損失の曲線まで開くことを確かめる. */
+/** 学習の終わりの通知をタップしたとき, 通知のジョブの損失の曲線まで開くことを確認する. */
 @RunWith(AndroidJUnit4::class)
 class NotificationOpensJobTest {
     @get:Rule
@@ -89,7 +89,7 @@ class NotificationOpensJobTest {
         composeRule.waitUntil(5_000) { "job-a" in curveLoadedFor }
         composeRule.waitUntil(5_000) { requests.request.value == null && mainViewModel.requestedJob.value == null }
         assertEquals(SelectedProblem("p1", "解約の引き止め"), mainViewModel.selected.value)
-        // 曲線の欄の見出しが出る (一覧は非同期で出るので待つ)
+        // 曲線の欄の見出しが表示される (一覧は非同期で表示されるので待つ)
         composeRule.waitUntilCount(hasText("損失の曲線"))
     }
 

@@ -118,7 +118,7 @@ class ResultDetailScreenTest {
         // 詳細の時刻は年を含む
         composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("結果の識別子 r2")).assertIsDisplayed()
-        // 2 つの判定は見出し (heading) を付けて分けて出す
+        // 2 つの判定は見出し (heading) を付けて分けて表示する
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasContentDescription("比べる相手を上回りました")).assertIsDisplayed()
@@ -153,7 +153,7 @@ class ResultDetailScreenTest {
         show(green)
 
         composeRule.onNodeWithText("結果の一覧へ戻る")
-            // 見た目の高さは 40dp でも, 押せる範囲 (touch) は Material 3 が 48dp にそろえる
+            // 見た目の高さは 40dp でも, タップできる範囲 (touch) は Material 3 が 48dp にそろえる
             .assertTouchHeightIsEqualTo(48.dp)
             .performClick()
 

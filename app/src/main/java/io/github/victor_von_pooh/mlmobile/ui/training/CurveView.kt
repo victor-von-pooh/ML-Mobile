@@ -25,7 +25,7 @@ data class CurveView(
     companion object {
         /**
          * 画面の回転で見え方を保つための入れ物の変換.
-         * Compose の `rememberSaveable` は Bundle に入る形 (数と文字の並び) でしか覚えられないため, 並びに直して覚える.
+         * Compose の `rememberSaveable` は Bundle に入る形 (数と文字の並び) でしか保存できないため, 並びに直して保存する.
          */
         val Saver: Saver<CurveView, Any> =
             listSaver(
@@ -79,7 +79,7 @@ internal fun CurveView.toggled(name: String, all: List<String>): CurveView {
     }
 }
 
-/** 表示している系列だけを, 元の並びのまま取り出す. 全てが隠れていれば (保存した値が古いときなど) 全てを出す. */
+/** 表示している系列だけを, 元の並びのまま取り出す. 全てが隠れていれば (保存した値が古いときなど) 全てを返す. */
 internal fun visibleSeries(series: List<CurveSeries>, hidden: Set<String>): List<CurveSeries> {
     val shown = series.filter { it.name !in hidden }
     return shown.ifEmpty { series }
@@ -187,7 +187,7 @@ internal fun valueAt(points: List<CurvePoint>, epoch: Double): Double? {
 /**
  * [epoch] に一番近い点のエポック. 範囲 [window] の中にある, 表示している系列の点から選び, 同じ近さなら小さい方.
  * 範囲の中に点が 1 つも無ければ null. 指を置いた位置は点の上に載らないので, 一番近い点に寄せる.
- * 範囲の外の点は見えていないので選ばない (選ぶと値の表示がすぐに閉じて, 何も出ないように見えるため).
+ * 範囲の外の点は見えていないので選ばない (選ぶと値の表示がすぐに閉じて, 何も表示されないように見えるため).
  */
 internal fun nearestEpoch(series: List<CurveSeries>, epoch: Double, window: Pair<Double, Double>): Double? =
     series.flatMap { it.pairs }.map { it.epoch }.filter { it in window.first..window.second }.distinct().minWithOrNull(
@@ -199,7 +199,7 @@ internal fun valuesAt(series: List<CurveSeries>, epoch: Double, labels: Map<Stri
     series.map { line -> (labels[line.name] ?: line.name) to line.pairs.firstOrNull { it.epoch == epoch }?.value }
 
 /**
- * 名前の並び [names] の全てを隠しているとき (読み直しで系列が入れ替わった後など) は, 何も隠していない見え方にする.
+ * 名前の並び [names] の全てを隠しているとき (再読み込みで系列が入れ替わった後など) は, 何も隠していない見え方にする.
  * 絵 ([visibleSeries]) が全てを描くのに, 系列のボタンだけが隠した状態で残らないようにするため.
  */
 internal fun CurveView.normalized(names: List<String>): CurveView =
@@ -226,14 +226,14 @@ internal fun adjacentEpoch(series: List<CurveSeries>, window: Pair<Double, Doubl
 
 /**
  * 前後のエポックを読む操作で, 端に着いて動けないかを返す. [current] が範囲 [window] の端のエポックで,
- * [step] の向きにもう点が無いとき true. 動けないときに「最初のエポックです」のように知らせるために使う.
+ * [step] の向きにもう点が無いとき true. 動けないときに「最初のエポックです」のように伝えるために使う.
  */
 internal fun isAtEdge(series: List<CurveSeries>, window: Pair<Double, Double>, current: Double?, step: Int): Boolean =
     current != null && adjacentEpoch(series, window, current, step) == current
 
 /**
- * 点の並び [points] (エポックの小さい順) のうち, 描くのに要る点だけ. 範囲 [window] の中の点に, 線が範囲の外へ続くための
- * 前後 1 点ずつを足す. 拡大して見えない点まで描かないようにして, 点が多い曲線の描き直しを軽くする.
+ * 点の並び [points] (エポックの小さい順) のうち, 描くのに必要な点だけ. 範囲 [window] の中の点に, 線が範囲の外へ続くための
+ * 前後 1 点ずつを加える. 拡大して見えない点まで描かないようにして, 点が多い曲線の描き直しを軽くする.
  */
 internal fun <T> sliceForWindow(points: List<T>, window: Pair<Double, Double>, epochOf: (T) -> Double): List<T> {
     if (points.isEmpty()) return points
@@ -248,7 +248,7 @@ internal fun <T> sliceForWindow(points: List<T>, window: Pair<Double, Double>, e
 /**
  * 重ねて比べる別のジョブの曲線.
  *
- * @property label 選んだジョブの名前 (凡例, 値の表示, 読み上げに出す)
+ * @property label 選んだジョブの名前 (凡例, 値の表示, 読み上げに使う)
  * @property otherLabel 比べる相手のジョブの名前
  * @property other 比べる相手の曲線
  */
@@ -257,7 +257,7 @@ data class CurveCompare(val label: String, val otherLabel: String, val other: Cu
 /** 線の見た目の番号. [color] は色の番号, [dash] は線の形の番号 (0 は実線, 1 は破線, 2 は点線). */
 data class LineStyle(val color: Int, val dash: Int)
 
-/** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. [label] は画面に出す名前 (系列を区別する [series] の名前とは別). */
+/** 図に描く系列 1 本. [other] は比べる相手のジョブの系列か. [label] は画面に表示する名前 (系列を区別する [series] の名前とは別). */
 internal data class CurveLine(val series: CurveSeries, val color: Int, val dash: Int, val other: Boolean, val label: String = series.name)
 
 /**
@@ -290,7 +290,7 @@ internal fun overlayLines(
 }
 
 /**
- * 比べる相手の曲線を読んだ様子から, 重ねる相手を作る. 相手を読めていなければ null (元の曲線だけを描く).
+ * 比べる相手の曲線を読んだ状態から, 重ねる相手を作る. 相手を読めていなければ null (元の曲線だけを描く).
  */
 internal fun compareOf(label: String, otherLabel: String, other: Curve?): CurveCompare? =
     other?.let { CurveCompare(label, otherLabel, it) }

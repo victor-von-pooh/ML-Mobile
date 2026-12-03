@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 新しい結果の判定 ([decideResults]) を確かめる. 期待値は固定の値で書く. */
+/** 新しい結果の判定 ([decideResults]) を確認する. 期待値は固定の値で書く. */
 class ResultAlertsTest {
     private fun listed(problem: String, vararg ids: String) = ids.map { ListedResult(problem, "問題 $problem", it) }
 

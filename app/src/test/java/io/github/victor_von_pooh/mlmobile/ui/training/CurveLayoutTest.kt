@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 曲線の余白と高さが, 文字の倍率に合わせて広がり, 線を描く高さは変わらないことを確かめる. */
+/** 曲線の余白と高さが, 文字の倍率に合わせて広がり, 線を描く高さは変わらないことを確認する. */
 class CurveLayoutTest {
     @Test
     fun plotHeightIsSameForEveryScale() {

@@ -47,8 +47,8 @@ import org.junit.runner.RunWith
 
 /**
  * 結果の一覧の絞り込みとスクロール位置が, 画面遷移をまたいで残ることのテスト.
- * 一覧の部品だけのテストは `ResultsScreenTest` にある. ここは `MainScreen` ごと出して,
- * タブの切り替え, 画面の回転 (Activity の再作成), 詳細画面への遷移, 戻る操作を通す.
+ * 一覧の部品だけのテストは `ResultsScreenTest` にある. ここは `MainScreen` ごと表示して,
+ * タブの切り替え, 画面の回転 (Activity の再作成), 詳細画面への遷移, 戻る操作を順に確認する.
  * 広い幅の確認は, 画面の密度を 1 に下げて 2 列が収まるようにする (`MainScreenAdaptiveTest` と同じ).
  */
 @RunWith(AndroidJUnit4::class)

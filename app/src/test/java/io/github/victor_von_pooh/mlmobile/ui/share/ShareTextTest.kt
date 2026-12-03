@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 共有の文を作る関数の確認. 文の部品は strings.xml と同じ形の決めた文で引く. */
+/** 共有の文を作る関数の確認. 文の部品は strings.xml と同じ形の決めた文で取得する. */
 class ShareTextTest {
     private val templates = mapOf(
         R.string.share_result_title to "推論の結果: %s",
@@ -73,7 +73,7 @@ class ShareTextTest {
 
     @Test
     fun includesBriefAfterAcknowledgement() {
-        // 承知の上で結論を見た後は holdBrief が偽になり, 結論を入れて注記は付けない
+        // 承知の上で結論を見た後は holdBrief が偽になり, 結論を含めて注記は付けない
         val text = result(hold = false, headline = "比べる相手を明らかに下回りました")
         assertTrue(text.contains("決めたこと: 解約しそうな顧客を見分けます"))
         assertFalse(text.contains("省いています"))
@@ -103,7 +103,7 @@ class ShareTextTest {
             words = words, bundleName = "x", problemName = "p", kind = "画像", time = "t", experimentHeadline = " ",
             hasBrief = true, decided = null, verdictText = "", next = " ", holdBrief = true,
         )
-        // 要約の 3 項目が全て無ければ, 隠す物も無いので注記なしで「要約: -」の 1 行
+        // 要約の 3 項目が全て無ければ, 隠すものも無いので注記なしで「要約: -」の 1 行
         assertEquals("推論の結果: x\n問題: p\n種類: 画像\n推論した時刻: t\n学習の評価: -\n要約: -", text)
     }
 
@@ -139,7 +139,7 @@ class ShareTextTest {
     @Test
     fun problemNameIsNullWhenMissingOrSameAsId() {
         assertEquals("解約の引き止め", shareProblemName("解約の引き止め", "p-123"))
-        // 名前が無い問題は画面が識別子を名前の代わりに使うので, 共有の文には入れない
+        // 名前が無い問題は画面が識別子を名前の代わりに使うので, 共有の文には含めない
         assertEquals(null, shareProblemName("p-123", "p-123"))
         assertEquals(null, shareProblemName(" ", "p-123"))
         assertEquals(null, shareProblemName(null, "p-123"))
@@ -148,7 +148,7 @@ class ShareTextTest {
 
     @Test
     fun limitDoesNotSplitSurrogatePair() {
-        // 切る位置 (SHARE_MAX_CHARS - 1) の直前が 2 文字の組の前半になる並べ方
+        // 切り詰める位置 (SHARE_MAX_CHARS - 1) の直前が 2 文字の組の前半になる並べ方
         val text = "a".repeat(SHARE_MAX_CHARS - 2) + "\uD83D\uDE00" + "b".repeat(10)
         val cut = limitShareText(text)
         assertTrue(cut.endsWith("…"))

@@ -12,9 +12,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
-// (JVM の単体テストで振り分けを確かめられるようにするため. ui/training/TrainingLabels.kt と同じ考え).
+// (JVM の単体テストで振り分けを確認できるようにするため. ui/training/TrainingLabels.kt と同じ考え).
 
-/** パッケージの種類の名前. ML-Provide の画面と同じ語. 種類が無いか知らない値なら「不明」. */
+/** パッケージの種類の名前. ML-Provide の画面と同じ語. 種類が無いか未知の値なら「不明」. */
 fun bundleKindMessage(kind: BundleKind): Message =
     when (kind) {
         BundleKind.Image -> Message(R.string.kind_image)
@@ -23,7 +23,7 @@ fun bundleKindMessage(kind: BundleKind): Message =
     }
 
 /**
- * 判定の言葉. ML-Provide の結果の画面と同じ語. 知らない値は [Verdict.Unknown] と同じ「確認できません」にする
+ * 判定の言葉. ML-Provide の結果の画面と同じ語. 未知の値は [Verdict.Unknown] と同じ「確認できません」にする
  * (当てになるかを確認できない, という意味が同じため).
  */
 @StringRes
@@ -46,7 +46,7 @@ fun fullTimeMessage(iso: String?): Message {
     return Message(R.string.training_time, listOf(time))
 }
 
-/** 結果の一覧 [results] から識別子 [id] の結果を探す. 一覧が読めていないか, 読み直しで消えていれば null. */
+/** 結果の一覧 [results] から識別子 [id] の結果を探す. 一覧が読めていないか, 再読み込みで消えていれば null. */
 fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
     results?.firstOrNull { it.id == id }
 
@@ -54,8 +54,8 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
  * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
  * 理由の文は判定の言葉から始まる (「当てになります. …」). 画面は言葉だけを太字にして続きを並べるので,
- * 頭の言葉を除く. 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を足す.
- * 理由が無いか空なら空の文字 (言葉だけを出す).
+ * 頭の言葉を除く. 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
+ * 理由が無いか空なら空の文字 (言葉だけを表示する).
  */
 fun reasonRest(head: String, reason: String?): String {
     if (reason.isNullOrBlank()) return ""
@@ -65,7 +65,7 @@ fun reasonRest(head: String, reason: String?): String {
 
 /**
  * 判定の既定の見出しの文の番号. ML-Provide の画面と同じ文. 灰 (判定が無いか判定できない) は, 段階の理由の有無によらず
- * 見出しを「判定できません」にする (段階の文は [experimentGrayReason] で次の行に出す).
+ * 見出しを「判定できません」にする (段階の文は [experimentGrayReason] で次の行に表示する).
  * 緑, 黄, 赤は段階の見出し ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
  */
 @StringRes
@@ -81,13 +81,13 @@ fun experimentHeadlineId(level: VerdictLevel): Int =
 fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
     verdict.levelType != VerdictLevel.None && verdict.reason != null
 
-/** 灰のとき, 見出しの次の行に別の文で出す理由. 灰以外と, 理由が無い灰は null. */
+/** 灰のとき, 見出しの次の行に別の文で表示する理由. 灰以外と, 理由が無い灰は null. */
 fun experimentGrayReason(verdict: ExperimentVerdict): String? =
     if (verdict.levelType == VerdictLevel.None) verdict.reason else null
 
 /**
  * 要約の全体 (決めたこと, この結果, 次にすること) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ true.
- * 要約が無い結果は隠す物が無いので偽 (見るための操作も出さない). 緑, 黄, 灰も隠さない.
+ * 要約が無い結果は隠すものが無いので偽 (見るための操作も表示しない). 緑, 黄, 灰も隠さない.
  */
 fun holdsBrief(result: InferenceResult): Boolean =
     result.experimentVerdict?.levelType == VerdictLevel.Bad && result.brief != null

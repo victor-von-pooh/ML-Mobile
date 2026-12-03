@@ -47,7 +47,7 @@ import java.io.File
 
 /**
  * 写真の履歴の画面のテスト. 本物の ViewModel と本物の保存先 (テスト用の一時のフォルダ) を使い,
- * 推論の後に履歴が 1 件増え, 押すと詳細が開き, 消せることを確かめる. 通信だけ決めた答えにする.
+ * 推論の後に履歴が 1 件増え, タップすると詳細が開き, 消せることを確認する. 通信だけ決めた応答にする.
  */
 @RunWith(AndroidJUnit4::class)
 class PhotoHistoryTest {
@@ -94,7 +94,7 @@ class PhotoHistoryTest {
         return viewModel
     }
 
-    /** 推論を 1 回行い, 履歴の行が出るまで待つ. */
+    /** 推論を 1 回行い, 履歴の行が表示されるまで待つ. */
     private fun inferOnce(viewModel: PhotoViewModel) {
         val jpeg = sampleJpeg()
         composeRule.runOnUiThread { viewModel.submit { PrepareResult.Ready(jpeg) } }
@@ -117,12 +117,12 @@ class PhotoHistoryTest {
         inferOnce(viewModel)
         waitForRows(1)
 
-        // 行は 48dp 以上の高さで押せる
+        // 行は 48dp 以上の高さでタップできる
         composeRule.onNodeWithText("丸 87.3%").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithText("丸 87.3%").performClick()
 
-        // 詳細に縮小画像 (読み上げは結果の要約) と結果の全てが出る
-        // 詳細の窓が出るのを待つ
+        // 詳細に縮小画像 (読み上げは結果の要約) と結果の全てが表示される
+        // 詳細のダイアログが表示されるのを待つ
         composeRule.waitUntilCount(hasText("履歴の詳細"))
         composeRule.onNodeWithText("履歴の詳細").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 10_000) {
@@ -130,7 +130,7 @@ class PhotoHistoryTest {
         }
         composeRule.onNode(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).assertIsDisplayed()
         composeRule.onNodeWithText("推論パッケージ: 図形の分類").assertIsDisplayed()
-        // 結論は直前の推論の結果の札と詳細の窓の 2 か所に出る
+        // 結論は直前の推論の結果のカードと詳細のダイアログの 2 か所に表示される
         assertEquals(2, composeRule.onAllNodesWithTextCount("丸の可能性が高いです"))
 
         composeRule.onNodeWithText("閉じる").performClick()
@@ -149,7 +149,7 @@ class PhotoHistoryTest {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         assertEquals(256, maxOf(options.outWidth, options.outHeight))
-        // JPEG の APP1 (EXIF) の印 0xFFE1 を持たない
+        // JPEG の APP1 (EXIF) のマーカー 0xFFE1 を持たない
         val hasExif = (0 until bytes.size - 1).any { bytes[it] == 0xFF.toByte() && bytes[it + 1] == 0xE1.toByte() }
         assertTrue("EXIF を含まない", !hasExif)
     }
@@ -161,7 +161,7 @@ class PhotoHistoryTest {
         waitForRows(1)
 
         composeRule.onNodeWithText("丸 87.3%").performScrollTo().performClick()
-        // 詳細の窓のボタンが出るのを待つ
+        // 詳細のダイアログのボタンが表示されるのを待つ
         composeRule.waitUntilCount(hasText("この履歴を消す"))
         composeRule.onNodeWithText("この履歴を消す").performClick()
 
@@ -176,14 +176,14 @@ class PhotoHistoryTest {
         waitForRows(1)
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
-        // 確認の窓で取り消すと残る
-        // 確認の窓が出るのを待つ
+        // 確認のダイアログで取り消すと残る
+        // 確認のダイアログが表示されるのを待つ
         composeRule.waitUntilCount(hasText("やめる"))
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(1, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
-        // 確認の窓が出るのを待つ
+        // 確認のダイアログが表示されるのを待つ
         composeRule.waitUntilCount(hasText("全て消す"))
         composeRule.onNodeWithText("全て消す").performClick()
 
@@ -219,9 +219,9 @@ class PhotoHistoryTest {
             }
         }
 
-        // 読み込み中でも出る
+        // 読み込み中でも表示される
         composeRule.onNodeWithText("丸 87.3%").assertIsDisplayed()
-        // 読めなかった (未接続) ときも出る
+        // 読めなかった (未接続) ときも表示される
         composeRule.runOnUiThread {
             bundles.value = io.github.victor_von_pooh.mlmobile.ui.common.Loadable(problem = io.github.victor_von_pooh.mlmobile.data.ApiProblem.NoConnection)
         }
@@ -244,7 +244,7 @@ class PhotoHistoryTest {
         }
     }
 
-    /** パッケージ「図形の分類」の 13 件 (種類は丸) と, パッケージ「文字」の 2 件 (種類はあ) を履歴に入れて画面を出す. */
+    /** パッケージ「図形の分類」の 13 件 (種類は丸) と, パッケージ「文字」の 2 件 (種類はあ) を履歴に入れて画面を表示する. */
     private fun showSeeded() {
         val store = PhotoHistoryStore(directory)
         seed(store, 13, "b1", "図形の分類", "丸", 1_000L)
@@ -284,7 +284,7 @@ class PhotoHistoryTest {
     fun chipsNarrowListAndShowCount() {
         showSeeded()
 
-        // 最初は何も選ばれていない. 件数の文は出ない
+        // 最初は何も選ばれていない. 件数の文は表示されない
         chip("図形の分類").performScrollTo().assertIsNotSelected().assertTouchHeightIsEqualTo(48.dp)
         composeRule.onAllNodesWithText("15 件のうち", substring = true).assertCountEquals(0)
 
@@ -294,7 +294,7 @@ class PhotoHistoryTest {
         assertEquals(2, rowCount("あ 87.3%"))
         assertEquals(0, rowCount("丸 87.3%"))
 
-        // 種類のチップでも絞れる. 組の間は両方に当たる物だけ
+        // 種類のチップでも絞れる. 組の間は両方に当たるものだけ
         chip("丸").performScrollTo().performClick()
         composeRule.onNodeWithText("条件に合う履歴はありません").assertExists()
     }
@@ -305,7 +305,7 @@ class PhotoHistoryTest {
 
         chip("図形の分類").performScrollTo().performClick()
         composeRule.onNodeWithText("15 件のうち 13 件を表示しています").assertExists()
-        // 絞り込んだ後の 13 件のうち 10 件を出し, 残りは 3 件
+        // 絞り込んだ後の 13 件のうち 10 件を表示し, 残りは 3 件
         assertEquals(10, rowCount("丸 87.3%"))
         composeRule.onNodeWithText("もっと見る (残り 3 件)").performScrollTo().performClick()
         composeRule.waitUntilCount(hasText("丸 87.3%"), count = 13)
@@ -347,7 +347,7 @@ class PhotoHistoryTest {
         savedAtMillis = 1_000L, classes = listOf(PhotoClass(top, 0.873)),
     )
 
-    /** 履歴と絞り込みを外から決められる写真の画面を出す. 絞り込みの今の値は [filterState] で見る. */
+    /** 履歴と絞り込みを外から決められる写真の画面を表示する. 絞り込みの今の値は [filterState] で見る. */
     private fun showHoisted(
         history: androidx.compose.runtime.MutableState<List<PhotoHistoryEntry>>,
         filterState: androidx.compose.runtime.MutableState<PhotoHistoryFilter>,
@@ -392,7 +392,7 @@ class PhotoHistoryTest {
         showHoisted(history, filter)
         assertEquals(0, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
-        // 選んだパッケージの履歴を消すと, 選んだ物が外れ, 残った履歴が出る
+        // 選んだパッケージの履歴を消すと, 選んだ項目が外れ, 残った履歴が表示される
         composeRule.runOnUiThread { history.value = listOf(a) }
         composeRule.waitUntil(timeoutMillis = 5_000) { !filter.value.isActive }
         composeRule.waitUntilCount(hasText("丸 87.3%"))
@@ -412,7 +412,7 @@ class PhotoHistoryTest {
         composeRule.onNodeWithText("もっと見る (残り 18 件)").performScrollTo().performClick()
         composeRule.waitUntilCount(hasText("丸 87.3%"), count = 17)
 
-        // 絞り込みを入れて外すと, 先頭の 10 件に戻る
+        // 絞り込みを有効にしてから外すと, 先頭の 10 件に戻る
         chip("文字").performScrollTo().performClick()
         chip("文字").performScrollTo().performClick()
         composeRule.waitUntilCount(hasText("丸 87.3%"), count = 7)

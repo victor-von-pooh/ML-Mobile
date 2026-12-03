@@ -30,10 +30,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 学習を止める操作の様子.
+ * 学習を止める操作の状態.
  *
  * @property stopping 止める要求を送っている途中のジョブの識別子. 無ければ null
- * @property requestedJob 止める要求が通ったジョブの識別子 (止まるのはエポックの区切りの後なので, その知らせを出す)
+ * @property requestedJob 止める要求が成功したジョブの識別子 (止まるのはエポックの区切りの後なので, その案内を表示する)
  * @property problem 止める要求が失敗した理由. 失敗していなければ null
  */
 data class StopState(
@@ -56,20 +56,20 @@ data class RerunState(
 )
 
 /**
- * 学習の進み具合の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
+ * 学習の進捗の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
  * 損失の曲線は, ジョブごとに [CurveViewModel] が読む.
  *
- * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは覚えたつなぐ先の ML-Studio に問い合わせ,
- *   単体テストでは決めた答えを返す処理を渡す
+ * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは保存した接続先の ML-Studio に問い合わせ,
+ *   単体テストでは決めた応答を返す処理を渡す
  * @param stopJob ジョブ (識別子) に止める要求を送る処理
  * @param rerunJob 終わったジョブ (識別子) と同じ設定で新しい学習を開始する処理. 既定は送らずに 404 と同じ失敗を返す
  *   (やり直しを使わない画面のテストで, 渡さずに済むようにするため)
  * @param clock 読み込んだ時刻を決める時計 (ミリ秒). 経過の差を数えるので, 時刻の設定に影響されない `SystemClock.elapsedRealtime()` を使う.
- *   単体テストでは決めた値を返す物を渡す (Android の部品を呼ばないため)
- * @param openSnapshot 最後に読めたジョブの一覧の控えの出し入れ口を作る処理 ([Loader] を見る). 既定は控えを使わない.
- *   曲線は控えない (点が多く, 一覧の控えと同じ大きさに収まらないため)
+ *   単体テストでは決めた値を返すものを渡す (Android の部品を呼ばないため)
+ * @param openSnapshot 最後に読めたジョブの一覧を読み書きする SnapshotSlot を作る処理 ([Loader] を見る). 既定は一覧のキャッシュを使わない.
+ *   曲線は保存しない (点が多く, キャッシュの上限 ([SnapshotStore.MAX_BYTES]) に収まらないため)
  */
 class TrainingViewModel(
     loadJobs: suspend () -> ApiResult<List<TrainingJob>>,
@@ -78,10 +78,10 @@ class TrainingViewModel(
     openSnapshot: (suspend () -> SnapshotSlot<List<TrainingJob>>?)? = null,
     private val rerunJob: suspend (String) -> ApiResult<TrainingJob> = { ApiResult.Failed(ApiProblem.NotFound) },
 ) : ViewModel() {
-    // 読み込んだ時刻を ViewModel の側で覚える (札の側で覚えると, 画面の回転や他のタブから戻ったときに経過時間が巻き戻るため)
+    // 読み込んだ時刻を ViewModel の側で保持する (カードの側で保持すると, 画面の回転や他のタブから戻ったときに経過時間が巻き戻るため)
     private val loader = Loader(viewModelScope, openSnapshot, clock, loadJobs)
 
-    /** ジョブの一覧を読む様子. 読めた物は新しい順のジョブの並び. */
+    /** ジョブの一覧を読む状態. 読めたデータは新しい順のジョブの並び. */
     val state: StateFlow<Loadable<List<TrainingJob>>> = loader.state
 
     private val _selectedJob = MutableStateFlow<String?>(null)
@@ -91,21 +91,21 @@ class TrainingViewModel(
 
     private val _stop = MutableStateFlow(StopState())
 
-    /** 止める操作の様子. */
+    /** 止める操作の状態. */
     val stop: StateFlow<StopState> = _stop.asStateFlow()
 
     private val _resultJob = MutableStateFlow<String?>(null)
 
     /**
-     * 結果の詳細から開いたジョブの識別子. 無ければ null. 画面は, 読めた一覧にこのジョブが無いときに理由を表示する.
+     * 結果の詳細から開いたジョブの識別子. 無ければ null. 画面は, 読み込んだ一覧にこのジョブが無いときに理由を表示する.
      * 別のジョブを選ぶと空にする.
      */
     val resultJob: StateFlow<String?> = _resultJob.asStateFlow()
 
-    /** 読み直す. */
+    /** 再読み込みする. */
     fun refresh() = loader.refresh()
 
-    /** ジョブ [job] を選んで曲線を見せる. 選んでいるジョブをもう一度押したら選びを外す. */
+    /** ジョブ [job] を選んで曲線を見せる. 選んでいるジョブをもう一度タップしたら選びを外す. */
     fun toggleSelect(job: String) {
         _resultJob.value = null
         _selectedJob.update { if (it == job) null else job }
@@ -121,10 +121,10 @@ class TrainingViewModel(
     }
 
     /**
-     * ジョブ [job] に止める要求を送り, 終わったら一覧を読み直す.
+     * ジョブ [job] に止める要求を送り, 終わったら一覧を再読み込みする.
      *
-     * 失敗しても (止められない 409 など) 一覧を読み直す. 読んでいる途中なら, それが終わってからもう一度読む (状態が変わっていることが多いため).
-     * 要求を送っている間は次の要求を受けない (ボタンを重ねて押しても 1 度しか送らないため).
+     * 失敗しても (止められない 409 など) 一覧を再読み込みする. 読んでいる途中なら, それが終わってからもう一度読む (状態が変わっていることが多いため).
+     * 要求を送っている間は次の要求を受けない (ボタンを何度タップしても 1 度しか送らないため).
      */
     fun stop(job: String) {
         if (_stop.value.stopping != null) return
@@ -141,7 +141,7 @@ class TrainingViewModel(
                 is ApiResult.Ok -> StopState(requestedJob = job)
                 is ApiResult.Failed -> StopState(problem = result.problem)
             }
-            // 読んでいる途中でも, 止めた後の様子を必ず読む
+            // 読んでいる途中でも, 止めた後の状態を必ず読む
             loader.refreshAgain()
         }
     }
@@ -157,9 +157,9 @@ class TrainingViewModel(
     val rerun: StateFlow<RerunState> = _rerun.asStateFlow()
 
     /**
-     * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 応答を受け取ったら一覧を読み直す.
+     * 終わったジョブ [job] と同じ設定で新しい学習を開始し, 応答を受け取ったら一覧を再読み込みする.
      *
-     * 失敗しても (ジョブが終わっていない, 学習の環境の準備中, やり直しの処理中の 409 など) 一覧を読み直す.
+     * 失敗しても (ジョブが終わっていない, 学習の環境の準備中, やり直しの処理中の 409 など) 一覧を再読み込みする.
      * 時間切れでも Mac では学習が開始していることがあるため.
      * 要求を送っている間は, どのジョブの次の要求も受けない (学習を二重に開始しないため. 応答は 150 秒まで待つ).
      * 送っている状態は ViewModel の中だけに持つ. プロセスが終了して復元されると消えるので, そのときは 2 本目を開始できてしまう.
@@ -191,7 +191,7 @@ class TrainingViewModel(
     }
 
     companion object {
-        /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
+        /** この ViewModel の作り方. コンテナから, 保存した接続先に問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
@@ -216,10 +216,10 @@ class TrainingViewModel(
 class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
     private val loader = Loader(viewModelScope, load = load)
 
-    /** 曲線を読む様子. */
+    /** 曲線を読む状態. */
     val state: StateFlow<Loadable<Curve>> = loader.state
 
-    /** 読み直す. */
+    /** 再読み込みする. */
     fun refresh() = loader.refresh()
 
     companion object {
@@ -234,12 +234,12 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
 /**
  * 全ての問題の実行中の学習の ViewModel. 学習のタブの上の「実行中の学習」の欄が使う. 学習のタブに 1 つだけ作る.
  *
- * 作ったときには読まない ([TrainingViewModel] と同じ理由). 最後に読めた一覧の控えと読み込んだ時刻の扱いも
+ * 作ったときには読まない ([TrainingViewModel] と同じ理由). 最後に読めた一覧の保存と, 読み込んだ時刻の扱いも
  * [TrainingViewModel] と同じ.
  *
- * @param loadRunning 実行中の学習を 1 回集める処理. 単体テストでは決めた答えを返す処理を渡す
+ * @param loadRunning 実行中の学習を 1 回集める処理. 単体テストでは決めた応答を返す処理を渡す
  * @param clock 読み込んだ時刻を決める時計 ([TrainingViewModel] と同じ)
- * @param openSnapshot 最後に読めた一覧の控えの出し入れ口を作る処理. 既定は控えを使わない
+ * @param openSnapshot 最後に読めた一覧を読み書きする SnapshotSlot を作る処理. 既定は一覧のキャッシュを使わない
  */
 class RunningJobsViewModel(
     loadRunning: suspend () -> ApiResult<RunningJobs>,
@@ -264,7 +264,7 @@ class RunningJobsViewModel(
                 ApiResult.Ok(result.value.items)
             }
             is ApiResult.Failed -> {
-                // 前の読み込みの件数を残さない (読めなかった今の様子とずれるため)
+                // 前の読み込みの件数を残さない (読めなかった今の状態とずれるため)
                 _failed.value = 0
                 _truncated.value = false
                 result
@@ -272,10 +272,10 @@ class RunningJobsViewModel(
         }
     }
 
-    /** 実行中の学習を読む様子. 読めた物は開始時刻の新しい順. */
+    /** 実行中の学習を読む状態. 読めたデータは開始時刻の新しい順. */
     val state: StateFlow<Loadable<List<RunningJob>>> = loader.state
 
-    /** 読み直す. */
+    /** 再読み込みする. */
     fun refresh() = loader.refresh()
 
     companion object {

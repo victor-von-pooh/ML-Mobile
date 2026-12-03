@@ -16,8 +16,8 @@ import java.io.IOException
 import java.time.LocalTime
 
 /**
- * 設定の値のファイル. つなぐ先のファイル (`connection`) とは分ける
- * (つなぐ先を消しても, 知らせの設定は残すため).
+ * 設定の値のファイル. 接続先のファイル (`connection`) とは分ける
+ * (接続先を消しても, 通知の設定は残すため).
  *
  * 同じファイルに DataStore を 2 つ作ると壊れるので, ファイルの外側 (トップレベル) に 1 度だけ書く.
  */
@@ -38,22 +38,22 @@ enum class CheckInterval(val minutes: Long) {
     ;
 
     companion object {
-        /** 初めの間隔. 学習の終わりを早く知らせるため, 最短にする. */
+        /** 初めの間隔. 学習の終わりを早く通知するため, 最短にする. */
         val Default = Minutes15
 
-        /** 覚えた分の数 [minutes] から間隔を引く. 知らない値 (書き換わった, 将来消えた) は [Default]. */
+        /** 保存した分の数 [minutes] から間隔を取得する. 未知の値 (書き換わった, 将来消えた) は [Default]. */
         fun fromMinutes(minutes: Int?): CheckInterval = entries.firstOrNull { it.minutes == minutes?.toLong() } ?: Default
     }
 }
 
 /**
- * 通知する種類. 学習の終わり方 (完了, 中断, 失敗) と学習の警告ごとに入れるか切るかを決める.
+ * 通知する種類. 学習の終わり方 (完了, 中断, 失敗) と学習の警告ごとにオンにするかオフにするかを決める.
  *
- * 全てオンが初めの値 (今までの動きと同じ). 全体の知らせのスイッチ ([SettingsStore.notificationsEnabled]) とは別に覚える.
+ * 全てオンが初めの値 (今までの動きと同じ). 全体の通知のスイッチ ([SettingsStore.notificationsEnabled]) とは別に保存する.
  *
- * @property completed 完了 ([JobState.Completed]) を知らせるか
- * @property stopped 中断 ([JobState.Stopped]) を知らせるか
- * @property failed 失敗 ([JobState.Failed]) を知らせるか
+ * @property completed 完了 ([JobState.Completed]) を通知するか
+ * @property stopped 中断 ([JobState.Stopped]) を通知するか
+ * @property failed 失敗 ([JobState.Failed]) を通知するか
  * @property warning 学習の警告 ([TrainingWarning]) を通知するか
  * @property results 結果の一覧に新しい結果が増えたことを通知するか
  */
@@ -64,7 +64,7 @@ data class NotificationKinds(
     val warning: Boolean = true,
     val results: Boolean = true,
 ) {
-    /** 終わった状態 [state] を知らせるか. 終わっていない状態と知らない値は知らせない. */
+    /** 終わった状態 [state] を通知するか. 終わっていない状態と未知の値は通知しない. */
     fun allows(state: JobState): Boolean =
         when (state) {
             JobState.Completed -> completed
@@ -74,15 +74,15 @@ data class NotificationKinds(
         }
 
     companion object {
-        /** 全ての種類を知らせる. */
+        /** 全ての種類を通知する. */
         val All = NotificationKinds()
     }
 }
 
 /**
- * 知らせを出さない時間帯. 日をまたぐ範囲 (例: 23:00 から 7:00) も扱う.
+ * 通知しない時間帯. 日をまたぐ範囲 (例: 23:00 から 7:00) も扱う.
  *
- * 時刻は 0 時からの分 (0 から 1439) で持つ. 始まりは含み, 終わりは含まない (7:00 が終わりなら 7:00 ちょうどから知らせる).
+ * 時刻は 0 時からの分 (0 から 1439) で持つ. 始まりは含み, 終わりは含まない (7:00 が終わりなら 7:00 ちょうどから通知する).
  * 始まりと終わりが同じときは, 時間帯を使わないのと同じに扱う.
  *
  * @property enabled 時間帯を使うか. 初めは使わない
@@ -97,7 +97,7 @@ data class QuietHours(
     /** 時間帯が空 (始まりと終わりが同じ) か. */
     val isEmptyRange: Boolean get() = startMinute == endMinute
 
-    /** [time] が知らせを出さない時間帯の中か. 使っていないときと空の時間帯は false. */
+    /** [time] が通知しない時間帯の中か. 使っていないときと空の時間帯は false. */
     fun isQuietAt(time: LocalTime): Boolean {
         if (!enabled || isEmptyRange) return false
         val minute = time.hour * 60 + time.minute
@@ -119,9 +119,9 @@ data class QuietHours(
 }
 
 /**
- * 設定の画面で変えられる値 (学習の終わりの知らせの有無と確認の間隔) を端末に覚える.
+ * 設定の画面で変えられる値 (学習の終わりの通知の有無と確認の間隔) を端末に保存する.
  *
- * 値は DataStore に書くので, アプリを開き直しても残る. 保存した値が無いときは, 知らせはオン ([notificationsEnabled]),
+ * 値は DataStore に書くので, アプリを開き直しても残る. 保存した値が無いときは, 通知はオン ([notificationsEnabled]),
  * 間隔は [CheckInterval.Default] (今までの動きと同じ) になる.
  */
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
@@ -130,18 +130,18 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    /** 学習の終わりを通知で知らせるか. 変わるたびに新しい値が流れる. */
+    /** 学習の終わりを通知するか. 変わるたびに新しい値が流れる. */
     val notificationsEnabled: Flow<Boolean> = data.map { it[NOTIFICATIONS_ENABLED] ?: true }
 
     /** 確認の間隔. */
     val checkInterval: Flow<CheckInterval> = data.map { CheckInterval.fromMinutes(it[CHECK_INTERVAL_MINUTES]) }
 
-    /** 学習の終わりの知らせを入れるか切るかを覚える. */
+    /** 学習の終わりの通知をオンにするかオフにするかを保存する. */
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     }
 
-    /** 知らせる終わりの種類. 保存した値が無い種類はオン. */
+    /** 通知する終わりの種類. 保存した値が無い種類はオン. */
     val notificationKinds: Flow<NotificationKinds> = data.map {
         NotificationKinds(
             completed = it[NOTIFY_COMPLETED] ?: true,
@@ -152,17 +152,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         )
     }
 
-    /** 完了の知らせを入れるか切るかを覚える. */
+    /** 完了の通知をオンにするかオフにするかを保存する. */
     suspend fun setNotifyCompleted(enabled: Boolean) {
         dataStore.edit { it[NOTIFY_COMPLETED] = enabled }
     }
 
-    /** 中断の知らせを入れるか切るかを覚える. */
+    /** 中断の通知をオンにするかオフにするかを保存する. */
     suspend fun setNotifyStopped(enabled: Boolean) {
         dataStore.edit { it[NOTIFY_STOPPED] = enabled }
     }
 
-    /** 失敗の知らせを入れるか切るかを覚える. */
+    /** 失敗の通知をオンにするかオフにするかを保存する. */
     suspend fun setNotifyFailed(enabled: Boolean) {
         dataStore.edit { it[NOTIFY_FAILED] = enabled }
     }
@@ -177,7 +177,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NOTIFY_RESULTS] = enabled }
     }
 
-    /** 知らせを出さない時間帯. 保存した値が無いときは使わない. 時刻が範囲の外の値は初めの値にする. */
+    /** 通知しない時間帯. 保存した値が無いときは使わない. 時刻が範囲の外の値は初めの値にする. */
     val quietHours: Flow<QuietHours> = data.map {
         QuietHours(
             enabled = it[QUIET_ENABLED] ?: false,
@@ -186,27 +186,27 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         )
     }
 
-    /** 知らせを出さない時間帯を使うか切るかを覚える. */
+    /** 通知しない時間帯を使うかどうかを保存する. */
     suspend fun setQuietEnabled(enabled: Boolean) {
         dataStore.edit { it[QUIET_ENABLED] = enabled }
     }
 
-    /** 時間帯の始まりを 0 時からの分で覚える. */
+    /** 時間帯の始まりを 0 時からの分で保存する. */
     suspend fun setQuietStart(minute: Int) {
         dataStore.edit { it[QUIET_START_MINUTE] = minute.coerceIn(0, MINUTES_PER_DAY - 1) }
     }
 
-    /** 時間帯の終わりを 0 時からの分で覚える. */
+    /** 時間帯の終わりを 0 時からの分で保存する. */
     suspend fun setQuietEnd(minute: Int) {
         dataStore.edit { it[QUIET_END_MINUTE] = minute.coerceIn(0, MINUTES_PER_DAY - 1) }
     }
 
-    /** 確認の間隔を覚える. */
+    /** 確認の間隔を保存する. */
     suspend fun setCheckInterval(interval: CheckInterval) {
         dataStore.edit { it[CHECK_INTERVAL_MINUTES] = interval.minutes.toInt() }
     }
 
-    /** 今の設定を 1 度だけ読む (アプリの始まりに仕事を入れるときに使う). */
+    /** 今の設定を 1 度だけ読む (アプリの始まりに仕事を登録するときに使う). */
     suspend fun snapshot(): Snapshot = Snapshot(notificationsEnabled.first(), checkInterval.first())
 
     /** ある時点の設定. */

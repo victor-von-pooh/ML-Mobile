@@ -105,7 +105,7 @@ class FilterChipsReadAloudTest {
 
         chip("下回る").performClick()
 
-        // 件数の文は, 割り込まない読み上げ (Polite) の部品の中に, 1 つの文として出る
+        // 件数の文は, 割り込まない読み上げ (Polite) の部品の中に, 1 つの文として表示される
         val live = composeRule.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasText("3 件のうち 1 件を表示しています"),
         ).fetchSemanticsNodes().single()
@@ -119,7 +119,7 @@ class FilterChipsReadAloudTest {
         composeRule.onNodeWithText("下回る").assertExists()
     }
 
-    /** 選択中のチップに出ているアイコンの数を返す. アイコンはチップの子要素なので, 統合前のセマンティクスツリー (useUnmergedTree) で数える. */
+    /** 選択中のチップに表示されているアイコンの数を返す. アイコンはチップの子要素なので, 統合前のセマンティクスツリー (useUnmergedTree) で数える. */
     private fun selectedIconCount() =
         composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
 
@@ -136,7 +136,7 @@ class FilterChipsReadAloudTest {
         assertChipHasCheck("上回る", false)
         assertChipHasCheck("画像", false)
 
-        // 判定のチップは先頭のアイコンが判定を表すので, チェックは末尾に出る
+        // 判定のチップは先頭のアイコンが判定を表すので, チェックは末尾に表示される
         chip("上回る").performClick()
         assertEquals(1, selectedIconCount())
         assertChipHasCheck("上回る", true)

@@ -3,16 +3,16 @@ package io.github.victor_von_pooh.mlmobile.data
 /**
  * 接続コードの交換 (`POST /pair`) で ML-Studio に伝える, このスマホの名前の整え方.
  *
- * ML-Studio は「つないでいるスマホ」の一覧にこの名前を出す. 名前は任意なので,
+ * ML-Studio は「つないでいるスマホ」の一覧にこの名前を表示する. 名前は任意なので,
  * 整えた結果が空なら送らない. Android から名前を読む所は ui の層 (`DeviceNameReader`) に置き,
- * ここには Android に頼らない整え方だけを置く (単体テストで確かめられるようにするため).
+ * ここには Android に頼らない整え方だけを置く (単体テストで確認できるようにするため).
  */
 object DeviceName {
     /** 名前の長さの上限 (文字数). ML-Studio の一覧に収まる長さ. */
     const val MAX_LENGTH = 40
 
     /**
-     * 端末の名前 [deviceName] があればそれを, 無ければ [manufacturer] と [model] をつないだ物を選び, 整えて返す.
+     * 端末の名前 [deviceName] があればそれを, 無ければ [manufacturer] と [model] を連結したものを選び, 整えて返す.
      *
      * 端末の名前が空や空白だけのときも, 無いものとして製造元と機種名を使う.
      * どれも使えなければ null (名前を送らない).
@@ -35,7 +35,7 @@ object DeviceName {
      */
     fun tidy(raw: String?): String? {
         if (raw == null) return null
-        // 1 文字 (コードポイント) ごとに調べ, 残す物だけを集める
+        // 1 文字 (コードポイント) ごとに調べ, 残すものだけを集める
         val kept = raw.codePoints().toArray().filter { isPrintable(it) }
         val cleaned = String(kept.toIntArray(), 0, kept.size).trim()
         val points = cleaned.codePoints().toArray()

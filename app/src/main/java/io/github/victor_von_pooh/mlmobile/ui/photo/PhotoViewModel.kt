@@ -35,18 +35,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 写真を縮めて送り, 推論の結果を読むまでの様子.
+ * 写真を縮小して送り, 推論の結果を読むまでの状態.
  *
- * `sealed interface` は, 取りうる様子を全てここに並べる型. `when` で書くと, 書き漏れをコンパイラが教えてくれる.
+ * `sealed interface` は, 取りうる状態を全てここに並べる型. `when` で書くと, 書き漏れをコンパイラが教えてくれる.
  */
 sealed interface PhotoSend {
     /** 何もしていない. 写真を選べる. */
     data object Idle : PhotoSend
 
-    /** 選んだ写真を縮めている. */
+    /** 選んだ写真を縮小している. */
     data object Preparing : PhotoSend
 
-    /** 縮めた写真を送り, ML-Studio の推論を待っている. */
+    /** 縮小した写真を送り, ML-Studio の推論を待っている. */
     data object Sending : PhotoSend
 
     /**
@@ -59,14 +59,14 @@ sealed interface PhotoSend {
     /** 写真を送れる形にできなかった. 送っていない. */
     data class Rejected(val failure: PrepareFailure) : PhotoSend
 
-    /** 送ったが失敗した. 送り直せる理由なら, 縮めた写真は ViewModel が持っている. */
+    /** 送ったが失敗した. 送り直せる理由なら, 縮小した写真は ViewModel が保持している. */
     data class Failed(val problem: ApiProblem) : PhotoSend
 
     /** ギャラリーで複数枚を選び, 1 枚ずつ順に送っている最中か, 送り終えた (止めた) 後の一覧. */
     data class Batch(val batch: PhotoBatch) : PhotoSend
 }
 
-/** 縮めている最中か送っている最中か. この間は写真を選ぶ操作を受け付けない (二重に送らないため). */
+/** 縮小している最中か送っている最中か. この間は写真を選ぶ操作を受け付けない (二重に送らないため). */
 val PhotoSend.busy: Boolean
     get() = this is PhotoSend.Preparing || this is PhotoSend.Sending || (this is PhotoSend.Batch && batch.running)
 
@@ -83,13 +83,13 @@ sealed interface BatchOutcome {
 }
 
 /**
- * まとめて送った写真 1 枚. [number] は選んだ順の番号 (1 から). [thumbnail] は一覧に出す縮小画像の JPEG
- * (縮められなかったら null). 送った写真そのものは持たない (一度に全部を記憶に置かないため).
+ * まとめて送った写真 1 枚. [number] は選んだ順の番号 (1 から). [thumbnail] は一覧に表示する縮小画像の JPEG
+ * (縮小できなかったら null). 送った写真そのものは保持しない (一度に全部をメモリに置かないため).
  */
 class BatchItem(val number: Int, val outcome: BatchOutcome, val thumbnail: ByteArray?)
 
 /**
- * 複数枚を 1 枚ずつ送る流れの様子.
+ * 複数枚を 1 枚ずつ送る流れの状態.
  *
  * @property total 選んだ枚数
  * @property items 結果が出た写真 (選んだ順. 失敗した写真も含む)
@@ -112,30 +112,30 @@ data class PhotoBatch(
     /** 推論が成功した枚数. */
     val doneCount: Int get() = items.count { it.outcome is BatchOutcome.Done }
 
-    /** 推論できなかった枚数 (縮められなかった写真と, 送って失敗した写真). */
+    /** 推論できなかった枚数 (縮小できなかった写真と, 送って失敗した写真). */
     val failedCount: Int get() = items.size - doneCount
 
-    /** 送っていない枚数 (やめたか止めたときに知らせる). */
+    /** 送っていない枚数 (やめたか止めたときに伝える). */
     val remaining: Int get() = total - items.size
 }
 
 /**
  * 写真で推論の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題の写真を受け付けるパッケージの一覧と,
- * 写真を送って推論する流れを持つ.
+ * 写真を送って推論する流れを保持する.
  *
  * 画面を回しても, 他のタブへ移って戻っても, 送っている最中の処理と結果は残る (ViewModel は画面の回転で作り直されないため).
  * 一覧を読む仕組みは他のタブと同じ [Loader].
  *
  * @param loadBundles 写真を受け付けるパッケージの一覧を 1 回読む処理
- * @param currentConnection 今覚えているつなぐ先. 送り始めたときの物と比べ, 送っている間に接続先が替わったら
+ * @param currentConnection 今保存している接続先. 送り始めたときの接続先と比べ, 送っている間に接続先が替わったら
  *   送るのをやめる (別の ML-Studio の結果を, 前の問題の履歴に書かないため). 単体テストでは決めた値を返す処理を渡す
- * @param currentIdentity 今覚えているつなぐ先の印 (宛先と暗号のままのトークンから作る. 復号しない). つなぐ先が替わったかは,
- *   この印で比べる. 履歴の書き込みの順番待ちの中で呼ぶので, 復号しない軽い読み方でなければならない
+ * @param currentIdentity 今保存している接続先の識別値 (宛先と暗号化したままのトークンから作る. 復号しない). 接続先が替わったかは,
+ *   この識別値で比べる. 履歴の書き込みの順番待ちの中で呼ぶので, 復号しない軽い読み方でなければならない
  *   (復号に失敗して捨てる流れは履歴を全て消そうとして, 同じ順番待ちで止まってしまうため)
  * @param busyRetryMillis 429 (他の写真を処理中) のとき, 送り直すまで待つ時間
- * @param upload 縮めた写真 (JPEG の中身) をパッケージ (識別子) に送って推論する処理. 送り始めたときにとった接続 [Connection] を
- *   そのまま渡す (送る時点で覚えた接続を読み直さないので, 途中で接続が替わっても別の ML-Studio へ届かない).
- *   アプリでは覚えたつなぐ先の ML-Studio へ送り, 単体テストでは決めた答えを返す処理を渡す
+ * @param upload 縮小した写真 (JPEG の中身) をパッケージ (識別子) に送って推論する処理. 送り始めたときにとった接続 [Connection] を
+ *   そのまま渡す (送る時点で保存した接続を再読み込みしないので, 途中で接続が替わっても別の ML-Studio へ届かない).
+ *   アプリでは保存した接続先の ML-Studio へ送り, 単体テストでは決めた応答を返す処理を渡す
  */
 class PhotoViewModel(
     loadBundles: suspend () -> ApiResult<List<PhotoBundle>>,
@@ -151,7 +151,7 @@ class PhotoViewModel(
 ) : ViewModel() {
     private val loader = Loader(viewModelScope, load = loadBundles)
 
-    /** 写真を受け付けるパッケージの一覧を読む様子. */
+    /** 写真を受け付けるパッケージの一覧を読む状態. */
     val bundles: StateFlow<Loadable<List<PhotoBundle>>> = loader.state
 
     private val _selectedBundle = MutableStateFlow<String?>(null)
@@ -161,7 +161,7 @@ class PhotoViewModel(
 
     private val _send = MutableStateFlow<PhotoSend>(PhotoSend.Idle)
 
-    /** 写真を送る流れの様子. */
+    /** 写真を送る流れの状態. */
     val send: StateFlow<PhotoSend> = _send.asStateFlow()
 
     /**
@@ -175,14 +175,14 @@ class PhotoViewModel(
     /** 履歴に残す問題の名前. 画面が問題の名前を知っているので, 画面から [updateProblemName] で受け取る. */
     private var problemName: String = ""
 
-    /** 送り直すための, 縮めた写真とパッケージ. 送り終えたら捨てる (大きな値を持ち続けないため). */
+    /** 送り直すための, 縮小した写真とパッケージ. 送り終えたら捨てる (大きな値を保持し続けないため). */
     private var pending: Pending? = null
 
     private class Pending(val bundle: String, val jpeg: ByteArray, val identity: String?)
 
     /**
-     * 送り始めたときのつなぐ先. [connection] で送り, [identity] が替わったかの比べの元になる.
-     * [connection] は復号したトークンを持つので, 送り直す写真には持たせず ([Pending]), 送り直すときに読み直して [identity] が同じか比べる.
+     * 送り始めたときの接続先. [connection] で送り, [identity] が替わったかの比べの元になる.
+     * [connection] は復号したトークンを保持するので, 送り直す写真には持たせず ([Pending]), 送り直すときにもう一度読んで [identity] が同じか比べる.
      */
     private class Start(val connection: Connection?, val identity: String?)
 
@@ -204,7 +204,7 @@ class PhotoViewModel(
         viewModelScope.launch { runHistory { it.clearProblem(problemId) } }
     }
 
-    /** 履歴の読み書きで失敗しても, アプリを落とさず推論の結果の表示を妨げない (履歴は付け足しの機能のため). */
+    /** 履歴の読み書きで失敗しても, アプリをクラッシュさせず推論の結果の表示を妨げない (履歴は付加的な機能のため). */
     private suspend fun runHistory(action: suspend (PhotoHistoryStore) -> Unit) {
         val store = history ?: return
         try {
@@ -233,7 +233,7 @@ class PhotoViewModel(
                 val thumbnail = thumbnailOf()
                 val bundleName = prediction.bundle?.takeUnless { it.isBlank() }
                     ?: bundles.value.value?.firstOrNull { it.id == bundle }?.name
-                // 書く直前 (履歴の書き込みの順番待ちの中) に, つなぐ先が替わっていないかを比べる.
+                // 書く直前 (履歴の書き込みの順番待ちの中) に, 接続先が替わっていないかを比べる.
                 // 替わると履歴は全て消されるので, その後に前の ML-Studio の結果を書かない
                 it.addIf(
                     PhotoHistoryEntry(
@@ -254,9 +254,9 @@ class PhotoViewModel(
     }
 
     /**
-     * 今のつなぐ先が, 送り始めたときの [start] から替わったか. 印 ([currentIdentity]) で比べる.
-     * 読み込みの例外 (入出力の失敗など) は替わったとは見なさない. 覚えているのに一時の失敗で今は読めないときも,
-     * 保存した暗号文は変わらないので替わったとは見なされない (一時の失敗で送っている最中の写真を止めないため).
+     * 今の接続先が, 送り始めたときの [start] から替わったか. 識別値 ([currentIdentity]) で比べる.
+     * 読み込みの例外 (入出力の失敗など) は替わったとは見なさない. 保存しているのに一時的な失敗で今は読めないときも,
+     * 保存した暗号文は変わらないので替わったとは見なされない (一時的な失敗で送っている最中の写真を止めないため).
      */
     private suspend fun changedSince(start: Start): Boolean {
         val now = try {
@@ -270,7 +270,7 @@ class PhotoViewModel(
     }
 
     /**
-     * [jpeg] の縮小画像を作る. 作れなければ null. 画像の復号と書き出しは重いので, メインスレッドから外す.
+     * [jpeg] の縮小画像を作る. 作れなければ null. 画像の復号と出力は重いので, メインスレッドから外す.
      * 止められたことは飲み込まず投げ直す (コルーチンを正しく止めるため).
      */
     private suspend fun thumbnailOf(jpeg: ByteArray): ByteArray? =
@@ -284,7 +284,7 @@ class PhotoViewModel(
             null
         }
 
-    /** パッケージの一覧を読み直す. */
+    /** パッケージの一覧を再読み込みする. */
     fun refresh() = loader.refresh()
 
     /** パッケージ [id] を選ぶ. 送っている最中は変えない. */
@@ -293,14 +293,14 @@ class PhotoViewModel(
     }
 
     /**
-     * 写真を縮めて送る. 縮める処理 [prepare] は呼んだ画面が渡す (写真を開くには Android の窓口が要り,
-     * ViewModel にそれを持たせないため). 縮める間と送る間は次を受け付けない.
+     * 写真を縮小して送る. 縮小の処理 [prepare] は呼んだ画面が渡す (写真を開くには Android の ContentResolver が必要で,
+     * ViewModel にそれを持たせないため). 縮小の間と送る間は次を受け付けない.
      *
      * 使うパッケージは [effectiveBundle] で決める. 一覧が読めていないなど, パッケージが無ければ何もしない.
-     * 画面の操作から呼ぶ (メインの糸で呼ぶ前提. 確認と書き換えの間に他の呼び出しが割り込まない).
+     * 画面の操作から呼ぶ (メインスレッドで呼ぶ前提. 確認と書き換えの間に他の呼び出しが割り込まない).
      *
      * @return 受け付けて [prepare] を動かすなら真. 受け付けなかったら偽で, [prepare] は動かない
-     *   (呼んだ側が, 渡すはずだった一時の写真を自分で消せるように)
+     *   (呼んだ側が, 渡すはずだった一時ファイルの写真を自分で消せるように)
      */
     fun submit(prepare: suspend () -> PrepareResult): Boolean {
         val bundle = effectiveBundle(bundles.value.value, _selectedBundle.value) ?: return false
@@ -310,7 +310,7 @@ class PhotoViewModel(
             val prepared = try {
                 prepare()
             } catch (e: CancellationException) {
-                // 止められたことを知らせる例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
+                // 止められたことを伝える例外は飲み込まずに投げ直す (コルーチンを正しく止めるため)
                 throw e
             } catch (_: Exception) {
                 PrepareResult.Failed(PrepareFailure.Unreadable)
@@ -324,15 +324,15 @@ class PhotoViewModel(
     }
 
     /**
-     * 複数枚の写真を, 選んだ順に 1 枚ずつ送る. 同時には送らない (ML-Studio の同時に受ける数と,
-     * 他の写真を処理中の 429 に当たらないため). 1 枚を縮めて送り, 結果を受けてから次を縮める
-     * (一度に全部を記憶に読み込まないため). 成功した写真は 1 枚ずつ履歴に残す.
+     * 複数枚の写真を, 選んだ順に 1 枚ずつ送る. 同時には送らない (ML-Studio が同時に受け付ける数と,
+     * 他の写真を処理中の 429 に当たらないため). 1 枚を縮小して送り, 結果を受けてから次を縮小する
+     * (一度に全部をメモリに読み込まないため). 成功した写真は 1 枚ずつ履歴に残す.
      *
-     * 1 枚の失敗では止めず, 次の写真を続ける. 続けても通らない理由 ([BatchFailureKind.Stop]. 429 は 1 回だけ送り直してから) と,
-     * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたとき, 送っている間につなぐ先が替わったときは止める (残りを送っても同じ失敗を重ねるだけのため).
+     * 1 枚の失敗では止めず, 次の写真を続ける. 続けても成功しない理由 ([BatchFailureKind.Stop]. 429 は 1 回だけ送り直してから) と,
+     * ML-Studio の不調が [TROUBLE_LIMIT] 回続いたとき, 送っている間に接続先が替わったときは止める (残りを送っても同じ失敗を重ねるだけのため).
      * 枚数は [MAX_PHOTOS] までに切る. パッケージが無いなど受け付けない状況では偽を返し, [prepares] は動かない.
      *
-     * @param prepares 写真ごとに縮める処理 (写真を開く Android の窓口は, 呼んだ画面が持つため)
+     * @param prepares 写真ごとに縮小する処理 (写真を開く Android の ContentResolver は, 呼んだ画面が持つため)
      */
     fun submitBatch(prepares: List<suspend () -> PrepareResult>): Boolean {
         val list = prepares.take(MAX_PHOTOS)
@@ -366,7 +366,7 @@ class PhotoViewModel(
         val start = readStart()
         for ((index, prepare) in prepares.withIndex()) {
             val number = index + 1
-            // 送っている間につなぐ先が替わったら止める (別の ML-Studio に送り続けず, 結果を履歴にも残さないため)
+            // 送っている間に接続先が替わったら止める (別の ML-Studio に送り続けず, 結果を履歴にも残さないため)
             if (changedSince(start)) {
                 stopBatch(ApiProblem.NoConnection)
                 return
@@ -430,7 +430,7 @@ class PhotoViewModel(
     }
 
     /**
-     * 送り始めるときのつなぐ先. 印を先に読み, 次に接続を読む (間に替わると, 印と接続がずれ,
+     * 送り始めるときの接続先. 識別値を先に読み, 次に接続を読む (間に替わると, 識別値と接続がずれ,
      * 後の比べで替わったと分かって送らないため). 読めなければ接続は null (送れないので, そのまま失敗として扱われる).
      */
     private suspend fun readStart(identity: String? = null, useIdentity: Boolean = false): Start {
@@ -474,24 +474,24 @@ class PhotoViewModel(
         viewModelScope.launch { sendNow(target.bundle, target.jpeg, readStart(target.identity, useIdentity = true)) }
     }
 
-    /** 写真を送れる形にできなかったことを知らせる (カメラのアプリが無いときなど, 画面の側で分かった失敗). */
+    /** 写真を送れる形にできなかったことを伝える (カメラのアプリが無いときなど, 画面の側で分かった失敗). */
     fun reject(failure: PrepareFailure) {
         if (begin(PhotoSend.Rejected(failure))) pending = null
     }
 
-    /** 様子を [next] に替える. 縮めている最中か送っている最中なら替えずに偽を返す. */
+    /** 状態を [next] に替える. 縮小している最中か送っている最中なら替えずに偽を返す. */
     private fun begin(next: PhotoSend): Boolean {
         if (_send.value.busy) return false
         _send.value = next
         return true
     }
 
-    /** [jpeg] をパッケージ [bundle] に送り, 結果を様子に入れる. */
+    /** [jpeg] をパッケージ [bundle] に送り, 結果を状態に入れる. */
     private suspend fun sendNow(bundle: String, jpeg: ByteArray, start: Start) {
         pending = Pending(bundle, jpeg, start.identity)
         _send.value = PhotoSend.Sending
         if (changedSince(start)) {
-            // 縮めている間などにつなぐ先が替わった. 前の ML-Studio へも新しい方へも送らない
+            // 縮小している間などに接続先が替わった. 前の ML-Studio へも新しい方へも送らない
             pending = null
             _send.value = PhotoSend.Failed(ApiProblem.NoConnection)
             return
@@ -501,11 +501,11 @@ class PhotoViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // 思わない例外でもアプリを落とさず, ML-Studio に届かなかったとして出す
+            // 想定外の例外でもアプリをクラッシュさせず, ML-Studio に届かなかったとして表示する
             ApiResult.Failed(ApiProblem.Unreachable)
         }
         if (changedSince(start)) {
-            // 送っている間につなぐ先が替わった. 結果は別の ML-Studio の物かもしれないので, 出さず履歴にも残さない
+            // 送っている間に接続先が替わった. 結果は別の ML-Studio のものかもしれないので, 表示せず履歴にも残さない
             pending = null
             _send.value = PhotoSend.Failed(ApiProblem.NoConnection)
             return
@@ -513,13 +513,13 @@ class PhotoViewModel(
         when (result) {
             is ApiResult.Ok -> {
                 pending = null
-                // 画面に出す時刻と履歴に残す時刻を同じ値にする
+                // 画面に表示する時刻と履歴に残す時刻を同じ値にする
                 val finishedAt = now()
                 _send.value = PhotoSend.Done(result.value, finishedAt)
                 record(bundle, { thumbnailOf(jpeg) }, result.value, finishedAt, start)
             }
             is ApiResult.Failed -> {
-                // 送り直せない理由なら, 持っていても使えないので捨てる
+                // 送り直せない理由なら, 保持していても使えないので捨てる
                 if (!canResend(result.problem)) pending = null
                 _send.value = PhotoSend.Failed(result.problem)
             }
@@ -533,13 +533,13 @@ class PhotoViewModel(
         /** 429 (他の写真を処理中) のとき, 1 回だけ送り直すまで待つ時間. 数秒で空くことが多いため. */
         const val BUSY_RETRY_MILLIS = 5_000L
 
-        /** ML-Studio の不調 (つながらない, 時間切れ, 内部の不具合) がこの回数続いたら, まとめて送るのを止める. */
+        /** ML-Studio の不調 (接続できない, タイムアウト, 内部の不具合) がこの回数続いたら, まとめて送るのを止める. */
         const val TROUBLE_LIMIT = 2
 
         /** 履歴に残す種類の数. ML-Studio が返す上位の数 (5) と同じ. */
         const val HISTORY_CLASSES = 5
 
-        /** この ViewModel の作り方. 箱から覚えたつなぐ先で問い合わせる層を取り出す. [problem] は問題の識別子. */
+        /** この ViewModel の作り方. コンテナから, 保存した接続先に問い合わせる層を取り出す. [problem] は問題の識別子. */
         fun factory(container: AppContainer, problem: String): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {

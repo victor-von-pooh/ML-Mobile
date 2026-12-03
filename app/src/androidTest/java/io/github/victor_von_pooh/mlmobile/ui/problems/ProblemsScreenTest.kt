@@ -65,7 +65,7 @@ class ProblemsScreenTest {
         progress = mapOf("problem" to StageProgress("blocked"), "data" to StageProgress("skip")),
     )
 
-    /** 押された問題の記録. */
+    /** タップされた問題の記録. */
     private val selected = mutableListOf<String>()
     private var refreshed = 0
 
@@ -83,14 +83,14 @@ class ProblemsScreenTest {
         }
     }
 
-    /** 問題 [name] の札. 押せる札は中の文を 1 つにまとめるので, 名前を含む押せる物で探す. */
+    /** 問題 [name] のカード. タップできるカードは中の文を 1 つにまとめるので, 名前を含むタップできる部品で探す. */
     private fun card(name: String) = composeRule.onNode(hasText(name, substring = true) and hasClickAction())
 
     private fun SemanticsNodeInteraction.assertStateDescription(expected: String): SemanticsNodeInteraction =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
 
     /**
-     * 段階の行. 押せる行は中の文を 1 つにまとめるので, 段階の名前を含む押せる物で探す. [index] は一覧の何番目のカードか.
+     * 段階の行. タップできる行は中の文を 1 つにまとめるので, 段階の名前を含むタップできる部品で探す. [index] は一覧の何番目のカードか.
      * 段階の名前が text でなく contentDescription に入る行 (状態が無い段階) もあるので, どちらでも探す.
      * 別の行の説明文に名前が入っていても拾わないよう, 名前は完全一致で探す.
      */
@@ -99,7 +99,7 @@ class ProblemsScreenTest {
             (hasText(stage) or hasContentDescription("$stage なし")) and hasClickAction(),
         )[index]
 
-    /** 段階の行の中の文を読み上げの順に並べた物. */
+    /** 段階の行の中の文を読み上げの順に並べたもの. */
     private fun rowTexts(stage: String, index: Int = 0): List<String> =
         stageRow(stage, index).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
 
@@ -118,7 +118,7 @@ class ProblemsScreenTest {
         ).forEach { (stage, state) ->
             assertEquals(stage, state, rowTexts(stage)[1])
         }
-        // 状態の短い文は状態の名前の後に出す
+        // 状態の短い文は状態の名前の後に表示する
         assertEquals("学習のプロジェクトを書き出しました", rowTexts("問題の設定")[2])
         assertEquals("前提が不足", rowTexts("問題の設定", 1)[1])
         assertEquals("不要", rowTexts("データの分析", 1)[1])
@@ -147,13 +147,13 @@ class ProblemsScreenTest {
     fun opensAndClosesStageDetail() {
         show(Loadable(value = listOf(churn)))
 
-        // 開く前は, 理由の全文も戻る段階も出ない
+        // 開く前は, 理由の全文も戻る段階も表示されない
         composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
         stageRow("データの分析").assertStateDescription("閉じています").performClick()
 
         composeRule.onNodeWithText("理由: 問題の答えが変わりました").assertIsDisplayed()
         stageRow("データの分析").assertStateDescription("開いています")
-        // 札を押したのではないので, 問題は選ばれない
+        // カードをタップしたのではないので, 問題は選ばれない
         assertEquals(emptyList<String>(), selected)
 
         stageRow("データの分析").performClick()
@@ -174,7 +174,7 @@ class ProblemsScreenTest {
 
     @Test
     fun keepsDetailOpenWhenSnapshotIsReplacedByFreshList() {
-        // 最後に読めた一覧で開いた行は, 読み直しに成功して新しい一覧に替わっても開いたままにする
+        // 最後に読めた一覧で開いた行は, 再読み込みに成功して新しい一覧に替わっても開いたままにする
         var state by mutableStateOf(
             Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
         )
@@ -256,7 +256,7 @@ class ProblemsScreenTest {
 
     @Test
     fun opensDetailOfSnapshotList() {
-        // 最後に読めた一覧を出している間も開ける (読めた時点の値)
+        // 最後に読めた一覧を表示している間も開ける (読めた時点の値)
         show(
             Loadable(
                 problem = ApiProblem.Unreachable,
@@ -290,7 +290,7 @@ class ProblemsScreenTest {
 
     @Test
     fun keepsListBelowProblem() {
-        // 読み直しが失敗しても, 前に読めた一覧は札の下に残し, 読み直せる
+        // 再読み込みが失敗しても, 前に読めた一覧はカードの下に残し, 再読み込みできる
         show(Loadable(value = listOf(churn), problem = ApiProblem.Unreachable))
 
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
@@ -302,7 +302,7 @@ class ProblemsScreenTest {
 
     /**
      * 寿命 (Lifecycle) を手で進められる持ち主. 画面が裏に回って前に戻る動きを, タブを移らずに起こすために使う.
-     * createUnsafe は画面の糸の確かめを省く作り方 (テストの糸から状態を変えるため).
+     * createUnsafe は画面のスレッドの確認を省く作り方 (テストのスレッドから状態を変えるため).
      */
     private class TestLifecycleOwner : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this)
@@ -331,7 +331,7 @@ class ProblemsScreenTest {
         card("解約の引き止め").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, loads) }
 
-        // 他のタブへ移って (前に出ていない) 戻ると読み直し, 一覧は出したまま
+        // 他のタブへ移って (前面に無い状態で) 戻ると再読み込みし, 一覧は表示したまま
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         card("解約の引き止め").assertIsDisplayed()

@@ -16,7 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.R
 
 /**
- * 札の 1 行. 項目の名前を左に, 値を右に太字で出す. 学習のジョブの札と結果の札が使う.
+ * カードの 1 行. 項目の名前を左に, 値を右に太字で表示する. 学習のジョブのカードと結果のカードが使う.
  *
  * @param label 項目の名前の文の番号
  * @param value 値の文の番号と入れる値. 値が無いときは `Message(R.string.value_none)` (「-」) を渡す
@@ -28,7 +28,7 @@ fun InfoRow(@StringRes label: Int, value: Message, modifier: Modifier = Modifier
         val labelText = stringResource(label)
         // *value.args.toTypedArray() は, 並びを 1 つずつの引数に広げて渡す書き方
         val valueText = stringResource(value.id, *value.args.toTypedArray())
-        // 読み上げでは, 項目の名前と値を 1 つにつなげて読む (「エポック 3 / 20」). 値が無いときの「-」は
+        // 読み上げでは, 項目の名前と値を 1 つに連結して読む (「エポック 3 / 20」). 値が無いときの「-」は
         // 記号として読まれてしまうので「なし」と読ませる. 名前の文字は値に含めるので, 名前だけを別に読ませない
         val spoken = if (value.id == R.string.value_none) {
             stringResource(R.string.value_spoken_none, labelText)

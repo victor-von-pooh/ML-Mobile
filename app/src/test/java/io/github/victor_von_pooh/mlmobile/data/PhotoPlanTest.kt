@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 写真を縮める計算 (Bitmap を使わない部分) を確かめる. */
+/** 写真を縮小する計算 (Bitmap を使わない部分) を確認する. */
 class PhotoPlanTest {
     @Test
     fun fitsLongSideAndKeepsAspectRatio() {
@@ -31,7 +31,7 @@ class PhotoPlanTest {
 
     @Test
     fun shrunkPhotosStayFarBelowPixelLimit() {
-        // 4000 万画素の上限ぎりぎり (と, それを超える) 大きさでも, 縮めた後は上限に収まる
+        // 4000 万画素の上限ぎりぎり (と, それを超える) 大きさでも, 縮小した後は上限に収まる
         for ((w, h) in listOf(8000 to 5000, 20000 to 20000, 40000 to 1000, 1 to 100_000)) {
             for (attempt in shrinkAttempts) {
                 val size = fitSize(w, h, attempt.maxSide)
@@ -76,7 +76,7 @@ class PhotoPlanTest {
 
     @Test
     fun mapsExifOrientationToFlipAndRotation() {
-        // 1 (そのまま) と知らない値は直さない
+        // 1 (そのまま) と未知の値は直さない
         assertEquals(OrientationFix(0, false), orientationFix(1))
         assertEquals(OrientationFix(0, false), orientationFix(0))
         assertEquals(OrientationFix(0, false), orientationFix(99))

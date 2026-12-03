@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 通信の安全の設定. AndroidManifest.xml の networkSecurityConfig から指す.
      平文の http は Tailscale の MagicDNS の名前 (ts.net とその下の名前) にだけ許し, 他の宛先は https だけにする.
-     Tailscale の道は WireGuard で暗号にされるので, ts.net への http は平文のまま網に流れない.
-     IP の範囲 (100.64.0.0/10) はここに書けないので, ML-Studio とは名前でつなぐ -->
+     Tailscale の道は WireGuard で暗号にされるので, ts.net への http は平文のままネットワークに流れない.
+     IP の範囲 (100.64.0.0/10) はここに書けないので, ML-Studio には名前で接続する -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">

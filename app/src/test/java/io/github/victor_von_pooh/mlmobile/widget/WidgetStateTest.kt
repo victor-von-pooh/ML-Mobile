@@ -14,7 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** ウィジェットに出す様子の決め方と, 3 行の文の振り分けを確かめる. */
+/** ウィジェットに表示する状態の決め方と, 3 行の文の振り分けを確認する. */
 class WidgetStateTest {
     private val problem = WidgetProblem("a1b2c3d4e5f6", "解約の引き止め", connection = 1)
     private val utc = ZoneId.of("UTC")
@@ -112,7 +112,7 @@ class WidgetStateTest {
 
     @Test
     fun notConnectedComesFirst() {
-        // つないでいなければ, 問題を選んでいても読まない
+        // 接続していなければ, 問題を選んでいても読まない
         assertEquals(WidgetState.NotConnected, widgetStateOf(false, problem, null))
     }
 

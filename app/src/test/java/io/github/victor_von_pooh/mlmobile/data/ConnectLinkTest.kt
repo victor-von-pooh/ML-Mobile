@@ -71,7 +71,7 @@ class ConnectLinkTest {
             "mlstudio://connect?v=2&url=$url&code=",
             // `=` が無い
             "mlstudio://connect?v=2&url=$url&code",
-            // 同じ名前が 2 度出る
+            // 同じ名前が 2 度現れる
             "mlstudio://connect?v=2&url=$url&code=$code&code=other",
             // `%` の後が崩れている
             "mlstudio://connect?v=2&url=$url&code=ab%zz",

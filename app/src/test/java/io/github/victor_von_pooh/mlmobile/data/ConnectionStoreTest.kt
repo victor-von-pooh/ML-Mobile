@@ -23,7 +23,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * つなぐ先の保存を, 一時のフォルダのファイルと偽の暗号 ([FakeTokenCipher]) で調べる (DataStore は端末なしでも動く).
+ * 接続先の保存を, 一時のフォルダのファイルと偽の暗号 ([FakeTokenCipher]) で調べる (DataStore は端末なしでも動く).
  * 本物の Keystore の暗号は端末の上の画面のテスト側 (KeystoreTokenCipherTest) で調べる.
  */
 class ConnectionStoreTest {
@@ -108,7 +108,7 @@ class ConnectionStoreTest {
     @Test
     fun migratesAPlainTokenToCipherText() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
-        // 暗号にする前の版が書いた形
+        // 暗号にする前のバージョンが書いた形
         dataStore.edit {
             it[stringPreferencesKey("url")] = url
             it[stringPreferencesKey("token")] = "old-plain-token"
@@ -118,7 +118,7 @@ class ConnectionStoreTest {
         // 読めて, そのまま使える
         assertEquals(Connection(url, "old-plain-token"), store.connection.first())
 
-        // 平文は消え, 暗号に書き直されている. 読み直しても同じ
+        // 平文は消え, 暗号に書き直されている. もう一度読んでも同じ
         val saved = raw(dataStore)
         assertNull(saved[stringPreferencesKey("token")])
         assertNotNull(saved[stringPreferencesKey("token_encrypted")])
@@ -136,7 +136,7 @@ class ConnectionStoreTest {
         val cipher = FakeTokenCipher().apply { failEncrypt = true }
         val store = ConnectionStore(dataStore, cipher)
 
-        // 暗号にできなくても, つなぐ先は読める (次に読んだときにまたやり直す)
+        // 暗号にできなくても, 接続先は読める (次に読んだときにまたやり直す)
         assertEquals(Connection(url, "old-plain-token"), store.connection.first())
         assertEquals("old-plain-token", raw(dataStore)[stringPreferencesKey("token")])
 
@@ -225,7 +225,7 @@ class ConnectionStoreTest {
             assertFalse(store.wasDiscarded())
         }
 
-        // 3 回目の起動で消して, 読み直しを案内する (履歴を消す知らせも出す)
+        // 3 回目の起動で消して, 再読み取りを案内する (履歴を消す通知も表示する)
         var forgotten = 0
         val third = ConnectionStore(dataStore, cipher, onForget = { forgotten++ })
         assertNull(third.connection.first())
@@ -250,11 +250,11 @@ class ConnectionStoreTest {
         store.save(Connection(url, "new-token"))
         assertTrue(hasSnapshot())
 
-        // 別の ML-Studio につなぎ替えたら消す
+        // 別の ML-Studio に接続し直したら消す
         store.save(Connection("http://other.example.ts.net:8000", "other-token"))
         assertFalse(hasSnapshot())
 
-        // つなぐ先を消したときも消す
+        // 接続先を消したときも消す
         saveSnapshot()
         store.clear()
         assertFalse(hasSnapshot())
@@ -292,12 +292,12 @@ class ConnectionStoreTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("c.preferences_pb") }
         val cipher = FakeTokenCipher()
         val store = ConnectionStore(dataStore, cipher)
-        // 何も覚えていなければ偽
+        // 何も保存していなければ偽
         assertFalse(store.hasUnreadableSaved())
 
         store.save(Connection(url, "secret-token"))
 
-        // 一時の不具合で読めないあいだは, 覚えたままだと分かる
+        // 一時の不具合で読めないあいだは, 保存したままだと分かる
         cipher.decryptFailsTemporarily = true
         assertNull(store.connection.first())
         assertTrue(store.hasUnreadableSaved())
@@ -326,13 +326,13 @@ class ConnectionStoreTest {
         store.connection.first()
         assertTrue(store.wasDiscarded())
 
-        // QR コードを読み直して覚え直した
+        // QR コードをもう一度読み取って保存し直した
         cipher.keyLost = false
         store.save(Connection(url, "token-b"))
         assertFalse(store.wasDiscarded())
         assertEquals(Connection(url, "token-b"), store.connection.first())
 
-        // 消した後も印は残らない
+        // 消した後もタグは残らない
         cipher.keyLost = true
         store.connection.first()
         store.clear()
@@ -376,15 +376,15 @@ class ConnectionStoreTest {
         assertEquals(true, store.saveEventsSince(connection, "2026-12-01T10:00:00+09:00"))
         assertEquals("2026-12-01T10:00:00+09:00", store.eventsSince())
 
-        // 同じ宛先で QR コードを読み直した (トークンだけが替わった) ときは残す
+        // 同じ宛先で QR コードをもう一度読み取った (トークンだけが替わった) ときは残す
         store.save(Connection("http://mac.example.ts.net:8000", "token-b"))
         assertEquals("2026-12-01T10:00:00+09:00", store.eventsSince())
 
-        // 別の ML-Studio につないだときは初めからにする
+        // 別の ML-Studio に接続したときは初めからにする
         store.save(Connection("http://other.example.ts.net:8000", "token-c"))
         assertNull(store.eventsSince())
 
-        // つなぐ先を消したときも
+        // 接続先を消したときも
         val other = Connection("http://other.example.ts.net:8000", "token-c")
         store.saveEventsSince(other, "2026-12-01T11:00:00+09:00")
         store.clear()
@@ -396,13 +396,13 @@ class ConnectionStoreTest {
         val store = newStore(backgroundScope)
         val old = Connection("http://mac.example.ts.net:8000", "token-a")
         store.save(old)
-        // 確認している間に別の ML-Studio につなぎ替えた
+        // 確認している間に別の ML-Studio に接続し直した
         store.save(Connection("http://other.example.ts.net:8000", "token-b"))
 
         assertEquals(false, store.saveEventsSince(old, "2026-12-01T10:00:00+09:00"))
         assertNull(store.eventsSince())
 
-        // つなぐ先を消した後も書かない
+        // 接続先を消した後も書かない
         store.clear()
         assertEquals(false, store.saveEventsSince(old, "2026-12-01T10:00:00+09:00"))
         assertNull(store.eventsSince())
@@ -426,7 +426,7 @@ class ConnectionStoreTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { folder.newFile("forget.preferences_pb") }
         val store = ConnectionStore(dataStore, FakeTokenCipher(), onForget = { forgotten++ })
 
-        // 初めて覚えるときと, 同じ宛先で覚え直すときは呼ばない
+        // 初めて保存するときと, 同じ宛先で保存し直すときは呼ばない
         store.save(Connection(url, "token-a"))
         store.save(Connection(url, "token-b"))
         assertEquals(0, forgotten)

@@ -20,13 +20,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** ML-Studio から読む画面に共通の部品 (読めなかったときの札, 引いて読み直す入れ物) のテスト. */
+/** ML-Studio から読む画面に共通の部品 (読めなかったときのカード, スワイプして再読み込みするコンテナ) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class CommonPartsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** 押された操作の記録. */
+    /** タップされた操作の記録. */
     private val calls = mutableListOf<String>()
 
     private fun show(state: Loadable<String>) {
@@ -55,7 +55,7 @@ class CommonPartsTest {
 
     @Test
     fun retriesWhenUnreachable() {
-        // 前に読めた物は, 読めなかった理由の下に残す
+        // 前に読めた一覧は, 読めなかった理由の下に残す
         show(Loadable(value = "前の一覧", problem = ApiProblem.Unreachable))
 
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
@@ -91,7 +91,7 @@ class CommonPartsTest {
         show(Loadable(problem = ApiProblem.Unauthorized))
 
         composeRule.onNodeWithText("ML-Studio との接続が切れました", substring = true).assertIsDisplayed()
-        // 同じトークンで読み直しても同じなので「もう一度読む」は出さず, ML-Studio との接続へ案内する
+        // 同じトークンで再読み込みしても同じなので「再読み込み」は表示せず, ML-Studio との接続へ案内する
         composeRule.onNodeWithText("再読み込み").assertDoesNotExist()
         composeRule.onNodeWithText("ML-Studio との接続を開く").performClick()
 
@@ -111,14 +111,14 @@ class CommonPartsTest {
 
     @Test
     fun refreshesFromAccessibilityAction() {
-        // 引く操作ができない読み上げでも, 「もう一度読む」の操作で読み直せる
+        // スワイプの操作ができない読み上げでも, 「再読み込み」の操作で再読み込みできる
         show(Loadable(value = "一覧"))
 
         val refresh = SemanticsMatcher("再読み込みの操作を持つ") { node ->
             node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "再読み込み" } == true
         }
         val actions = composeRule.onNode(refresh).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        // 操作は画面を描く糸 (スレッド) で動かす
+        // 操作は画面を描くスレッドで動かす
         composeRule.runOnIdle { actions.first { it.label == "再読み込み" }.action() }
 
         assertEquals(listOf("refresh"), calls)

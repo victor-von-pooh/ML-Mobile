@@ -33,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 学習タブのカードに出る時刻と経過時間のテスト. 時計を差し替え, 待たずに時間を進める.
+ * 学習タブのカードに表示される時刻と経過時間のテスト. 時計を差し替え, 待たずに時間を進める.
  *
  * ML-Studio のレスポンスも時計に合わせて進める (本物の ML-Studio は, 取得するたびに新しい経過の秒を返すため).
  * 期待する文は固定の値で書く.
@@ -110,7 +110,7 @@ class ElapsedTimeTest {
         settle()
     }
 
-    /** 経過時間の行は, カードの数だけある. 1 枚のカードに出ている経過時間の文だけを確認する. */
+    /** 経過時間の行は, カードの数だけある. 1 枚のカードに表示されている経過時間の文だけを確認する. */
     private fun assertElapsed(text: String) {
         composeRule.onAllNodes(hasContentDescription("経過時間 $text")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間", substring = true)).assertCountEquals(1)
@@ -122,7 +122,7 @@ class ElapsedTimeTest {
 
         composeRule.onAllNodes(hasContentDescription("開始時刻 11/30 21:05")).assertCountEquals(1)
         assertElapsed("2 分")
-        // エポックの下に進みの棒が出る (3 / 20 で 15%)
+        // エポックの下に進捗バーが表示される (3 / 20 で 15%)
         composeRule.onAllNodes(hasStateDescription("15%")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("終了時刻", substring = true)).assertCountEquals(0)
@@ -145,7 +145,7 @@ class ElapsedTimeTest {
         composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(0)
-        // 進みの棒は満ちている
+        // 進捗バーは満ちている
         composeRule.onAllNodes(hasStateDescription("100%")).assertCountEquals(1)
         // 終わったジョブは時計が進んでも変わらない
         advance(10 * 60_000L)
@@ -195,7 +195,7 @@ class ElapsedTimeTest {
         advance(54_500L)
         assertElapsed("3 分")
 
-        // ML-Studio に接続できなくなり, 最後に読めた一覧が出る. 時計が進んでも, 読めた時点の値のまま
+        // ML-Studio に接続できなくなり, 最後に読めた一覧が表示される. 時計が進んでも, 読めた時点の値のまま
         composeRule.runOnIdle { useSnapshot = true }
         settle()
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
@@ -248,13 +248,13 @@ class ElapsedTimeTest {
         advance(120_000L)
         assertElapsed("2 分")
 
-        // アプリへ戻った直後 (再取得する前) から, 動かなかった間の 2 分が足されている
+        // アプリへ戻った直後 (再取得する前) から, 動かなかった間の 2 分が加算されている
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
         settle()
         assertEquals(loadsInBackground, loads)
         assertElapsed("4 分")
 
-        // 前面に出て再取得しても, 値は巻き戻らない
+        // 前面に戻って再取得しても, 値は巻き戻らない
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         settle()
         assertElapsed("4 分")

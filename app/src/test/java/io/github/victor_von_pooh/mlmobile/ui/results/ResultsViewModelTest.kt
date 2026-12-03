@@ -17,7 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
-/** 結果の要約の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+/** 結果の要約の ViewModel を確認する. viewModelScope はテストのスレッドに差し替える. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ResultsViewModelTest {
     @Before
@@ -43,7 +43,7 @@ class ResultsViewModelTest {
         assertEquals(Loadable<List<InferenceResult>>(), viewModel.state.value)
         viewModel.refresh()
         assertEquals(Loadable(value = listOf(first)), viewModel.state.value)
-        // 読み直しに失敗しても, 前の一覧を残して理由を足す
+        // 再読み込みに失敗しても, 前の一覧を残して理由を追加する
         viewModel.refresh()
         assertEquals(Loadable(value = listOf(first), problem = ApiProblem.Unreachable), viewModel.state.value)
     }
@@ -63,7 +63,7 @@ class ResultsViewModelTest {
         val answers = ArrayDeque(
             listOf<ApiResult<List<InferenceResult>>>(ApiResult.Ok(listOf(first)), ApiResult.Failed(ApiProblem.Unreachable)),
         )
-        // 前に読めたときに控えた一覧を, 開き直したアプリ (新しい ViewModel) で読めなかったときに出す
+        // 前に読めたときに保存したキャッシュを, 開き直したアプリ (新しい ViewModel) で読めなかったときに表示する
         ResultsViewModel(openSnapshot = { slot }) { answers.removeFirst() }.refresh()
         val reopened = ResultsViewModel(openSnapshot = { slot }) { answers.removeFirst() }
 

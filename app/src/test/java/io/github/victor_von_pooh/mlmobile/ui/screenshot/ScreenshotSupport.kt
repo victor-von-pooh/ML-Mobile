@@ -39,7 +39,7 @@ internal object Screenshots {
         ),
     )
 
-    /** 画面 [content] を, 明るい表示か暗い表示で出して, 画像 `$name.png` を撮る. [beforeCapture] で画面を操作できる. */
+    /** 画面 [content] を, 明るい表示か暗い表示で描画して, 画像 `$name.png` を撮る. [beforeCapture] で画面を操作できる. */
     fun capture(
         rule: ComposeContentTestRule,
         name: String,

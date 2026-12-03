@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 複数枚をまとめて推論したときの結果の一覧のテスト. 通信もギャラリーも使わず, 決めた様子を渡して描きを確かめる. */
+/** 複数枚をまとめて推論したときの結果の一覧のテスト. 通信もギャラリーも使わず, 決めた状態を渡して描画を確認する. */
 @RunWith(AndroidJUnit4::class)
 class PhotoBatchScreenTest {
     @get:Rule
@@ -81,7 +81,7 @@ class PhotoBatchScreenTest {
         composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真が大きすぎて", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("この写真を読めませんでした", substring = true).performScrollTo().assertIsDisplayed()
-        // 終わった後は「やめる」を出さない
+        // 終わった後は「やめる」を表示しない
         composeRule.onNodeWithText("やめる").assertDoesNotExist()
 
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().performClick()
@@ -102,9 +102,9 @@ class PhotoBatchScreenTest {
             ),
         )
 
-        // 止めた理由は読み上げの知らせの 1 行に入る
+        // 止めた理由は読み上げのアナウンスの 1 行に入る
         composeRule.onNodeWithText("続けられないため, 途中で止めました (ML-Studio が他の写真を処理中です)", substring = true).performScrollTo().assertIsDisplayed()
-        // 止めた写真の行には「写真を選び直してください」で終わる文が出る (押す物は無い)
+        // 止めた写真の行には「写真を選び直してください」で終わる文が表示される (タップできる部品は無い)
         composeRule.onNodeWithText("ML-Studio がいま他の写真を処理中で, 受け付けられません", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("3 枚目から後は送っていません", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("3 枚目: 送っていません").performScrollTo().assertIsDisplayed()

@@ -18,7 +18,7 @@ internal fun SemanticsNode.spokenTexts(): List<String> {
 
 /**
  * liveRegion が付いた要素ごとに, 変わったときに読み上げられる文を集める.
- * 文が空の要素は含めない. 「読み上げない」は, この一覧に文が出ないことで確認する.
+ * 文が空の要素は含めない. 「読み上げない」は, この一覧に文が含まれないことで確認する.
  */
 internal fun ComposeContentTestRule.liveRegionAnnouncements(): List<String> =
     onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))

@@ -35,9 +35,9 @@ import org.robolectric.annotation.GraphicsMode
  * - 実行中, 後の処理中, 完了のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
  * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
  * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
- * - つながらないときの帯 (同じく外した, 帯の暗い表示の確認)
+ * - 接続できないときの帯 (同じく外した, 帯の暗い表示の確認)
  *
- * 経過時間は, 取得した時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過秒数のまま出す.
+ * 経過時間は, 取得した時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過秒数のまま表示する.
  * 開始時刻は, タイムゾーンを付けない文字列を渡す.
  * 撮影の設定と画像の置き場は `ProblemsScreenshotTest` と同じ. データは `TrainingScreenTest` と同じ形のダミーを渡す.
  */
@@ -102,7 +102,7 @@ class TrainingScreenshotTest {
         snapshot = Snapshot(jobs, "2026-11-30T21:05:00"),
     )
 
-    /** 曲線の真ん中あたりをタップして値の表示を出し, 検証の系列を隠す (値の表示と取り消し線を撮る). */
+    /** 曲線の真ん中あたりをタップして値の表示を開き, 検証の系列を隠す (値の表示と取り消し線を撮る). */
     private fun captureCurveReadout(name: String, darkTheme: Boolean) =
         Screenshots.capture(
             composeRule, name, darkTheme,

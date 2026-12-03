@@ -44,14 +44,14 @@ import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
- * 問題の一覧と進みの画面 (下のタブ「問題」). ViewModel から様子を読み, 描くのは [ProblemsContent] に任せる.
+ * 問題の一覧と進捗の画面 (下のタブ「問題」). ViewModel から状態を読み, 描画は [ProblemsContent] に任せる.
  *
- * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前に戻ったとき) に読み直す
- * (Mac で進めた段階を, 引かずに見られるようにするため). 読み直しの間も前に読めた一覧は残る.
+ * 画面が見えるたび (初めて開いたとき, 他のタブから戻ったとき, アプリが前面に戻ったとき) に再読み込みする
+ * (Mac で進めた段階を, スワイプしなくても見られるようにするため). 再読み込みの間も前に読めた一覧は残る.
  *
  * @param viewModel 一覧を読む ViewModel
  * @param selectedId 選んだ問題の識別子. 選んでいなければ null
- * @param onSelect 問題を押したとき
+ * @param onSelect 問題をタップしたとき
  * @param onLoaded 一覧を読めたとき (選んだ問題の名前を新しくするため)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
@@ -64,15 +64,15 @@ fun ProblemsScreen(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // LifecycleEventEffect は, 画面の寿命 (Lifecycle) の出来事が起きるたびに中の処理を動かす.
-    // ON_RESUME は画面が前に出て操作できるようになったとき. タブの画面は行き先ごとに寿命を持つので,
+    // LifecycleEventEffect は, 画面のライフサイクル (Lifecycle) のイベントが起きるたびに中の処理を動かす.
+    // ON_RESUME は画面が前面に来て操作できるようになったとき. タブの画面は行き先ごとにライフサイクルを持つので,
     // 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnLoaded by rememberUpdatedState(onLoaded)
-    // 読めた一覧が替わるたびに 1 度だけ知らせる. 描く処理の中で直に呼ぶと描き直しのたびに呼ぶので, LaunchedEffect に出す
+    // 読めた一覧が替わるたびに 1 度だけ onLoaded を呼ぶ. 描画の処理の中で直接呼ぶと再描画のたびに呼ぶので, LaunchedEffect に移す
     LaunchedEffect(state.value) {
         state.value?.let { currentOnLoaded(it) }
     }
@@ -86,16 +86,16 @@ fun ProblemsScreen(
     )
 }
 
-/** 問題の札の内側の余白. テストが札の上の余白を押すためにも使う. */
+/** 問題のカードの内側の余白. テストがカードの上の余白をタップするためにも使う. */
 internal val CARD_PADDING = 16.dp
 
 /**
- * 問題の一覧と進みの画面の中身. 見出し, 読めなかったときの札, 問題ごとの札の順に並べる.
+ * 問題の一覧と進捗の画面の中身. 見出し, 読めなかったときのカード, 問題ごとのカードの順に並べる.
  *
- * @param state 読む様子
- * @param selectedId 選んだ問題の識別子. その問題の札に印を付ける
- * @param onRefresh 読み直すとき
- * @param onSelect 問題の札を押したとき
+ * @param state 読む状態
+ * @param selectedId 選んだ問題の識別子. その問題のカードにマークを付ける
+ * @param onRefresh 再読み込みするとき
+ * @param onSelect 問題のカードをタップしたとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
 @Composable
@@ -107,10 +107,10 @@ fun ProblemsContent(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 開いている段階の行. 「問題の識別子/段階の鍵」の組の並び.
-    // LoadableColumn の外に置く (最後に読めた一覧から読み直しに成功して中身を描く場所が替わっても, 開いた行を閉じないため).
+    // 開いている段階の行. 「問題の識別子/段階のキー」の組の並び.
+    // LoadableColumn の外に置く (最後に読めた一覧から再読み込みに成功して中身を描画する場所が替わっても, 開いた行を閉じないため).
     // rememberSaveable は画面の回転でも値を戻す. 一覧に無くなった問題の組も残る (一覧に戻ったとき開いたままにするため.
-    // 組が増えるのは利用者が行を押した数だけ)
+    // 組が増えるのは利用者が行をタップした数だけ)
     var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     LoadableColumn(
         title = stringResource(R.string.problems_title),
@@ -127,8 +127,8 @@ fun ProblemsContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // 問題の数は多くないので, LazyColumn でなく並びのまま全てを描く
-            // (外側の入れ物が引いて読み直すために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
+            // 問題の数は多くないので, LazyColumn でなく Column のまま全てを描画する
+            // (外側のコンテナがスワイプして再読み込みするために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
             problems.forEach { problem ->
                 ProblemCard(
                     problem = problem,
@@ -146,10 +146,10 @@ fun ProblemsContent(
 }
 
 /**
- * 問題 1 つの札. 名前と 5 つの段階の状態を出し, 押すとその問題を選ぶ.
+ * 問題 1 つのカード. 名前と 5 つの段階の状態を表示し, タップするとその問題を選ぶ.
  *
- * 押せる札 (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. ただし段階の行は単独で押せる
- * (詳細を開く) ので, 札とは別の読み上げの単位になる. 問題を選ぶには, 名前の行か札の余白を押す.
+ * タップできるカード (`Card(onClick = ...)`) は中の文を 1 つにまとめて読み上げる. ただし段階の行は単独でタップできる
+ * (詳細を開く) ので, カードとは別の読み上げの単位になる. 問題を選ぶには, 名前の行かカードの余白をタップする.
  */
 @Composable
 private fun ProblemCard(
@@ -161,11 +161,11 @@ private fun ProblemCard(
 ) {
     Card(
         onClick = onClick,
-        // semantics の selected は, 読み上げで「選択済み」と伝え, 画面のテストで選んだ札を見分ける印
+        // semantics の selected は, 読み上げで「選択済み」と伝え, 画面のテストで選んだカードを見分けるフラグ
         modifier = Modifier
             .fillMaxWidth()
             .semantics { this.selected = selected },
-        // 選んだ札は枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も出す)
+        // 選んだカードは枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も表示する)
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
@@ -176,7 +176,7 @@ private fun ProblemCard(
                 Text(
                     text = problem.displayName,
                     style = MaterialTheme.typography.titleMedium,
-                    // weight(1f) は, 並びの残りの幅を全てこの部品に渡す (「選択中」を右の端に寄せるため)
+                    // weight(1f) は, Row の残りの幅を全てこのコンポーネントに渡す (「選択中」を右の端に寄せるため)
                     modifier = Modifier.weight(1f),
                 )
                 if (selected) {
@@ -187,7 +187,7 @@ private fun ProblemCard(
                     )
                 }
             }
-            // Stage.entries は enum の値を書いた順に並べた物
+            // Stage.entries は enum の値を書いた順に並べたリスト
             Stage.entries.forEach { stage ->
                 StageRow(
                     stage = stage,
@@ -207,11 +207,11 @@ private fun ProblemCard(
 internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
 
 /**
- * 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ出す.
+ * 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ表示する.
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する.
- * 押すと詳細 ([StageDetailView]) を行の下に開き, もう一度押すと閉じる.
+ * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
  *
- * 行全体を押せる所にし, 高さは 48dp 以上にする (押し損ねないため).
+ * 行全体をタップできる範囲にし, 高さは 48dp 以上にする (タップし損ねないため).
  * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
  * 段階の名前の直後に値を置く. 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
  */
@@ -259,7 +259,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                     }
                 }
                 val summary = progress?.summary.orEmpty()
-                // 開いていない間は 1 行に切る. 全文は開いた詳細に出す
+                // 開いていない間は 1 行に切る. 全文は開いた詳細に表示する
                 if (summary.isNotBlank() && !open) {
                     Text(
                         text = summary,
@@ -270,7 +270,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                     )
                 }
             }
-            // 開き閉じの印. 飾りなので読み上げからは外す (開き閉じは stateDescription が伝える)
+            // 開き閉じのアイコン. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
             Text(
                 text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
                 style = MaterialTheme.typography.labelSmall,
@@ -284,13 +284,13 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
     }
 }
 
-/** 段階の詳細. 状態の名前, 理由の全文, 戻る段階 (応答にあるときだけ) を出す. 文は応答の物をそのまま写す. */
+/** 段階の詳細. 状態の名前, 理由の全文, 戻る段階 (応答にあるときだけ) を表示する. 文は応答の文をそのまま写す. */
 @Composable
 private fun StageDetailView(detail: StageDetail) {
     val reasonText = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason)
     // 状態が無いときは戻る段階も無い
     val backText = detail.back?.let { stringResource(R.string.stage_detail_back, stringResource(stageName(it))) }
-    // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめた部品に contentDescription があると,
+    // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめたコンポーネントに contentDescription があると,
     // 中の文は読み上げられなくなるので, 理由と戻る段階も含めた 1 つの文にして外側に付ける
     val noneSpoken = if (detail.state == R.string.value_none) {
         listOfNotNull(stringResource(R.string.value_none_spoken), reasonText, backText).joinToString(". ")
@@ -314,7 +314,7 @@ private fun StageDetailView(detail: StageDetail) {
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun ProblemsContentPreview() {

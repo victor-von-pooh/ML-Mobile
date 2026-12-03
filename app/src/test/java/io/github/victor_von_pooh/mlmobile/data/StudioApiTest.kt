@@ -23,15 +23,15 @@ import java.net.ConnectException
 import java.net.UnknownHostException
 
 /**
- * ML-Studio への問い合わせと, 答えから理由への振り分けを確かめる.
+ * ML-Studio への問い合わせと, 応答から理由への振り分けを確認する.
  *
- * Ktor の MockEngine は網に出ず, テストが決めた答えを返す. 送った要求も中で確かめられる.
+ * Ktor の MockEngine はネットワークに出ず, テストが決めた応答を返す. 送った要求も中で確認できる.
  * runTest は suspend の関数をテストの中で呼ぶための道具.
  */
 class StudioApiTest {
     private val connection = Connection("http://mac.example.ts.net:8000", "secret-token")
 
-    /** ML-Studio の `GET /info` の答えの見本. */
+    /** ML-Studio の `GET /info` の応答の見本. */
     private val infoJson = """
         {"name": "ML-Studio", "version": "0.4.0", "api_version": 1, "versions": [1],
          "machine": "mac", "now": "2026-11-30T21:00:00+09:00"}
@@ -59,7 +59,7 @@ class StudioApiTest {
 
     @Test
     fun skipsUnknownFieldsAndAcceptsNull() = runTest {
-        // ML-Studio は v1 の中で項目を足してよく, 分からない値は null にする
+        // ML-Studio は v1 の中で項目を追加してよく, 分からない値は null にする
         val api = api {
             json("""{"name": "ML-Studio", "version": null, "api_version": 1, "versions": [1, 2],
                 "machine": null, "now": null, "added": {"x": 1}}""")
@@ -111,7 +111,7 @@ class StudioApiTest {
 
     @Test
     fun reportsUnreachable() = runTest {
-        // 網の誤り (名前が引けない, つながらない, 時間切れ) は IOException の仲間で届く
+        // ネットワークの誤り (名前を解決できない, 接続できない, 時間切れ) は IOException の仲間で届く
         val api = api { throw IOException("接続できない") }
 
         assertEquals(InfoResult.Failed(ConnectProblem.Unreachable), api.fetchInfo(connection))
@@ -119,7 +119,7 @@ class StudioApiTest {
 
     @Test
     fun doesNotFollowRedirects() = runTest {
-        // ML-Studio を名乗る相手が別の宛先へ移れと答えても, 付いて行かない (トークンを他所へ送らない)
+        // ML-Studio を名乗る相手が別の宛先へ移れと応答しても, 付いて行かない (トークンを他所へ送らない)
         val engine = MockEngine { request ->
             if (request.url.host == "mac.example.ts.net") {
                 respond(
@@ -150,7 +150,7 @@ class StudioApiTest {
 
     @Test
     fun doesNotSendOutsideTailscale() = runTest {
-        // 覚えた値が書き換わっていても, ts.net の外の宛先には送らない
+        // 保存した値が書き換わっていても, ts.net の外の宛先には送らない
         val engine = MockEngine { json(infoJson) }
         val outside = Connection("http://evil.example.com:8000", "secret-token")
 
@@ -254,7 +254,7 @@ class StudioApiTest {
 
     @Test
     fun pairReportsUnreachableBeforeSending() = runTest {
-        // 名前が引けない, つながらない: 接続コードはまだ送っていない
+        // 名前を解決できない, 接続できない: 接続コードはまだ送っていない
         for (error in listOf(UnknownHostException("x"), ConnectException("x"))) {
             val api = api { throw error }
 
@@ -264,7 +264,7 @@ class StudioApiTest {
 
     @Test
     fun pairReportsInterruptedAfterSending() = runTest {
-        // 答えを待つ間に切れた: ML-Studio が交換を済ませたかもしれない
+        // 応答を待つ間に切れた: ML-Studio が交換を済ませたかもしれない
         val api = api { throw IOException("途中で切れた") }
 
         assertEquals(PairResult.Failed(ConnectProblem.PairInterrupted), api.pair(link))
@@ -288,7 +288,7 @@ class StudioApiTest {
 
     @Test
     fun pairDoesNotFollowRedirects() = runTest {
-        // 転送の答えに付いて行かず, 接続コードを他の宛先に送らない
+        // 転送の応答に付いて行かず, 接続コードを他の宛先に送らない
         val engine = MockEngine { request ->
             if (request.url.host == "mac.example.ts.net") {
                 respond(
@@ -305,7 +305,7 @@ class StudioApiTest {
         assertEquals(listOf("mac.example.ts.net"), engine.requestHistory.map { it.url.host })
     }
 
-    /** 一覧の答えの 1 件の見本の型. */
+    /** 一覧の応答の 1 件の見本の型. */
     @Serializable
     private data class Item(val id: String)
 
@@ -354,7 +354,7 @@ class StudioApiTest {
             ApiResult.Failed(ApiProblem.Unreachable),
             api { throw java.net.ConnectException("接続できない") }.get(connection, "/problems", Item.serializer()),
         )
-        // 送る前の失敗と見分けられない網の失敗は, 送った後に切れたものとして扱う (届いている場合があるため)
+        // 送る前の失敗と見分けられないネットワークの失敗は, 送った後に切れたものとして扱う (届いている場合があるため)
         assertEquals(
             ApiResult.Failed(ApiProblem.LostAfterSending),
             api { throw IOException("途中で切れた") }.get(connection, "/problems", Item.serializer()),
@@ -367,14 +367,14 @@ class StudioApiTest {
 
     @Test
     fun stopsReadingTooLargeBody() = runTest {
-        // 大きさを宣言せずに 32 MiB を流し続ける答え. 上限の 1 つ先まで読んだら, 残りを読まずに捨てる
-        // (本文を全て読んでから返すと, 書き手が最後まで書き切ってしまう)
+        // 大きさを宣言せずに 32 MiB を流し続ける応答. 上限の 1 つ先まで読んだら, 残りを読まずに捨てる
+        // (本文を全て読んでから返すと, 書き込む側が最後まで書き切ってしまう)
         val chunk = ByteArray(8 * 1024) { 'a'.code.toByte() }
         val total = 32L * 1024 * 1024
         var written = 0L
         val engine = MockEngine {
             val body = ByteChannel()
-            // 書き手は別の糸で動かす. 読み手が読むのをやめると, 書く途中で止められる
+            // 書き込む側は別のスレッドで動かす. 読む側が読むのをやめると, 書く途中で止められる
             backgroundScope.launch(Dispatchers.Default) {
                 try {
                     while (written < total) {
@@ -422,10 +422,10 @@ class StudioApiTest {
         assertEquals(0, engine.requestHistory.size)
     }
 
-    /** [handler] で答える MockEngine を下の層にした StudioApi を作る. */
+    /** [handler] で応答する MockEngine を下の層にした StudioApi を作る. */
     private fun api(handler: MockRequestHandler) = StudioApi(MockEngine(handler))
 
-    /** JSON の答えを返す. MockEngine の答えの手の中で使う. */
+    /** JSON の応答を返す. MockEngine の応答を返す処理の中で使う. */
     private fun io.ktor.client.engine.mock.MockRequestHandleScope.json(
         body: String,
         status: HttpStatusCode = HttpStatusCode.OK,

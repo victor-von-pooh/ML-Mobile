@@ -62,7 +62,7 @@ class SettingsScreenTest {
                 SettingsContent(
                     state = state,
                     versionName = versionName,
-                    // 押したら画面の様子に反映する (本物の ViewModel が保存して流す動きの代わり)
+                    // タップしたら画面の状態に反映する (本物の ViewModel が保存して流す動きの代わり)
                     onNotificationsChange = { state = state.copy(notificationsEnabled = it) },
                     onKindsChange = { kind, on ->
                         val k = state.kinds
@@ -89,7 +89,7 @@ class SettingsScreenTest {
         }
     }
 
-    /** 「学習の終わりを通知で知らせる」の行. 終わり方ごとのスイッチも Role.Switch なので, 文でも絞る. */
+    /** 「学習の終わりを通知する」の行. 終わり方ごとのスイッチも Role.Switch なので, 文でも絞る. */
     private val masterSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and
         hasText("学習の終わりを通知する")
 
@@ -107,7 +107,7 @@ class SettingsScreenTest {
 
         // 読み上げで状態が分かる (Role.Switch と on/off の状態を持つ)
         row.assertIsOn()
-        // 行の文字を押しても切り替わる (スイッチだけでなく行全体が押せる)
+        // 行の文字をタップしても切り替わる (スイッチだけでなく行全体がタップできる)
         composeRule.onNodeWithText("学習の終わりを通知する").performClick()
         row.assertIsOff()
         composeRule.onNodeWithText("学習の終わりを通知する").performClick()
@@ -163,7 +163,7 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("家の Mac").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("研究室の Mac").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("https://lab.example.ts.net:8765").performScrollTo().assertIsDisplayed()
-        // 切り替えは今使っていない 1 件だけ. 削除は両方に出る
+        // 切り替えは今使っていない 1 件だけ. 削除は両方に表示される
         composeRule.onAllNodesWithText("切り替える").assertCountEquals(1)
         composeRule.onAllNodesWithText("削除").assertCountEquals(2)
     }
@@ -173,7 +173,7 @@ class SettingsScreenTest {
         show(two)
 
         composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
-        // 確認の窓が先に出て, まだ切り替えていない
+        // 確認のダイアログが先に表示され, まだ切り替えていない
         composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
         composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
         assertEquals(emptyList<String>(), switched)
@@ -213,7 +213,7 @@ class SettingsScreenTest {
         show(two)
 
         composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
-        // 確認の窓が先に出て, まだ消していない
+        // 確認のダイアログが先に表示され, まだ消していない
         composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
         assertEquals(emptyList<String>(), removed)
 
@@ -290,7 +290,7 @@ class SettingsScreenTest {
     fun kindSwitchesToggleIndependentlyAndReadState() {
         show()
         for (label in listOf("完了した学習を通知する", "中断した学習を通知する", "失敗した学習を通知する", "学習の警告を通知する", "新しい結果を通知する")) {
-            // 既定は全てオン. 押せる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
+            // 既定は全てオン. タップできる大きさ (48dp 以上) で, 読み上げに Role.Switch の状態が付く
             composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsOn().assertHeightIsAtLeast(48.dp)
         }
 
@@ -328,7 +328,7 @@ class SettingsScreenTest {
             val kind = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
             assertTrue("$label は全体のスイッチより右にずれている", kind > master)
         }
-        // どれか 1 つでもオンなら, 電池の補足は出ない
+        // どれか 1 つでもオンなら, 電池の補足は表示されない
         composeRule.onAllNodesWithText("全ての種類をオフにすると通知は表示されませんが", substring = true).assertCountEquals(0)
     }
 
@@ -339,7 +339,7 @@ class SettingsScreenTest {
         for (label in listOf("完了した学習を通知する", "中断した学習を通知する", "失敗した学習を通知する", "学習の警告を通知する", "新しい結果を通知する")) {
             composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsNotEnabled()
         }
-        // 全体を切っても, 保存した値は変わらない
+        // 全体をオフにしても, 保存した値は変わらない
         composeRule.onNode(hasText("完了した学習を通知する") and hasClickAction()).assertIsOff()
         composeRule.onNode(hasText("中断した学習を通知する") and hasClickAction()).assertIsOn()
     }
@@ -372,7 +372,7 @@ class SettingsScreenTest {
         composeRule.onNode(quietSwitch).performScrollTo().performClick()
 
         composeRule.onNode(quietSwitch).assertIsOn()
-        // 「23:00」でなく「23 時 0 分」と読まれ, 押せる物と分かる
+        // 「23:00」でなく「23 時 0 分」と読まれ, タップできる部品と分かる
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("終了時刻, 7 時 0 分. タップして選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("23:00 から 7:00 までは通知しません").performScrollTo().assertIsDisplayed()
@@ -384,13 +384,13 @@ class SettingsScreenTest {
 
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
 
-        // 窓は非同期で出るので, 出るまで待つ
+        // ダイアログは非同期で表示されるので, 表示されるまで待つ
         val decide = hasText("OK") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(decide)
         composeRule.onNode(hasText("開始時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onNode(decide).performClick()
 
-        // 何も変えずに決めると, 同じ時刻のまま. 窓は閉じる
+        // 何も変えずに「OK」をタップすると, 同じ時刻のまま. ダイアログは閉じる
         composeRule.waitUntilCount(decide, count = 0)
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).assertIsDisplayed()
     }
@@ -443,7 +443,7 @@ class SettingsScreenTest {
         composeRule.waitUntilCount(toDial)
         composeRule.onNode(hasText("開始時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onAllNodes(fields).onFirst().assertTextContains("5", substring = true)
-        // 窓の外の行の時刻は, 決めるまで変わらない
+        // ダイアログの外の行の時刻は, 「OK」をタップするまで変わらない
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).assertExists()
     }
 
@@ -484,7 +484,7 @@ class SettingsScreenTest {
     fun turningOffQuietHoursHidesTimeRows() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
         composeRule.onNode(quietSwitch).performScrollTo().assertIsOn()
-        // オンのときは見つかることを先に確かめる (でないと, 下の「0 件」が何も確認していないことになる)
+        // オンのときは見つかることを先に確認する (でないと, 下の「0 件」が何も確認していないことになる)
         composeRule.onAllNodes(hasContentDescription("開始時刻", substring = true)).assertCountEquals(1)
         composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().assertIsDisplayed()
 

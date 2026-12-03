@@ -25,7 +25,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** 写真で推論の ViewModel を確かめる. viewModelScope はテストの糸に差し替える. */
+/** 写真で推論の ViewModel を確認する. viewModelScope はテストのスレッドに差し替える. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoViewModelTest {
     @Before
@@ -45,7 +45,7 @@ class PhotoViewModelTest {
     )
     private val photo = byteArrayOf(1, 2, 3)
 
-    /** 送った (パッケージ, 中身) を記録して決めた答えを返す ViewModel を作る. 一覧は読み済みにする. */
+    /** 送った (パッケージ, 中身) を記録して決めた応答を返す ViewModel を作る. 一覧は読み済みにする. */
     private fun create(
         sent: MutableList<Pair<String, ByteArray>> = mutableListOf(),
         upload: suspend (String, ByteArray) -> ApiResult<PhotoPrediction> = { _, _ -> ApiResult.Ok(prediction) },
@@ -237,7 +237,7 @@ class PhotoViewModelTest {
 
         viewModel.submit { ready }
 
-        // 2 枚目の間は, 前の結果でなく「送っている」を出す
+        // 2 枚目の間は, 前の結果でなく「送っている」を表示する
         assertEquals(PhotoSend.Sending, viewModel.send.value)
         gate.complete(Unit)
     }
@@ -264,7 +264,7 @@ class PhotoViewModelTest {
         return viewModel
     }
 
-    /** 今の履歴. 保存は呼んだ糸のまま動くので, 待たずに読める. */
+    /** 今の履歴. 保存は呼んだスレッドのまま動くので, 待たずに読める. */
     private suspend fun awaitHistory(store: PhotoHistoryStore, count: Int) =
         store.observe("p1").first().also { assertEquals(count, it.size) }
 

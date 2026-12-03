@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** 最後に読めた一覧の控えの保存を, 一時のフォルダのファイルで確かめる. */
+/** 最後に読めた一覧の保存を, 一時のフォルダのファイルで確認する. */
 class SnapshotStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -42,7 +42,7 @@ class SnapshotStoreTest {
         val store = newStore()
         store.slot(url, "training-p1", serializer).save(listOf(job))
 
-        // 別の宛先, 別の名前では見えない (別の ML-Studio の中身を出さない)
+        // 別の宛先, 別の名前では見えない (別の ML-Studio の中身を表示しない)
         assertNull(store.slot("http://other.example.ts.net:8000", "training-p1", serializer).restore())
         assertNull(store.slot(url, "training-p2", serializer).restore())
     }
@@ -57,7 +57,7 @@ class SnapshotStoreTest {
 
         assertNull(store.slot(url, "training-p1", serializer).restore())
         assertNull(store.slot("http://other.example.ts.net:8000", "training-p1", serializer).restore())
-        // 消した後でも新しく控えられる
+        // 消した後でも新しく保存できる
         store.slot(url, "training-p1", serializer).save(listOf(job))
         assertEquals(listOf(job), store.slot(url, "training-p1", serializer).restore()!!.value)
     }
@@ -68,7 +68,7 @@ class SnapshotStoreTest {
         newStore(root).slot(url, "training-p1", serializer).save(listOf(job))
 
         val files = root.walkTopDown().filter { it.isFile }.toList()
-        // 控え 1 つと塩の 2 つ. ファイルの名前にも中身にも, 宛先は残らない. トークンはそもそも渡さない
+        // 一覧のキャッシュ 1 つと塩の 2 つ. ファイルの名前にも中身にも, 宛先は残らない. トークンはそもそも渡さない
         assertEquals(2, files.size)
         files.forEach {
             assertFalse(it.path.contains("mac.example"))
@@ -83,7 +83,7 @@ class SnapshotStoreTest {
         val slot = newStore().slot(url, "training-p1", serializer)
         slot.save(listOf(job))
 
-        // 64 KiB を超える一覧は控えず, 前の控えも消す (今の一覧と食い違う物を残さない)
+        // 64 KiB を超える一覧は保存せず, 前に保存したキャッシュも消す (今の一覧と食い違うものを残さない)
         val big = List(2000) { job.copy(job = "job-$it-" + "x".repeat(40)) }
         slot.save(big)
 
@@ -100,7 +100,7 @@ class SnapshotStoreTest {
         file.writeText("{ 壊れた")
         assertNull(slot.restore())
 
-        // 時刻が読めない控えは, いつの物か示せないので出さない
+        // 時刻が読めない一覧のキャッシュは, いつのものか示せないので表示しない
         file.writeText("""{"savedAt":"昨日","value":[]}""")
         assertNull(slot.restore())
 
@@ -121,7 +121,7 @@ class SnapshotStoreTest {
     @Test
     fun slotMadeBeforeClearAllNoLongerWritesOrReads() = runTest {
         val store = newStore()
-        // 読み込みの前に出し入れ口を作り, その間に別のつなぐ先へ替わって全て消された, という流れ
+        // 読み込みの前にスロットを作り, その間に別の接続先へ替わって全て消された, という流れ
         val old = store.slot(url, "training-p1", serializer)
         old.save(listOf(job))
         store.clearAll()
@@ -130,7 +130,7 @@ class SnapshotStoreTest {
 
         assertNull(old.restore())
         assertNull(store.slot(url, "training-p1", serializer).restore())
-        // 消した後に作った出し入れ口は使える
+        // 消した後に作ったスロットは使える
         val fresh = store.slot(url, "training-p1", serializer)
         fresh.save(listOf(job))
         assertEquals(listOf(job), fresh.restore()!!.value)
@@ -166,7 +166,7 @@ class SnapshotStoreTest {
         val store = newStore()
         var current = url
         val other = "http://other.example.ts.net:8000"
-        // 古いつなぐ先 (url) で読み込みを始め, その間につなぎ替える
+        // 古い接続先 (url) で読み込みを始め, その間に接続先を替える
         val slot = store.slot(url, "training-p1", serializer).onlyWhile { current == url }
         current = other
 

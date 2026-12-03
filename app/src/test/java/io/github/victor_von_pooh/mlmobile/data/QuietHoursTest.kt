@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 知らせを出さない時間帯 ([QuietHours]) の判定を確かめる. */
+/** 通知を表示しない時間帯 ([QuietHours]) の判定を確認する. */
 class QuietHoursTest {
     private fun at(h: Int, m: Int = 0) = LocalTime.of(h, m)
 

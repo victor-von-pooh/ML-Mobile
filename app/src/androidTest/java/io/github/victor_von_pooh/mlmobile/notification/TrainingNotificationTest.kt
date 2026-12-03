@@ -40,12 +40,12 @@ import org.junit.runner.RunWith
  * [trainingEventsPollerOf] はワーカーと同じ作り方の Poller で, これをそのまま動かす.
  * 表示された通知は NotificationManager の `activeNotifications` から取得する.
  * Android が自動で追加するグループのサマリーは数えない ([shown]).
- * 通知を出さない時間帯の判定に使う時刻は, `now` として渡せる.
+ * 通知を表示しない時間帯の判定に使う時刻は, `now` として渡せる.
  * 通知の権限ダイアログ, ロック画面での見え方, WorkManager の実行間隔は実機で確認する (docs/DEVICE_CHECK.md).
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingNotificationTest {
-    /** 権限ダイアログを出さずに通知の権限を与える (API 33 以降のエミュレータは既定で未許可のため). */
+    /** 権限ダイアログを表示せずに通知の権限を与える (API 33 以降のエミュレータは既定で未許可のため). */
     @get:Rule
     val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -218,7 +218,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Started, poll())
         assertEquals(0, awaitShown(0).size)
 
-        // 最初の確認より前に終わった job-old は知らせず, 後に終わった job-a だけを知らせる
+        // 最初の確認より前に終わった job-old は通知せず, 後に終わった job-a だけを通知する
         events = listOf(Event("job-old", "completed"), Event("job-a", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(1, awaitShown(1).size)
@@ -232,7 +232,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
 
-        // オンに戻しても, オフの間に終わった完了の通知は後から出ない.
+        // オンに戻しても, オフの間に終わった完了の通知は後から表示されない.
         // モックは job-a を返し続けるが, 1 回目の確認で since が進んだので, since より後の分には含まれない
         runBlocking { container.settingsStore.setNotifyCompleted(true) }
         assertEquals(PollResult.Checked(0), poll())
@@ -322,7 +322,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Quiet, poll(LocalTime.of(6, 59)))
         assertEquals(0, shown().size)
 
-        // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて出る
+        // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて表示される
         assertEquals(PollResult.Checked(2), poll(LocalTime.of(7, 0)))
         val byJob = awaitShown(2).associateBy { it.tag }
         assertEquals("学習が終わりました", byJob.getValue("job-a").title())
@@ -350,7 +350,7 @@ class TrainingNotificationTest {
         useQuietHours(23 * 60, 23 * 60)
         events = listOf(Event("job-a", "completed"))
 
-        // 始まりの 23:00 でも, 深夜の 3:00 でも通知が出る
+        // 始まりの 23:00 でも, 深夜の 3:00 でも通知が表示される
         assertEquals(PollResult.Checked(1), poll(LocalTime.of(23, 0)))
         assertEquals(1, awaitShown(1).size)
         manager.cancelAll()
@@ -364,13 +364,13 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed"))
         reachable = false
 
-        // 接続できない間は、何回確認しても通知が出ない
+        // 接続できない間は、何回確認しても通知が表示されない
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertTrue(refused >= 2)
         assertEquals(0, shown().size)
 
-        // 接続が戻ると、同じ学習の通知が 1 件だけ出る (さっき出なかったのは, 接続できなかったためだと分かる)
+        // 接続が戻ると、同じ学習の通知が 1 件だけ表示される (さっき表示されなかったのは, 接続できなかったためだと分かる)
         reachable = true
         assertEquals(PollResult.Checked(1), poll())
         val note = awaitShown(1).single()
@@ -397,7 +397,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertEquals(0, shown().size)
 
-        // 戻ると 3 件がそろって出る (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度出ない
+        // 戻ると 3 件がそろって表示される (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度表示されない
         reachable = true
         studioNow = "2026-12-01T11:00:00+09:00"
         assertEquals(PollResult.Checked(3), poll())
@@ -416,19 +416,19 @@ class TrainingNotificationTest {
     fun afterStudioRestartTokenChangesAndReconnectingShowsNotifications() {
         events = listOf(Event("job-a", "completed"))
 
-        // ML-Studio を再起動するとトークンが変わり、古いトークンは 401 になる. 通知は出ない
+        // ML-Studio を再起動するとトークンが変わり、古いトークンは 401 になる. 通知は表示されない
         acceptedToken = "new-token"
         assertEquals(PollResult.Failed(ApiProblem.Unauthorized), poll())
         assertTrue(refused >= 1)
         assertEquals(0, shown().size)
 
-        // QR コードを読み直して新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
-        // 401 の間に終わった job-a の通知が、読み直した後の確認で出る
+        // QR コードをもう一度読み取って新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
+        // 401 の間に終わった job-a の通知が、再読み込みた後の確認で表示される
         runBlocking { container.connectionStore.save(Connection(connection.url, "new-token")) }
         assertEquals(PollResult.Checked(1), poll())
         assertEquals(listOf("job-a"), awaitShown(1).map { it.tag })
 
-        // その後に終わった学習も通知される (job-a は繰り返し出ない)
+        // その後に終わった学習も通知される (job-a は繰り返し表示されない)
         events = listOf(Event("job-a", "completed"), Event("job-new", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
         assertEquals(PollResult.Checked(1), poll())
         val byJob = awaitShown(2).associateBy { it.tag }

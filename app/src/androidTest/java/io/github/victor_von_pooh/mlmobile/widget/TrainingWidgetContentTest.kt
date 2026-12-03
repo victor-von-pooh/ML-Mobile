@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 /**
  * ウィジェットの中身が, 状態と大きさに合った文とボタンになることを確認する.
  *
- * Glance のテスト用の API で, [WidgetContent] が出す部品 (Glance のノード) を直接読む. ホーム画面にウィジェットを置く操作は実機で確認する (docs/DEVICE_CHECK.md).
+ * Glance のテスト用の API で, [WidgetContent] が作る部品 (Glance のノード) を直接読む. ホーム画面にウィジェットを置く操作は実機で確認する (docs/DEVICE_CHECK.md).
  * 大きさは dp で渡すだけなので, 画面の広さには左右されない.
  */
 @RunWith(AndroidJUnit4::class)
@@ -55,11 +55,11 @@ class TrainingWidgetContentTest {
         check()
     }
 
-    /** 「更新」のボタン. 文字で探すと「更新 9:00」の行にも当たるので, 押すと RefreshAction が動く部品として探す. */
+    /** 「更新」のボタン. 文字で探すと「更新 9:00」の行にも当たるので, タップすると RefreshAction が動く部品として探す. */
     private val refreshButton = hasRunCallbackClickAction<RefreshAction>()
 
     /**
-     * 押すと MainActivity を開く部品. 開く Intent の extras が, 渡した値と全く同じ (無いものは無い) ときだけ当たる.
+     * タップすると MainActivity を開く部品. 開く Intent の extras が, 渡した値と全く同じ (無いものは無い) ときだけ当たる.
      * Glance の `assertHasStartActivityClickAction` は extras を比べないので, Intent を取り出して直接読む.
      */
     private fun opensTraining(

@@ -54,7 +54,7 @@ import org.junit.runner.RunWith
 
 /**
  * 文字を最大 (fontScale 2.0) にしたときの, 損失の曲線の値の表示と拡大のボタン, 写真をまとめて送る画面, 前に読めた一覧の帯のテスト.
- * 値の表示の位置は, 倍率 1.0, 1.3, 1.31, 2.0 でも確かめる.
+ * 値の表示の位置は, 倍率 1.0, 1.3, 1.31, 2.0 でも確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontCurveBatchBannerTest {

@@ -29,7 +29,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 
-/** 複数枚を 1 枚ずつ順に送る流れの確かめ. */
+/** 複数枚を 1 枚ずつ順に送る流れの確認. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotoBatchViewModelTest {
     @Before
@@ -45,7 +45,7 @@ class PhotoBatchViewModelTest {
     private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
     private fun prediction(label: String) = PhotoPrediction(id = label, bundle = "図形の分類", classes = listOf(PhotoClass(label, 0.9)))
 
-    /** 写真 [n] 枚分の縮める処理. 中身の 1 バイト目が写真の番号 (1 から). */
+    /** 写真 [n] 枚分の縮小する処理. 中身の 1 バイト目が写真の番号 (1 から). */
     private fun photos(n: Int): List<suspend () -> PrepareResult> =
         (1..n).map { i -> suspend { PrepareResult.Ready(byteArrayOf(i.toByte())) } }
 
@@ -117,7 +117,7 @@ class PhotoBatchViewModelTest {
 
         viewModel.submitBatch(photos(2))
 
-        // 1 枚目の結果が出るまで 2 枚目は送らず, 進みは「1 / 2」
+        // 1 枚目の結果が届くまで 2 枚目は送らず, 進捗は「1 / 2」
         assertEquals(listOf(1), order)
         assertEquals(1, viewModel.batch().currentNumber)
         assertTrue(viewModel.send.value.busy)
@@ -227,14 +227,14 @@ class PhotoBatchViewModelTest {
         val order = mutableListOf<Int>()
         val viewModel = create(connection = { connection }) { _, jpeg ->
             order += jpeg[0].toInt()
-            // 1 枚目を送っている間に, つなぐ先が替わる
+            // 1 枚目を送っている間に, 接続先が替わる
             connection = Connection("https://b.ts.net", "t2")
             ApiResult.Ok(prediction("丸"))
         }
 
         viewModel.submitBatch(photos(3))
 
-        // 替わった後の結果は出さず, 続きも送らない
+        // 替わった後の結果は表示せず, 続きも送らない
         assertEquals(listOf(1), order)
         val batch = viewModel.batch()
         assertEquals(ApiProblem.NoConnection, batch.stoppedBy)
@@ -268,7 +268,7 @@ class PhotoBatchViewModelTest {
         var connection: Connection? = a
         val viewModel = create(connection = { connection }) { _, _ -> ApiResult.Ok(prediction("丸")) }
 
-        // 1 枚目を縮めている間に, つなぐ先が替わる. 新しい ML-Studio へは何も届かない
+        // 1 枚目を縮小している間に, 接続先が替わる. 新しい ML-Studio へは何も届かない
         viewModel.submitBatch(listOf(suspend { connection = b; PrepareResult.Ready(byteArrayOf(1)) }, suspend { PrepareResult.Ready(byteArrayOf(2)) }))
 
         assertTrue(uploadedWith.none { it == b })
@@ -292,7 +292,7 @@ class PhotoBatchViewModelTest {
         var tries = 0
         val viewModel = create(connection = { connection }) { _, _ ->
             tries++
-            // 429 を受けた後, 待っている間につなぐ先が替わる
+            // 429 を受けた後, 待っている間に接続先が替わる
             connection = b
             ApiResult.Failed(ApiProblem.TooManyFailures)
         }
@@ -323,7 +323,7 @@ class PhotoBatchViewModelTest {
     fun doesNotWriteHistoryOfOldConnectionAfterItChanged() = runTest {
         var connection: Connection? = a
         val history = store()
-        // 結果を受けた後, 履歴に書く直前 (縮小画像を作る間) につなぐ先が替わる
+        // 結果を受けた後, 履歴に書く直前 (縮小画像を作る間) に接続先が替わる
         val viewModel = create(connection = { connection }, history = history, makeThumbnail = { connection = b; it }) { _, _ ->
             ApiResult.Ok(prediction("丸"))
         }
@@ -352,14 +352,14 @@ class PhotoBatchViewModelTest {
         assertTrue(history.observe("p1").first().isEmpty())
         history.addIf(entry, null) { true }
         history.clearAll()
-        // つなぐ先を替えた後の「全て消す」の後に, 前の結果を足せない (足す側が先に比べるため)
+        // 接続先を替えた後の「全て消す」の後に, 前の結果を追加できない (追加する側が先に比べるため)
         assertNull(history.addIf(entry, null) { false })
         assertTrue(history.observe("p1").first().isEmpty())
     }
 
     @Test
     fun failingIdentityReadDoesNotStopSending() = runTest {
-        // 印の読み込みが入出力の失敗でも, 落ちず, 替わったとは見なさない
+        // タグの読み込みが入出力の失敗でも, 落ちず, 替わったとは見なさない
         var n = 0
         val viewModel = create(connection = { a }, identity = { if (n++ == 0) "a" else throw IOException("読めない") }) { _, _ ->
             ApiResult.Ok(prediction("丸"))

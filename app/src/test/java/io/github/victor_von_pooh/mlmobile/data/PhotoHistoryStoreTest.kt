@@ -121,7 +121,7 @@ class PhotoHistoryStoreTest {
     fun survivesRestart() = runTest {
         val saved = store().add(entry(at = 1), jpeg)
 
-        // 新しく作った物 (アプリの作り直し) が同じ履歴を読む
+        // 新しく作ったインスタンス (アプリの作り直し) が同じ履歴を読む
         val reopened = store()
 
         assertEquals(listOf(saved), reopened.observe("p1").first())
@@ -175,12 +175,12 @@ class PhotoHistoryStoreTest {
         val index = File(dir, "index.json")
         val orphan = File(dir, "orphan.jpg").apply { writeBytes(jpeg) }
         index.setReadable(false)
-        // 読む権限を外せない環境 (管理者の権限で動いているなど) では確かめられない
+        // 読む権限を外せない環境 (管理者の権限で動いているなど) では確認できない
         assumeFalse(index.canRead())
         try {
             val store = store()
 
-            // 読めないので何も出さず, 片付けも書き込みもしない
+            // 読めないので何も返さず, 片付けも書き込みもしない
             assertThrows(IOException::class.java) { runBlocking { store.add(entry(at = 2), jpeg) } }
             assertTrue(orphan.exists())
         } finally {
@@ -201,7 +201,7 @@ class PhotoHistoryStoreTest {
 
         assertThrows(IOException::class.java) { runBlocking { first.clearAll() } }
 
-        // 記憶の中は空で, 縮小画像は消えていて, 続きを行う印が残る
+        // メモリの中は空で, 縮小画像は消えていて, 続きを行うフラグが残る
         assertTrue(first.observe("p1").first().isEmpty())
         assertEquals(0, thumbnailFiles().size)
         assertTrue(File(dir, "clear.pending").exists())

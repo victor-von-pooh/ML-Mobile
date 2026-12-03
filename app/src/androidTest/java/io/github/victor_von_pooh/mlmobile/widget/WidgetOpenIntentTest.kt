@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** ウィジェットを押したときの Intent が, 実行中の 1 件のジョブの識別子とつなぐ先の印を載せることを確かめる. */
+/** ウィジェットをタップしたときの Intent が, 実行中の 1 件のジョブの識別子と接続先のタグを載せることを確認する. */
 class WidgetOpenIntentTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 

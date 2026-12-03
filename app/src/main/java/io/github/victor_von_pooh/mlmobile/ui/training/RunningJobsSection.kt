@@ -41,10 +41,10 @@ import androidx.compose.ui.tooling.preview.Preview
  * 学習のタブにある「実行中の学習」の欄. 全ての問題で実行中の学習を読む ViewModel と, 動いているジョブの経過時間を進める時計を持つ.
  * 描くのは [RunningJobsContent] に任せる.
  *
- * 読み直しは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブの引く操作と画面が見えたときに合わせるため).
+ * 再読み込みは, 呼ぶ側が [RunningJobsViewModel.refresh] で行う (学習のタブのスワイプの操作と画面が見えたときに合わせるため).
  *
  * @param viewModel 実行中の学習を読む ViewModel
- * @param onOpen 1 件を押したとき
+ * @param onOpen 1 件をタップしたとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  */
 @Composable
@@ -71,17 +71,17 @@ fun RunningJobsSection(
 }
 
 /**
- * 実行中の学習の欄の中身. 見出し, 読めなかったときの札, 1 件ずつの札の順に並べる.
+ * 実行中の学習の欄の中身. 見出し, 読めなかったときのカード, 1 件ずつのカードの順に並べる.
  *
- * 実行中の学習が無ければ「実行中の学習はありません」を出す. 最後に読めた一覧を出している間は ([Loadable.snapshot]),
- * 帯を添え, 札を押せなくする (曲線は保存しないため).
+ * 実行中の学習が無ければ「実行中の学習はありません」を表示する. 最後に読めた一覧を表示している間は ([Loadable.snapshot]),
+ * 帯を添え, カードをタップできなくする (曲線は保存しないため).
  *
- * @param state 実行中の学習を読む様子
+ * @param state 実行中の学習を読む状態
  * @param failed ジョブの一覧を読めなかった問題の数
- * @param truncated 一覧が 50 件で切られているか. 真なら札の下に知らせを出す
+ * @param truncated 一覧が 50 件で打ち切られているか. 真ならカードの下に案内を表示する
  * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を [Loadable.loadedAtMs] から数える
- * @param onOpen 札を押したとき
- * @param onRetry 読み直すとき
+ * @param onOpen カードをタップしたとき
+ * @param onRetry 再読み込みするとき
  */
 @Composable
 fun RunningJobsContent(
@@ -128,7 +128,7 @@ fun RunningJobsContent(
                 }
             }
             else -> {
-                // 読み込み中を読み上げで知らせる. 常に在る入れ物に liveRegion を付ける
+                // 読み込み中を読み上げで伝える. 常に在る入れ物に liveRegion を付ける
                 Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     if (state.loading) Text(stringResource(R.string.common_loading))
                 }
@@ -137,7 +137,7 @@ fun RunningJobsContent(
     }
 }
 
-/** 実行中の学習の札の並び. 無ければ「実行中の学習はありません」. */
+/** 実行中の学習のカードの並び. 無ければ「実行中の学習はありません」. */
 @Composable
 private fun RunningJobCards(
     items: List<RunningJob>,
@@ -164,8 +164,8 @@ private fun RunningJobCards(
 }
 
 /**
- * 実行中の学習 1 件の札. 問題の名前, 状態, エポックと進みの棒, 経過時間を出す. 語と部品は学習のジョブの札と同じ.
- * 上の部分 (問題の名前からエポックまで) を押せる欄 (`clickable`) にする. 「選択中」の状態を持たないので, `selectable` でなく `clickable` を使う. 経過時間は毎分変わるので, 押せる欄の外に置く.
+ * 実行中の学習 1 件のカード. 問題の名前, 状態, エポックと進捗バー, 経過時間を表示する. 語と部品は学習のジョブのカードと同じ.
+ * 上の部分 (問題の名前からエポックまで) をタップできる欄 (`clickable`) にする. 「選択中」の状態を持たないので, `selectable` でなく `clickable` を使う. 経過時間は毎分変わるので, タップできる欄の外に置く.
  */
 @Composable
 private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, onClick: () -> Unit) {
@@ -221,7 +221,7 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
     }
 }
 
-/** Android Studio で見た目を確かめるための下書き. アプリには出ない. */
+/** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)
 @Composable
 private fun RunningJobsContentPreview() {

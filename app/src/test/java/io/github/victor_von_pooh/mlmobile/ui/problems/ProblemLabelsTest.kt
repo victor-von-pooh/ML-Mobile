@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 段階と状態から画面の文への振り分けを確かめる. */
+/** 段階と状態から画面の文への振り分けを確認する. */
 class ProblemLabelsTest {
     @Test
     fun namesEveryStage() {

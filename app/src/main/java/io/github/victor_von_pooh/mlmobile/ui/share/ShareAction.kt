@@ -24,15 +24,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 
-/** 文 [text] を他のアプリへ渡す操作. 画面のテストでは差し替えて, 渡された文を確かめる. */
+/** 文 [text] を他のアプリへ渡す操作. 画面のテストでは差し替えて, 渡された文を確認する. */
 fun interface TextSharer {
     /** 文 [text] を共有する. */
     fun share(text: String)
 }
 
 /**
- * 共有の操作の差し込み口. 値が無ければ Android の共有の窓を開く ([rememberTextSharer]).
- * 画面のテストが `CompositionLocalProvider` で差し替える (実機の共有の窓を開かずに, 渡す文だけを確かめるため).
+ * 共有の操作を差し替えるための CompositionLocal. 値が無ければ Android の共有シートを開く ([rememberTextSharer]).
+ * 画面のテストが `CompositionLocalProvider` で差し替える (実機の共有シートを開かずに, 渡す文だけを確認するため).
  */
 val LocalTextSharer = compositionLocalOf<TextSharer?> { null }
 
@@ -46,7 +46,7 @@ fun shareIntent(text: String): Intent =
         putExtra(Intent.EXTRA_TEXT, text)
     }
 
-/** [context] から Android の共有の窓 (選ぶ窓) を開く [TextSharer]. [title] は選ぶ窓の題. */
+/** [context] から Android の共有シート (アプリを選ぶ画面) を開く [TextSharer]. [title] はその画面のタイトル. */
 private class ChooserSharer(private val context: Context, private val title: String) : TextSharer {
     private fun notifyFailure() {
         Toast.makeText(context, R.string.share_failed, Toast.LENGTH_LONG).show()
@@ -54,10 +54,10 @@ private class ChooserSharer(private val context: Context, private val title: Str
 
     override fun share(text: String) {
         val chooser = Intent.createChooser(shareIntent(limitShareText(text)), title)
-        // Activity 以外の Context から開くときは新しい作業の枠が要る (Compose の画面では通常 Activity)
+        // Activity 以外の Context から開くときは新しいタスクが必要 (Compose の画面では通常 Activity)
         if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // 共有を受けるアプリが 1 つも無い端末や, 受け渡しの上限を超えたとき (TransactionTooLargeException は
-        // RuntimeException に包まれて投げられる) でも落とさず, 短い知らせを出す
+        // RuntimeException に包まれて投げられる) でもクラッシュさせず, 短いメッセージを表示する
         try {
             context.startActivity(chooser)
         } catch (_: ActivityNotFoundException) {
@@ -68,7 +68,7 @@ private class ChooserSharer(private val context: Context, private val title: Str
     }
 }
 
-/** 今使う [TextSharer]. 差し込まれていればそれ, 無ければ Android の共有の窓を開く物. */
+/** 今使う [TextSharer]. 差し込まれていればそれ, 無ければ Android の共有シートを開く TextSharer. */
 @Composable
 fun rememberTextSharer(): TextSharer {
     val injected = LocalTextSharer.current
@@ -81,12 +81,12 @@ fun rememberTextSharer(): TextSharer {
 fun Context.words(): Words = { id, args -> getString(id, *args.toTypedArray()) }
 
 /**
- * 共有のボタン. 押すと [textProvider] の文を共有する.
- * 押せる大きさは 48dp 以上にし, 読み上げは「<パッケージの名前> の結果を共有する」とする (名前が無ければ「推論の結果を共有する」).
+ * 共有のボタン. タップすると [textProvider] の文を共有する.
+ * タップできる大きさは 48dp 以上にし, 読み上げは「<パッケージの名前> の結果を共有する」とする (名前が無ければ「推論の結果を共有する」).
  * 色はテーマの色に任せるので暗い表示でも見える.
  *
  * @param bundleName 読み上げに添えるパッケージの名前. 無ければ null
- * @param textProvider 共有する文を作る関数. 押したときにだけ呼ぶ (描くたびに文を作らないため)
+ * @param textProvider 共有する文を作る関数. タップしたときにだけ呼ぶ (描画のたびに文を作らないため)
  */
 @Composable
 fun ShareButton(bundleName: String?, textProvider: () -> String, modifier: Modifier = Modifier) {
@@ -104,7 +104,7 @@ fun ShareButton(bundleName: String?, textProvider: () -> String, modifier: Modif
             .widthIn(min = 48.dp)
             .semantics { contentDescription = spoken },
     ) {
-        // 絵は読み上げない (ボタンの読み上げで足りるため)
+        // アイコンは読み上げない (ボタンの読み上げで足りるため)
         Icon(painter = painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(text = stringResource(R.string.share_button), modifier = Modifier.padding(start = 8.dp))
     }

@@ -9,7 +9,7 @@ import io.github.victor_von_pooh.mlmobile.widget.WidgetProblem
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import org.junit.Test
 
-/** ショートカットの Intent から開くタブを決める処理と, 要求の置き場を確かめる. */
+/** ショートカットの Intent から開くタブを決める処理と, 要求の置き場を確認する. */
 class ShortcutTargetTest {
     @Test
     fun targetIsDecidedByAction() {
@@ -62,7 +62,7 @@ class ShortcutTargetTest {
         val saved = WidgetProblem("a1b2c3d4e5f6", "解約の引き止め", connectionKeyOf("http://mac.example.ts.net:8765"))
         // 別の ML-Studio の問題は戻さない
         assertNull(restorableProblem(saved, "http://other.example.ts.net:8765"))
-        // つないでいない, 覚えが無いときも戻さない
+        // 接続していないときと, 保存した値が無いときも戻さない
         assertNull(restorableProblem(saved, null))
         assertNull(restorableProblem(null, "http://mac.example.ts.net:8765"))
     }

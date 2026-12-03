@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  # Android lint, 単体テスト, スクリーンショットの比較, debug の版のビルド (画面のテストはビルドまで. 実行するのは下の android-ui)
+  # Android lint, 単体テスト, スクリーンショットの比較, debug ビルド (画面のテストはビルドまで. 実行するのは下の android-ui)
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -21,11 +21,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      # gradle/wrapper/gradle-wrapper.jar が Gradle の配る正しい jar かの確かめ (書き換えられた jar を動かさないため)
+      # gradle/wrapper/gradle-wrapper.jar が Gradle が配布する正しい jar かの確認 (書き換えられた jar を動かさないため)
       - uses: gradle/actions/wrapper-validation@v6
       # Gradle の cache (2 回目から依存の取得を省く)
       - uses: gradle/actions/setup-gradle@v6
-      # Android SDK はランナーに入っている. 足りない Platform は AGP が自動で入れる
+      # Android SDK はランナーに入っている. 足りない Platform は AGP が自動でインストールする
       # verifyRoborazziDebug は単体テストを全て実行し, スクリーンショットは保存した画像と比較する (差があれば失敗する)
       - run: ./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest
       # 失敗したときに原因を見られるよう, 単体テストの報告と, スクリーンショットの差分 (_compare.png と今の画像) をアップロードする
@@ -41,17 +41,17 @@ jobs:
           if-no-files-found: ignore
 
   # 画面のテスト (Compose の UI テスト) を, エミュレータを起動して実際に動かす.
-  # カメラと Tailscale など端末でしか見られない物は, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
+  # カメラと Tailscale など端末でしか確認できないものは, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
   android-ui:
     runs-on: ubuntu-latest
     # エミュレータの起動が止まったときに, 6 時間待たず早く落とす
     timeout-minutes: 40
     env:
       # API 35 (Android 15) を使う. minSdk は 29, targetSdk は 37. targetSdk と同じ 37 にしないのは, 35 が画面の端まで
-      # 描く表示 (edge-to-edge) を初めて強制する版で, 古い版の挙動も含めて見られ, 安定した x86_64 の image が揃っているため.
-      # 新しい版は image の入れ替わりが多く, 起動が不安定になりやすい
+      # 描く表示 (edge-to-edge) を初めて強制するバージョンで, 古いバージョンの挙動も含めて見られ, 安定した x86_64 の image が揃っているため.
+      # 新しいバージョンは image の入れ替わりが多く, 起動が不安定になりやすい
       EMULATOR_API: "35"
-      # 画面の大きさは Pixel 6 と同じ (1080x2400). 既定の小さい画面だと, 画面の外に出た部品を「表示されていない」と見なして落ちる
+      # 画面の大きさは Pixel 6 と同じ (1080x2400). 既定の小さい画面だと, 画面の外にはみ出た部品を「表示されていない」と見なして落ちる
       EMULATOR_PROFILE: pixel_6
     steps:
       - uses: actions/checkout@v7
@@ -60,13 +60,13 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
-      # ランナーでエミュレータを速く動かすには KVM が要る. udev の規則で /dev/kvm を全てのユーザーが使えるようにする
+      # ランナーでエミュレータを速く動かすには KVM が必要. udev の規則で /dev/kvm を全てのユーザーが使えるようにする
       - name: KVM を有効にする
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # AVD と起動の snapshot を覚えて, 2 回目から作成と初回の起動を省く
+      # AVD と起動の snapshot を cache に保存して, 2 回目から作成と初回の起動を省く
       - name: AVD の cache
         id: avd-cache
         uses: actions/cache@v6.1.0
@@ -94,11 +94,11 @@ jobs:
           profile: ${{ env.EMULATOR_PROFILE }}
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          # アニメーションを切る (待ちの揺れを減らし, Compose のテストを安定させるため)
+          # アニメーションをオフにする (待ちの揺れを減らし, Compose のテストを安定させるため)
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
       # 落ちたときに原因を見られるよう, テストの報告を残す
-      - name: テストの報告を上げる
+      - name: テストの報告をアップロードする
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -109,17 +109,17 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # 本物の ML-Studio を起動し, エミュレータの ML-Mobile からつないで 4 つのタブ (問題, 学習, 結果, 写真) を通す.
+  # 本物の ML-Studio を起動し, エミュレータの ML-Mobile から接続して 4 つのタブ (問題, 学習, 結果, 写真) を確認する.
   # android-ui は偽の API で動くので, ML-Studio との約束 (接続コードの交換, 4 つのタブの API) が合っているかはここで見る.
-  # CI には Tailscale が無いので, ML-Studio をテスト用に 127.0.0.1 で待ち受けさせ (ML_STUDIO_E2E_LOOPBACK. 本番の起動では通らない),
-  # テストだけが名前 (studio-e2e.ts.net) を 10.0.2.2 (エミュレータから見た Mac の 127.0.0.1) に引く. docs/DESIGN.md の 6 の節を参照
+  # CI には Tailscale が無いので, ML-Studio をテスト用に 127.0.0.1 で待ち受けさせ (ML_STUDIO_E2E_LOOPBACK. 本番の起動では使われない),
+  # テストだけが名前 (studio-e2e.ts.net) を 10.0.2.2 (エミュレータから見た Mac の 127.0.0.1) に解決する. docs/DESIGN.md の 6 の節を参照
   studio-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       EMULATOR_API: "35"
       EMULATOR_PROFILE: pixel_6
-      # つなぐ ML-Studio の ref (テスト用の待ち受けは main に入っている)
+      # 接続する ML-Studio の ref (テスト用の待ち受けは main に入っている)
       STUDIO_REF: main
     steps:
       - uses: actions/checkout@v7
@@ -138,7 +138,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6.8.0
         with:
           version: "0.13.10"
-      # ML-Studio の依存を先に入れる (エミュレータを起動してから接続コードの 5 分を使い切らないため)
+      # ML-Studio の依存を先にインストールする (エミュレータを起動してから接続コードの 5 分を使い切らないため)
       - run: uv sync --locked --python 3.13
         working-directory: studio/backend
       - name: KVM を有効にする
@@ -180,7 +180,7 @@ jobs:
             ./scripts/studio-e2e.sh
             ./scripts/studio-e2e-multi.sh
       # 落ちたときに原因を見られるよう, ML-Studio のログとテストの報告を残す
-      - name: ログと報告を上げる
+      - name: ログと報告をアップロードする
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:

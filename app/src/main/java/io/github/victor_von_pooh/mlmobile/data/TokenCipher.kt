@@ -4,9 +4,9 @@ import java.util.Base64
 
 /**
  * 暗号にしたトークン. [iv] は暗号にするたびに新しく作る使い捨ての値 (初期化ベクトル),
- * [cipherText] は暗号にした中身 (AES/GCM では改ざんを見つける印も末尾に付く).
+ * [cipherText] は暗号にした中身 (AES/GCM では改ざんを検出するタグも末尾に付く).
  *
- * IV は秘密でなくてよいが, 復号に同じ値が要るので暗号文と一緒に保存する.
+ * IV は秘密でなくてよいが, 復号に同じ値が必要なので暗号文と一緒に保存する.
  * `class` でなく `data class` にしないのは, 中身が ByteArray (比べると中身でなく参照を比べる型) のため.
  */
 class SealedToken(val iv: ByteArray, val cipherText: ByteArray) {
@@ -37,8 +37,8 @@ class SealedToken(val iv: ByteArray, val cipherText: ByteArray) {
 /**
  * 暗号にできなかった, または復号できなかった.
  *
- * @property permanent 読み直しても同じ結果になる失敗か. 鍵が無い, 鍵が使えなくなった, 暗号文が書き換わっている,
- *   は真 (覚えた物を消して QR コードを読み直してもらう). Keystore の一時の不具合などは偽
+ * @property permanent もう一度読んでも同じ結果になる失敗か. 鍵が無い, 鍵が使えなくなった, 暗号文が書き換わっている,
+ *   は真 (保存したものを消して QR コードをもう一度読み取ってもらう). Keystore の一時の不具合などは偽
  *   (消さずに今回だけ読めなかったことにして, 次に読むときにやり直す)
  */
 class TokenCipherException(

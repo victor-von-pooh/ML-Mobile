@@ -36,8 +36,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 文字を最大 (fontScale 2.0) にしたときの, 横向きの低い画面と確認の窓のテスト.
- * 横向きは, 高さを [LANDSCAPE_HEIGHT_DP] に絞った入れ物 (はみ出した所は切る) で描いて確かめる.
+ * 文字を最大 (fontScale 2.0) にしたときの, 横向きの低い画面と確認のダイアログのテスト.
+ * 横向きは, 高さを [LANDSCAPE_HEIGHT_DP] に絞ったコンテナ (はみ出した所は切る) で描いて確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontLandscapeAndDialogTest {
@@ -72,7 +72,7 @@ class LargeFontLandscapeAndDialogTest {
         composeRule.assertFitsLargeFont()
     }
 
-    /** 写真の画面 (スクロールする列) の中で許可を断られた画面を出しても落ちない. */
+    /** 写真の画面 (スクロールする列) の中で許可を断られた画面を表示しても落ちない. */
     @Test
     fun cameraPermissionDeniedInsidePhotoColumn() {
         showLarge {
@@ -111,7 +111,7 @@ class LargeFontLandscapeAndDialogTest {
         org.junit.Assert.assertEquals(1, cancelled)
     }
 
-    // ---- 確認の窓 ----
+    // ---- 確認のダイアログ ----
 
     @Test
     fun stopConfirmDialog() {

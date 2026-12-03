@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 警告の読み取り ([TrainingWarning], `warning` の項目) と, 知らせるかの判定 ([decideWarnings]) を確かめる. */
+/** 警告の読み取り ([TrainingWarning], `warning` の項目) と, 通知するかの判定 ([decideWarnings]) を確認する. */
 class TrainingWarningTest {
     private val json = Json { ignoreUnknownKeys = true }
 

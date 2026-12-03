@@ -52,16 +52,16 @@ import io.github.victor_von_pooh.mlmobile.ui.share.words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// ギャラリーで複数枚を選んでまとめて推論したときの画面の部品. 送る流れは PhotoViewModel.submitBatch.
+// ギャラリーで複数枚を選んでまとめて推論したときの画面のコンポーネント. 送る流れは PhotoViewModel.submitBatch.
 
-/** まとめて送る様子の 1 行の知らせ. 読み上げの知らせ (liveRegion) の中に置くので, 1 枚ごとに変わる短い文だけにする. */
+/** まとめて送る状態を伝える 1 行の文. 読み上げで伝える領域 (liveRegion) の中に置くので, 1 枚ごとに変わる短い文だけにする. */
 @Composable
 internal fun BatchSummary(batch: PhotoBatch) {
     val stopped = batch.stoppedBy
     val head = when {
         batch.running && batch.waitingRetry -> stringResource(R.string.photo_batch_retrying, batch.total, batch.currentNumber)
         batch.running -> stringResource(R.string.photo_batch_progress, batch.total, batch.currentNumber)
-        // 止めた理由も知らせる (画面の色や一覧は読み上げに出ないため)
+        // 止めた理由も読み上げで伝える (画面の色や一覧は読み上げられないため)
         stopped != null -> stringResource(
             R.string.photo_batch_stopped, messageText(batchStopReason(stopped)), batch.total, batch.doneCount,
         )
@@ -82,7 +82,7 @@ internal fun BatchSummary(batch: PhotoBatch) {
 }
 
 /**
- * まとめて送った写真ごとの結果の一覧と, やめる操作, 止めた理由. 押せる行は結果が出た写真で, 押すと 1 枚の結果の詳細を開く.
+ * まとめて送った写真ごとの結果の一覧と, やめる操作, 止めた理由. タップできる行は結果が出た写真で, タップすると 1 枚の結果の詳細を開く.
  *
  * @param problemName 選んだ問題の名前 (共有の文に入れる)
  * @param problemId 選んだ問題の識別子 (共有の文に識別子を入れないための比べ用)
@@ -103,8 +103,8 @@ internal fun BatchResults(
             Text(stringResource(R.string.photo_batch_cancel))
         }
     }
-    // 止めた理由の文は進みの 1 行と, 止めた写真の行に出る. 接続の見直しが要るときだけ, 接続の画面を開くボタンを足す
-    // (理由の文をもう一度出さないため, 札でなくボタンだけ)
+    // 止めた理由の文は進捗の 1 行と, 止めた写真の行に表示される. 接続の見直しが必要なときだけ, 接続の画面を開くボタンを追加する
+    // (理由の文をもう一度表示しないため, カードでなくボタンだけ)
     if (batch.stoppedBy?.needsConnect == true) {
         TextButton(onClick = onOpenConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.common_open_connect))
@@ -125,7 +125,7 @@ internal fun BatchResults(
         batch.items.forEach { item ->
             BatchRow(item, onClick = { openedNumber = item.number })
         }
-        // 送っていない写真も番号つきで並べる (選び直すときの目印にするため)
+        // 送っていない写真も番号つきで並べる (選び直すときの手がかりにするため)
         if (!batch.running) {
             for (number in batch.items.size + 1..batch.total) UnsentRow(number)
         }
@@ -154,7 +154,7 @@ private fun UnsentRow(number: Int) {
     }
 }
 
-/** 縮小画像の中身 [bytes] を画像にする. 読み込み中と読めなかったときは null. 復号は重いのでメインの糸から外す. */
+/** 縮小画像の中身 [bytes] を画像にする. 読み込み中と読めなかったときは null. 復号は重いのでメインスレッドから外す. */
 @Composable
 private fun rememberThumbnail(bytes: ByteArray?): ImageBitmap? {
     val image by produceState<ImageBitmap?>(null, bytes) {
@@ -177,8 +177,8 @@ private fun doneTitle(number: Int, prediction: PhotoPrediction): String {
 private fun messageText(message: Message): String = stringResource(message.id, *message.args.toTypedArray())
 
 /**
- * 写真 1 枚の行. 結果が出た写真は行の全体が押せ (高さ 56dp 以上), 縮小画像, 最も確からしい種類と百分率, 結論を出す.
- * 失敗した写真は押せず, 理由の文を出す. 読み上げは行の文を 1 つにまとめて読み, 縮小画像は読ませない.
+ * 写真 1 枚の行. 結果が出た写真は行の全体をタップでき (高さ 56dp 以上), 縮小画像, 最も確からしい種類と百分率, 結論を表示する.
+ * 失敗した写真はタップできず, 理由の文を表示する. 読み上げは行の文を 1 つにまとめて読み, 縮小画像は読ませない.
  */
 @Composable
 private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
@@ -228,7 +228,7 @@ private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
                     text = sub,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // 失敗の理由は文が長いので切らずに全て出す
+                    // 失敗の理由は文が長いので切らずに全て表示する
                     maxLines = if (outcome is BatchOutcome.Done) 2 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -238,8 +238,8 @@ private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
 }
 
 /**
- * 縮小画像. [size] dp の正方形に切り抜いて出す. [description] が null なら読み上げない飾りにする.
- * 読み込み中と作れなかった写真は「-」の枠を出す (枠は読み上げない).
+ * 縮小画像. [size] dp の正方形に切り抜いて表示する. [description] が null なら読み上げない装飾にする.
+ * 読み込み中と作れなかった写真は「-」の枠を表示する (枠は読み上げない).
  */
 @Composable
 private fun BatchThumb(bytes: ByteArray?, description: String?, size: Int, detail: Boolean = false) {
@@ -263,7 +263,7 @@ private fun BatchThumb(bytes: ByteArray?, description: String?, size: Int, detai
     }
 }
 
-/** 結果が出た写真 1 枚の詳細. 縮小画像 (読み上げは結果の要約), 確からしさの高い種類, 結論, 共有を出す. */
+/** 結果が出た写真 1 枚の詳細. 縮小画像 (読み上げは結果の要約), 確からしさの高い種類, 結論, 共有を表示する. */
 @Composable
 private fun BatchDetailDialog(
     item: BatchItem,

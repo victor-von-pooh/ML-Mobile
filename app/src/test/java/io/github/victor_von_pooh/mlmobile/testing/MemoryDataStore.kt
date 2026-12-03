@@ -5,7 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** 端末のファイルを使わない DataStore. 値を記憶の中だけに持つ (テストを速く, 糸に頼らずに動かすため). */
+/** 端末のファイルを使わない DataStore. 値をメモリの中だけに持つ (テストを速く, スレッドに頼らずに動かすため). */
 class MemoryDataStore : DataStore<Preferences> {
     private val state = MutableStateFlow(emptyPreferences())
     override val data = state

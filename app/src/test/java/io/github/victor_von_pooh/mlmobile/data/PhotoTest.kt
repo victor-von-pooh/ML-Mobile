@@ -18,12 +18,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 写真の経路 (パッケージの一覧と, 写真を multipart で送る経路) の送り方と答えの読み方を確かめる. */
+/** 写真の経路 (パッケージの一覧と, 写真を multipart で送る経路) の送り方と応答の読み方を確認する. */
 class PhotoTest {
     private val token = "abcdefghijklmnopqrstuvwxyz012345"
     private val connection = Connection("http://mac.example.ts.net:8000", token)
 
-    /** JPEG の頭の印 (FF D8 FF) を含む, 中身の見本. 改行や制御文字も混ぜて, 体の中で探せるようにする. */
+    /** JPEG の先頭のバイト (FF D8 FF) を含む, 中身の見本. 改行や制御文字も混ぜて, 本文の中で探せるようにする. */
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + "PHOTO-BYTES".encodeToByteArray()
 
     private val predictionJson = """
@@ -86,10 +86,10 @@ class PhotoTest {
         assertTrue(text, text.contains("""name="photo""""))
         assertTrue(text, text.contains("""filename="photo.jpg""""))
         assertTrue(text, text.contains("Content-Type: image/jpeg"))
-        // 中身はそのまま (縮めた JPEG の中身を書き換えない)
+        // 中身はそのまま (縮小した JPEG の中身を書き換えない)
         assertTrue(text.contains(jpeg.toString(Charsets.ISO_8859_1)))
 
-        // 201 の答えを読む
+        // 201 の応答を読む
         val prediction = (result as ApiResult.Ok).value
         assertEquals("r9", prediction.id)
         assertEquals("図形の分類", prediction.bundle)
@@ -116,7 +116,7 @@ class PhotoTest {
         client.uploadPhoto("b1", jpeg)
         client.fetchPhotoBundles("a1b2c3d4e5f6")
 
-        // 推論は 120 秒まで待つ ML-Studio に余裕を足し, 150 秒まで待つ. 全体の時間 (request) と, 答えの途中で何も届かない時間 (socket) の両方を伸ばす
+        // 推論は 120 秒まで待つ ML-Studio に余裕を加え, 150 秒まで待つ. 全体の時間 (request) と, 応答の途中で何も届かない時間 (socket) の両方を伸ばす
         // (socket を決めないと下の層の既定の 10 秒で切れる)
         val (photo, read) = engine.requestHistory
         val timeout = photo.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)
@@ -149,7 +149,7 @@ class PhotoTest {
 
     @Test
     fun doesNotSendWithoutConnectionOrToOtherHosts() = runTest {
-        // つなぐ先が無ければ送らない
+        // 接続先が無ければ送らない
         val engine = engine()
         val empty = StudioClient(ConnectionStore(MemoryDataStore(), FakeTokenCipher()), StudioApi(engine))
         assertEquals(ApiResult.Failed(ApiProblem.NoConnection), empty.uploadPhoto("b1", jpeg))
@@ -177,7 +177,7 @@ class PhotoTest {
 
     @Test
     fun doesNotFollowRedirectWithPhoto() = runTest {
-        // 別の宛先へ移れと答えられても付いて行かない (写真もトークンも他所へ送らない)
+        // 別の宛先へ移れと応答されても付いて行かない (写真もトークンも他所へ送らない)
         val engine = MockEngine { request ->
             if (request.url.host == "mac.example.ts.net") {
                 respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "http://evil.example.com/steal"))
@@ -194,11 +194,11 @@ class PhotoTest {
 
     @Test
     fun separatesTimeoutAfterSendingFromUnreachable() = runTest {
-        // 送った後に答えが返らない時間切れは「届かない」と別の理由にする (推論は続いているかもしれないため)
+        // 送った後に応答が返らない時間切れは「届かない」と別の理由にする (推論は続いているかもしれないため)
         val timedOut = MockEngine { throw java.net.SocketTimeoutException("答えが来ない") }
         assertEquals(ApiResult.Failed(ApiProblem.TimedOut), client(timedOut).uploadPhoto("b1", jpeg))
 
-        // つながらないのは今まで通り「届かない」
+        // 接続できないのは今まで通り「届かない」
         val refused = MockEngine { throw java.net.ConnectException("接続できない") }
         assertEquals(ApiResult.Failed(ApiProblem.Unreachable), client(refused).uploadPhoto("b1", jpeg))
     }
