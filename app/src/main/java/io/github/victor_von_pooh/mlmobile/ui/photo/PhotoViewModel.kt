@@ -245,6 +245,7 @@ class PhotoViewModel(
                         savedAtMillis = savedAtMillis,
                         classes = prediction.classes.take(HISTORY_CLASSES),
                         conclusion = prediction.conclusion?.takeUnless { c -> c.isBlank() },
+                        heldVerdict = prediction.heldVerdict,
                     ),
                     thumbnail,
                     allow = { !changedSince(start) },

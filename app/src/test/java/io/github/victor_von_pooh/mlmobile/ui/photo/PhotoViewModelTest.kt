@@ -4,6 +4,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +15,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -285,7 +287,25 @@ class PhotoViewModelTest {
         assertEquals(1_000L, (viewModel.send.value as PhotoSend.Done).finishedAtMillis)
         assertEquals(prediction.classes, entry.classes)
         assertEquals("丸です", entry.conclusion)
+        assertNull(entry.heldVerdict)
         assertTrue(byteArrayOf(7, 7).contentEquals(store.thumbnail(entry.id)))
+    }
+
+    @Test
+    fun recordsRedVerdictInHistory() = runTest {
+        val store = historyStore()
+        val red = PhotoPrediction(
+            id = "r2", bundle = "図形の分類",
+            experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "見出し", "text": "1 文"}"""),
+        )
+        val viewModel = withHistory(store) { _, _ -> ApiResult.Ok(red) }
+
+        viewModel.submit { ready }
+
+        val entry = awaitHistory(store, 1).single()
+        assertEquals(PhotoHeldVerdict("見出し", "1 文"), entry.heldVerdict)
+        assertEquals(emptyList<PhotoClass>(), entry.classes)
+        assertNull(entry.conclusion)
     }
 
     @Test

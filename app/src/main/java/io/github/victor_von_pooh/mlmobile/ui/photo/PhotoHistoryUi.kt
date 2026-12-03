@@ -199,7 +199,9 @@ private fun HistoryRow(
     loadThumbnail: suspend (String) -> ImageBitmap?,
     onClick: () -> Unit,
 ) {
-    val top = historyTopClassText(entry) ?: stringResource(R.string.photo_history_no_result)
+    // 赤の判定の履歴は種類が無いので, 「結論はまだ出していません」を題にする
+    val top = historyTopClassText(entry)
+        ?: if (entry.heldVerdict != null) stringResource(R.string.results_held_title) else stringResource(R.string.photo_history_no_result)
     val bundleName = entry.bundleName?.takeUnless { it.isBlank() }
     val none = stringResource(R.string.value_none_spoken)
     val time = historyTimeText(entry)
@@ -307,17 +309,22 @@ private fun HistoryDetailDialog(
                     text = stringResource(R.string.photo_history_bundle, bundleName ?: "-"),
                     modifier = Modifier.semantics { contentDescription = spokenBundle },
                 )
-                if (entry.classes.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.photo_result_classes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    entry.classes.forEach { ClassRow(it) }
-                }
-                val conclusion = entry.conclusion?.takeUnless { it.isBlank() }
-                if (conclusion != null) {
-                    ConclusionLines(conclusion)
+                val held = entry.heldVerdict
+                if (held != null) {
+                    HeldVerdictLines(held)
+                } else {
+                    if (entry.classes.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.photo_result_classes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        entry.classes.forEach { ClassRow(it) }
+                    }
+                    val conclusion = entry.conclusion?.takeUnless { it.isBlank() }
+                    if (conclusion != null) {
+                        ConclusionLines(conclusion)
+                    }
                 }
                 val context = LocalContext.current
                 ShareButton(
@@ -330,6 +337,7 @@ private fun HistoryDetailDialog(
                             time = historyTimeText(entry).takeUnless { it == "-" },
                             classes = entry.classes,
                             conclusion = entry.conclusion,
+                            heldVerdict = held,
                         )
                     },
                 )

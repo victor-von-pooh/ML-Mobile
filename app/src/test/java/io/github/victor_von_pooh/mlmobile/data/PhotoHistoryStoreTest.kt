@@ -57,6 +57,18 @@ class PhotoHistoryStoreTest {
     }
 
     @Test
+    fun keepsHeldVerdictAcrossReload() = runTest {
+        val held = PhotoHeldVerdict("見出し", "1 文")
+        store().add(entry(at = 100).copy(classes = emptyList(), conclusion = null, heldVerdict = held), null)
+
+        // 新しい保存先のインスタンスで読み直しても判定が残る. 判定の無い以前の履歴は null で読める
+        val loaded = store().observe("p1").first().single()
+        assertEquals(held, loaded.heldVerdict)
+        store().add(entry(at = 200), null)
+        assertEquals(listOf(null, held), store().observe("p1").first().map { it.heldVerdict })
+    }
+
+    @Test
     fun separatesProblems() = runTest {
         val store = store()
         store.add(entry("p1", at = 1), jpeg)

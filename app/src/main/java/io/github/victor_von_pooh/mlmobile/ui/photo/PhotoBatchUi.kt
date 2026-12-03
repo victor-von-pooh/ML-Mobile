@@ -168,8 +168,9 @@ private fun rememberThumbnail(bytes: ByteArray?): ImageBitmap? {
 /** 結果が出た写真の行の題. 「1 枚目: 丸 87.3%」. 種類が無ければ結果なしの文. */
 @Composable
 private fun doneTitle(number: Int, prediction: PhotoPrediction): String {
+    // 赤の判定のときは種類が無いので, 「結論はまだ出していません」を題にする
     val top = prediction.classes.firstOrNull()?.let { "${it.name} ${percentText(it.probability)}" }
-        ?: stringResource(R.string.photo_history_no_result)
+        ?: if (prediction.heldVerdict != null) stringResource(R.string.results_held_title) else stringResource(R.string.photo_history_no_result)
     return stringResource(R.string.photo_batch_row_title, number, top)
 }
 
@@ -188,7 +189,7 @@ private fun BatchRow(item: BatchItem, onClick: () -> Unit) {
     when (outcome) {
         is BatchOutcome.Done -> {
             title = doneTitle(item.number, outcome.prediction)
-            sub = outcome.prediction.conclusion?.takeUnless { it.isBlank() }
+            sub = outcome.prediction.heldVerdict?.reason ?: outcome.prediction.conclusion?.takeUnless { it.isBlank() }
         }
         is BatchOutcome.Rejected -> {
             title = stringResource(R.string.photo_batch_row_failed, item.number)
@@ -301,15 +302,20 @@ private fun BatchDetailDialog(
                         modifier = Modifier.semantics { contentDescription = spokenTime },
                     )
                 }
-                if (prediction.classes.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.photo_result_classes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    prediction.classes.forEach { ClassRow(it) }
+                val held = prediction.heldVerdict
+                if (held != null) {
+                    HeldVerdictLines(held)
+                } else {
+                    if (prediction.classes.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.photo_result_classes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        prediction.classes.forEach { ClassRow(it) }
+                    }
+                    prediction.conclusion?.takeUnless { it.isBlank() }?.let { ConclusionLines(it) }
                 }
-                prediction.conclusion?.takeUnless { it.isBlank() }?.let { ConclusionLines(it) }
                 val context = LocalContext.current
                 ShareButton(
                     bundleName = prediction.bundle,
@@ -321,6 +327,7 @@ private fun BatchDetailDialog(
                             time = outcome.finishedAtMillis?.let { millisTimeText(it) },
                             classes = prediction.classes,
                             conclusion = prediction.conclusion,
+                            heldVerdict = held,
                         )
                     },
                 )

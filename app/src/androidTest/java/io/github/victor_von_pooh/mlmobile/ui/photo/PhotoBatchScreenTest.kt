@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import kotlinx.serialization.json.Json
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -89,6 +90,33 @@ class PhotoBatchScreenTest {
         composeRule.onNodeWithText("結論").assertIsDisplayed()
         composeRule.onNodeWithText("閉じる").performClick()
         composeRule.onNodeWithText("1 枚目の結果").assertDoesNotExist()
+    }
+
+    @Test
+    fun showsHeldVerdictForRedResultInBatch() {
+        val red = BatchItem(
+            2,
+            BatchOutcome.Done(
+                PhotoPrediction(
+                    id = "r2", bundle = "図形の分類",
+                    experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}"""),
+                ),
+                finishedAtMillis = 1_764_549_000_000L,
+            ),
+            thumbnail = null,
+        )
+        show(PhotoBatch(total = 2, items = listOf(done(1, "丸", "丸の可能性が高いです"), red), running = false))
+
+        // 一覧の行は種類の代わりに「結論はまだ出していません」と判定の見出しを表示する. 緑などの行は今のまま
+        composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません").performClick()
+        composeRule.onNodeWithText("2 枚目の結果").assertIsDisplayed()
+        composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").assertIsDisplayed()
+        composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
+        composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 
     @Test

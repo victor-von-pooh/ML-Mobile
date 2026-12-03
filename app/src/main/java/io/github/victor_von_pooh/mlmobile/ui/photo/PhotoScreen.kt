@@ -57,7 +57,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -68,6 +70,8 @@ import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
 import io.github.victor_von_pooh.mlmobile.ui.share.words
+import io.github.victor_von_pooh.mlmobile.ui.results.ExperimentVerdictLine
+import io.github.victor_von_pooh.mlmobile.ui.results.HeldNotice
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
 
 /**
@@ -413,15 +417,21 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
             prediction.bundle?.takeUnless { it.isBlank() }?.let {
                 Text(text = it, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(
-                text = stringResource(R.string.photo_result_classes),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            prediction.classes.forEach { ClassRow(it) }
-            val conclusion = prediction.conclusion?.takeUnless { it.isBlank() }
-            if (conclusion != null) {
-                ConclusionLines(conclusion)
+            val held = prediction.heldVerdict
+            if (held != null) {
+                // 赤の判定のときは, 種類の確からしさと結論の代わりに判定を表示する
+                HeldVerdictLines(held)
+            } else {
+                Text(
+                    text = stringResource(R.string.photo_result_classes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                prediction.classes.forEach { ClassRow(it) }
+                val conclusion = prediction.conclusion?.takeUnless { it.isBlank() }
+                if (conclusion != null) {
+                    ConclusionLines(conclusion)
+                }
             }
             val context = LocalContext.current
             ShareButton(
@@ -435,11 +445,23 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
                         time = finishedAtMillis?.let { millisTimeText(it) },
                         classes = prediction.classes,
                         conclusion = prediction.conclusion,
+                        heldVerdict = held,
                     )
                 },
             )
         }
     }
+}
+
+/**
+ * 赤の判定 (結論を出していない結果) の表示. 結果のタブと同じ「学習の評価」の行, 「結論はまだ出していません」の理由, 数を入れた 1 文を並べる.
+ * 結論そのものは応答に無いので, 結果のタブの「承知の上で結論を見る」は表示しない. 1 文 ([PhotoHeldVerdict.text]) が無ければ表示しない.
+ */
+@Composable
+internal fun HeldVerdictLines(verdict: PhotoHeldVerdict) {
+    ExperimentVerdictLine(ExperimentVerdict(level = "bad", reason = verdict.reason))
+    HeldNotice()
+    verdict.text?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 /** 結論の文. 見出しの文字と本文を 1 つに連結せずに並べる. */

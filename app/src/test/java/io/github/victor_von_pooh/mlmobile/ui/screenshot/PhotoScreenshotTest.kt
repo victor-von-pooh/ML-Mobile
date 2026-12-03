@@ -12,6 +12,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterBar
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
+import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,12 +42,20 @@ class PhotoScreenshotTest {
         conclusion = "丸の可能性が高いです",
     )
 
-    private fun capture(name: String, darkTheme: Boolean) =
+    /** 赤の実験から作ったパッケージの結果. 種類と結論の代わりに判定が表示される. */
+    private val redPrediction = PhotoPrediction(
+        id = "r2", bundle = "図形の分類",
+        experimentVerdictJson = Json.parseToJsonElement(
+            """{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}""",
+        ),
+    )
+
+    private fun capture(name: String, darkTheme: Boolean, result: PhotoPrediction = prediction) =
         Screenshots.capture(composeRule, name, darkTheme) {
             PhotoContent(
                 bundles = Loadable(value = bundles),
                 selectedBundle = "b1",
-                send = PhotoSend.Done(prediction),
+                send = PhotoSend.Done(result),
                 problemName = "図形の仕分け",
                 onRefresh = {}, onOpenConnect = {}, onSelectBundle = {},
                 onTakePhoto = {}, onPickPhoto = {}, onResend = {},
@@ -58,6 +67,12 @@ class PhotoScreenshotTest {
 
     @Test
     fun dark() = capture("photo_dark", darkTheme = true)
+
+    @Test
+    fun redLight() = capture("photo_red_light", darkTheme = false, result = redPrediction)
+
+    @Test
+    fun redDark() = capture("photo_red_dark", darkTheme = true, result = redPrediction)
 
     private val history = listOf(
         historyEntry("h1", "b1", "図形の分類", "丸"),

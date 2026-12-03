@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.share
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
+import io.github.victor_von_pooh.mlmobile.data.PhotoHeldVerdict
 import io.github.victor_von_pooh.mlmobile.ui.photo.percentText
 
 // 他のアプリへ共有する文を作る関数. Android に依存しない純粋な関数にして, JVM の単体テストで確認できるようにする.
@@ -114,6 +115,7 @@ fun resultShareText(
  * @param time 推論した時刻の文字. 無ければ null (「-」)
  * @param classes 種類と確からしさ (大きい順)
  * @param conclusion 結論. 無いか空白だけなら含めない
+ * @param heldVerdict 赤の判定. あれば種類と結論の代わりに, 「結論はまだ出していません」と判定の見出しと 1 文を含める
  */
 fun photoShareText(
     words: Words,
@@ -122,6 +124,7 @@ fun photoShareText(
     time: String?,
     classes: List<PhotoClass>,
     conclusion: String?,
+    heldVerdict: PhotoHeldVerdict? = null,
 ): String = buildList {
     add(words.text(R.string.share_photo_title, bundleName.orNone()))
     add(words.text(R.string.share_problem, problemName.orNone()))
@@ -131,6 +134,11 @@ fun photoShareText(
         classes.take(SHARE_TOP_CLASSES).forEach { add(words.text(R.string.share_photo_class, it.name, percentText(it.probability))) }
     }
     conclusion?.takeUnless { it.isBlank() }?.let { add(words.text(R.string.share_photo_conclusion, it)) }
+    if (heldVerdict != null) {
+        add(words.text(R.string.results_held_title))
+        heldVerdict.reason?.let { add(it) }
+        heldVerdict.text?.let { add(it) }
+    }
 }.joinToString("\n")
 
 /** 空か空白だけなら「-」, でなければそのまま. */
