@@ -145,8 +145,8 @@ private fun JsonObject.text(name: String): String? =
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
- * @property jobJson 推論パッケージの元になったジョブの識別子の JSON のまま. 読むときに [job] で取り出す
- *   (古い ML-Studio は項目を返さない. 型の合わない値で一覧の全体を読めなくしないため)
+ * @property jobJson 元の実験を作ったジョブの識別子 (JSON のまま). 読むときは [job] で取り出す.
+ *   JSON のまま受けるのは, 型の合わない値で一覧の全体を読めなくしないため. 古い ML-Studio は項目を返さない
  */
 @Serializable
 data class InferenceResult(
@@ -165,8 +165,8 @@ data class InferenceResult(
     val bundleKind: BundleKind get() = BundleKind.of(kind)
 
     /**
-     * 推論パッケージの元になったジョブの識別子. 文字で, 識別子の形 ([isIdentifier]) に合うときだけ返す.
-     * 無い, `null`, 文字でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
+     * 元の実験を作ったジョブの識別子. 文字列で, 識別子の形 ([isIdentifier]) に合うときだけ返す.
+     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
      */
     val job: String?
         get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(::isIdentifier)

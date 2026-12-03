@@ -181,7 +181,7 @@ class ResultsTest {
         """.trimIndent()
         val results = (call(body = body) { fetchResults("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
 
-        // 形の合わない値と型の違う値でも一覧の全体は読め, 識別子の形の文字だけを返す
+        // 形の合わない値と型の違う値でも一覧の全体は読め, 識別子の形の文字列だけを返す
         assertEquals(listOf("a1b2c3d4e5f6", null, null, null, null), results.map { it.job })
     }
 }

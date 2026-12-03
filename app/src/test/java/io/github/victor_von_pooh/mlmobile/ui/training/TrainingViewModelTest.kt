@@ -52,12 +52,12 @@ class TrainingViewModelTest {
     fun remembersJobOpenedFromResultUntilAnotherIsChosen() = runTest {
         val viewModel = TrainingViewModel(clock = { 0L }, loadJobs = { ApiResult.Ok(listOf(running)) }, stopJob = { ApiResult.Ok(running) })
 
-        // 結果の詳細から開いたジョブを覚える (一覧に無ければ画面が理由を表示する)
+        // 結果の詳細から開いたジョブを保持する (一覧に無ければ画面が理由を表示する)
         viewModel.select("a1b2c3d4e5f6", fromResult = true)
         assertEquals("a1b2c3d4e5f6", viewModel.resultJob.value)
         assertEquals("a1b2c3d4e5f6", viewModel.selectedJob.value)
 
-        // 別のジョブを選んだら忘れる. 他のタブから開いたときも忘れる
+        // 別のジョブを選んだら空にする. 他のタブから開いたときも空にする
         viewModel.toggleSelect("j2")
         assertNull(viewModel.resultJob.value)
         viewModel.select("a1b2c3d4e5f6", fromResult = true)

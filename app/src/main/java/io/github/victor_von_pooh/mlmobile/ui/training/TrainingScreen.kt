@@ -210,7 +210,7 @@ fun TrainingScreen(
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの札を左の欄に, 選んだジョブの曲線を右の欄に並べるか. 並べないときは曲線を札の下に出す
  * @param runningSection 見出しの下 (選んだ問題の名前の上) に出す「実行中の学習」の欄. 無ければ出さない
- * @param resultJob 結果の詳細から開いたジョブの識別子. 読めた一覧に無ければ, 理由を表示する. 無ければ null
+ * @param resultJob 結果の詳細から開いたジョブの識別子. 読めた一覧に無ければ, 理由を表示する. 結果の詳細から開いていなければ null
  */
 @Composable
 fun TrainingContent(

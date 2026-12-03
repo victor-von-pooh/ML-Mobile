@@ -112,7 +112,7 @@ class MainViewModel(
     private val _requestedFromResult = MutableStateFlow(false)
 
     /**
-     * [requestedJob] が結果の詳細から開く要求か. 学習のタブは, そのジョブが一覧に無いときに理由を表示する
+     * [requestedJob] が, 結果の詳細から開く要求かどうか. 学習のタブは, そのジョブが一覧に無いときに理由を表示する
      * (結果の元になった学習は, ジョブを消したなどで一覧に無いことがあるため).
      */
     val requestedFromResult: StateFlow<Boolean> = _requestedFromResult.asStateFlow()
