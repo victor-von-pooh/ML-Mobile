@@ -24,13 +24,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
 import io.github.victor_von_pooh.mlmobile.notification.trainingEventsPollerOf

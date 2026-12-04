@@ -10,11 +10,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PollResult
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -45,7 +45,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingNotificationTest {
-    /** 通知を許可しておく (API 33 以降のエミュレータは既定で未許可のため). */
+    /** 権限ダイアログを表示せずに通知を許可しておく (API 33 以降のエミュレータは既定で未許可のため). */
     @get:Rule
     val permission: TestRule = notificationPermissionRule()
 

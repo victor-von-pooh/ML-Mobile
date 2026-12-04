@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import android.app.Notification
@@ -50,7 +51,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.victor_von_pooh.mlmobile.AppContainer
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
 import io.github.victor_von_pooh.mlmobile.notification.trainingEventsPollerOf
@@ -132,7 +132,7 @@ class StudioE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 通知を許可しておく (学習の警告を通知するため). */
+    /** 通知を許可しておく (Android 13 以降. 学習の警告の通知を表示するため). */
     @get:Rule
     val permission: TestRule = notificationPermissionRule()
 
