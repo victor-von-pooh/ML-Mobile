@@ -141,6 +141,13 @@ jobs:
       # ML-Studio の依存を先にインストールする (エミュレータを起動してから接続コードの 5 分を使い切らないため)
       - run: uv sync --locked --python 3.13
         working-directory: studio/backend
+      # 既製のモデル (torchvision の resnet18) の重み (約 45 MB). 出どころ (download.pytorch.org) の障害と取得の時間を避けるため cache する.
+      # 重みの名前と hash はファイル名に入っているので, 重みを変えるときは鍵を変える
+      - name: 既製のモデルの重みの cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: torch-weights-resnet18-IMAGENET1K_V1-f37072fd
       - name: KVM を有効にする
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

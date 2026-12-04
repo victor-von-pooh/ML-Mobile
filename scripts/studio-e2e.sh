@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile から接続して 4 つのタブを確認する (CI の studio-e2e ジョブが使う).
-# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 追加の問題も 3 つ作り, 問題は合計で 5 つにする. 追加の問題のうち 1 つには, 学習の警告のための学習を結び付ける (学習を持つ問題は 3 つ, 持たない問題は 2 つになる).
+# サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 追加の問題も 4 つ作り, 問題は合計で 6 つにする. 追加の問題のうち 1 つには, 学習の警告のための学習を結び付ける (学習を持つ問題は 3 つ, 持たない問題は 3 つになる).
 # 学習は 5 本開始する. 1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習. 残りの 2 本は学習の警告のための学習.
 # 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, 損失が NaN になる学習と下がらない学習を 1 本ずつ開始する.
 # 赤の判定は, ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを実行する.
@@ -26,10 +26,11 @@ HOST_NAME="studio-e2e.ts.net"
 PROBLEM="解約の引き止め"
 OTHER_PROBLEM="総菜を作る量"
 PHOTO_BUNDLE="明るさの分類"
-# 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 5 つになる
+# 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 6 つになる
 # 1 つ目には学習の警告が付く学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
 # 2 つの問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
-EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)")
+# 4 つ目は既製のモデルの推論パッケージ (写真のタブで使う). 問題の設定が決めた既製のモデルが resnet18 なので, 同じモデルの推論パッケージを結び付ける
+EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)" "写真の仕分け (既製のモデル)")
 WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
 BAD_PROBLEM="${EXTRA_EXAMPLES[2]}"
 BAD_BUNDLE="ラベルを入れ替えた明るさの分類"
@@ -37,6 +38,7 @@ BAD_BUNDLE="ラベルを入れ替えた明るさの分類"
 # 学習のタブに「一覧にありません」の文が表示される (別の Mac で学習した推論パッケージと同じ状態)
 BAD_JOB="0123456789ab"
 VECTOR_BUNDLE="明るさの出力の値"
+READY_BUNDLE="既製の画像の分類"
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
@@ -249,6 +251,30 @@ PY
   fi
 }
 
+# 既製のモデルの推論パッケージ (torchvision の resnet18) を作り, 既製のモデルの問題に結び付ける
+# 重みは学習せず, 出どころ (download.pytorch.org) から取る (約 45 MB. 取り済みなら PyTorch の保存場所 (~/.cache/torch/hub/checkpoints) のものを使う. CI はこの場所を cache する)
+# ML-Studio の画面は, 作る (POST /infer/bundles/ready) と問題に結び付かないので, 同じ関数で作ったディレクトリを問題を指定して登録する
+# 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
+# 使い方: create_ready_bundle 問題の ID
+create_ready_bundle() {
+  local started="$SECONDS" response
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/ready" "$READY_BUNDLE" <<'PY' || return 1
+import sys
+from pathlib import Path
+
+from ml_provide.ready import make_ready
+
+make_ready(Path(sys.argv[1]), "torchvision", "resnet18", "IMAGENET1K_V1", sys.argv[2])
+PY
+  echo "既製のモデルの推論パッケージを作りました ($((SECONDS - started)) 秒)"
+  response="$(API_TIMEOUT=180 api POST /infer/bundles \
+    "{\"name\": \"$READY_BUNDLE\", \"path\": \"$WORK/ready\", \"problem\": \"$1\"}")" || return 1
+  if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
+    echo "既製のモデルの推論パッケージを問題に結び付けられませんでした: $response" >&2
+    return 1
+  fi
+}
+
 # 赤の判定 (比べる相手を明らかに下回った) の結果を作る. 先に create_photo_bundle でデータセットとモデルの定義を作っておく
 # ML-Found の Trainer で, 学習用のラベルをわざと入れ替えた実際の小さな学習をする. 実験の中に run.json と重み (final_model.pt) が残る
 # 学習の後に, 正しいラベルのテスト用の画像 (20 枚) で, 正解の数と「いつも一番多い答え」の正解の数を数える
@@ -439,6 +465,8 @@ create_photo_bundle "$PROBLEM_ID" || exit 1
 create_bad_result "${EXTRA_IDS[2]}" || exit 1
 # 同じ問題に, 要約を持たない結果も作る (要約の欄の「-」を結果のタブで確認するため). 赤の結果より後に作るので, 一覧の先頭になる
 create_vector_result "${EXTRA_IDS[2]}" || exit 1
+# 4 つ目の追加の問題 (既製のモデルの問題) に, 既製のモデルの推論パッケージを結び付ける (写真のタブの既製のモデルの推論で使う)
+create_ready_bundle "${EXTRA_IDS[3]}" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
 SHORT="$(start_job "$PROJECT_ID" '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
@@ -489,6 +517,7 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioBadBundle=$BAD_BUNDLE" \
   "$PREFIX.studioVectorBundle=$VECTOR_BUNDLE" \
+  "$PREFIX.studioReadyBundle=$READY_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \
   "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null

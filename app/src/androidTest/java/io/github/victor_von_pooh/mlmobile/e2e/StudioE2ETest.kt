@@ -103,6 +103,8 @@ import java.time.LocalTime
  * 4 枚の一括では, 2 枚目を待たせている間に ML-Studio を一時停止し, 2 枚目を許してから強制停止する.
  * 1 枚目の結果が残って送信が止まることを確認する (1 枚目が成功した後の停止).
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
+ * 既製のモデル (resnet18) の問題では, 既製のモデルのパッケージで 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
+ * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 150 秒以内に上位 5 つの種類が表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
  * 1 つ目の問題は, 損失が NaN になる学習と, 損失が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
@@ -148,6 +150,10 @@ class StudioE2ETest {
     private val badProblem = "図形の写真の仕分け (自前の学習)"
     private val badBundle: String = args.getString("studioBadBundle") ?: "ラベルを入れ替えた明るさの分類"
     private val vectorBundle: String = args.getString("studioVectorBundle") ?: "明るさの出力の値"
+
+    /** 既製のモデルの推論パッケージを持つ問題と, そのパッケージ. 問題の名前は空白を含み引数で渡せないので, scripts/studio-e2e.sh と合わせる. */
+    private val readyProblem = "写真の仕分け (既製のモデル)"
+    private val readyBundle: String = args.getString("studioReadyBundle") ?: "既製の画像の分類"
     private lateinit var container: AppContainer
 
     /** [container] が使う通信の下の層. [container] を作り直すときに閉じる. */
@@ -205,12 +211,12 @@ class StudioE2ETest {
 
         // 3. 問題のタブ: サンプルの問題が一覧に表示され, 選べる
         waitForText(PROBLEM_NAME, substring = true)
-        // 問題が 5 つあり, 画面の下にはみ出すことがあるので, スクロールしてからタップする
+        // 問題が 6 つあり, 画面の下にはみ出すことがあるので, スクロールしてからタップする
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         scrollToAndWaitDisplayed(hasText("選択中", substring = true))
 
         // 4. 問題のタブ: 5 つの段階の状態が, ML-Studio の段階ごとの API が返す状態と同じ (スクリプトが渡す)
-        // 問題は 5 つ (学習を持つ 3 つと, 持たない 2 つ) で行が並ぶので, 段階ごとに全ての状態を並び順に関わらず比べる
+        // 問題は 6 つ (学習を持つ 3 つと, 持たない 3 つ) で行が並ぶので, 段階ごとに全ての状態を並び順に関わらず比べる
         val stageNames = listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論")
         val expectedStates = checkNotNull(args.getString("studioStages")).split(",")
         val otherStates = checkNotNull(args.getString("studioOtherStages")).split(",")
@@ -229,7 +235,7 @@ class StudioE2ETest {
 
         // 5. 学習のタブ: 選んだ問題の名前と, 終わった学習と動き続ける学習の 2 本
         openTab("学習", "学習の進捗")
-        // 問題が 5 つあっても, 実行中の学習の欄は下にスワイプして更新しなくても読み込まれ, 2 つの問題のカードが表示される
+        // 問題が 6 つあっても, 実行中の学習の欄は下にスワイプして更新しなくても読み込まれ, 2 つの問題のカードが表示される
         // 読み込みが長く止まらないことを確認する
         composeRule.waitUntil(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
         // 実行中の学習の欄が上にあり, 問題の名前が画面の下になることがあるので, スクロールして表示する
@@ -449,6 +455,54 @@ class StudioE2ETest {
         composeRule.onNode(hasText(PROBLEM_NAME, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
+
+        // 11g. 既製のモデルの推論パッケージで写真を送る (5 章の手順 3 から 5). 写真はギャラリーの結果として渡す. 撮影と, カメラの許可は端末で確認する
+        // 既製のモデルの問題を選ぶと, 写真のタブにはその問題の既製のモデルのパッケージだけが表示される (選んでいる問題は後で 1 つ目へ戻す)
+        openTab("問題", "問題の一覧と進捗")
+        selectProblem(readyProblem)
+        openTab("写真", "写真で推論")
+        waitForText("問題: $readyProblem")
+        waitForText(readyBundle)
+        clearPhotoHistory()
+        val readyPhoto = writePatternPhoto("ready.jpg", exifOrientation = null)
+        val readyUri = gatedPhoto("ready.jpg", readyPhoto)
+        // 写真を開くところで待たせ, 手順 3 の「写真を縮小しています…」が表示されている間に, 手順 4 のボタンが無効なことを確認する
+        gate("hold", "ready.jpg")
+        pickPhotos(listOf(readyUri))
+        waitForPhotoOrFailure("写真を縮小しています", substring = true)
+        listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
+            scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
+        }
+        // 次に ML-Studio を一時停止して写真を開かせ, 「推論しています. 数十秒かかることがあります…」が表示されている間もボタンが無効なことを確認する
+        controlStudio("pause")
+        try {
+            gate("release", "ready.jpg")
+            waitForPhotoOrFailure("推論しています. 数十秒かかることがあります", substring = true)
+            listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
+                scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
+            }
+        } finally {
+            controlStudio("resume")
+        }
+        // 手順 5. 再開してから結果が表示されるまでが 150 秒以内 (既製のモデルの初めての推論は, 重みを読むので時間がかかる)
+        val resumedAt = SystemClock.elapsedRealtime()
+        waitForPhotoResult()
+        val readyMillis = SystemClock.elapsedRealtime() - resumedAt
+        Log.i("StudioE2ETest", "既製のモデルの推論: 再開してから結果が表示されるまで ${readyMillis / 1000} 秒")
+        check(readyMillis <= PHOTO_LIMIT_MILLIS) { "既製のモデルの推論に ${readyMillis / 1000} 秒かかりました (上限は 150 秒)" }
+        composeRule.onNodeWithText("確からしさの高い種類").assertExists()
+        waitForText("結論")
+        // 種類は上位 5 つまで表示される (1000 種類のうち). ML-Studio の API (推論の段階) の結果と, 種類とパーセントが同じ
+        val readyScreen = screenClasses(READY_CLASS_PATTERN)
+        assertEquals("既製のモデルの結果の種類の数 (画面: $readyScreen)", 5, readyScreen.size)
+        val readyStudio = studioClasses(File(readyPhoto.path!!), readyBundle)
+        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen, ML-Studio $readyStudio")
+        check(sameClasses(readyScreen, readyStudio)) {
+            "アプリの結果 $readyScreen が ML-Studio の API (推論の段階) の結果 $readyStudio と違います"
+        }
+        waitForHistoryRows(1)
+        openTab("問題", "問題の一覧と進捗")
+        selectProblem(PROBLEM_NAME)
 
         // 12. 問題のタブへ戻っても, 選んだ問題が残っている
         openTab("問題", "問題の一覧と進捗")
@@ -871,7 +925,7 @@ class StudioE2ETest {
             // 一覧の再取得と重なるとタップが効かないことがあるので, 選ばれるまで 3 秒おきにタップする
             if (!composeRule.onAllNodes(selected).fetchSemanticsNodes().isNotEmpty() && now - lastClick >= 3_000) {
                 lastClick = now
-                // 問題が 5 つあるので, カードが画面の外にあることがある. 先にスクロールして表示する
+                // 問題が 6 つあるので, カードが画面の外にあることがある. 先にスクロールして表示する
                 composeRule.onNode(hasText(name, substring = true) and hasClickAction()).performScrollTo().clickCardHeader()
             }
             composeRule.onAllNodes(selected).fetchSemanticsNodes().isNotEmpty()
@@ -1075,17 +1129,17 @@ class StudioE2ETest {
     private fun photoClassNames(): List<String> = screenClasses().keys.toList()
 
     /** 結果カードの種類の行を, 名前とパーセントのペアにする. */
-    private fun screenClasses(): Map<String, Double> {
+    private fun screenClasses(pattern: Regex = CLASS_PATTERN): Map<String, Double> {
         val nodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
             .fetchSemanticsNodes()
         return nodes.flatMap { it.config[SemanticsProperties.ContentDescription] }
-            .mapNotNull { CLASS_PATTERN.matchEntire(it) }
+            .mapNotNull { pattern.matchEntire(it) }
             .associate { it.groupValues[1] to it.groupValues[2].toDouble() }
     }
 
     /** 写真のファイル [file] を ML-Studio の API (推論の段階) で推論した結果の, 種類ごとのパーセント (制御サーバーが API を呼ぶ). */
-    private fun studioClasses(file: File): Map<String, Double> {
-        val json = JSONObject(predictViaStudio(emulatorDns, STUDIO_HOST, controlPort, photoBundle, file.readBytes()))
+    private fun studioClasses(file: File, bundle: String = photoBundle): Map<String, Double> {
+        val json = JSONObject(predictViaStudio(emulatorDns, STUDIO_HOST, controlPort, bundle, file.readBytes()))
         val classes = json.getJSONArray("top_classes")
         return (0 until classes.length()).associate {
             classes.getJSONObject(it).getString("name") to classes.getJSONObject(it).getDouble("probability") * 100
@@ -1438,6 +1492,9 @@ class StudioE2ETest {
 
         /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
         val CLASS_PATTERN = Regex("""(light|dark) (\d+(\.\d+)?)%""")
+
+        /** 既製のモデルの結果カードの種類の行. 種類の名前は 1000 種類のどれかで, 空白を含む. */
+        val READY_CLASS_PATTERN = Regex("""(.+) (\d+(\.\d+)?)%""")
         /** 写真を送ってから結果が表示されるまでの上限 (アプリの待ち時間と同じ 150 秒). */
         const val PHOTO_LIMIT_MILLIS = 150_000L
         /** アプリの結果と ML-Studio の API (推論の段階) の結果の, パーセントの差の許容 (アプリは写真を縮小して JPEG にして送る). */
