@@ -634,7 +634,8 @@ class StudioE2ETest {
         // エラーのカードの「再読み込み」が表示され, タップできる (自動の再読み込みの途中でも上限の後でも同じ)
         val retryButton = hasText("再読み込み") and hasClickAction()
         waitOrReport("「再読み込み」が表示されませんでした") { composeRule.onAllNodes(retryButton).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onAllNodes(retryButton)[0].performScrollTo().performClick()
+        // 確認とタップの間に自動の再読み込みでボタンが消えたら, タップを飛ばす. エラーは消えないので, 次の待ちで確認できる
+        tapIfStillThere(retryButton)
         waitForText(UNREACHABLE_MESSAGE, substring = true)
 
         // 15. ML-Studio を起動し直して「再読み込み」をタップすると, 接続が切れたエラーが表示される
