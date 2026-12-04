@@ -1036,7 +1036,12 @@ class StudioE2ETest {
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
                     lastClick = now
-                    composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+                    // 存在の確認とタップの間に自動の再読み込みでボタンが消えることがある. 消えたときは次の周回でもう一度確かめる
+                    try {
+                        composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+                    } catch (_: AssertionError) {
+                        // ボタンが消えただけ. 待ちを続ける
+                    }
                 }
                 false
             }
