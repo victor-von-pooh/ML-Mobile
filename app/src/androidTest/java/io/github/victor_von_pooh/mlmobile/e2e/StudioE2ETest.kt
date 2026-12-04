@@ -44,7 +44,9 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -103,7 +105,7 @@ import java.time.LocalTime
  * 4 枚の一括では, 2 枚目を待たせている間に ML-Studio を一時停止し, 2 枚目を許してから強制停止する.
  * 1 枚目の結果が残って送信が止まることを確認する (1 枚目が成功した後の停止).
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
- * 既製のモデル (resnet18) の問題では, 既製のモデルのパッケージで 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
+ * 既製のモデル (resnet18) の問題では, 既製のモデルの推論パッケージで 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
  * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 150 秒以内に上位 5 つの種類が表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
@@ -457,7 +459,7 @@ class StudioE2ETest {
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
 
-        // 11g. 既製のモデルの推論パッケージで写真を送る (5 章の手順 3 から 5). 写真はギャラリーの結果として渡す. 撮影と, カメラの許可は端末で確認する
+        // 11g. 既製のモデルの推論パッケージで写真を送る (5 章の手順 3 から 5). 写真はギャラリーの結果として渡す. 撮影とカメラの許可は端末で確認する
         // 既製のモデルの問題を選ぶと, 写真のタブにはその問題の既製のモデルのパッケージだけが表示される (選んでいる問題は後で 1 つ目へ戻す)
         openTab("問題", "問題の一覧と進捗")
         selectProblem(readyProblem)
@@ -494,10 +496,15 @@ class StudioE2ETest {
         composeRule.onNodeWithText("確からしさの高い種類").assertExists()
         waitForText("結論")
         // 種類は上位 5 つまで表示される (1000 種類のうち). ML-Studio の API (推論の段階) の結果と, 種類とパーセントが同じ
-        val readyScreen = screenClasses(READY_CLASS_PATTERN)
-        assertEquals("既製のモデルの結果の種類の数 (画面: $readyScreen)", 5, readyScreen.size)
+        val readyRows = readyCardClassRows()
+        assertEquals("既製のモデルの結果の種類の数 (画面: $readyRows)", 5, readyRows.size)
+        val readyScreen = readyRows.toMap()
+        assertEquals("同じ名前の種類の行があります: $readyRows", 5, readyScreen.size)
         val readyStudio = studioClasses(File(readyPhoto.path!!), readyBundle)
-        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen, ML-Studio $readyStudio")
+        // 順位が拮抗するとき (5 位のパーセントが小さいとき) に, 画面と ML-Studio の種類の集合が食い違いやすい. 後で原因を調べられるよう, 差と 5 位のパーセントを残す
+        val fifthPercent = readyScreen.values.min()
+        val readyGap = if (readyScreen.keys == readyStudio.keys) maxPercentGap(readyScreen, readyStudio) else null
+        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen, ML-Studio $readyStudio, パーセントの差の最大 $readyGap, 5 位のパーセント $fifthPercent")
         check(sameClasses(readyScreen, readyStudio)) {
             "アプリの結果 $readyScreen が ML-Studio の API (推論の段階) の結果 $readyStudio と違います"
         }
@@ -1138,7 +1145,16 @@ class StudioE2ETest {
             .associate { it.groupValues[1] to it.groupValues[2].toDouble() }
     }
 
-    /** 写真のファイル [file] を ML-Studio の API (推論の段階) で推論した結果の, 種類ごとのパーセント (制御サーバーが API を呼ぶ). */
+    /** 既製のモデルの結果カードの種類の行を, 画面の順に名前とパーセントのペアにする. 数える範囲は「確からしさの高い種類」の見出しと同じカードの中だけ. */
+    private fun readyCardClassRows(): List<Pair<String, Double>> {
+        val card = composeRule.onNode(hasText("確からしさの高い種類")).onParent()
+        return card.onChildren().fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            .mapNotNull { READY_CLASS_PATTERN.matchEntire(it) }
+            .map { it.groupValues[1] to it.groupValues[2].toDouble() }
+    }
+
+    /** 写真のファイル [file] を, 名前が [bundle] の推論パッケージで ML-Studio の API (推論の段階) で推論した結果の, 種類ごとのパーセント (制御サーバーが API を呼ぶ). */
     private fun studioClasses(file: File, bundle: String = photoBundle): Map<String, Double> {
         val json = JSONObject(predictViaStudio(emulatorDns, STUDIO_HOST, controlPort, bundle, file.readBytes()))
         val classes = json.getJSONArray("top_classes")
@@ -1494,7 +1510,7 @@ class StudioE2ETest {
         /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
         val CLASS_PATTERN = Regex("""(light|dark) (\d+(\.\d+)?)%""")
 
-        /** 既製のモデルの結果カードの種類の行. 種類の名前は 1000 種類のどれかで, 空白を含む. */
+        /** 既製のモデルの結果カードの種類の行. 種類の名前は ImageNet の 1000 種類のどれかで, 空白を含む. */
         val READY_CLASS_PATTERN = Regex("""(.+) (\d+(\.\d+)?)%""")
         /** 写真を送ってから結果が表示されるまでの上限 (アプリの待ち時間と同じ 150 秒). */
         const val PHOTO_LIMIT_MILLIS = 150_000L

@@ -29,7 +29,7 @@ PHOTO_BUNDLE="明るさの分類"
 # 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 6 つになる
 # 1 つ目には学習の警告が付く学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
 # 2 つの問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
-# 4 つ目は既製のモデルの推論パッケージ (写真のタブで使う). 問題の設定が決めた既製のモデルが resnet18 なので, 同じモデルの推論パッケージを結び付ける
+# 4 つ目は既製のモデルの推論パッケージ (写真のタブで使う). 問題の設定で選んだ既製のモデルが resnet18 なので, 同じモデルの推論パッケージを結び付ける
 EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)" "写真の仕分け (既製のモデル)")
 WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
 BAD_PROBLEM="${EXTRA_EXAMPLES[2]}"
@@ -252,8 +252,8 @@ PY
 }
 
 # 既製のモデルの推論パッケージ (torchvision の resnet18) を作り, 既製のモデルの問題に結び付ける
-# 重みは学習せず, 出どころ (download.pytorch.org) から取る (約 45 MB. 取り済みなら PyTorch の保存場所 (~/.cache/torch/hub/checkpoints) のものを使う. CI はこの場所を cache する)
-# ML-Studio の画面は, 作る (POST /infer/bundles/ready) と問題に結び付かないので, 同じ関数で作ったディレクトリを問題を指定して登録する
+# 重みは学習せず, 取得元 (download.pytorch.org) からダウンロードする (約 45 MB. 取得済みなら PyTorch の保存場所 (~/.cache/torch/hub/checkpoints) のものを使う. CI はこの場所をキャッシュし, キャッシュに無いときはエミュレータの前の step でダウンロードする)
+# ML-Studio の画面から作る経路 (POST /infer/bundles/ready) は問題に結び付かないので, 同じ関数で作ったディレクトリを, 問題を指定して登録する
 # 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
 # 使い方: create_ready_bundle 問題の ID
 create_ready_bundle() {
