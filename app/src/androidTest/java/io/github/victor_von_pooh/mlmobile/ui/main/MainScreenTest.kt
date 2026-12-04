@@ -1,7 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
-import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
@@ -36,10 +34,12 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
