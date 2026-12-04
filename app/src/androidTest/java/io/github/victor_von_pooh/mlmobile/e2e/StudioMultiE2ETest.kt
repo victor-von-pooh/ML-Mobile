@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.service.notification.StatusBarNotification
@@ -22,7 +21,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
@@ -32,6 +30,7 @@ import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.fetchProblems
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
 import io.github.victor_von_pooh.mlmobile.notification.trainingEventsPollerOf
@@ -58,6 +57,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -96,9 +96,9 @@ class StudioMultiE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 通知の許可のダイアログを表示せずに許可する (API 33 以降のエミュレータは既定で未許可のため). */
+    /** 通知を許可しておく (API 33 以降のエミュレータは既定で未許可のため). */
     @get:Rule
-    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    val permission: TestRule = notificationPermissionRule()
 
     private val args = InstrumentationRegistry.getArguments()
     private val portA: String? = args.getString("studioMultiPortA")

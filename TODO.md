@@ -7,6 +7,12 @@
 
 ## 優先度 高
 
+### 接続先を削除した後の案内が一瞬しか表示されない
+- 何を: 接続の画面で「接続先を削除」をタップすると, 『「B」を削除して, 「A」に接続しました』の案内が表示される. アプリを起動した直後の経路 (ConnectRoute の autoOpen が true) では, この案内は ConnectStatus が Loading から Checking の間 (ML-Studio に問い合わせている間) だけ表示される. 接続できる (Connected になる) と「問題」のタブへ移り, 案内は消える. ユーザーが読めるように, 案内を残す. 直し方は, 案内を「問題」のタブの側に引き継いで Snackbar などで表示する
+- 直し方の理由: 接続の画面に案内を一定時間残してから移る案は, 接続先を削除した後に限らず, 起動のたびに画面が移るのが遅れるため採らない. 案内の状態は ConnectViewModel にあり, 画面を離れると ViewModel ごと消える. そのため, 案内を「問題」のタブへ渡す経路 (MainViewModel など) の設計が要る
+- なぜ: docs/DESIGN.md の「ML-Studio との接続」の項目 7 は「黙って別の ML-Studio に接続しないため」に案内を表示すると決めているが, この経路では一瞬で消えて目的を果たせていない. CI の studio-e2e の `StudioMultiE2ETest` の `forgetsUnreachableActiveStudioFromConnectScreenWithoutOpeningShortcutTab` は, この案内を待つ `StudioMultiE2ETest.kt` の 356 行目の待ち (60 秒) が時間切れになって失敗した (12/3 の #131 の CI の run 47030655559 の 1 回目. 再実行で成功した). エミュレータが遅いときに案内を見逃した, というのは推測で, 確認していない
+- 終わりの条件: Connected の後も案内が残る状態で, `StudioMultiE2ETest` の 356 行目の待ちが通り, そのテストが安定して通ることを確認する
+
 ## 優先度 中
 
 ### カメラと更新の間隔を Pixel 8 で確認する (ユーザーの作業)

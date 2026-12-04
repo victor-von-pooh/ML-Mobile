@@ -1,8 +1,8 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ContentProviderClient
@@ -52,7 +52,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
@@ -73,6 +72,7 @@ import org.junit.Before
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalTime
@@ -136,9 +136,9 @@ class StudioE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 学習の警告を通知するための許可 (Android 13 以降). */
+    /** 通知を許可しておく (Android 13 以降. 学習の警告の通知を表示するため). */
     @get:Rule
-    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    val permission: TestRule = notificationPermissionRule()
 
     private val args = InstrumentationRegistry.getArguments()
     private val code: String? = args.getString("studioCode")
@@ -1029,19 +1029,39 @@ class StudioE2ETest {
     private fun retryUntil(message: String, timeoutMillis: Long = 60_000, done: () -> Boolean) {
         val button = hasText("再読み込み") and hasClickAction()
         var lastClick = 0L
-        waitOrReport(message, timeoutMillis) {
-            if (done()) {
-                true
-            } else {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
-                    lastClick = now
-                    composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+        var lastGone: AssertionError? = null
+        try {
+            waitOrReport(message, timeoutMillis) {
+                if (done()) {
+                    true
+                } else {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
+                        lastClick = now
+                        lastGone = tapIfStillThere(button) ?: lastGone
+                    }
+                    false
                 }
-                false
             }
+        } catch (e: AssertionError) {
+            // 時間切れのとき, タップで握りつぶした失敗があれば付ける (ボタンが消えたのではなく, 別の原因で失敗し続けていないかを追うため)
+            val gone = lastGone ?: throw e
+            throw AssertionError("${e.message}. 最後にタップで握りつぶした失敗: ${gone.message}", e)
         }
     }
+
+    /**
+     * 「再読み込み」のボタン [button] を, 残っていればタップする. 存在を確認してからタップするまでの間に,
+     * 自動の再読み込みでボタンが消えることがある. そのときはタップを諦めて, 握りつぶした失敗を返す (タップできたら null).
+     * 握りつぶすのはタップの操作だけで, 呼ぶ側の条件の確認には影響しない.
+     */
+    private fun tapIfStillThere(button: SemanticsMatcher): AssertionError? =
+        try {
+            composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+            null
+        } catch (e: AssertionError) {
+            e
+        }
 
     /** 制御サーバーに ML-Studio の操作 [action] (stop, start, pause, resume) を要求する. start では新しい接続コードを返す. */
     private fun controlStudio(action: String): String = controlStudio(emulatorDns, STUDIO_HOST, controlPort, action)
