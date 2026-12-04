@@ -40,7 +40,9 @@ updates:
           - "com.google.mlkit*"
       # ビルドツール (AGP と lint) が持ち込む古い依存に, 脆弱性を避けるために指定した下限 (libs.versions.toml の build-tool-constraints と lint-tool-constraints).
       # 1 つずつ別々の PR にせず, まとめて上げる. どれも androidx.* ではないので, 他のグループとは重ならない
-      # com.google.guava:guava のパターンには, APK 側の Guava (libs.versions.toml の guava) の下限も入る. どちらも Guava の脆弱性を避ける下限なので, まとめて更新してよい. Dependabot は同じ名前の 2 行 (guava と guavaJre) を同じ依存として扱い, guavaJre の -jre を -android に書き換えることがある (#127 で起きた). 更新の PR では 33.8.0-android (APK 用) と 33.8.0-jre (ビルドツール用) のように 2 行とも確認し, guavaJre が -android になっていれば -jre に直してからマージする
+      # com.google.guava:guava のパターンには, APK 側の Guava (libs.versions.toml の guava) の下限も入る. どちらも Guava の脆弱性を避ける下限なので, まとめて更新してよい.
+      # Dependabot は同じ依存 (com.google.guava:guava) を指す 2 行 (guava と guavaJre) を同じものとして扱い, guavaJre の -jre を -android に書き換えることがある (#127 で起きた).
+      # Dependabot の更新の PR では 2 行とも確認し (例: 33.8.0-android は APK 用, 33.8.0-jre はビルドツール用), guavaJre が -android になっていれば -jre に直してからマージする
       build-tool-security-floors:
         patterns:
           - "org.bouncycastle:*"
