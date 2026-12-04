@@ -1051,13 +1051,13 @@ class StudioE2ETest {
     }
 
     /**
-     * 「再読み込み」のボタン [button] を, 残っていればタップする. 存在を確認してからタップするまでの間に,
+     * 「再読み込み」のボタン [button] の [index] 番目を, 残っていればタップする. 存在を確認してからタップするまでの間に,
      * 自動の再読み込みでボタンが消えることがある. そのときはタップを諦めて, 握りつぶした失敗を返す (タップできたら null).
      * 握りつぶすのはタップの操作だけで, 呼ぶ側の条件の確認には影響しない.
      */
-    private fun tapIfStillThere(button: SemanticsMatcher): AssertionError? =
+    private fun tapIfStillThere(button: SemanticsMatcher, index: Int = 0): AssertionError? =
         try {
-            composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+            composeRule.onAllNodes(button)[index].performScrollTo().performClick()
             null
         } catch (e: AssertionError) {
             e
@@ -1412,7 +1412,8 @@ class StudioE2ETest {
         val bottom = jobsTop() ?: return
         val index = composeRule.onAllNodes(button).fetchSemanticsNodes()
             .indexOfFirst { it.positionInRoot.y > top && it.positionInRoot.y < bottom }
-        if (index >= 0) composeRule.onAllNodes(button)[index].performScrollTo().performClick()
+        // 位置を求めてからタップするまでの間にボタンが消えたら, タップを飛ばす. 呼ぶ側の再試行のループが, 次の周回でやり直す
+        if (index >= 0) tapIfStillThere(button, index)
     }
 
     /** 画面にある経過時間の値 (「3 分」など) と, その縦の位置. 読み上げの文「経過時間 3 分」から値を取る. */
