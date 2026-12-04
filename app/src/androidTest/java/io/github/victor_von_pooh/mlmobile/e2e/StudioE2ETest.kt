@@ -700,17 +700,24 @@ class StudioE2ETest {
         // 22. ML-Studio を再開し, 欄の「再読み込み」をタップすると, 欄のエラーメッセージが消えて, カードをタップできる
         controlStudio("resume")
         var lastRetry = 0L
-        waitOrReport("欄のエラーメッセージが消えませんでした", 60_000) {
-            if (!inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))) {
-                true
-            } else {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastRetry >= 1_000) {
-                    lastRetry = now
-                    clickRunningSectionRetry()
+        var lastGone: AssertionError? = null
+        try {
+            waitOrReport("欄のエラーメッセージが消えませんでした", 60_000) {
+                if (!inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))) {
+                    true
+                } else {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastRetry >= 1_000) {
+                        lastRetry = now
+                        lastGone = clickRunningSectionRetry() ?: lastGone
+                    }
+                    false
                 }
-                false
             }
+        } catch (e: AssertionError) {
+            // 時間切れのとき, タップで無視した失敗があれば付ける (ボタンが消えたのではなく, 別の原因で失敗し続けていないかを追うため)
+            val gone = lastGone ?: throw e
+            throw AssertionError("${e.message}. 最後にタップで無視した失敗: ${gone.message}", e)
         }
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
@@ -1055,9 +1062,16 @@ class StudioE2ETest {
      * 自動の再読み込みでボタンが消えることがある. そのときはタップを諦めて, 握りつぶした失敗を返す (タップできたら null).
      * 握りつぶすのはタップの操作だけで, 呼ぶ側の条件の確認には影響しない.
      */
-    private fun tapIfStillThere(button: SemanticsMatcher): AssertionError? =
+    private fun tapIfStillThere(button: SemanticsMatcher): AssertionError? = tapIfStillThere { button }
+
+    /**
+     * [button] が返す matcher のボタンを, 残っていればタップする. スクロールとクリックの直前にそれぞれ [button] を呼び直すので,
+     * スクロールで画面の位置が変わっても, 位置に頼る条件を取り直せる.
+     */
+    private fun tapIfStillThere(button: () -> SemanticsMatcher): AssertionError? =
         try {
-            composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+            composeRule.onAllNodes(button())[0].performScrollTo()
+            composeRule.onAllNodes(button())[0].performClick()
             null
         } catch (e: AssertionError) {
             e
@@ -1405,14 +1419,24 @@ class StudioE2ETest {
     /** 欄の中に, [matcher] に合うノードがあるか. */
     private fun inRunningSection(matcher: SemanticsMatcher): Boolean = runningSectionNodes(matcher).isNotEmpty()
 
-    /** 欄の「再読み込み」をタップする. 学習のジョブの欄にも同じボタンがあるので, 欄の中のボタンを選ぶ. */
-    private fun clickRunningSectionRetry() {
-        val button = hasText("再読み込み") and hasClickAction()
-        val top = topOf(hasText("実行中の学習")) ?: return
-        val bottom = jobsTop() ?: return
-        val index = composeRule.onAllNodes(button).fetchSemanticsNodes()
-            .indexOfFirst { it.positionInRoot.y > top && it.positionInRoot.y < bottom }
-        if (index >= 0) composeRule.onAllNodes(button)[index].performScrollTo().performClick()
+    /**
+     * 欄の「再読み込み」をタップする. 学習のジョブの欄にも同じボタンがあるので, 欄の中のボタンだけを選ぶ.
+     * 確認とタップの間にボタンが消えたら, タップをスキップして, 無視した失敗を返す (タップできたら null).
+     * 欄の位置はスクロールで変わるので, スクロールとクリックの直前にそれぞれ取り直す. 別の欄のボタンはタップしない.
+     */
+    private fun clickRunningSectionRetry(): AssertionError? {
+        val button = { sectionRetryButton() }
+        if (composeRule.onAllNodes(button()).fetchSemanticsNodes().isEmpty()) return null
+        return tapIfStillThere(button)
+    }
+
+    /** 欄の中の「再読み込み」のボタンの matcher. 欄の位置は呼んだ時点のもので, 欄が見つからなければ何にも合わない. */
+    private fun sectionRetryButton(): SemanticsMatcher {
+        val top = topOf(hasText("実行中の学習"))
+        val bottom = jobsTop()
+        if (top == null || bottom == null) return SemanticsMatcher("実行中の学習の欄が見つからない") { false }
+        val inSection = SemanticsMatcher("実行中の学習の欄の中") { it.positionInRoot.y > top && it.positionInRoot.y < bottom }
+        return hasText("再読み込み") and hasClickAction() and inSection
     }
 
     /** 画面にある経過時間の値 (「3 分」など) と, その縦の位置. 読み上げの文「経過時間 3 分」から値を取る. */
