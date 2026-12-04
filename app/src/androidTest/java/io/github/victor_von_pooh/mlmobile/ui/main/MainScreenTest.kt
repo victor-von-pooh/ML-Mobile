@@ -59,7 +59,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(AndroidJUnit4::class)
 class MainScreenTest {
     /**
-     * 通知を許可しておく. 未許可だと学習タブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
+     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
      * (API 33 以降のエミュレータは既定で未許可).
      */
     @get:Rule(order = 0)
