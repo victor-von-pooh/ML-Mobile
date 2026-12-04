@@ -1029,24 +1029,39 @@ class StudioE2ETest {
     private fun retryUntil(message: String, timeoutMillis: Long = 60_000, done: () -> Boolean) {
         val button = hasText("再読み込み") and hasClickAction()
         var lastClick = 0L
-        waitOrReport(message, timeoutMillis) {
-            if (done()) {
-                true
-            } else {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
-                    lastClick = now
-                    // 存在の確認とタップの間に自動の再読み込みでボタンが消えることがある. 消えたときは次の周回でもう一度確かめる
-                    try {
-                        composeRule.onAllNodes(button)[0].performScrollTo().performClick()
-                    } catch (_: AssertionError) {
-                        // ボタンが消えただけ. 待ちを続ける
+        var lastGone: AssertionError? = null
+        try {
+            waitOrReport(message, timeoutMillis) {
+                if (done()) {
+                    true
+                } else {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastClick >= 1_000 && composeRule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) {
+                        lastClick = now
+                        lastGone = tapIfStillThere(button) ?: lastGone
                     }
+                    false
                 }
-                false
             }
+        } catch (e: AssertionError) {
+            // 時間切れのとき, タップで握りつぶした失敗があれば付ける (ボタンが消えたのではなく, 別の原因で失敗し続けていないかを追うため)
+            val gone = lastGone ?: throw e
+            throw AssertionError("${e.message}. 最後にタップで握りつぶした失敗: ${gone.message}", e)
         }
     }
+
+    /**
+     * 「再読み込み」のボタン [button] を, 残っていればタップする. 存在を確認してからタップするまでの間に,
+     * 自動の再読み込みでボタンが消えることがある. そのときはタップを諦めて, 握りつぶした失敗を返す (タップできたら null).
+     * 握りつぶすのはタップの操作だけで, 呼ぶ側の条件の確認には影響しない.
+     */
+    private fun tapIfStillThere(button: SemanticsMatcher): AssertionError? =
+        try {
+            composeRule.onAllNodes(button)[0].performScrollTo().performClick()
+            null
+        } catch (e: AssertionError) {
+            e
+        }
 
     /** 制御サーバーに ML-Studio の操作 [action] (stop, start, pause, resume) を要求する. start では新しい接続コードを返す. */
     private fun controlStudio(action: String): String = controlStudio(emulatorDns, STUDIO_HOST, controlPort, action)
