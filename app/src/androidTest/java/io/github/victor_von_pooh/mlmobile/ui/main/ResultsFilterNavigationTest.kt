@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,6 +42,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.test.rule.GrantPermissionRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,7 +55,14 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ResultsFilterNavigationTest {
-    @get:Rule
+    /**
+     * 通知の権限を与える. 未許可だと学習タブの先頭に権限の案内が出て, 学習のカードが画面の外に押し出される
+     * (API 33 以降のエミュレータは既定で未許可. CI では先に走る別のテストが与えた権限が残るため気づかれなかった).
+     */
+    @get:Rule(order = 0)
+    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
