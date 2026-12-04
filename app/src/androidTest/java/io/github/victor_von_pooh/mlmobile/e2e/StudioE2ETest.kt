@@ -2,7 +2,6 @@ package io.github.victor_von_pooh.mlmobile.e2e
 
 import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ContentProviderClient
@@ -50,8 +49,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.data.PollResult
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
 import io.github.victor_von_pooh.mlmobile.notification.trainingEventsPollerOf
@@ -71,6 +70,7 @@ import org.junit.Before
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalTime
@@ -132,9 +132,9 @@ class StudioE2ETest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    /** 学習の警告を通知するための許可 (Android 13 以降). */
+    /** 通知を許可しておく (学習の警告を通知するため). */
     @get:Rule
-    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    val permission: TestRule = notificationPermissionRule()
 
     private val args = InstrumentationRegistry.getArguments()
     private val code: String? = args.getString("studioCode")

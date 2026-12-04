@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,8 +12,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
@@ -33,6 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 
 /** 学習のタブの上の「実行中の学習」の欄を確認する. */
@@ -43,7 +43,7 @@ class RunningJobsTest {
      * (API 33 以降のエミュレータは既定で未許可).
      */
     @get:Rule(order = 0)
-    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    val permission: TestRule = notificationPermissionRule()
 
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
