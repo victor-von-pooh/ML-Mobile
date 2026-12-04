@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,7 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Brief
@@ -56,7 +58,14 @@ import java.util.concurrent.atomic.AtomicInteger
 /** 接続した後の画面 (上の帯と下のタブ) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class MainScreenTest {
-    @get:Rule
+    /**
+     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
+     * (API 33 以降のエミュレータは既定で未許可).
+     */
+    @get:Rule(order = 0)
+    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+
+    @get:Rule(order = 1)
     // createAndroidComposeRule は, 画面を載せる Activity をテストから扱える形 (作り直しを起こすため)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 

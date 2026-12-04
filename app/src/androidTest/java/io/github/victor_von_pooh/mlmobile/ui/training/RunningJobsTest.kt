@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -12,6 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
@@ -36,7 +38,14 @@ import org.junit.runner.RunWith
 /** 学習のタブの上の「実行中の学習」の欄を確認する. */
 @RunWith(AndroidJUnit4::class)
 class RunningJobsTest {
-    @get:Rule
+    /**
+     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
+     * (API 33 以降のエミュレータは既定で未許可).
+     */
+    @get:Rule(order = 0)
+    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
