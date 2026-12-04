@@ -141,6 +141,31 @@ jobs:
       # ML-Studio の依存を先にインストールする (エミュレータを起動してから接続コードの 5 分を使い切らないため)
       - run: uv sync --locked --python 3.13
         working-directory: studio/backend
+      # 既製のモデル (torchvision の resnet18) の重み (約 45 MB). 取得元 (download.pytorch.org) の障害を, エミュレータを起動する前に見つけるため,
+      # キャッシュに無いときはここで再試行付きでダウンロードし, ハッシュを確認する. 重みがあれば ML-Studio はダウンロードしない
+      # ファイル名にハッシュの先頭が入っているので, 重みを変えるときはキャッシュの鍵, URL, ハッシュを変える
+      - name: 既製のモデルの重みのキャッシュを読む
+        id: weights-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: torch-weights-resnet18-IMAGENET1K_V1-f37072fd
+      - name: 既製のモデルの重みをダウンロードする
+        id: weights-download
+        if: steps.weights-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/torch/hub/checkpoints
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --output ~/.cache/torch/hub/checkpoints/resnet18-f37072fd.pth \
+            https://download.pytorch.org/models/resnet18-f37072fd.pth
+          echo "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec  $HOME/.cache/torch/hub/checkpoints/resnet18-f37072fd.pth" | sha256sum --check
+      # 後の step が失敗しても, ダウンロードできた重みは保存する (再実行のたびに取得元へ取りに行かないため)
+      - name: 既製のモデルの重みのキャッシュを保存する
+        if: always() && steps.weights-download.outcome == 'success'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: torch-weights-resnet18-IMAGENET1K_V1-f37072fd
       - name: KVM を有効にする
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
