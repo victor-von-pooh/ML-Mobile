@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.main
 
-import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -39,6 +38,7 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject

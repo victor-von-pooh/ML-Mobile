@@ -21,12 +21,12 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
-import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** 学習の終わりの通知をタップしたとき, 通知のジョブの損失の曲線まで開くことを確認する. */
 @RunWith(AndroidJUnit4::class)

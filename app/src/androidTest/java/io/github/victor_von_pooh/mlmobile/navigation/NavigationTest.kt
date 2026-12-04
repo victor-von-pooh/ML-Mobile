@@ -14,16 +14,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
+import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
-import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
-import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 
 /**
  * 外の行き先 (ML-Studio との接続と, 接続した後の画面) の移り方を確認する.
