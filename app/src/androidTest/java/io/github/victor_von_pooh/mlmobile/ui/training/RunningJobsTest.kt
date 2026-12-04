@@ -18,8 +18,8 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
-import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
@@ -28,12 +28,12 @@ import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import io.github.victor_von_pooh.mlmobile.ui.main.WidthClass
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
-import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** 学習のタブの上の「実行中の学習」の欄を確認する. */
 @RunWith(AndroidJUnit4::class)

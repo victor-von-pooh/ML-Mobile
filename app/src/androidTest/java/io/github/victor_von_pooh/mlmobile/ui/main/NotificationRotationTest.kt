@@ -19,11 +19,11 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
-import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** 通知をタップして曲線を開いたまま画面を回しても、曲線が開いたままで別のジョブに移らないことを確認する. */
 @RunWith(AndroidJUnit4::class)
