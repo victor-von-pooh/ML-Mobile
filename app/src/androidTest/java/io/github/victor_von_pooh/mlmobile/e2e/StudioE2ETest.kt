@@ -242,8 +242,8 @@ class StudioE2ETest {
         jobCard("完了").performScrollTo().performClick()
         composeRule.waitUntil(30_000) { exists("損失の曲線") }
         scrollToAndWaitDisplayed(hasText("損失の曲線"))
-        // 「損失の曲線」の見出しは読み込みの間も表示される. 系列の名前 (グラフの凡例) は曲線を読み終えてから表示されるので, 表示されるのを待つ
-        composeRule.waitUntilOrReport("損失の曲線を読み込んだ後も, 系列の名前「学習の損失」が表示されませんでした") { exists("学習の損失") }
+        // 「損失の曲線」の見出しは読み込み中も表示される. 凡例の「学習の損失」は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
+        composeRule.waitUntilOrReport("30 秒待っても, 凡例の「学習の損失」が表示されませんでした") { exists("学習の損失") }
         assertTrue(jobCardTexts("完了").contains("3 / 3"))
 
         // 7. 動き続ける学習は「実行中」で, 再取得するたびにエポックが進む
