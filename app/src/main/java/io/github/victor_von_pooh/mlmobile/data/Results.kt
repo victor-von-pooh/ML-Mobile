@@ -55,16 +55,56 @@ data class Brief(
 }
 
 /**
- * パッケージの種類. 値は ML-Studio の結果の `kind` と同じ 2 つと, 無いか未知の値の [Unrecognized].
+ * パッケージの種類. 値は ML-Studio の結果の `kind` の値と, 無いか未知の値を表す [Unrecognized].
+ * 並びは ML-Provide の種類の一覧と同じ. 結果のタブの絞り込みのチップもこの並びで表示する.
  *
  * @property value 応答の JSON の中の値. [Unrecognized] は応答に含まれない
  */
 enum class BundleKind(val value: String?) {
+    /** 表. */
+    Table("table"),
+
+    /** 時系列. */
+    Timeseries("timeseries"),
+
     /** 画像. */
     Image("image"),
 
+    /** 文. */
+    Text("text"),
+
+    /** 点群. */
+    PointCloud("pointcloud"),
+
+    /** 音声. */
+    Audio("audio"),
+
+    /** ファイルの組. */
+    Items("items"),
+
+    /** ノイズだけ. */
+    Noise("noise"),
+
     /** 既製のモデル. */
     Ready("ready"),
+
+    /** 並べる (利用者とアイテム). */
+    Rank("rank"),
+
+    /** グループ分け. */
+    Group("group"),
+
+    /** 異常スコア. */
+    Anomaly("anomaly"),
+
+    /** 効果の見積もり. */
+    Uplift("uplift"),
+
+    /** 価格の最適化. */
+    Price("price"),
+
+    /** 需要の予測と発注. */
+    Demand("demand"),
 
     /** 種類が無いか, このアプリにとって未知の値. 画面は「不明」を表示する. */
     Unrecognized(null),

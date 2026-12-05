@@ -24,7 +24,7 @@ class ResultsFilterTest {
     private val unclearReady = result("c", "ready", "unclear")
     private val grayReady = result("d", "ready", null)
     private val oldReady = result("e", "ready", null, noVerdict = true)
-    private val oddKind = result("f", "audio", "good")
+    private val oddKind = result("f", "hologram", "good")
     private val all = listOf(goodImage, badImage, unclearReady, grayReady, oldReady, oddKind)
 
     private fun ids(filter: ResultsFilter) = filterResults(all, filter).map { it.id }

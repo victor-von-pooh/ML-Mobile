@@ -17,8 +17,21 @@ import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 /** パッケージの種類の名前. ML-Provide の画面と同じ語. 種類が無いか未知の値なら「不明」. */
 fun bundleKindMessage(kind: BundleKind): Message =
     when (kind) {
+        BundleKind.Table -> Message(R.string.kind_table)
+        BundleKind.Timeseries -> Message(R.string.kind_timeseries)
         BundleKind.Image -> Message(R.string.kind_image)
+        BundleKind.Text -> Message(R.string.kind_text)
+        BundleKind.PointCloud -> Message(R.string.kind_point_cloud)
+        BundleKind.Audio -> Message(R.string.kind_audio)
+        BundleKind.Items -> Message(R.string.kind_items)
+        BundleKind.Noise -> Message(R.string.kind_noise)
         BundleKind.Ready -> Message(R.string.kind_ready)
+        BundleKind.Rank -> Message(R.string.kind_rank)
+        BundleKind.Group -> Message(R.string.kind_group)
+        BundleKind.Anomaly -> Message(R.string.kind_anomaly)
+        BundleKind.Uplift -> Message(R.string.kind_uplift)
+        BundleKind.Price -> Message(R.string.kind_price)
+        BundleKind.Demand -> Message(R.string.kind_demand)
         BundleKind.Unrecognized -> Message(R.string.kind_unknown)
     }
 

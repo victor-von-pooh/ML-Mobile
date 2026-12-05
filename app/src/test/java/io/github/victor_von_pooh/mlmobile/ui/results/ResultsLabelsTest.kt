@@ -11,6 +11,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -20,6 +21,12 @@ class ResultsLabelsTest {
     fun namesBundleKinds() {
         assertEquals(Message(R.string.kind_image), bundleKindMessage(BundleKind.Image))
         assertEquals(Message(R.string.kind_ready), bundleKindMessage(BundleKind.Ready))
+        // 表の分類 (見本「解約の引き止め」など) は「表」
+        assertEquals(Message(R.string.kind_table), bundleKindMessage(BundleKind.Table))
+        // 知っている種類は全て, 「不明」でない名前になる
+        BundleKind.entries.filter { it != BundleKind.Unrecognized }.forEach {
+            assertNotEquals(Message(R.string.kind_unknown), bundleKindMessage(it))
+        }
         // 種類が無いか未知の値は「不明」
         assertEquals(Message(R.string.kind_unknown), bundleKindMessage(BundleKind.Unrecognized))
     }
