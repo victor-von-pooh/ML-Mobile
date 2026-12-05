@@ -434,7 +434,7 @@
     <string name="settings_kinds_summary">通知する種類を選びます. 上のスイッチをオフにしている間は選べません</string>
     <string name="settings_kinds_all_off">全ての種類をオフにすると通知は表示されませんが, 確認は続くので電池を使います. 確認も止めるときは, 上のスイッチをオフにしてください</string>
     <string name="settings_section_interval">確認の間隔</string>
-    <string name="settings_interval_summary">ML-Studio に学習の終わりを確認する間隔です. 短いほど早く通知しますが, 電池を多く使います. 実際の時刻は端末の省電力で数分ずれることがあります</string>
+    <string name="settings_interval_summary">学習が動いていない間に, ML-Studio に学習の終わりを確認する間隔です. 短いほど早く気付きますが, 電池を多く使います. 学習が動いている間とアプリを開いている間は, 約 1 分ごとに確認します.</string>
     <string name="settings_interval_15_minutes">15 分</string>
     <string name="settings_interval_30_minutes">30 分</string>
     <string name="settings_interval_1_hour">1 時間</string>

@@ -33,11 +33,13 @@ data class TrainingEvent(
  *
  * @property now ML-Studio が数えた「ここまでを読んだ」時刻. 次に問い合わせるときの `since` にする
  * @property items `since` より後に終わったジョブ. 終わった時刻の古い順
+ * @property running 動いているジョブ (`running` と `finishing`) の数. この項目を返さない古い ML-Studio では null
  */
 @Serializable
 data class EventsResponse(
     val now: String? = null,
     val items: List<TrainingEvent> = emptyList(),
+    val running: Int? = null,
 )
 
 /** 学習の終わりの経路. */
@@ -104,6 +106,23 @@ fun Curve.finalLoss(): FinalLoss? {
 val JobState.isFinished: Boolean
     get() = this == JobState.Completed || this == JobState.Stopped || this == JobState.Failed
 
+/**
+ * 確認の後に, 短い間隔 (約 1 分) の確認を続けるかを決める.
+ *
+ * アプリが前面にある間は続ける (開いている間に終わった学習をすぐ通知するため).
+ * 前面に無いときは, ML-Studio で学習が動いている間だけ続ける (動いている学習が無ければ, 定期の確認で足りるため).
+ * 通知しない時間帯の間と接続先が無いときは続けない (問い合わせないので, 短い間隔にしても意味が無いため).
+ *
+ * @param result 今の回の結果. 確認が例外で終わったときは null
+ * @param foreground アプリが前面にあるか
+ */
+fun shouldCheckSoon(result: PollResult?, foreground: Boolean): Boolean =
+    when (result) {
+        PollResult.Quiet, PollResult.NoConnection -> false
+        is PollResult.Checked -> foreground || (result.running ?: 0) > 0
+        else -> foreground
+    }
+
 /** 1 回の確認の結果. 主にテストで何が起きたかを見るために返す. */
 sealed interface PollResult {
     /** 接続先を保存していない. 何もしない. */
@@ -118,8 +137,17 @@ sealed interface PollResult {
     /**
      * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを表示した件数 (オフにした種類は数えない).
      * [warned] は, 学習の警告を通知した件数. [results] は, 新しい結果を通知した件数.
+     * [running] は, ML-Studio で動いている学習の数 (古い ML-Studio では null).
+     * [completed] は, 短い間隔の確認 (`poll(full = false)`) の応答に完了したジョブがあったか (通知する種類に絞る前に数える).
+     * 定期の確認では常に偽 (定期の確認は毎回新しい結果を読むので, 次の回に持ち越す必要が無いため).
      */
-    data class Checked(val shown: Int, val warned: Int = 0, val results: Int = 0) : PollResult
+    data class Checked(
+        val shown: Int,
+        val warned: Int = 0,
+        val results: Int = 0,
+        val running: Int? = null,
+        val completed: Boolean = false,
+    ) : PollResult
 
     /** 確認できなかった. 次の回を待つ. */
     data class Failed(val problem: ApiProblem) : PollResult
@@ -161,8 +189,14 @@ class TrainingEventsPoller(
 ) {
     /**
      * 確認を 1 回行う. 接続できない, 401 などの失敗は通知せずに [PollResult.Failed] で返す (次の回を待つ).
+     *
+     * @param full 真なら全てを確認する (定期の確認). 偽なら短い間隔の確認で, 学習の終わりだけを読む.
+     *   学習の警告は読まない (ML-Studio の警告の判定は軽くないため. 次の定期の確認で読む).
+     *   新しい結果は, この回に完了したジョブがあったときと [results] が真のときだけ読む
+     * @param results 短い間隔の確認で, 完了したジョブが無くても新しい結果を読むか.
+     *   前の回で完了を見つけたときに真にする (結果は完了の少し後に一覧に載ることがあるため)
      */
-    suspend fun poll(): PollResult {
+    suspend fun poll(full: Boolean = true, results: Boolean = false): PollResult {
         // first は Flow の最初の値を 1 つだけ読む
         val connection = store.connection.first() ?: return PollResult.NoConnection
 
@@ -175,22 +209,10 @@ class TrainingEventsPoller(
 
         // 警告は完了の確認の失敗に引きずられないよう, 先に別に確認する.
         // 警告の処理で例外が出ても, 完了の確認は続ける (取り消しだけはそのまま伝える)
-        val warned = try {
-            checkWarnings(connection)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            0
-        }
+        val warned = if (full) guarded { checkWarnings(connection) } else 0
 
         // 結果も警告と同じように, 完了の確認の失敗の影響を受けないよう別に確認する
-        val newResults = try {
-            checkResults(connection)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            0
-        }
+        var newResults = if (full) guarded { checkResults(connection) } else 0
 
         val response = when (val result = client.fetchEvents(since)) {
             is ApiResult.Ok -> result.value
@@ -221,8 +243,22 @@ class TrainingEventsPoller(
 
         // now が無い応答は次の since にできない. 同じ since のまま次の回に再読み込みする
         response.now?.let { store.saveEventsSince(connection, it) }
-        return PollResult.Checked(all.size, warned, newResults)
+
+        // 短い間隔の確認では, 完了の後にだけ新しい結果を読む (完了で推論パッケージができるため)
+        val completed = !full && response.items.any { it.jobState == JobState.Completed }
+        if (!full && (completed || results)) newResults = guarded { checkResults(connection) }
+        return PollResult.Checked(all.size, warned, newResults, response.running, completed)
     }
+
+    /** [block] を動かし, 例外が出たら 0 を返す. 取り消しだけはそのまま伝える. */
+    private suspend fun guarded(block: suspend () -> Int): Int =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
 
     /**
      * 新しい結果を 1 回確認して通知し, 通知した件数を返す.

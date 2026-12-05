@@ -5,11 +5,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import io.github.victor_von_pooh.mlmobile.navigation.MLMobileNavHost
+import io.github.victor_von_pooh.mlmobile.notification.AppVisibility
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.trainingOpenRequestOf
 import io.github.victor_von_pooh.mlmobile.shortcut.shortcutTargetOf
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * アプリの唯一の Activity.
@@ -31,6 +35,26 @@ class MainActivity : ComponentActivity() {
                 MLMobileNavHost(container = container)
             }
         }
+    }
+
+    /**
+     * 画面が見えたとき. 学習の終わりの確認をすぐに 1 回行い, 前面にある間は約 1 分ごとの確認を続ける
+     * (開いている間に終わった学習をすぐ通知するため). 通知がオフなら何もしない.
+     */
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.visible = true
+        val container = (application as MLMobileApplication).container
+        // DataStore の読み出しは suspend なので, 画面の寿命に合わせたコルーチンで読む
+        lifecycleScope.launch {
+            if (container.settingsStore.notificationsEnabled.first()) container.eventsScheduler.checkSoon()
+        }
+    }
+
+    /** 画面が見えなくなったとき. 短い間隔の確認は, 学習が動いている間だけ続く. */
+    override fun onStop() {
+        AppVisibility.visible = false
+        super.onStop()
     }
 
     /**

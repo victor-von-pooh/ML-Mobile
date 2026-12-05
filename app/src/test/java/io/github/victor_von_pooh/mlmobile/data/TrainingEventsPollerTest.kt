@@ -1385,4 +1385,91 @@ class TrainingEventsPollerTest {
         assertEquals((1..25).map { "n$it" }, f.resultAlerts.map { it.resultId })
         assertEquals("2026-12-01T10:10:00+09:00", f.store.resultsSince())
     }
+
+    // ---- 短い間隔の確認 (poll(full = false)) と, 続けるかの判断 ----
+
+    private fun eventsWithRunning(now: String, running: Int, vararg items: String) =
+        """{"now": "$now", "items": [${items.joinToString(",")}], "running": $running}"""
+
+    @Test
+    fun fullPollReturnsRunningCount() = runTest {
+        val f = recentFixture()
+        f.bodies["/events"] = eventsWithRunning("2026-12-01T10:15:00+09:00", 2)
+
+        assertEquals(PollResult.Checked(0, running = 2), f.poller.poll())
+    }
+
+    @Test
+    fun runningIsNullWhenStudioDoesNotReturnIt() = runTest {
+        val f = recentFixture()
+
+        assertEquals(PollResult.Checked(0), f.poller.poll())
+    }
+
+    @Test
+    fun fastPollReadsOnlyEventsWhenNothingCompleted() = runTest {
+        val f = recentFixture()
+        f.bodies["/events"] = eventsWithRunning("2026-12-01T10:15:00+09:00", 1, item("j1", "p1", "failed"))
+
+        assertEquals(PollResult.Checked(1, running = 1), f.poller.poll(full = false))
+
+        // 警告と結果は読まない. 名前のための問題の一覧だけを読む
+        assertEquals(0, f.requested("/training/running").size)
+        assertEquals(0, f.requested("/results/recent").size)
+        assertEquals(1, f.requested("/problems").size)
+        assertEquals("j1", f.shown.single().single().job)
+        assertEquals("2026-12-01T10:15:00+09:00", f.store.eventsSince())
+    }
+
+    @Test
+    fun fastPollReadsResultsAfterCompletion() = runTest {
+        val f = recentFixture()
+        f.bodies["/events"] = eventsWithRunning("2026-12-01T10:15:00+09:00", 0, item("j1", "p1", "completed"))
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "r1")
+
+        assertEquals(PollResult.Checked(1, results = 1, running = 0, completed = true), f.poller.poll(full = false))
+
+        assertEquals(0, f.requested("/training/running").size)
+        assertEquals(1, f.requested("/results/recent").size)
+        assertEquals(listOf("r1"), f.resultAlerts.map { it.resultId })
+    }
+
+    @Test
+    fun fastPollReadsResultsWhenAsked() = runTest {
+        val f = recentFixture()
+        f.bodies["/results/recent"] = recentJson("2026-12-01T10:10:00+09:00", "p1" to "r1")
+
+        assertEquals(PollResult.Checked(0, results = 1), f.poller.poll(full = false, results = true))
+
+        assertEquals(1, f.requested("/results/recent").size)
+    }
+
+    @Test
+    fun fastPollReadsNothingDuringQuietHours() = runTest {
+        val f = recentFixture()
+        f.quiet = true
+
+        assertEquals(PollResult.Quiet, f.poller.poll(full = false))
+
+        assertEquals(0, f.engine.requestHistory.size)
+    }
+
+    @Test
+    fun checksSoonWhileForegroundOrTrainingRuns() {
+        val failed = PollResult.Failed(ApiProblem.NotFound)
+        // 前面にある間は, 接続先が無いときと時間帯の間を除いて続ける
+        assertEquals(true, shouldCheckSoon(PollResult.Checked(0), foreground = true))
+        assertEquals(true, shouldCheckSoon(PollResult.Started, foreground = true))
+        assertEquals(true, shouldCheckSoon(failed, foreground = true))
+        assertEquals(true, shouldCheckSoon(null, foreground = true))
+        assertFalse(shouldCheckSoon(PollResult.Quiet, foreground = true))
+        assertFalse(shouldCheckSoon(PollResult.NoConnection, foreground = true))
+        // 前面に無いときは, 学習が動いている間だけ続ける
+        assertEquals(true, shouldCheckSoon(PollResult.Checked(0, running = 1), foreground = false))
+        assertFalse(shouldCheckSoon(PollResult.Checked(0, running = 0), foreground = false))
+        assertFalse(shouldCheckSoon(PollResult.Checked(0), foreground = false))
+        assertFalse(shouldCheckSoon(PollResult.Started, foreground = false))
+        assertFalse(shouldCheckSoon(failed, foreground = false))
+        assertFalse(shouldCheckSoon(null, foreground = false))
+    }
 }
