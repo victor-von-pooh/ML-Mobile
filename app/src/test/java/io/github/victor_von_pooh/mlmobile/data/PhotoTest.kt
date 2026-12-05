@@ -48,7 +48,7 @@ class PhotoTest {
         val engine = engine(
             HttpStatusCode.OK,
             """{"items": [{"id": "b1", "name": "図形の分類", "kind": "image"},
-                          {"id": "b2", "name": null, "kind": "audio", "extra": 1}, {"id": "b3"}]}""",
+                          {"id": "b2", "name": null, "kind": "hologram", "extra": 1}, {"id": "b3"}]}""",
         )
 
         val result = client(engine).fetchPhotoBundles("a1b2c3d4e5f6")

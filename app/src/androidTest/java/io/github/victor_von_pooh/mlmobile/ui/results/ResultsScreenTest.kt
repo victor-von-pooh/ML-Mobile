@@ -108,7 +108,7 @@ class ResultsScreenTest {
     @Test
     fun showsUnknownKindAndDashForMissingBriefFields() {
         val odd = InferenceResult(
-            id = "r3", bundle = "新しいパッケージ", kind = "audio",
+            id = "r3", bundle = "新しいパッケージ", kind = "hologram",
             brief = Brief(decided = null, verdict = "maybe", reason = null, next = "次へ"),
         )
         showContent(Loadable(value = listOf(odd)))
@@ -118,6 +118,15 @@ class ResultsScreenTest {
         // 知らない判定は「確認できません」と表示する
         composeRule.onNodeWithText("確認できません").assertIsDisplayed()
         composeRule.onNodeWithText("次へ").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsTableKindForTabularBundle() {
+        // 表の分類の推論パッケージ (見本「解約の引き止め」など) は「不明」でなく「表」
+        val table = InferenceResult(id = "r4", bundle = "churned_classification", kind = "table")
+        showContent(Loadable(value = listOf(table)))
+
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 表")).assertIsDisplayed()
     }
 
     @Test
