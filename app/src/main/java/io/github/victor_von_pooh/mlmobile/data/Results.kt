@@ -55,8 +55,8 @@ data class Brief(
 }
 
 /**
- * パッケージの種類. 値は ML-Studio の結果の `kind` と同じ (ML-Provide の種類の一覧と同じ並び) と,
- * 無いか未知の値の [Unrecognized]. 並びは結果のタブの絞り込みのチップの並びにも使う.
+ * パッケージの種類. 値は ML-Studio の結果の `kind` の値と, 無いか未知の値を表す [Unrecognized].
+ * 並びは ML-Provide の種類の一覧と同じ. 結果のタブの絞り込みのチップもこの並びで表示する.
  *
  * @property value 応答の JSON の中の値. [Unrecognized] は応答に含まれない
  */
@@ -82,13 +82,13 @@ enum class BundleKind(val value: String?) {
     /** ファイルの組. */
     Items("items"),
 
-    /** ノイズだけ (データを使わない). */
+    /** ノイズだけ. */
     Noise("noise"),
 
     /** 既製のモデル. */
     Ready("ready"),
 
-    /** 利用者とアイテムを並べる. */
+    /** 並べる (利用者とアイテム). */
     Rank("rank"),
 
     /** グループ分け. */

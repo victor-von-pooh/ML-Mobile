@@ -328,7 +328,7 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 ### 結果の要約
 
 - 選んだ問題 (`MainViewModel`) の推論の結果を, ML-Studio の `GET /problems/{problem}/results` で読み, ML-Studio が返した順 (新しい順) にカードで並べる. 問題を選んでいなければ, 問題のタブで選ぶ案内を表示する. ViewModel (`ResultsViewModel`) は問題の識別子ごとに作る (問題を選び替えても前の問題の一覧を表示しないため)
-- カードには推論パッケージの名前, パッケージの種類, 作成日時 (学習のカードと同じ「11/30 21:05」の形), 要約を表示する. パッケージの種類は ML-Studio の `kind` の値で, 名前は ML-Provide の画面と同じ語にする. 例えば `table` は「表」, `timeseries` は「時系列」, `image` は「画像」, `ready` は「既製のモデル」. 知っている値は ML-Provide の種類の一覧 (`table`, `timeseries`, `image`, `text`, `pointcloud`, `audio`, `items`, `noise`, `ready`, `rank`, `group`, `anomaly`, `uplift`, `price`, `demand`) と同じにする. 種類が無いか知らない値 (値の種類は v1 の中で追加されることがあるため) は「不明」
+- カードには推論パッケージの名前, パッケージの種類, 作成日時 (学習のカードと同じ「11/30 21:05」の形), 要約を表示する. パッケージの種類は ML-Studio の `kind` の値で, 名前は ML-Provide の画面と同じ語にする. 例えば `table` は「表」, `timeseries` は「時系列」, `image` は「画像」, `ready` は「既製のモデル」. 知っている値は ML-Studio の docs/DESIGN.md の `kind` の表と同じにする. 種類が無いか知らない値 (値の種類は v1 の中で追加されることがあるため) は「不明」
 - 要約は「決めたこと」「この結果」「次にすること」の 3 行 (ML-Provide の結果の画面の要約と同じ見出しと並び). 「この結果」は推論した結果が当てになるかの判定 (`brief` の `verdict` と `reason`) で, 判定の言葉 (`reliable` は「当てになります」, `unreliable` は「当てになりません」, `unknown` と知らない値は「確認できません」) だけを太字にし, 理由の文の続きを同じ行に並べる (理由の文は判定の言葉から始まるため, 言葉を重ねて表示しない)
 - 「この結果」の次に, 「学習の評価」として結果の元の実験の判定 (`experiment_verdict` の `level` と `reason`) を表示する (ML-Provide の結果の画面と同じ見出しと並び).
 - 「この結果」は推論した結果が当てになるか, 「学習の評価」は元の実験が比べる相手を上回ったかの判定で, 対象が違う. 2 つとも見出しの文字を `heading()` にして分け, TalkBack の見出し移動で止まれるようにする. 値の読み上げは見出しとつなげず, 値だけを読み上げる
