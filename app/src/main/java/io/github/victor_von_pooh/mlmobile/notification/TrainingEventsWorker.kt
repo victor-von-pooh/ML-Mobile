@@ -8,6 +8,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -76,6 +77,15 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
 }
 
 /**
+ * 前面に来たときのすぐの確認 ([TrainingEventsScheduler.checkSoon]) の登録の仕方を決める.
+ *
+ * 短い間隔の仕事の列の状態 [states] に, 動いている最中の仕事 ([WorkInfo.State.RUNNING]) があれば null (登録しない).
+ * 無ければ [ExistingWorkPolicy.REPLACE] (約 1 分後を待っている仕事をすぐに動く仕事に置き換える. 仕事が無ければ, そのまま登録する).
+ */
+internal fun checkSoonPolicy(states: List<WorkInfo.State>): ExistingWorkPolicy? =
+    if (WorkInfo.State.RUNNING in states) null else ExistingWorkPolicy.REPLACE
+
+/**
  * アプリが前面にあるか. [io.github.victor_von_pooh.mlmobile.MainActivity] の `onStart` と `onStop` が書き,
  * 短い間隔の仕事が, 次の仕事を繋ぐかを決めるときに読む.
  *
@@ -127,9 +137,10 @@ interface TrainingEventsScheduler {
 
     /**
      * すぐに 1 回確認する (短い間隔の仕事を始める). アプリが前面に来たときに呼ぶ.
-     * 短い間隔の仕事が既に待っているか動いているときは何もしない (仕事を重ねないため).
+     * 約 1 分後を待っている仕事があれば, すぐに動く仕事に置き換える. 動いている最中の仕事があれば何もしない
+     * (その仕事が前面にあることを見て次を繋ぐため. 置き換えると確認の途中で取り消してしまうため).
      */
-    fun checkSoon()
+    suspend fun checkSoon()
 
     /** 確認の仕事を取り消す. 定期の仕事と短い間隔の仕事の両方. */
     fun cancel()
@@ -150,8 +161,10 @@ class WorkTrainingEventsScheduler(context: Context) : TrainingEventsScheduler {
         WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(WORK_NAME, policy, request)
     }
 
-    override fun checkSoon() {
-        enqueueSoon(delaySeconds = 0, policy = ExistingWorkPolicy.KEEP, results = false)
+    override suspend fun checkSoon() {
+        val states = WorkManager.getInstance(appContext).getWorkInfosForUniqueWorkFlow(SOON_WORK_NAME).first().map { it.state }
+        val policy = checkSoonPolicy(states) ?: return
+        enqueueSoon(delaySeconds = 0, policy = policy, results = false)
     }
 
     /**

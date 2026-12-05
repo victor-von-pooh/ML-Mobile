@@ -111,6 +111,7 @@ val JobState.isFinished: Boolean
  *
  * アプリが前面にある間は続ける (開いている間に終わった学習をすぐ通知するため).
  * 前面に無いときは, ML-Studio で学習が動いている間だけ続ける (動いている学習が無ければ, 定期の確認で足りるため).
+ * 完了したジョブを見つけた回の後も, 1 回だけ続ける (新しい結果を次の定期の確認まで待たせないため).
  * 通知しない時間帯の間と接続先が無いときは続けない (問い合わせないので, 短い間隔にしても意味が無いため).
  *
  * @param result 今の回の結果. 確認が例外で終わったときは null
@@ -119,7 +120,7 @@ val JobState.isFinished: Boolean
 fun shouldCheckSoon(result: PollResult?, foreground: Boolean): Boolean =
     when (result) {
         PollResult.Quiet, PollResult.NoConnection -> false
-        is PollResult.Checked -> foreground || (result.running ?: 0) > 0
+        is PollResult.Checked -> foreground || (result.running ?: 0) > 0 || result.completed
         else -> foreground
     }
 
@@ -138,8 +139,8 @@ sealed interface PollResult {
      * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを表示した件数 (オフにした種類は数えない).
      * [warned] は, 学習の警告を通知した件数. [results] は, 新しい結果を通知した件数.
      * [running] は, ML-Studio で動いている学習の数 (古い ML-Studio では null).
-     * [completed] は, 短い間隔の確認 (`poll(full = false)`) の応答に完了したジョブがあったか (通知する種類に絞る前に数える).
-     * 定期の確認では常に偽 (定期の確認は毎回新しい結果を読むので, 次の回に持ち越す必要が無いため).
+     * [completed] は, この回の応答に完了したジョブがあったか (通知する種類に絞る前に数える).
+     * 真なら, 次の短い間隔の確認で新しい結果を読む (結果は完了の少し後に一覧に載ることがあるため).
      */
     data class Checked(
         val shown: Int,
@@ -245,7 +246,7 @@ class TrainingEventsPoller(
         response.now?.let { store.saveEventsSince(connection, it) }
 
         // 短い間隔の確認では, 完了の後にだけ新しい結果を読む (完了で推論パッケージができるため)
-        val completed = !full && response.items.any { it.jobState == JobState.Completed }
+        val completed = response.items.any { it.jobState == JobState.Completed }
         if (!full && (completed || results)) newResults = guarded { checkResults(connection) }
         return PollResult.Checked(all.size, warned, newResults, response.running, completed)
     }
