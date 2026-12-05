@@ -18,6 +18,7 @@ import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.fetchCurve
 import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.data.fetchTraining
+import io.github.victor_von_pooh.mlmobile.data.isRunningNow
 import io.github.victor_von_pooh.mlmobile.data.rerunJob
 import io.github.victor_von_pooh.mlmobile.data.stopJob
 import io.github.victor_von_pooh.mlmobile.ui.common.AutoRetry
@@ -55,6 +56,23 @@ data class RerunState(
     val startedFrom: String? = null,
     val problem: ApiProblem? = null,
 )
+
+/** 動いている学習がある間に, 学習のタブを自動で再読み込みする間隔 (ミリ秒). */
+const val AUTO_REFRESH_MS = 30_000L
+
+/**
+ * 学習のタブを自動で再読み込みするか. 動いている学習 (実行中, 後の処理中) が, ジョブの一覧 [jobs] か実行中の学習の欄 [running] にあるときだけ真.
+ *
+ * どちらかの最後の読み込みが失敗していれば偽にする (届かない間に通信とバッテリーを使い続けないため. スワイプで読めたら, また真になる).
+ * 最後に読めた一覧を表示している間も, 読み込みが失敗しているので偽になる.
+ *
+ * @param jobs 選んだ問題のジョブの一覧の状態. 問題を選んでいないときは null
+ * @param running 実行中の学習の欄の状態. 欄を表示しないときは null
+ */
+fun needsAutoRefresh(jobs: Loadable<List<TrainingJob>>?, running: Loadable<List<RunningJob>>?): Boolean {
+    if (jobs?.problem != null || running?.problem != null) return false
+    return jobs?.value.orEmpty().any { it.isRunningNow } || running?.value.orEmpty().isNotEmpty()
+}
 
 /**
  * 学習の進捗の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
@@ -225,6 +243,9 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
 
     /** 再読み込みする. */
     fun refresh() = loader.refresh()
+
+    /** 再読み込みする. 読んでいる途中なら, それが終わってからもう一度読む (学習が終わった後の曲線を必ず読むため). */
+    fun refreshAgain() = loader.refreshAgain()
 
     companion object {
         /** この ViewModel の作り方. [job] はジョブの識別子. */

@@ -61,6 +61,7 @@ import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
+import io.github.victor_von_pooh.mlmobile.data.isRunningNow
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
@@ -88,6 +89,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   一覧と一緒に再読み込みする. 無ければ欄を表示しない
  * @param onOpenRunning 「実行中の学習」の 1 件をタップしたとき
  * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] と同じ時計を渡す. 画面のテストでは, 時刻を自由に進められる時計を渡す
+ * @param autoRefreshMs 動いている学習がある間に自動で再読み込みする間隔 (ミリ秒). いつ動かすかは [needsAutoRefresh] で決める. null なら自動で再読み込みしない
+ *   (読み込みの回数を数えて, 経過時間が時計だけで進むことを確認する画面のテストで使う)
  */
 @Composable
 fun TrainingScreen(
@@ -100,6 +103,7 @@ fun TrainingScreen(
     runningJobs: RunningJobsViewModel? = null,
     onOpenRunning: (RunningJob) -> Unit = {},
     clock: () -> Long = SystemClock::elapsedRealtime,
+    autoRefreshMs: Long? = AUTO_REFRESH_MS,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedJob by viewModel.selectedJob.collectAsStateWithLifecycle()
@@ -142,6 +146,26 @@ fun TrainingScreen(
     }
     // ON_RESUME は画面が前に出て操作できるようになったとき. 他のタブから戻ったときにも起きる
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshAll() }
+
+    // 動いている学習がある間は, 画面が見えている間だけ決まった間隔で再読み込みする (Mac で学習が終わったら, スワイプせずにカードを変えるため)
+    val runningState by (runningJobs?.state ?: EMPTY_RUNNING).collectAsStateWithLifecycle()
+    AutoRefreshEffect(
+        active = needsAutoRefresh(state, runningJobs?.let { runningState }),
+        intervalMs = autoRefreshMs,
+    ) {
+        viewModel.refresh()
+        runningJobs?.refresh()
+        // 曲線は, 表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため)
+        if (state.value?.find { it.job == selectedJob }?.isRunningNow == true) curveViewModel?.refresh()
+    }
+    // 曲線を表示しているジョブが終わったら, 曲線をもう 1 回だけ読み直す (終わる直前に読んだ曲線には, 最後の点が無いことがあるため).
+    // 一覧に無いときは null にし, 前の値を残す (読み込みの失敗などで「終わった」と取り違えないため)
+    val selectedRunning = state.value?.find { it.job == selectedJob }?.isRunningNow
+    val wasRunning = remember(selectedJob) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(selectedJob, selectedRunning) {
+        if (wasRunning.value == true && selectedRunning == false) curveViewModel?.refreshAgain()
+        if (selectedRunning != null) wasRunning.value = selectedRunning
+    }
 
     // 動いているジョブの経過時間を進める時計. 画面で 1 つだけ持つ
     val nowMs by rememberElapsedClock(state.value, state.loadedAtMs, clock)
@@ -758,6 +782,32 @@ internal fun jobLabels(jobs: List<TrainingJob>): Map<String, String> {
 }
 
 /**
+ * 動いている学習がある間, 決まった間隔 [intervalMs] で [onTick] を呼ぶ ([needsAutoRefresh]).
+ *
+ * 画面が見えている間 (`STARTED`) だけ動かす (見えない間は通信とバッテリーを使わないため).
+ * 動かし始めはまず待つ. 画面が見えるたびの再読み込み (ON_RESUME) と重ねないため.
+ * [active] が偽になると止まり, 真に戻ると数え直す. [onTick] は最後に渡されたものを呼ぶ (待っている間に選んだジョブなどが変わるため).
+ *
+ * @param active 自動で再読み込みするか. 動いている学習が無いとき, 最後の読み込みが失敗したときは偽を渡す
+ * @param intervalMs 間隔 (ミリ秒). null なら動かさない
+ */
+@Composable
+internal fun AutoRefreshEffect(active: Boolean, intervalMs: Long?, onTick: () -> Unit) {
+    val latestTick by rememberUpdatedState(onTick)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, active, intervalMs) {
+        if (!active || intervalMs == null) return@LaunchedEffect
+        // repeatOnLifecycle は STARTED を下回ると中を止め, 戻ると初めから動かす
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(intervalMs)
+                latestTick()
+            }
+        }
+    }
+}
+
+/**
  * 動いているジョブの経過時間を進める時計. 今の時刻 (端末が起きてからのミリ秒) を流す.
  *
  * 画面が見えている間 (`STARTED`) だけ動かす (見えない間は電池を使わないため. 戻ってきたら, 動かし始めに今の時刻へ直す).
@@ -793,6 +843,9 @@ internal fun rememberElapsedClock(
 
 /** 曲線を見せるジョブを選んでいないときに, 曲線の状態として読む空の Flow. */
 private val EMPTY_CURVE = MutableStateFlow(Loadable<Curve>())
+
+/** 実行中の学習の欄を表示しないときに, 欄の状態として読む空の Flow. */
+private val EMPTY_RUNNING = MutableStateFlow(Loadable<List<RunningJob>>())
 
 /** Android Studio で見た目を確認するためのプレビュー. アプリには表示されない. */
 @Preview(showBackground = true)

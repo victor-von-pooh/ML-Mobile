@@ -108,11 +108,14 @@ import io.github.victor_von_pooh.mlmobile.ui.results.ResultsScreen
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.AUTO_REFRESH_MS
+import io.github.victor_von_pooh.mlmobile.ui.training.AutoRefreshEffect
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsSection
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingScreen
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
+import io.github.victor_von_pooh.mlmobile.ui.training.needsAutoRefresh
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -829,6 +832,7 @@ internal fun NavHostController.openTab(tab: MainTab) {
 /**
  * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に表示する.
  * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても表示する. 見えるたびとスワイプしたときに再読み込みする.
+ * 実行中の学習がある間は, 見えている間だけ決まった間隔でも再読み込みする ([AutoRefreshEffect]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -839,6 +843,8 @@ private fun TrainingPlaceholder(
 ) {
     val state by runningJobs.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runningJobs.refresh() }
+    // 実行中の学習がある間は, 決まった間隔で再読み込みする (学習のタブで問題を選んでいるときと同じ)
+    AutoRefreshEffect(active = needsAutoRefresh(jobs = null, running = state), intervalMs = AUTO_REFRESH_MS) { runningJobs.refresh() }
     RefreshableColumn(
         refreshing = state.loading && (state.value != null || state.snapshot != null),
         onRefresh = runningJobs::refresh,

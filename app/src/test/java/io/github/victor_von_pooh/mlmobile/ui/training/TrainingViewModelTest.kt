@@ -391,4 +391,43 @@ class RunningJobsViewModelTest {
 
         assertEquals(Loadable(problem = ApiProblem.Unreachable, snapshot = saved), viewModel.state.value)
     }
+
+    @Test
+    fun autoRefreshOnlyWhileSomethingRuns() {
+        val running = TrainingJob(job = "j2", state = "running")
+        val finishing = TrainingJob(job = "j3", state = "finishing")
+        val completed = TrainingJob(job = "j1", state = "completed")
+        val unknown = TrainingJob(job = "j4", state = null)
+        val section = RunningJob("p1", "解約の引き止め", running)
+
+        // 一覧に実行中か後の処理中のジョブがあれば読み直す
+        assertEquals(true, needsAutoRefresh(Loadable(value = listOf(completed, running)), null))
+        assertEquals(true, needsAutoRefresh(Loadable(value = listOf(finishing)), null))
+        // 終わったジョブと状態の分からないジョブだけなら読み直さない (やり直しで始めたジョブも, 完了すればここに入る)
+        assertEquals(false, needsAutoRefresh(Loadable(value = listOf(completed, unknown)), Loadable(value = emptyList())))
+        // 一覧に無くても, 実行中の学習の欄にあれば読み直す (問題を選んでいないときも含む)
+        assertEquals(true, needsAutoRefresh(Loadable(value = listOf(completed)), Loadable(value = listOf(section))))
+        assertEquals(true, needsAutoRefresh(null, Loadable(value = listOf(section))))
+        assertEquals(false, needsAutoRefresh(null, Loadable(value = emptyList())))
+        // まだ読めていないときは読み直さない
+        assertEquals(false, needsAutoRefresh(Loadable(loading = true), null))
+    }
+
+    @Test
+    fun autoRefreshStopsAfterFailureOrWithSnapshot() {
+        val running = TrainingJob(job = "j2", state = "running")
+        val section = RunningJob("p1", "解約の引き止め", running)
+
+        // 最後の読み込みが失敗したら, 前に読めた一覧に動いている学習があっても読み直さない
+        assertEquals(false, needsAutoRefresh(Loadable(value = listOf(running), problem = ApiProblem.Unreachable), null))
+        assertEquals(
+            false,
+            needsAutoRefresh(Loadable(value = listOf(running)), Loadable(value = listOf(section), problem = ApiProblem.NotFound)),
+        )
+        // 最後に読めた一覧を表示している間も読み直さない
+        assertEquals(
+            false,
+            needsAutoRefresh(Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(running), "2026-12-05T12:58:34")), null),
+        )
+    }
 }
