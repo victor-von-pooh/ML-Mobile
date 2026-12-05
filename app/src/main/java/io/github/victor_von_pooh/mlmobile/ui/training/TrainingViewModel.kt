@@ -64,7 +64,7 @@ const val AUTO_REFRESH_MS = 30_000L
  * 学習のタブを自動で再読み込みするか. 動いている学習 (実行中, 後の処理中) が, ジョブの一覧 [jobs] か実行中の学習の欄 [running] にあるときだけ真.
  *
  * どちらかの最後の読み込みが失敗していれば偽にする (届かない間に通信とバッテリーを使い続けないため. スワイプで読めたら, また真になる).
- * 最後に読めた一覧を表示している間は, 読めたデータ ([Loadable.value]) が無いので偽になる.
+ * 最後に読めた一覧を表示している間も, 読み込みが失敗しているので偽になる.
  *
  * @param jobs 選んだ問題のジョブの一覧の状態. 問題を選んでいないときは null
  * @param running 実行中の学習の欄の状態. 欄を表示しないときは null
@@ -243,6 +243,9 @@ class CurveViewModel(load: suspend () -> ApiResult<Curve>) : ViewModel() {
 
     /** 再読み込みする. */
     fun refresh() = loader.refresh()
+
+    /** 再読み込みする. 読んでいる途中なら, それが終わってからもう一度読む (学習が終わった後の曲線を必ず読むため). */
+    fun refreshAgain() = loader.refreshAgain()
 
     companion object {
         /** この ViewModel の作り方. [job] はジョブの識別子. */

@@ -89,7 +89,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   一覧と一緒に再読み込みする. 無ければ欄を表示しない
  * @param onOpenRunning 「実行中の学習」の 1 件をタップしたとき
  * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] と同じ時計を渡す. 画面のテストでは, 時刻を自由に進められる時計を渡す
- * @param autoRefreshMs 動いている学習がある間に自動で再読み込みする間隔 (ミリ秒. [needsAutoRefresh]). null なら自動で再読み込みしない
+ * @param autoRefreshMs 動いている学習がある間に自動で再読み込みする間隔 (ミリ秒). いつ動かすかは [needsAutoRefresh] で決める. null なら自動で再読み込みしない
  *   (読み込みの回数を数えて, 経過時間が時計だけで進むことを確認する画面のテストで使う)
  */
 @Composable
@@ -157,6 +157,14 @@ fun TrainingScreen(
         runningJobs?.refresh()
         // 曲線は, 表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため)
         if (state.value?.find { it.job == selectedJob }?.isRunningNow == true) curveViewModel?.refresh()
+    }
+    // 曲線を表示しているジョブが終わったら, 曲線をもう 1 回だけ読み直す (終わる直前に読んだ曲線には, 最後の点が無いことがあるため).
+    // 一覧に無いときは null にし, 前の値を残す (読み込みの失敗などで「終わった」と取り違えないため)
+    val selectedRunning = state.value?.find { it.job == selectedJob }?.isRunningNow
+    val wasRunning = remember(selectedJob) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(selectedJob, selectedRunning) {
+        if (wasRunning.value == true && selectedRunning == false) curveViewModel?.refreshAgain()
+        if (selectedRunning != null) wasRunning.value = selectedRunning
     }
 
     // 動いているジョブの経過時間を進める時計. 画面で 1 つだけ持つ

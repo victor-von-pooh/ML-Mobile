@@ -35,6 +35,7 @@ import io.github.victor_von_pooh.mlmobile.ui.main.WidthClass
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
@@ -89,8 +90,24 @@ class AutoRefreshTest {
     /** 実行中の学習の欄のカード. タップできるので, 見出しの問題の名前と区別できる. */
     private val sectionCard = hasText("解約の引き止め", substring = true) and hasClickAction()
 
+    /** 曲線を読んだ回数. */
+    @Volatile
+    private var curveLoads = 0
+
+    /** Mac で学習が終わった後に曲線を読んだ回数 (最後のエポックの点まで入った曲線を読んだ回数). */
+    @Volatile
+    private var curveLoadsAfterFinish = 0
+
     private val curveFactory = { _: String ->
-        viewModelFactory { initializer { CurveViewModel { ApiResult.Ok(Curve()) } } }
+        viewModelFactory {
+            initializer {
+                CurveViewModel {
+                    curveLoads++
+                    if (finished) curveLoadsAfterFinish++
+                    ApiResult.Ok(Curve())
+                }
+            }
+        }
     }
 
     private fun showScreen(
@@ -234,6 +251,58 @@ class AutoRefreshTest {
         advance(AUTO_REFRESH_MS * 3)
         assertEquals(loadsAfterFailure, loads)
         assertState("実行中", 1)
+    }
+
+    @Test
+    fun resumesAfterSwipeReadsAgain() {
+        var fail = false
+        val viewModel = TrainingViewModel(
+            clock = { 0L },
+            loadJobs = {
+                loads++
+                if (fail) ApiResult.Failed(ApiProblem.NotFound) else ApiResult.Ok(listOf(running))
+            },
+            stopJob = { error("止めない") },
+        )
+        showScreen(viewModel)
+        fail = true
+        advance(AUTO_REFRESH_MS)
+        val loadsAfterFailure = loads
+        advance(AUTO_REFRESH_MS * 2)
+        assertEquals(loadsAfterFailure, loads)
+
+        // ML-Studio から読めるようになり, スワイプで読み直す. 読めたので, また 30 秒ごとに読み直す
+        fail = false
+        composeRule.runOnIdle { viewModel.refresh() }
+        settle()
+        val loadsAfterSwipe = loads
+        assertEquals(loadsAfterFailure + 1, loadsAfterSwipe)
+        advance(AUTO_REFRESH_MS)
+        assertEquals(loadsAfterSwipe + 1, loads)
+    }
+
+    @Test
+    fun curveReadsOnceMoreAfterJobFinishes() {
+        val viewModel = trainingViewModel()
+        viewModel.select("job-r")
+        showScreen(viewModel)
+        val curveLoadsAtStart = curveLoads
+
+        // 動いている間は, 一覧と一緒に曲線も読み直す
+        advance(AUTO_REFRESH_MS)
+        assertEquals(curveLoadsAtStart + 1, curveLoads)
+
+        // Mac で学習が終わる. 一覧と同じ回に読んだ曲線は終わる直前のものかもしれないので, 終わったと分かった後にもう 1 回読む.
+        // 一覧が先に読めた場合は, その回の曲線は読まず, 終わったと分かった後の 1 回だけになる. どちらでも, 終わった後の曲線を読んでいる
+        finished = true
+        advance(AUTO_REFRESH_MS)
+        assertState("完了", 1)
+        assertTrue(curveLoadsAfterFinish >= 1)
+
+        // 終わった後は読み直さない
+        val curveLoadsAfterFinishAtEnd = curveLoads
+        advance(AUTO_REFRESH_MS * 3)
+        assertEquals(curveLoadsAfterFinishAtEnd, curveLoads)
     }
 
     @Test
