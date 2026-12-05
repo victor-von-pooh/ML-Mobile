@@ -89,6 +89,8 @@ class ElapsedTimeTest {
                     curveViewModelFactory = curveFactory,
                     onOpenConnect = {},
                     clock = { nowMs },
+                    // 読み込みの回数を数えて, 経過時間が時計だけで進むことを確認するため, 自動の再読み込みを止める
+                    autoRefreshMs = null,
                 )
             }
         }
