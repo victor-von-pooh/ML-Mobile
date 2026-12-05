@@ -413,13 +413,13 @@ class StudioMultiE2ETest {
 
             // 使っていない A の学習が完了しても, B を使っている間は通知が表示されない
             val firstJob = trainOnA()
-            assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
+            assertEquals(0, shownBy(runBlocking { poller.poll() }))
             assertEquals(0, awaitShown(notifications, 0).size)
 
             // 2. A に切り替える. 切り替える前に完了した学習 (firstJob) は通知されない
             switchTo(urlA)
             assertEquals(PollResult.Started, runBlocking { poller.poll() })
-            assertEquals(PollResult.Checked(0), runBlocking { poller.poll() })
+            assertEquals(0, shownBy(runBlocking { poller.poll() }))
             assertEquals(0, awaitShown(notifications, 0).size)
             // A の問題を選ぶと, ウィジェットに A の問題の名前が表示される
             val problemOfA = selectInWidget(problemA, keyA)
@@ -428,7 +428,7 @@ class StudioMultiE2ETest {
             // 3. A の学習が完了すると, A の通知が表示される
             val secondJob = trainOnA()
             assertTrue(firstJob != secondJob)
-            assertEquals(PollResult.Checked(1), runBlocking { poller.poll() })
+            assertEquals(1, shownBy(runBlocking { poller.poll() }))
             val note = awaitShown(notifications, 1).single()
             assertEquals(secondJob, note.tag)
             assertEquals("学習が終わりました", note.notification.extras.getString(Notification.EXTRA_TITLE))
@@ -708,5 +708,14 @@ class StudioMultiE2ETest {
 
         /** 件数が落ち着くまでの短いタイムアウト. */
         const val SHORT_WAIT = 5_000L
+    }
+
+    /**
+     * 確認の結果から, 表示した終わりの通知の件数を取り出す. 確認に成功しなかったときは失敗にする.
+     * 件数だけを比べる (動いている学習の数や完了の印は ML-Studio の版と学習の進み方で変わるため).
+     */
+    private fun shownBy(result: PollResult): Int {
+        assertTrue("確認に成功しませんでした: $result", result is PollResult.Checked)
+        return (result as PollResult.Checked).shown
     }
 }

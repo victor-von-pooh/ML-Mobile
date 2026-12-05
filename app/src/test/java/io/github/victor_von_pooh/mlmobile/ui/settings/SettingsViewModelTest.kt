@@ -39,6 +39,10 @@ private class FakeScheduler : TrainingEventsScheduler {
         calls += "schedule(${interval.minutes}, replace=$replace)"
     }
 
+    override suspend fun checkSoon() {
+        calls += "checkSoon"
+    }
+
     override fun cancel() {
         calls += "cancel"
     }

@@ -183,7 +183,7 @@ class TrainingNotificationTest {
     fun showsTitleAndProblemNameForEachFinishedKind() {
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed", problem = "p2"))
 
-        assertEquals(PollResult.Checked(3), poll())
+        assertEquals(PollResult.Checked(3, completed = true), poll())
 
         val byJob = awaitShown(3).associateBy { it.tag }
         assertEquals(3, byJob.size)
@@ -220,7 +220,7 @@ class TrainingNotificationTest {
 
         // 最初の確認より前に終わった job-old は通知せず, 後に終わった job-a だけを通知する
         events = listOf(Event("job-old", "completed"), Event("job-a", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(1, awaitShown(1).size)
     }
 
@@ -229,7 +229,7 @@ class TrainingNotificationTest {
         runBlocking { container.settingsStore.setNotifyCompleted(false) }
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"))
 
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
 
         // オンに戻しても, オフの間に終わった完了の通知は後から表示されない.
@@ -250,7 +250,7 @@ class TrainingNotificationTest {
         }
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed"))
 
-        assertEquals(PollResult.Checked(0), poll())
+        assertEquals(PollResult.Checked(0, completed = true), poll())
         assertEquals(0, awaitShown(0).size)
     }
 
@@ -262,7 +262,7 @@ class TrainingNotificationTest {
         }
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed"))
 
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(listOf("学習が失敗しました"), awaitShown(1).map { it.title() })
     }
 
@@ -323,7 +323,7 @@ class TrainingNotificationTest {
         assertEquals(0, shown().size)
 
         // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて表示される
-        assertEquals(PollResult.Checked(2), poll(LocalTime.of(7, 0)))
+        assertEquals(PollResult.Checked(2, completed = true), poll(LocalTime.of(7, 0)))
         val byJob = awaitShown(2).associateBy { it.tag }
         assertEquals("学習が終わりました", byJob.getValue("job-a").title())
         assertEquals("学習が失敗しました", byJob.getValue("job-b").title())
@@ -351,11 +351,11 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed"))
 
         // 始まりの 23:00 でも, 深夜の 3:00 でも通知が表示される
-        assertEquals(PollResult.Checked(1), poll(LocalTime.of(23, 0)))
+        assertEquals(PollResult.Checked(1, completed = true), poll(LocalTime.of(23, 0)))
         assertEquals(1, awaitShown(1).size)
         manager.cancelAll()
         events = listOf(Event("job-b", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
-        assertEquals(PollResult.Checked(1), poll(LocalTime.of(3, 0)))
+        assertEquals(PollResult.Checked(1, completed = true), poll(LocalTime.of(3, 0)))
         assertEquals("job-b", awaitShown(1).single().tag)
     }
 
@@ -372,7 +372,7 @@ class TrainingNotificationTest {
 
         // 接続が戻ると、同じ学習の通知が 1 件だけ表示される (さっき表示されなかったのは, 接続できなかったためだと分かる)
         reachable = true
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         val note = awaitShown(1).single()
         assertEquals("job-a", note.tag)
         assertEquals("学習が終わりました", note.title())
@@ -382,7 +382,7 @@ class TrainingNotificationTest {
     fun jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns() {
         // 接続が切れる前に終わった学習は、先に通知される
         events = listOf(Event("job-before", "completed"))
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(listOf("job-before"), awaitShown(1).map { it.tag })
         manager.cancelAll()
 
@@ -400,7 +400,7 @@ class TrainingNotificationTest {
         // 戻ると 3 件がそろって表示される (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度表示されない
         reachable = true
         studioNow = "2026-12-01T11:00:00+09:00"
-        assertEquals(PollResult.Checked(3), poll())
+        assertEquals(PollResult.Checked(3, completed = true), poll())
         val byJob = awaitShown(3).associateBy { it.tag }
         assertEquals(setOf("job-a", "job-b", "job-c"), byJob.keys)
         assertEquals("学習が終わりました", byJob.getValue("job-a").title())
@@ -425,12 +425,12 @@ class TrainingNotificationTest {
         // QR コードをもう一度読み取って新しいトークンを保存する. 接続先が同じなら前回の確認の時刻 (`since`) は残るので、
         // 401 の間に終わった job-a の通知が、再読み込みた後の確認で表示される
         runBlocking { container.connectionStore.save(Connection(connection.url, "new-token")) }
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(listOf("job-a"), awaitShown(1).map { it.tag })
 
         // その後に終わった学習も通知される (job-a は繰り返し表示されない)
         events = listOf(Event("job-a", "completed"), Event("job-new", "completed", finishedAt = "2026-12-01T10:30:00+09:00"))
-        assertEquals(PollResult.Checked(1), poll())
+        assertEquals(PollResult.Checked(1, completed = true), poll())
         val byJob = awaitShown(2).associateBy { it.tag }
         assertEquals(setOf("job-a", "job-new"), byJob.keys)
         assertEquals("学習が終わりました", byJob.getValue("job-new").title())

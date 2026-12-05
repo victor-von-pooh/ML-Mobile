@@ -374,7 +374,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 
 ## 6. 学習の終わりの通知
 
-接続した状態から始めます. 接続した直後と, 通知をオンに戻した直後の最初の確認では, 基準の時刻を保存するだけです. それより前に終わった学習は通知しません. 学習を終わらせる前に, 最初の確認が済むまで, 確認の間隔の 2 倍 (既定の「15 分」では 30 分) 待ちます. 確認は間隔の中のどこで動くか決まっていないので, 続く 2 回の確認の間は最長で間隔の約 2 倍になります. 通知は, 学習を終わらせてから, 確認の間隔の 2 倍 (既定の「15 分」では最長 30 分ほど) 以内に表示されます. スマホの省電力などで, さらに遅れることがあります. Mac の ML-Studio の画面を開いていなくても同じです.
+接続した状態から始めます. 接続した直後と, 通知をオンに戻した直後の最初の確認では, 基準の時刻を保存するだけです. それより前に終わった学習は通知しません. 学習を終わらせる前に, 最初の確認が済むまで, 確認の間隔の 2 倍 (既定の「15 分」では 30 分) 待ちます. 確認は間隔の中のどこで動くか決まっていないので, 続く 2 回の確認の間は最長で間隔の約 2 倍になります. 通知は, 学習を終わらせてから, 確認の間隔の 2 倍 (既定の「15 分」では最長 30 分ほど) 以内に表示されます. スマホの省電力などで, さらに遅れることがあります. Mac の ML-Studio の画面を開いていなくても同じです. ただし, 学習が動いている間とアプリを開いている間は約 1 分ごとに確認するので, 通知は学習が終わってから 1 分ほどで表示されます (手順 14 と 15).
 
 1. すること: 学習のタブを開く (通知を許可していない状態で)
    - [ ] こうなれば良い: 「学習が終わったときに通知します. 通知を許可してください. …」が先に表示される
@@ -409,6 +409,10 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
     - [ ] こうなれば良い: 通知が表示されない
 13. すること: 「新しい結果を通知する」をオンに戻して, 確認の間隔の 2 倍待つ
     - [ ] こうなれば良い: オフの間に増えた結果の通知は表示されない
+14. すること: アプリを開いたまま, Mac で学習を 1 本完了させる
+    - [ ] こうなれば良い: 学習が終わってから 1 分ほどで「学習が終わりました」の通知が表示される
+15. すること: Mac で学習を開始し, 学習が始まったことを学習のタブで確かめてからアプリを閉じる. スマホは画面を点けたまま置き, 学習が終わるのを待つ
+    - [ ] こうなれば良い: 学習が終わってから 1 分ほどで通知が表示される (画面を消して置いた場合は, 省電力のために数分から十数分ほど遅れても良い)
 
 ### 自動テストで確認する
 
@@ -418,6 +422,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 
 - 完了, 中断, 失敗の 3 つの通知が表示され, タイトルに問題の名前が付くこと: `TrainingNotificationTest` の `showsTitleAndProblemNameForEachFinishedKind`
 - 同じ学習の通知が重ならないこと: `TrainingNotificationTest` の `samePollTwiceDoesNotStackNotifications`
+- 約 1 分ごとの確認を, アプリが前面にある間と学習が動いている間だけ続けること. 約 1 分ごとの確認は学習の警告を読まず, 新しい結果は完了の後だけ読むこと: `TrainingEventsPollerTest` の `checksSoonWhileForegroundOrTrainingRuns`, `fastPollReadsOnlyEventsWhenNothingCompleted`, `fastPollReadsResultsAfterCompletion`, `fastPollReadsResultsWhenAsked`, `fullPollReturnsRunningCount`
 - 通知をタップすると、その問題とジョブを開くリクエストがアプリに届くこと: `TrainingNotificationTest` の `pressingTheNotificationOpensTrainingOfThatProblemAndJob`
 - 接続できない間は通知が表示されず, 接続が戻ると表示されること (モックの ML-Studio が接続を拒否する): `TrainingNotificationTest` (エミュレータ) の `noNotificationWhileUnreachableAndShownAfterItReturns`, `TrainingEventsPollerTest` の `unreachableKeepsSince`, 時間切れのときは `timeoutKeepsSinceAndDoesNotNotify`
 - 接続が戻ると, 切れている間に終わった学習の通知が, 1 件ずつ重複せずに表示されること: `TrainingNotificationTest` (エミュレータ) の `jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns`, `TrainingEventsPollerTest` の `jobsFinishedWhileUnreachableAreNotifiedOnceWhenItReturns`
