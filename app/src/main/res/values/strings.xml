@@ -104,7 +104,7 @@
     <string name="training_selected">選択中</string>
     <string name="training_epoch">エポック</string>
     <string name="training_part">段</string>
-    <string name="training_part_value">「%1$s」の段</string>
+    <string name="training_part_value">%1$s</string>
     <string name="training_elapsed">経過時間</string>
     <string name="training_remaining">残り時間</string>
     <string name="training_started">開始時刻</string>
@@ -195,8 +195,8 @@
     <string name="results_kind">推論パッケージの種類</string>
     <!-- 段に分けた問題の結果. どの段の推論パッケージの結果か, 段をつないだ最終の答えかを出す -->
     <string name="results_part">段</string>
-    <string name="results_part_value">「%1$s」の段</string>
-    <string name="results_chain_value">段をつないだ最終の答え</string>
+    <string name="results_part_value">%1$s</string>
+    <string name="results_chain_value">全てをつないだ最終の答え</string>
     <string name="results_created">作成日時</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
