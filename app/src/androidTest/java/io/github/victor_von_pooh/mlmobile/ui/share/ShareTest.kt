@@ -79,6 +79,8 @@ class ShareTest {
                 }
             }
         }
+        // 共有は「詳しく」の中
+        composeRule.onNodeWithText("詳しく").performScrollTo().performClick()
         // 読み上げの名前とタップできる大きさ
         val button = composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する")
         button.performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)

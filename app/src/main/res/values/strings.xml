@@ -216,8 +216,16 @@
     <string name="results_detail_title">結果の詳細</string>
     <string name="results_back">結果の一覧へ戻る</string>
     <string name="results_id">結果の識別子</string>
-    <string name="results_open_curve">損失の曲線を開く</string>
-    <string name="results_open_curve_hint">この結果の元になった学習の損失の曲線を, 学習のタブで表示します.</string>
+    <!-- 結果の詳細の並び (ML-Provide の分類の結果の画面と同じ). ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく -->
+    <string name="results_label_reliable">この結果: 良い</string>
+    <string name="results_label_unknown">この結果: 注意</string>
+    <string name="results_label_unreliable">この結果: 失敗</string>
+    <string name="results_conclusion">結論</string>
+    <string name="results_reasons_reliable">当てにできる理由</string>
+    <string name="results_reasons_unreliable">なぜ当てにできないか</string>
+    <string name="results_curve_row">元の学習の損失の曲線</string>
+    <string name="results_more">詳しく</string>
+    <string name="results_experiment_text">学習の評価の数字</string>
     <string name="results_not_found">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 結果の一覧へ戻って確認してください.</string>
     <string name="results_not_found_side">この結果は一覧に見つかりません. 一覧を再読み込みしたときに無くなったのかもしれません. 左の一覧から選び直してください.</string>
     <string name="results_filter_level_good">上回る</string>
