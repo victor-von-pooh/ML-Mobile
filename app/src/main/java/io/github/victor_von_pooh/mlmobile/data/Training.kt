@@ -93,6 +93,7 @@ data class TrainingJob(
     @SerialName("elapsed_sec") val elapsedSec: Double? = null,
     @SerialName("remaining_sec") val remainingSec: Double? = null,
     val warning: String? = null,
+    val part: String? = null,
 ) {
     /** 状態を型にしたもの. */
     val jobState: JobState get() = JobState.of(state)

@@ -22,6 +22,7 @@ data class PhotoBundle(
     val id: String,
     val name: String? = null,
     val kind: String? = null,
+    val part: String? = null,
 ) {
     /** パッケージの種類を型にしたもの (結果のタブと同じ型と同じ名前を使う). */
     val bundleKind: BundleKind get() = BundleKind.of(kind)

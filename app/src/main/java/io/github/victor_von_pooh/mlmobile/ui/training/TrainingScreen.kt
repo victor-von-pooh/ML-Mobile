@@ -545,6 +545,8 @@ private fun JobCard(
                     }
                 }
                 TrainingWarningRow(job.trainingWarning)
+                // 段に分けた問題の段の学習だけ, どの段の学習かを出す
+                job.part?.let { InfoRow(R.string.training_part, Message(R.string.training_part_value, listOf(it))) }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む
                 val fraction = epochFraction(job.epoch)

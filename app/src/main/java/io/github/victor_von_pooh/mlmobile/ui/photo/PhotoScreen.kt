@@ -331,8 +331,10 @@ private fun BundleChoice(
             val name = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
             val kind = bundleKindMessage(bundle.bundleKind)
             val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
+            // 段に分けた問題の推論パッケージだけ, 作った段を種類の後に出す
+            val partText = bundle.part?.let { stringResource(R.string.photo_bundle_part, it) }
             // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
-            val spoken = stringResource(R.string.photo_bundle_spoken, name, kindText, group)
+            val spoken = stringResource(R.string.photo_bundle_spoken, name, listOfNotNull(kindText, partText).joinToString(", "), group)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -359,6 +361,13 @@ private fun BundleChoice(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    partText?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

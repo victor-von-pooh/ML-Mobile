@@ -229,6 +229,8 @@ private fun ResultCard(
                 )
             }
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
+            // 段に分けた問題の結果だけ, どの段の結果かを出す
+            resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
             InfoRow(R.string.results_created, timeMessage(result.createdAt))
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,

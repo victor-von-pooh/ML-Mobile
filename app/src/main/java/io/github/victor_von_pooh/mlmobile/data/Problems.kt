@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -59,21 +60,49 @@ data class StageProgress(
 }
 
 /**
+ * 段に分けた問題の 1 つの段の進捗 (`GET /problems` の `part_progress` の 1 件).
+ *
+ * @property part 段の名前
+ * @property progress 段階のキーごとの進捗. 段ごとに読むのは問題の設定, データの分析, モデルの作成・選定,
+ *   学習・評価の 4 つ (推論は段をつないで行うので段ごとには無い). 読めない段階は値が null
+ */
+@Serializable
+data class PartProgress(
+    val part: String,
+    val progress: Map<String, StageProgress?> = emptyMap(),
+) {
+    /** 段階 [stage] の進捗. 読めない段階と, 応答にキーが無い段階は null. */
+    fun progressOf(stage: Stage): StageProgress? = progress[stage.key]
+}
+
+/** 段に分けた問題で, 段ごとに進捗を表示する段階 (推論は段をつないで行うので含めない). */
+val PART_STAGES: List<Stage> = listOf(Stage.Problem, Stage.Data, Stage.Model, Stage.Train)
+
+/**
  * 問題 1 つ (`GET /problems` の 1 件).
  *
  * @property id 問題の識別子. 学習の進捗などの経路に入れる
  * @property name 問題の名前. 無ければ null
  * @property progress 段階のキーごとの進捗. 段階の呼び出しが失敗した, 遅い, 形が違うときは値が null.
- *   `Map<String, StageProgress?>` の `?` は, 値に null を許す記号
+ *   `Map<String, StageProgress?>` の `?` は, 値に null を許す記号.
+ *   段に分けた問題では, 段の順で最初に済んでいない段の進捗 (ML-Studio が文の頭に段の名前を付ける)
+ * @property parts 段の名前の並び. 段に分けた問題のときだけ 2 つ以上で, 段が 1 つなら空.
+ *   古い ML-Studio は項目を返さないので空になる
+ * @property partProgress 段ごとの進捗 (段の順). 段が 1 つの問題と古い ML-Studio では空
  */
 @Serializable
 data class Problem(
     val id: String,
     val name: String? = null,
     val progress: Map<String, StageProgress?> = emptyMap(),
+    val parts: List<String> = emptyList(),
+    @SerialName("part_progress") val partProgress: List<PartProgress> = emptyList(),
 ) {
     /** 段階 [stage] の進捗. 読めない段階と, 応答にキーが無い段階は null. */
     fun progressOf(stage: Stage): StageProgress? = progress[stage.key]
+
+    /** 段に分けた問題か (段が 2 つ以上). */
+    val hasParts: Boolean get() = parts.size >= 2
 
     /**
      * 画面に表示する名前. 名前が空か null なら識別子を表示する (どの問題かを見分けられるようにするため).

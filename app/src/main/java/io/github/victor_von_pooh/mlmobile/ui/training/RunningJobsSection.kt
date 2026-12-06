@@ -30,6 +30,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
@@ -198,6 +199,7 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                     )
                 }
                 TrainingWarningRow(job.trainingWarning)
+                job.part?.let { InfoRow(R.string.training_part, Message(R.string.training_part_value, listOf(it))) }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)
