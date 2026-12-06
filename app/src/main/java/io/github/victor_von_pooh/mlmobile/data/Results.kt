@@ -43,6 +43,9 @@ enum class Verdict(val value: String?) {
  * @property verdict この結果の判定の値 (`reliable`, `unreliable`, `unknown`). 読むときに [verdictType] で型にする
  * @property reason この結果の判定の理由の文. 判定の言葉から始まる
  * @property next 次の手
+ * @property headline 結論の 1 文 (常体で件を数える). 結果の詳細の経路だけが返す. 一覧と古い ML-Studio では null
+ * @property headlineNote 結論の補足の 1 文. 無ければ null
+ * @property points 理由の箇条. 結果の詳細の経路だけが返す. 一覧と古い ML-Studio では空
  */
 @Serializable
 data class Brief(
@@ -50,6 +53,9 @@ data class Brief(
     val verdict: String? = null,
     val reason: String? = null,
     val next: String? = null,
+    val headline: String? = null,
+    @SerialName("headline_note") val headlineNote: String? = null,
+    val points: List<String> = emptyList(),
 ) {
     /** この結果の判定を型にした値. */
     val verdictType: Verdict get() = Verdict.of(verdict)
@@ -147,10 +153,12 @@ enum class VerdictLevel(val value: String?) {
  *
  * @property level 段階の値 (`good`, `unclear`, `bad`, `null`). 読むときに [levelType] で型にする
  * @property reason 判定の見出しの文. `level` が無いときは判定できない理由の文. 無ければ null
+ * @property text 数を入れた 1 文. 結果の詳細の経路だけが返す. 無ければ null
  */
 data class ExperimentVerdict(
     val level: String? = null,
     val reason: String? = null,
+    val text: String? = null,
 ) {
     /** 段階を型にしたもの. */
     val levelType: VerdictLevel get() = VerdictLevel.of(level)
@@ -169,7 +177,11 @@ data class ExperimentVerdict(
 fun parseExperimentVerdict(element: JsonElement?): ExperimentVerdict? {
     if (element == null || element is JsonNull) return null
     val obj = element as? JsonObject ?: return ExperimentVerdict()
-    return ExperimentVerdict(level = obj.text("level"), reason = obj.text("reason")?.takeUnless { it.isBlank() })
+    return ExperimentVerdict(
+        level = obj.text("level"),
+        reason = obj.text("reason")?.takeUnless { it.isBlank() },
+        text = obj.text("text")?.takeUnless { it.isBlank() },
+    )
 }
 
 /** [name] の項目が文字ならその値, 他 (無い, null, 数, 配列など) なら null. */
@@ -240,7 +252,7 @@ data class InferenceResult(
 
     /**
      * 元の実験を作ったジョブの識別子. 文字列で, 12 桁の 16 進数 (`0`〜`9` と `a`〜`f`) のときだけ返す.
-     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「損失の曲線を開く」を表示しない).
+     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「元の学習の損失の曲線」を表示しない).
      */
     val job: String?
         get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(JOB_FORM::matches)
@@ -257,6 +269,17 @@ suspend fun StudioClient.fetchResults(problem: String): ApiResult<List<Inference
         is ApiResult.Ok -> ApiResult.Ok(result.value.items)
         is ApiResult.Failed -> result
     }
+
+/** 問題の推論の結果 1 件の詳細の経路. [problem] は問題の識別子, [result] は結果の識別子. どちらかの形が合わなければ null (送らない). */
+fun resultPath(problem: String, result: String): String? =
+    if (isIdentifier(problem) && isIdentifier(result)) "/problems/$problem/results/$result" else null
+
+/**
+ * 問題 [problem] の推論の結果 [result] の詳細を読む (結論の 1 文, 補足, 理由の箇条, 学習の評価の数を入れた 1 文を含む).
+ * 古い ML-Studio にはこの経路が無く, [ApiProblem.NotFound] で失敗する.
+ */
+suspend fun StudioClient.fetchResultDetail(problem: String, result: String): ApiResult<InferenceResult> =
+    get(resultPath(problem, result) ?: return ApiResult.Failed(ApiProblem.NotFound), InferenceResult.serializer())
 
 /**
  * 新しい結果 1 件 (`GET /results/recent` の `items` の 1 件). [InferenceResult] の項目に問題の ID を加えた形.

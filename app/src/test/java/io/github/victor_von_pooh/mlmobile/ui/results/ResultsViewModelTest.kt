@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.testing.FakeSnapshotSlot
@@ -46,6 +47,35 @@ class ResultsViewModelTest {
         // 再読み込みに失敗しても, 前の一覧を残して理由を追加する
         viewModel.refresh()
         assertEquals(Loadable(value = listOf(first), problem = ApiProblem.Unreachable), viewModel.state.value)
+    }
+
+    @Test
+    fun loadsDetailAndKeepsLastOneOnFailure() = runTest {
+        val detail = first.copy(brief = Brief(decided = "a", verdict = "reliable", reason = "b", next = "c", points = listOf("箇条")))
+        val answers = ArrayDeque(
+            listOf<ApiResult<InferenceResult>>(ApiResult.Ok(detail), ApiResult.Failed(ApiProblem.NotFound), ApiResult.Ok(detail.copy(id = "other"))),
+        )
+        val asked = mutableListOf<String>()
+        val viewModel = ResultsViewModel(loadDetail = { asked += it; answers.removeFirst() }) { ApiResult.Ok(listOf(first)) }
+
+        viewModel.loadDetail("r1")
+        assertEquals(mapOf("r1" to detail), viewModel.details.value)
+        // 読めなかったとき (古い ML-Studio の 404 など) は前に読めた詳細を残す
+        viewModel.loadDetail("r1")
+        assertEquals(mapOf("r1" to detail), viewModel.details.value)
+        // 頼んだ結果と違う結果が返れば入れない
+        viewModel.loadDetail("r1")
+        assertEquals(mapOf("r1" to detail), viewModel.details.value)
+        assertEquals(listOf("r1", "r1", "r1"), asked)
+    }
+
+    @Test
+    fun skipsDetailWithoutLoader() = runTest {
+        val viewModel = ResultsViewModel { ApiResult.Ok(listOf(first)) }
+
+        viewModel.loadDetail("r1")
+
+        assertEquals(emptyMap<String, InferenceResult>(), viewModel.details.value)
     }
 
     @Test

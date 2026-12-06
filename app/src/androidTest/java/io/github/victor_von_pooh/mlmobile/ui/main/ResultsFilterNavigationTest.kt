@@ -222,12 +222,12 @@ class ResultsFilterNavigationTest {
         show(widthClass = WidthClass.Expanded)
         openResultsTab()
         composeRule.clickDetail("赤の画像")
-        composeRule.onNodeWithText("共有する").assertIsDisplayed()
+        composeRule.onNodeWithText("詳しく").assertIsDisplayed()
 
         // 詳細を表示している赤の結果が隠れる絞り込みにすると, 右の詳細欄は案内に戻る
         clickChip("上回る")
         composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
-        composeRule.onNodeWithText("共有する").assertDoesNotExist()
+        composeRule.onNodeWithText("詳しく").assertDoesNotExist()
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
     }
 
