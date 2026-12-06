@@ -46,6 +46,12 @@
     <string name="problems_hint">問題をタップして選ぶと, 学習, 結果, 写真のタブでその問題を使います</string>
     <string name="problems_empty">問題がありません. Mac の ML-Studio を開き, 問題の設定の段階で問題を作ってください</string>
     <string name="problems_selected">選択中</string>
+    <!-- 段に分けた問題. 段の名前を「、」でつないで出す. 段ごとの進捗は開き閉じできる欄に出す -->
+    <string name="problems_parts">段: %1$s</string>
+    <string name="problems_parts_separator">、</string>
+    <string name="problems_part_progress_open">段ごとの進捗を見る</string>
+    <string name="problems_part_progress_close">段ごとの進捗を閉じる</string>
+    <string name="problems_part_heading">「%1$s」の段</string>
     <!-- 段階の行を開いたときの詳細 -->
     <string name="stage_detail_reason">理由: %1$s</string>
     <string name="stage_detail_no_reason">理由は ML-Studio から返っていません</string>
@@ -97,6 +103,8 @@
     <string name="training_warning_spoken">警告: %1$s</string>
     <string name="training_selected">選択中</string>
     <string name="training_epoch">エポック</string>
+    <string name="training_part">段</string>
+    <string name="training_part_value">%1$s</string>
     <string name="training_elapsed">経過時間</string>
     <string name="training_remaining">残り時間</string>
     <string name="training_started">開始時刻</string>
@@ -185,6 +193,10 @@
     <!-- 結果の要約の画面 (ui/results/). 要約の行名と, 2 つの判定の見出し (この結果, 学習の評価) は, ML-Provide の結果の画面と同じ語を使う -->
     <string name="results_empty">まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに表示されます</string>
     <string name="results_kind">推論パッケージの種類</string>
+    <!-- 段に分けた問題の結果. どの段の推論パッケージの結果か, 段をつないだ最終の答えかを出す -->
+    <string name="results_part">段</string>
+    <string name="results_part_value">%1$s</string>
+    <string name="results_chain_value">全てをつないだ最終の答え</string>
     <string name="results_created">作成日時</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
@@ -287,6 +299,7 @@
     <string name="photo_problem_busy">ML-Studio がいま写真を受け付けられません. 他の写真を処理中です. 数秒から数十秒待ってから, もう一度送ってください</string>
     <string name="photo_problem_not_found">選んだ推論パッケージが ML-Studio に見つかりません. 画面を下にスワイプして一覧を再読み込みし, 選び直してください</string>
     <string name="photo_bundle_kind">種類: %1$s</string>
+    <string name="photo_bundle_part">「%1$s」の段</string>
     <!-- パッケージの選択肢の読み上げ. 名前, 種類の後に, 何の選択肢か (上の見出しの文) を続ける -->
     <string name="photo_bundle_spoken">%1$s, %2$s, %3$s</string>
     <string name="photo_problem_timed_out">推論が時間内に終わりませんでした. Mac で ML-Studio を動かしているターミナルの表示を確認してから, もう一度送ってください</string>

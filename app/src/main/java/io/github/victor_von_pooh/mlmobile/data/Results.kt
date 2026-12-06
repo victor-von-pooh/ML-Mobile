@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -176,6 +177,29 @@ private fun JsonObject.text(name: String): String? =
     (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /**
+ * 段をつないだ結果の記録 (`chain`).
+ *
+ * @property final 最終の答えを決める段の名前
+ * @property parts 段の名前の並び (段の順)
+ */
+data class ResultChain(
+    val final: String,
+    val parts: List<String>,
+)
+
+/**
+ * 段をつないだ結果の記録の JSON [element] を [ResultChain] にする. 無いか形が崩れていれば null
+ * (段をつないだ結果でないものとして表示する. 判定と同じく, 1 件の崩れで一覧の全体を読めなくしないため).
+ */
+fun parseResultChain(element: JsonElement?): ResultChain? {
+    val obj = element as? JsonObject ?: return null
+    val final = obj.text("final")?.takeUnless { it.isBlank() } ?: return null
+    val parts = (obj["parts"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return null }
+    if (parts.isNullOrEmpty()) return null
+    return ResultChain(final = final, parts = parts)
+}
+
+/**
  * 推論の結果 1 件 (`GET /problems/{problem}/results` の 1 件).
  *
  * @property id 結果の識別子
@@ -187,6 +211,8 @@ private fun JsonObject.text(name: String): String? =
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
  * @property jobJson 元の実験を作ったジョブの識別子 (JSON のまま). 読むときは [job] で取り出す.
  *   JSON のまま受けるのは, 型の合わない値で一覧の全体を読めなくしないため. 古い ML-Studio は項目を返さない
+ * @property partJson 推論パッケージを作った段の名前 (JSON のまま). 読むときは [part] で取り出す. 段が 1 つの問題と古い ML-Studio では無い
+ * @property chainJson 段をつないだ結果の記録 (JSON のまま). 読むときは [chain] で型にする
  */
 @Serializable
 data class InferenceResult(
@@ -197,7 +223,15 @@ data class InferenceResult(
     val brief: Brief? = null,
     @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,
     @SerialName("job") val jobJson: JsonElement? = null,
+    @SerialName("part") val partJson: JsonElement? = null,
+    @SerialName("chain") val chainJson: JsonElement? = null,
 ) {
+    /** 推論パッケージを作った段の名前. 文字で空でないときだけ返す. */
+    val part: String? get() = (partJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeUnless { it.isBlank() }
+
+    /** 段をつないだ結果の記録. 段をつないだ結果でなければ null. */
+    val chain: ResultChain? get() = parseResultChain(chainJson)
+
     /** 元の実験の判定を型にしたもの. 項目が無いか null なら null (画面は判定を表示しない). */
     val experimentVerdict: ExperimentVerdict? get() = parseExperimentVerdict(experimentVerdictJson)
 

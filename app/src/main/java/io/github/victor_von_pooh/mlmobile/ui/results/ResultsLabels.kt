@@ -104,3 +104,16 @@ fun experimentGrayReason(verdict: ExperimentVerdict): String? =
  */
 fun holdsBrief(result: InferenceResult): Boolean =
     result.experimentVerdict?.levelType == VerdictLevel.Bad && result.brief != null
+
+/**
+ * 段に分けた問題の結果が, どの段の結果かの文. 段をつないだ結果は「段をつないだ最終の答え」,
+ * 段の推論パッケージを単独で使った結果は「「天気」の段」. 段の分からない結果 (段が 1 つの問題, 古い ML-Studio) は null (行を出さない).
+ */
+fun resultPartMessage(result: InferenceResult): Message? {
+    val part = result.part
+    return when {
+        result.chain != null -> Message(R.string.results_chain_value)
+        part != null -> Message(R.string.results_part_value, listOf(part))
+        else -> null
+    }
+}

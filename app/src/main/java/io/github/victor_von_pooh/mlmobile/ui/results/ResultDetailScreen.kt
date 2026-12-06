@@ -193,6 +193,7 @@ private fun ResultDetailCard(
                 },
             )
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
+            resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
             InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
             InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)

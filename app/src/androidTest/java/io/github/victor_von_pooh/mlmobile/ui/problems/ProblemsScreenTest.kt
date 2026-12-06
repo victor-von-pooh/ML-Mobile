@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
+import io.github.victor_von_pooh.mlmobile.data.PartProgress
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
@@ -141,6 +142,43 @@ class ProblemsScreenTest {
         stageRow("学習・評価").performClick()
         // 詳細の読み上げは「なし」で終わらず, 理由の行も含む
         composeRule.onNodeWithContentDescription("なし. この段階の進捗を読み込めませんでした").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsPartsAndOpensPartProgress() {
+        val umbrella = Problem(
+            id = "abcdefabcdef",
+            name = "傘を持っていくか",
+            progress = mapOf("data" to StageProgress("none", "「傘」の段: データの分析がまだです")),
+            parts = listOf("天気", "傘"),
+            partProgress = listOf(
+                PartProgress("天気", mapOf("data" to StageProgress("done"), "train" to StageProgress("running"))),
+                PartProgress("傘", mapOf("data" to StageProgress("none"))),
+            ),
+        )
+        show(Loadable(value = listOf(umbrella, churn)))
+
+        // 段の名前を並べ, 段を選ばない進捗の文は段の名前付きのまま
+        composeRule.onNodeWithText("段: 天気、傘").assertIsDisplayed()
+        assertEquals("「傘」の段: データの分析がまだです", rowTexts("データの分析")[2])
+        // 段ごとの進捗は既定で閉じる. 段が 1 つの問題には欄が無い
+        composeRule.onNodeWithText("「天気」の段").assertDoesNotExist()
+        composeRule.onAllNodesWithText("段ごとの進捗を見る").assertCountEquals(1)
+
+        composeRule.onNodeWithText("段ごとの進捗を見る").assertStateDescription("閉じています").performClick()
+        composeRule.onNodeWithText("「天気」の段").assertIsDisplayed()
+        composeRule.onNodeWithText("「傘」の段").assertIsDisplayed()
+        composeRule.onNodeWithText("段ごとの進捗を閉じる").assertStateDescription("開いています")
+        // 段ごとの行は 4 つの段階 (推論は段ごとに無い). 上の 5 行に続いて, 天気, 傘の順
+        assertEquals("済み", rowTexts("データの分析", 1)[1])
+        assertEquals("実行中", rowTexts("学習・評価", 1)[1])
+        assertEquals("未着手", rowTexts("データの分析", 2)[1])
+        composeRule.onAllNodes((hasText("推論") or hasContentDescription("推論 なし")) and hasClickAction()).assertCountEquals(2)
+        // 段の行も単独で詳細を開ける. 問題は選ばれない
+        stageRow("データの分析", 1).performClick()
+        stageRow("データの分析", 1).assertStateDescription("開いています")
+        stageRow("データの分析", 0).assertStateDescription("閉じています")
+        assertEquals(emptyList<String>(), selected)
     }
 
     @Test

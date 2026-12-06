@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.PART_STAGES
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
@@ -134,9 +136,11 @@ fun ProblemsContent(
                     problem = problem,
                     selected = problem.id == selectedId,
                     onClick = { onSelect(problem) },
-                    isOpen = { stage -> "${problem.id}/${stage.key}" in opened },
-                    onToggle = { stage ->
-                        val key = "${problem.id}/${stage.key}"
+                    // 開く行の鍵は「問題の識別子/行の鍵」. 行の鍵は段階のキー, 段ごとの欄の「#parts」,
+                    // 段ごとの段階の行の「#part/段の名前/段階のキー」 (段の名前は利用者が付けるので, 段階のキーと重ならない形にする)
+                    isOpen = { row -> "${problem.id}/$row" in opened },
+                    onToggle = { row ->
+                        val key = "${problem.id}/$row"
                         opened = if (key in opened) ArrayList(opened - key) else ArrayList(opened + key)
                     },
                 )
@@ -156,8 +160,8 @@ private fun ProblemCard(
     problem: Problem,
     selected: Boolean,
     onClick: () -> Unit,
-    isOpen: (Stage) -> Boolean,
-    onToggle: (Stage) -> Unit,
+    isOpen: (String) -> Boolean,
+    onToggle: (String) -> Unit,
 ) {
     Card(
         onClick = onClick,
@@ -187,15 +191,94 @@ private fun ProblemCard(
                     )
                 }
             }
+            if (problem.hasParts) {
+                // 段に分けた問題. 段の名前を並べる (段階の行は段を選ばない進捗で, 文の頭に段の名前が付く)
+                Text(
+                    text = stringResource(
+                        R.string.problems_parts,
+                        problem.parts.joinToString(stringResource(R.string.problems_parts_separator)),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             // Stage.entries は enum の値を書いた順に並べたリスト
             Stage.entries.forEach { stage ->
                 StageRow(
                     stage = stage,
                     progress = problem.progressOf(stage),
-                    open = isOpen(stage),
-                    onToggle = { onToggle(stage) },
+                    open = isOpen(stage.key),
+                    onToggle = { onToggle(stage.key) },
                 )
             }
+            if (problem.partProgress.isNotEmpty()) {
+                PartProgressSection(
+                    problem = problem,
+                    open = isOpen(PARTS_ROW),
+                    onToggle = { onToggle(PARTS_ROW) },
+                    isOpen = isOpen,
+                    onToggleRow = onToggle,
+                )
+            }
+        }
+    }
+}
+
+/** 段ごとの進捗の欄を開く行の鍵. */
+private const val PARTS_ROW = "#parts"
+
+/**
+ * 段に分けた問題の, 段ごとの進捗の欄. 既定は閉じておき, 「段ごとの進捗を見る」で開く
+ * (カードが長くなりすぎないため. 段を選ばない進捗は上の段階の行にある).
+ * 開くと, 段ごとに見出しと 4 つの段階 (問題の設定, データの分析, モデルの作成・選定, 学習・評価) の行を並べる.
+ * 推論は段をつないで行うので, 段ごとには出さない.
+ */
+@Composable
+private fun PartProgressSection(
+    problem: Problem,
+    open: Boolean,
+    onToggle: () -> Unit,
+    isOpen: (String) -> Boolean,
+    onToggleRow: (String) -> Unit,
+) {
+    val openState = stringResource(if (open) R.string.stage_detail_opened else R.string.stage_detail_closed)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = openState },
+    ) {
+        Text(
+            text = stringResource(if (open) R.string.problems_part_progress_close else R.string.problems_part_progress_open),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics {},
+        )
+    }
+    if (!open) return
+    problem.partProgress.forEach { part ->
+        Text(
+            text = stringResource(R.string.problems_part_heading, part.part),
+            style = MaterialTheme.typography.titleSmall,
+            // 見出しにして, 読み上げの見出しの移動で段の間を飛べるようにする
+            modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+        )
+        PART_STAGES.forEach { stage ->
+            val row = "#part/${part.part}/${stage.key}"
+            StageRow(
+                stage = stage,
+                progress = part.progressOf(stage),
+                open = isOpen(row),
+                onToggle = { onToggleRow(row) },
+            )
         }
     }
 }
