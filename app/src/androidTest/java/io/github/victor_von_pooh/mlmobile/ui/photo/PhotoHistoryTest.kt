@@ -363,8 +363,8 @@ class PhotoHistoryTest {
 
         chip("文字").performScrollTo().performClick()
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
-        composeRule.waitUntilCount(hasText("絞り込みに関わらず", substring = true))
-        composeRule.onNodeWithText("絞り込みに関わらず、この問題の履歴 15 件と、保存した縮小画像を全て消します。元には戻せません。")
+        composeRule.waitUntilCount(hasText("絞り込みに関係なく", substring = true))
+        composeRule.onNodeWithText("絞り込みに関係なく、この問題の履歴 15 件と、保存した縮小画像を全て消します。元には戻せません。")
             .assertExists()
         composeRule.onNodeWithText("全て消す").performClick()
 

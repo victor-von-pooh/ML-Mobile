@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.tile
 
 import android.content.Context
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.ui.common.formatWithNote
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
@@ -39,7 +40,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     return TileDisplay(
         label = context.getString(R.string.tile_label),
         // 前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)
-        subtitle = if (text.notice != null) context.getString(R.string.widget_compact_stale, status) else status,
+        subtitle = if (text.notice != null) context.formatWithNote(R.string.widget_compact_stale, status) else status,
         spoken = spoken,
         active = text.active,
     )

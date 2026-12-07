@@ -37,6 +37,12 @@ class TileDisplayTest {
     }
 
     @Test
+    fun noteIsPlacedBeforeThePeriodOfASentence() {
+        val stale = display(WidgetState.NoProblem, WidgetFailure.Unreadable)
+        assertEquals("問題を選んでいません (古い)。", stale.subtitle)
+    }
+
+    @Test
     fun runningIsSpokenWithoutSlash() {
         val shown = display(job("running", 3, 10))
         assertEquals("実行中 10 エポック中 3", shown.spoken)
