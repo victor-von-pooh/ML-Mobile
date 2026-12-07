@@ -537,7 +537,8 @@ class StudioE2ETest {
         waitForText("問題: $badProblem")
         waitForText(badBundle)
         waitForText("結論はまだ出していません。")
-        waitForText("比べる相手を明らかに下回りました。")
+        // 判定の理由は ML-Studio の文 (末尾に「。」が無い) をそのまま出すので, 部分一致で探す
+        waitForText("比べる相手を明らかに下回りました", substring = true)
         assertDecidedHidden()
         // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できません」で, 決めたことの文が表示される
         waitForText(vectorBundle)
