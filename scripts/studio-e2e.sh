@@ -377,21 +377,21 @@ PY
   fi
 }
 
-# 要約 (brief) を持たない結果を作る. 写真のパッケージと同じ定義と重みで, 出力の形をベクトル (vector) にした推論パッケージを作る
-# ベクトルは列の出力でないので, 結果は要約を持たない (ML-Provide の briefs.py). 結果のタブでは, 要約の欄が「-」になる
+# 判定が「確認できません」(verdict が unknown) の結果を作る. 写真のパッケージと同じ定義と重みで, 出力の形をベクトル (vector) にした推論パッケージを作る
+# ベクトルは列の出力でないので, 正解の列と比べられず, 判定はいつも unknown になる (ML-Provide の briefs.py の output_brief)
 # 写真を受け付けるのは画像の分類だけなので, このパッケージは写真のタブに表示されない
 # 使い方: create_vector_result 問題の ID
 create_vector_result() {
-  local response bundle_id brief
+  local response bundle_id verdict
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
     "{\"name\": \"$VECTOR_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$WORK/photo/weights.pt\", \"form\": \"vector\", \"problem\": \"$1\"}")" || return 1
   bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
-  if [ -z "$bundle_id" ]; then echo "要約を持たないパッケージを作れませんでした: $response" >&2; return 1; fi
+  if [ -z "$bundle_id" ]; then echo "判定が確認できないパッケージを作れませんでした: $response" >&2; return 1; fi
   response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
     "{\"source\": \"$WORK/photo/raw/dark/0.png\"}")" || return 1
-  brief="$(printf '%s' "$response" | json_get 'd.get("brief")')"
-  if [ "$brief" != "None" ]; then
-    echo "要約を持たない結果になりませんでした (要約: $brief): $response" >&2
+  verdict="$(printf '%s' "$response" | json_get '(d.get("brief") or {}).get("verdict")')"
+  if [ "$verdict" != "unknown" ]; then
+    echo "判定が確認できない結果になりませんでした (判定: $verdict): $response" >&2
     return 1
   fi
 }
@@ -463,7 +463,7 @@ done
 create_photo_bundle "$PROBLEM_ID" || exit 1
 # 3 つ目の追加の問題に, 赤の判定の結果を結び付ける (赤の判定を結果のタブで確認するため)
 create_bad_result "${EXTRA_IDS[2]}" || exit 1
-# 同じ問題に, 要約を持たない結果も作る (要約の欄の「-」を結果のタブで確認するため). 赤の結果より後に作るので, 一覧の先頭になる
+# 同じ問題に, 判定が「確認できません」の結果も作る (結果のタブのカードで判定の言葉を確認するため). 赤の結果より後に作るので, 一覧の先頭になる
 create_vector_result "${EXTRA_IDS[2]}" || exit 1
 # 4 つ目の追加の問題 (既製のモデルの問題) に, 既製のモデルの推論パッケージを結び付ける (写真のタブの既製のモデルの推論で使う)
 create_ready_bundle "${EXTRA_IDS[3]}" || exit 1
