@@ -46,12 +46,12 @@ class ResultDetailScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります. 正解率は 91% です",
+            reason = "当てになります。正解率は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
             put("level", "good")
-            put("reason", "比べる相手を上回りました")
+            put("reason", "比べる相手を上回りました。")
         },
     )
 
@@ -60,7 +60,7 @@ class ResultDetailScreenTest {
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
-            put("reason", "比べる相手を明らかに下回りました")
+            put("reason", "比べる相手を明らかに下回りました。")
         },
     )
 
@@ -120,7 +120,7 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("当てにできる理由")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNodeWithText("当てになります. 正解率は 91% です").assertIsDisplayed()
+        composeRule.onNodeWithText("当てになります。正解率は 91% です").assertIsDisplayed()
         // 種類, 識別子, 要約の 4 行は「詳しく」を開くと出る
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().assertHasClickAction().performClick()
@@ -129,9 +129,9 @@ class ResultDetailScreenTest {
         // 2 つの判定は見出し (heading) を付けて分けて表示する
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
-        composeRule.onNode(hasContentDescription("比べる相手を上回りました")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("当てになります. 正解率は 91% です")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになります。正解率は 91% です")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
@@ -147,7 +147,7 @@ class ResultDetailScreenTest {
             ),
             experimentVerdictJson = buildJsonObject {
                 put("level", "good")
-                put("reason", "比べる相手を上回りました")
+                put("reason", "比べる相手を上回りました。")
                 put("text", "正解率 0.92 は比べる相手の 0.75 を上回ります")
             },
         )
@@ -186,8 +186,8 @@ class ResultDetailScreenTest {
     fun hidesBriefForRedUntilAcknowledged() {
         show(red)
 
-        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました")).assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません")
+        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました。")).assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()
         composeRule.onNodeWithText("決めた赤").assertDoesNotExist()

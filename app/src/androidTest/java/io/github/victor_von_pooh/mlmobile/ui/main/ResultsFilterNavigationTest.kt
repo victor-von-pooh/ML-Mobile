@@ -169,7 +169,7 @@ class ResultsFilterNavigationTest {
         show()
         openResultsTab()
         clickChip("下回る")
-        composeRule.onNodeWithText("3 件のうち 1 件を表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("3 件のうち 1 件を表示しています。").assertIsDisplayed()
 
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
@@ -178,7 +178,7 @@ class ResultsFilterNavigationTest {
         composeRule.onNode(chip("下回る")).assertIsSelected()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
-        composeRule.onNodeWithText("3 件のうち 1 件を表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("3 件のうち 1 件を表示しています。").assertIsDisplayed()
     }
 
     @Test
@@ -226,7 +226,7 @@ class ResultsFilterNavigationTest {
 
         // 詳細を表示している赤の結果が隠れる絞り込みにすると, 右の詳細欄は案内に戻る
         clickChip("上回る")
-        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()
         composeRule.onNodeWithText("詳しく").assertDoesNotExist()
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
     }
@@ -237,7 +237,7 @@ class ResultsFilterNavigationTest {
         openResultsTab()
         composeRule.clickDetail("赤の画像")
         clickChip("上回る")
-        composeRule.onNodeWithText("一覧から結果を選ぶと, 右の欄に詳細を表示します.").assertIsDisplayed()
+        composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()
 
         // 何も起きない戻りにならず, 1 回の戻る操作で結果のタブから抜ける
         pressBack()
@@ -284,7 +284,7 @@ class ResultsFilterNavigationTest {
 
     @Test
     fun trainingSnapshotAndBannerStayAfterRecreate() {
-        val banner = "11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます"
+        val banner = "11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。"
         composeRule.activityRule.scenario.onActivity(::showSnapshotTraining)
         composeRule.waitUntilCount(problemCard)
         composeRule.onNode(problemCard).clickCardHeader()
@@ -300,6 +300,6 @@ class ResultsFilterNavigationTest {
         composeRule.waitUntilCount(hasText(banner))
         composeRule.onNodeWithText(banner).assertIsDisplayed()
         composeRule.onNodeWithText("20 / 20").assertIsDisplayed()
-        composeRule.onNodeWithText("接続するまで「学習を止める」は使えません").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで「学習を止める」は使えません。").assertIsDisplayed()
     }
 }

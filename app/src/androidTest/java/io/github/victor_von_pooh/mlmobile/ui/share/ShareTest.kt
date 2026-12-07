@@ -48,7 +48,7 @@ class ShareTest {
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
-            put("reason", "比べる相手を明らかに下回りました")
+            put("reason", "比べる相手を明らかに下回りました。")
         },
     )
 
@@ -88,7 +88,7 @@ class ShareTest {
         assertEquals(1, shared.size)
         assertTrue(shared[0].contains("推論の結果: 赤のパッケージ"))
         assertTrue(shared[0].contains("学習の評価: 比べる相手を明らかに下回りました"))
-        assertTrue(shared[0].contains("要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています"))
+        assertTrue(shared[0].contains("要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。"))
         assertFalse(shared[0].contains("決めた赤"))
         assertFalse(shared[0].contains("secret-id-1"))
 
@@ -105,8 +105,8 @@ class ShareTest {
         val text = resultShareTextOf(context, red, "解約の引き止め", "p1", acknowledged = false)
         assertEquals(
             "推論の結果: 赤のパッケージ\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
-                "学習の評価: 比べる相手を明らかに下回りました\n" +
-                "要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています",
+                "学習の評価: 比べる相手を明らかに下回りました。\n" +
+                "要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。",
             text,
         )
     }

@@ -43,6 +43,7 @@ import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -376,7 +377,7 @@ private fun StageDetailView(detail: StageDetail) {
     // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめたコンポーネントに contentDescription があると,
     // 中の文は読み上げられなくなるので, 理由と戻る段階も含めた 1 つの文にして外側に付ける
     val noneSpoken = if (detail.state == R.string.value_none) {
-        listOfNotNull(stringResource(R.string.value_none_spoken), reasonText, backText).joinToString(". ")
+        joinSentences(listOfNotNull(stringResource(R.string.value_none_spoken), reasonText, backText))
     } else {
         null
     }

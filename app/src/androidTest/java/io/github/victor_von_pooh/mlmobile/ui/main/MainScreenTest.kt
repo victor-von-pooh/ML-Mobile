@@ -123,9 +123,9 @@ class MainScreenTest {
         show(forgetNotices = notices)
 
         // 接続の画面から引き継いだ案内が, 問題のタブで読める. 他のタブへ移っても残る
-        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("「B」を削除して、「A」に接続しました。").assertIsDisplayed()
         composeRule.onNodeWithText("学習").performClick()
-        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("「B」を削除して、「A」に接続しました。").assertIsDisplayed()
 
         // 「閉じる」で消え, 置き場からも消える
         composeRule.onNodeWithText("閉じる").performClick()
@@ -148,7 +148,7 @@ class MainScreenTest {
         val notices = ForgetNotices()
         notices.post(ForgetNotice("B", "A"))
         show(forgetNotices = notices)
-        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("「B」を削除して、「A」に接続しました。").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("設定を開く").performClick()
 
@@ -214,7 +214,7 @@ class MainScreenTest {
 
         // 選ぶ前は, 問題のタブで選ぶように案内する
         composeRule.onNodeWithText("学習").performClick()
-        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください。").assertIsDisplayed()
 
         // 問題のタブで選んだ問題 (ここでは ViewModel に直接選ばせる) を, 他のタブが名前で表示する
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
@@ -251,7 +251,7 @@ class MainScreenTest {
         // 問題を選んでいなければ, 開いたタブが問題のタブで選ぶ案内を表示する
         composeRule.runOnIdle { requests.post(ShortcutTarget.Photo) }
         composeRule.onNodeWithText("写真").assertIsSelected()
-        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください。").assertIsDisplayed()
         composeRule.waitUntil(5_000) { requests.request.value == null }
 
         // 選んでいる問題はそのまま (ショートカットは問題を替えない)
@@ -469,13 +469,13 @@ class MainScreenTest {
 
         composeRule.onNodeWithText("結果").performClick()
         // 負荷のある環境では, タブを開いてから読むまでに 5 秒を超えることがあるので, 30 秒まで待つ
-        composeRule.waitUntilOrReport("結果のタブを開いても, 1 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 1 }
+        composeRule.waitUntilOrReport("結果のタブを開いても、1 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 1 }
         composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 再読み込みする
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntilOrReport("結果のタブを開き直しても, 2 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 2 }
+        composeRule.waitUntilOrReport("結果のタブを開き直しても、2 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 2 }
         // 余計な再読み込みが無いことも確認する
         composeRule.waitForIdle()
         assertEquals(2, loads.get())
@@ -514,7 +514,7 @@ class MainScreenTest {
 
         // 問題を選ぶ前は選ぶ案内を表示し, パッケージは読まない
         composeRule.onNodeWithText("写真").performClick()
-        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください。").assertIsDisplayed()
         assertTrue(loadedFor.isEmpty())
 
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p1", "解約の引き止め")) }
@@ -580,7 +580,7 @@ class MainScreenTest {
                                 brief = Brief(decided = "解約を見分けます"),
                                 experimentVerdictJson = buildJsonObject {
                                     put("level", "bad")
-                                    put("reason", "比べる相手を明らかに下回りました")
+                                    put("reason", "比べる相手を明らかに下回りました。")
                                 },
                             ),
                         ),
@@ -631,7 +631,7 @@ class MainScreenTest {
         // カードの「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
         composeRule.clickDetail("解約の予測")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
 
@@ -724,7 +724,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("結果").performClick()
 
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("問題のタブで問題を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("問題のタブで問題を選んでください。").assertIsDisplayed()
     }
 
     @Test
@@ -802,12 +802,12 @@ class MainScreenTest {
             val chip = hasText("文字") and hasClickAction()
             composeRule.waitUntilCount(chip)
             composeRule.onNode(chip).performClick()
-            composeRule.onNodeWithText("2 件のうち 1 件を表示しています").assertExists()
+            composeRule.onNodeWithText("2 件のうち 1 件を表示しています。").assertExists()
 
             // 画面の回転と同じに Activity を作り直しても, 絞り込みは残る
             composeRule.activityRule.scenario.recreate()
             composeRule.activityRule.scenario.onActivity { showWithSeededPhoto(it, photo) }
-            composeRule.waitUntilCount(hasText("2 件のうち 1 件を表示しています"))
+            composeRule.waitUntilCount(hasText("2 件のうち 1 件を表示しています。"))
             composeRule.onNode(chip).assertIsSelected()
         } finally {
             directory.deleteRecursively()

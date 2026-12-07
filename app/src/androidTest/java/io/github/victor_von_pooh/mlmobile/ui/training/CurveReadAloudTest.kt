@@ -53,11 +53,11 @@ class CurveReadAloudTest {
         ),
     )
 
-    private val intro = "損失の曲線のグラフ. 横はエポック, 縦は損失. 選んだ学習は 11/30 21:05 の実線, 比べる学習は j1 の破線"
-    private val ownTrain = "11/30 21:05 の 学習の損失: 最新 0.300 (エポック 3 / 20), 最初は 0.900 (エポック 1)"
-    private val ownValid = "11/30 21:05 の 検証の損失: 最新 0.200 (エポック 3 / 20), 最初は 0.800 (エポック 1)"
-    private val partnerTrain = "j1 の 学習の損失: 最新 0.400 (エポック 2), 最初は 0.500 (エポック 1)"
-    private val partnerValid = "j1 の 検証の損失: 最新 0.350 (エポック 2), 最初は 0.450 (エポック 1)"
+    private val intro = "損失の曲線のグラフ。横はエポック、縦は損失。選んだ学習は 11/30 21:05 の実線、比べる学習は j1 の破線。"
+    private val ownTrain = "11/30 21:05 の 学習の損失: 最新 0.300 (エポック 3 / 20)、最初は 0.900 (エポック 1)"
+    private val ownValid = "11/30 21:05 の 検証の損失: 最新 0.200 (エポック 3 / 20)、最初は 0.800 (エポック 1)"
+    private val partnerTrain = "j1 の 学習の損失: 最新 0.400 (エポック 2)、最初は 0.500 (エポック 1)"
+    private val partnerValid = "j1 の 検証の損失: 最新 0.350 (エポック 2)、最初は 0.450 (エポック 1)"
 
     private fun showComparing() {
         composeRule.setContent {
@@ -118,7 +118,7 @@ class CurveReadAloudTest {
         showComparing()
 
         assertEquals(
-            "$intro. $ownTrain. $ownValid. $partnerTrain. $partnerValid",
+            "$intro$ownTrain。$ownValid。$partnerTrain。$partnerValid",
             chartDescription(),
         )
     }
@@ -137,7 +137,7 @@ class CurveReadAloudTest {
         composeRule.onNodeWithText("j1 の 学習の損失").assertStateDescription("非表示")
         composeRule.onNodeWithText("j1 の 学習の損失").assertSelected(false)
         composeRule.onNodeWithText("j1 の 検証の損失").assertStateDescription("表示中")
-        assertEquals("$intro. $ownTrain. $ownValid. $partnerValid", chartDescription())
+        assertEquals("$intro$ownTrain。$ownValid。$partnerValid", chartDescription())
     }
 
     @Test
@@ -183,7 +183,7 @@ class CurveReadAloudTest {
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
         composeRule.waitUntil(5_000) {
             composeRule.onNodeWithTag(EDGE_NOTICE_TAG).fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull() == "最後のエポックです"
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull() == "最後のエポックです。"
         }
         assertEquals("エポック 3", readoutTexts()?.first())
 
@@ -221,9 +221,9 @@ class CurveReadAloudTest {
     fun descriptionReadsLatestAndFirstValueOfEachSeries() {
         showSingle()
         assertEquals(
-            "損失の曲線のグラフ. 横はエポック, 縦は損失. " +
-                "学習の損失: 最新 0.310 (エポック 12 / 20), 最初は 0.900 (エポック 1). " +
-                "検証の損失: 最新 0.360 (エポック 12 / 20), 最初は 0.950 (エポック 1)",
+            "損失の曲線のグラフ。横はエポック、縦は損失。" +
+                "学習の損失: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)。" +
+                "検証の損失: 最新 0.360 (エポック 12 / 20)、最初は 0.950 (エポック 1)",
             chartDescription(),
         )
     }
@@ -232,9 +232,9 @@ class CurveReadAloudTest {
     fun descriptionOmitsTotalEpochsWhenUnknown() {
         showSingle(totalEpochs = null)
         assertEquals(
-            "損失の曲線のグラフ. 横はエポック, 縦は損失. " +
-                "学習の損失: 最新 0.310 (エポック 12), 最初は 0.900 (エポック 1). " +
-                "検証の損失: 最新 0.360 (エポック 12), 最初は 0.950 (エポック 1)",
+            "損失の曲線のグラフ。横はエポック、縦は損失。" +
+                "学習の損失: 最新 0.310 (エポック 12)、最初は 0.900 (エポック 1)。" +
+                "検証の損失: 最新 0.360 (エポック 12)、最初は 0.950 (エポック 1)",
             chartDescription(),
         )
     }
@@ -251,12 +251,12 @@ class CurveReadAloudTest {
         composeRule.onNodeWithText("検証の損失").assertStateDescription("非表示")
         composeRule.onNodeWithText("検証の損失").assertSelected(false)
         assertEquals(
-            "損失の曲線のグラフ. 横はエポック, 縦は損失. " +
-                "学習の損失: 最新 0.310 (エポック 12 / 20), 最初は 0.900 (エポック 1)",
+            "損失の曲線のグラフ。横はエポック、縦は損失。" +
+                "学習の損失: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)",
             chartDescription(),
         )
         // 最後の 1 系列は, 操作できない理由を状態として読ませる
-        composeRule.onNodeWithText("学習の損失").assertStateDescription("表示中. 最後の 1 つは非表示にできません")
+        composeRule.onNodeWithText("学習の損失").assertStateDescription("表示中。最後の 1 つは非表示にできません。")
         composeRule.onNodeWithText("学習の損失").assertIsNotEnabled()
         composeRule.onNodeWithText("検証の損失").assertIsEnabled()
     }
@@ -264,27 +264,27 @@ class CurveReadAloudTest {
     @Test
     fun zoomButtonsChangeRangeAndAnnounceItWithoutGestures() {
         showSingle(long, totalEpochs = null)
-        val intro = "損失の曲線のグラフ. 横はエポック, 縦は損失"
+        val intro = "損失の曲線のグラフ。横はエポック、縦は損失。"
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
 
         composeRule.onNodeWithText("拡大する").performClick()
         // 表示範囲の文は, 変わったときに読み上げられる (Polite). 曲線の説明にも入る
-        assertEquals(LiveRegionMode.Polite, rangeNode("エポック 6 から 16 を見ています").liveRegionOf())
+        assertEquals(LiveRegionMode.Polite, rangeNode("エポック 6 から 16 を見ています。").liveRegionOf())
         assertEquals(
-            "$intro. エポック 6 から 16 を見ています. 学習の損失: 最新 0.048 (エポック 21), 最初は 1.00 (エポック 1)",
+            "${intro}エポック 6 から 16 を見ています。学習の損失: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
             chartDescription(),
         )
 
         composeRule.onNodeWithText("後のエポックへ").performClick()
-        rangeNode("エポック 11 から 21 を見ています")
+        rangeNode("エポック 11 から 21 を見ています。")
         composeRule.onNodeWithText("前のエポックへ").performClick()
-        rangeNode("エポック 6 から 16 を見ています")
+        rangeNode("エポック 6 から 16 を見ています。")
 
         composeRule.onNodeWithText("全体を見る").performClick()
-        rangeNode("エポック 1 から 21 を見ています")
+        rangeNode("エポック 1 から 21 を見ています。")
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
         assertEquals(
-            "$intro. 学習の損失: 最新 0.048 (エポック 21), 最初は 1.00 (エポック 1)",
+            "${intro}学習の損失: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
             chartDescription(),
         )
     }
@@ -307,7 +307,7 @@ class CurveReadAloudTest {
 
         // 最後で「次のエポックの値を読む」をもう一度実行すると, 値は変わらず「最後のエポックです」と知らされる
         runCustomAction("次のエポックの値を読む")
-        waitForEdgeNotice("最後のエポックです")
+        waitForEdgeNotice("最後のエポックです。")
         assertEquals("エポック 12", readoutTexts()?.first())
 
         // 「前のエポックの値を読む」で最初まで戻り, さらにもう一度実行すると「最初のエポックです」
@@ -316,7 +316,7 @@ class CurveReadAloudTest {
         runCustomAction("前のエポックの値を読む")
         assertEquals("エポック 1", readoutTexts()?.first())
         runCustomAction("前のエポックの値を読む")
-        waitForEdgeNotice("最初のエポックです")
+        waitForEdgeNotice("最初のエポックです。")
         assertEquals("エポック 1", readoutTexts()?.first())
     }
 

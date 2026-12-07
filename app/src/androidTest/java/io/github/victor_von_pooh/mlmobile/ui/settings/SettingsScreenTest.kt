@@ -174,7 +174,7 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("切り替える").performScrollTo().performClick()
         // 確認のダイアログが先に表示され, まだ切り替えていない
         composeRule.onNodeWithText("ML-Studio を切り替えますか").assertIsDisplayed()
-        composeRule.onNodeWithText("「研究室の Mac」に切り替えると, 写真の履歴と選んでいる問題は消えます").assertIsDisplayed()
+        composeRule.onNodeWithText("「研究室の Mac」に切り替えると、写真の履歴と選んでいる問題は消えます。").assertIsDisplayed()
         assertEquals(emptyList<String>(), switched)
 
         composeRule.onNode(hasText("切り替える") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
@@ -265,7 +265,7 @@ class SettingsScreenTest {
     fun withoutStudiosShowsNoteAndNoSwitchOrRemove() {
         show()
 
-        composeRule.onNodeWithText("接続している ML-Studio はありません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("接続している ML-Studio はありません。").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("削除").assertCountEquals(0)
     }
 
@@ -282,7 +282,7 @@ class SettingsScreenTest {
         show(SettingsState(loaded = false))
 
         composeRule.onNodeWithText("学習の終わりを通知する").assertDoesNotExist()
-        composeRule.onNodeWithText("接続している ML-Studio はありません").assertDoesNotExist()
+        composeRule.onNodeWithText("接続している ML-Studio はありません。").assertDoesNotExist()
     }
 
     @Test
@@ -372,16 +372,16 @@ class SettingsScreenTest {
 
         composeRule.onNode(quietSwitch).assertIsOn()
         // 「23:00」でなく「23 時 0 分」と読まれ, タップできる部品と分かる
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("終了時刻, 7 時 0 分. タップして選び直します") and hasClickAction()).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("23:00 から 7:00 までは通知しません").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("終了時刻、7 時 0 分。タップして選び直します。") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("23:00 から 7:00 までは通知しません。").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun pickingStartTimeOpensTimePickerAndSavesChoice() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 23 * 60, endMinute = 7 * 60)))
 
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).performScrollTo().performClick()
 
         // ダイアログは非同期で表示されるので, 表示されるまで待つ
         val decide = hasText("OK") and hasClickAction() and hasAnyAncestor(isDialog())
@@ -391,13 +391,13 @@ class SettingsScreenTest {
 
         // 何も変えずに「OK」をタップすると, 同じ時刻のまま. ダイアログは閉じる
         composeRule.waitUntilCount(decide, count = 0)
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).assertIsDisplayed()
     }
 
     @Test
     fun timePickerCanSwitchToNumberInputAndBack() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true)))
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).performScrollTo().performClick()
 
         val toInput = hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(toInput)
@@ -427,7 +427,7 @@ class SettingsScreenTest {
                 )
             }
         }
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).performScrollTo().performClick()
         val toDial = hasText("時計で選ぶ") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog()))
         composeRule.onNode(hasText("数字で入力する") and hasAnyAncestor(isDialog())).performClick()
@@ -443,26 +443,26 @@ class SettingsScreenTest {
         composeRule.onNode(hasText("開始時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onAllNodes(fields).onFirst().assertTextContains("5", substring = true)
         // ダイアログの外の行の時刻は, 「OK」をタップするまで変わらない
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).assertExists()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).assertExists()
     }
 
     @Test
     fun cancelingTimePickerKeepsTime() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 22 * 60, endMinute = 6 * 60)))
 
-        composeRule.onNode(hasContentDescription("終了時刻, 6 時 0 分. タップして選び直します")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("終了時刻、6 時 0 分。タップして選び直します。")).performScrollTo().performClick()
         val cancel = hasText("やめる") and hasClickAction() and hasAnyAncestor(isDialog())
         composeRule.waitUntilCount(cancel)
         composeRule.onNode(cancel).performClick()
 
         composeRule.waitUntilCount(cancel, count = 0)
-        composeRule.onNodeWithText("22:00 から 6:00 までは通知しません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("22:00 から 6:00 までは通知しません。").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun pickedTimeChangesRowAndRangeText() {
         show(SettingsState(loaded = true, quietHours = QuietHours(enabled = true, startMinute = 23 * 60, endMinute = 7 * 60)))
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).performScrollTo().performClick()
         composeRule.waitUntilCount(hasText("数字で入力する") and hasClickAction() and hasAnyAncestor(isDialog()))
         composeRule.onNode(hasText("数字で入力する") and hasAnyAncestor(isDialog())).performClick()
         val fields = hasSetTextAction() and hasAnyAncestor(isDialog())
@@ -475,8 +475,8 @@ class SettingsScreenTest {
         composeRule.onNode(decide).performClick()
 
         composeRule.waitUntilCount(decide, count = 0)
-        composeRule.onNode(hasContentDescription("開始時刻, 22 時 30 分. タップして選び直します")).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("22:30 から 7:00 までは通知しません").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("開始時刻、22 時 30 分。タップして選び直します。")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("22:30 から 7:00 までは通知しません。").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -485,7 +485,7 @@ class SettingsScreenTest {
         composeRule.onNode(quietSwitch).performScrollTo().assertIsOn()
         // オンのときは見つかることを先に確認する (でないと, 下の「0 件」が何も確認していないことになる)
         composeRule.onAllNodes(hasContentDescription("開始時刻", substring = true)).assertCountEquals(1)
-        composeRule.onNode(hasContentDescription("開始時刻, 23 時 0 分. タップして選び直します")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).performScrollTo().assertIsDisplayed()
 
         composeRule.onNode(quietSwitch).performClick()
 

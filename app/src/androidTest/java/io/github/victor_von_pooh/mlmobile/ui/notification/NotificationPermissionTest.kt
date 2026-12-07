@@ -39,7 +39,7 @@ class NotificationPermissionTest {
         show(NotificationAccess.Ask)
 
         // 理由を先に書き, タップされたときだけ許可のダイアログを表示する (開いただけでは表示しない)
-        composeRule.onNodeWithText("学習が終わったときに通知します", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("学習が終わったときに通知します。", substring = true).assertIsDisplayed()
         // 許可していない間に終わった学習は後から通知されないことも案内する
         composeRule.onNodeWithText("後から通知できません", substring = true).assertIsDisplayed()
         assertEquals(0, requested)

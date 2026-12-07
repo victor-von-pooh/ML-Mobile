@@ -215,7 +215,7 @@ class StudioMultiE2ETest {
         // 3. 切り替えた後にショートカットの「学習」を使うと, 学習のタブが開く. 前に選んでいた B の問題は表示されない
         container.shortcutRequests.post(ShortcutTarget.Training)
         waitForText("学習の進捗", timeoutMillis = LONG_WAIT)
-        waitForText("問題のタブで問題を選んでください")
+        waitForText("問題のタブで問題を選んでください。")
         assertTrue("ショートカットで B の問題が復元されています", !exists(problemB, substring = true))
 
         // 5. 設定を開くと A が今使っている方になり, B は「切り替える」が付く
@@ -435,7 +435,7 @@ class StudioMultiE2ETest {
             assertEquals(1, shownBy(runBlocking { poller.poll() }))
             val note = awaitShown(notifications, 1).single()
             assertEquals(secondJob, note.tag)
-            assertEquals("学習が終わりました", note.notification.extras.getString(Notification.EXTRA_TITLE))
+            assertEquals("学習が終わりました。", note.notification.extras.getString(Notification.EXTRA_TITLE))
             assertTrue(note.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains(problemA))
 
             // 4. B に切り替える. A の通知は残る

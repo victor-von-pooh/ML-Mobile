@@ -51,7 +51,7 @@ class ResultsScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります. 正解率は 91% です",
+            reason = "当てになります。正解率は 91% です",
             next = "新しい顧客で試してください",
         ),
     )
@@ -89,8 +89,8 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 判定の言葉の後ろに, 理由の続きが同じ文で続く
-        composeRule.onNode(hasContentDescription("当てになります. 正解率は 91% です")).assertIsDisplayed()
-        composeRule.onNodeWithText("当てになります. 正解率は 91% です").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになります。正解率は 91% です")).assertIsDisplayed()
+        composeRule.onNodeWithText("当てになります。正解率は 91% です").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).assertIsDisplayed()
     }
 
@@ -141,7 +141,7 @@ class ResultsScreenTest {
         showContent(Loadable(value = emptyList()))
 
         composeRule.onNodeWithText(
-            "まだ推論の結果がありません. Mac の ML-Studio で推論すると, ここに表示されます",
+            "まだ推論の結果がありません。Mac の ML-Studio で推論すると、ここに表示されます。",
         ).assertIsDisplayed()
     }
 
@@ -209,7 +209,7 @@ class ResultsScreenTest {
         showContent(
             Loadable(
                 value = listOf(
-                    withVerdict("good", "比べる相手を上回りました", "g"),
+                    withVerdict("good", "比べる相手を上回りました。", "g"),
                     withVerdict("unclear", "差があるとは言えません", "u"),
                     withVerdict("excellent", "新しい段階の文", "n"),
                 ),
@@ -217,10 +217,10 @@ class ResultsScreenTest {
         )
 
         // 読み上げは判定の見出しの文. 項目の名前「学習の評価」は別の見出しで読む. 色の名前は画面の文に含めない
-        composeRule.onNode(hasContentDescription("比べる相手を上回りました")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("比べる相手を上回りました。")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("差があるとは言えません")).assertIsDisplayed()
         // 知らない段階は灰と同じ. 見出しは「判定できません」で, 段階の文は次の行に別の文で表示する
-        composeRule.onNode(hasContentDescription("判定できません")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("判定できません。")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("新しい段階の文").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("灰", substring = true).assertDoesNotExist()
@@ -236,7 +236,7 @@ class ResultsScreenTest {
     fun showsGrayHeadlineWithRealReasonOnNextLine() {
         showContent(Loadable(value = listOf(withVerdict(null, "この実験は判定に使う数を記録していません"))))
 
-        composeRule.onNode(hasContentDescription("判定できません")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("判定できません。")).assertIsDisplayed()
         composeRule.onNodeWithText("この実験は判定に使う数を記録していません").assertIsDisplayed()
         composeRule.onNodeWithText("決めた v").assertIsDisplayed()
     }
@@ -245,14 +245,14 @@ class ResultsScreenTest {
     fun showsGrayHeadlineWhenNoReason() {
         showContent(Loadable(value = listOf(withVerdict(null, null))))
 
-        composeRule.onNode(hasContentDescription("判定できません")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("判定できません。")).assertIsDisplayed()
     }
 
     @Test
     fun usesDefaultHeadlineWhenColoredLevelHasNoReason() {
         showContent(Loadable(value = listOf(withVerdict("bad", null))))
 
-        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました。")).assertIsDisplayed()
     }
 
     @Test
@@ -265,12 +265,12 @@ class ResultsScreenTest {
 
     @Test
     fun hidesBriefForRedUntilAcknowledged() {
-        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
+        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました。"))))
 
         // 判定の見出しは隠さず, 要約の全体を隠して案内を表示する
-        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました"))
+        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました。"))
             .assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません")
+        composeRule.onNodeWithText("結論はまだ出していません。")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()
         composeRule.onNodeWithText("決めた v").assertDoesNotExist()
@@ -280,7 +280,7 @@ class ResultsScreenTest {
 
     @Test
     fun readsHeldBriefAndButtonForScreenReader() {
-        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました"))))
+        showContent(Loadable(value = listOf(withVerdict("bad", "比べる相手を明らかに下回りました。"))))
 
         // 隠していることと理由は 1 つの見出しとして読み, ボタンはタップできる部品として読む
         composeRule.onNode(hasText("結論を出していません", substring = true))
@@ -365,7 +365,7 @@ class ResultsScreenTest {
         assertEquals(listOf("r2", "r1"), opened)
     }
 
-    private val bannerText = "11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます"
+    private val bannerText = "11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。"
 
     @Test
     fun showsSnapshotWithBannerAndProblemAndNoDetailButton() {
@@ -385,7 +385,7 @@ class ResultsScreenTest {
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
         // 一覧のキャッシュからは詳細 (と共有) を開かせない
         composeRule.onAllNodesWithText("詳細を見る").assertCountEquals(0)
-        composeRule.onNodeWithText("接続するまで結果の詳細は開けません").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで結果の詳細は開けません。").assertIsDisplayed()
     }
 
     @Test
@@ -393,13 +393,13 @@ class ResultsScreenTest {
         showContent(
             Loadable(
                 problem = ApiProblem.TimedOut,
-                snapshot = Snapshot(listOf(withVerdict("bad", "比べる相手を明らかに下回りました")), "2026-11-30T21:05:00"),
+                snapshot = Snapshot(listOf(withVerdict("bad", "比べる相手を明らかに下回りました。")), "2026-11-30T21:05:00"),
             ),
         )
 
         // 一覧のキャッシュでも, 赤の判定の結論は隠したまま
         composeRule.onNodeWithText(bannerText).assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("決めた v").assertDoesNotExist()
     }
 
@@ -501,9 +501,9 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 1 件を表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 1 件を表示しています。").assertIsDisplayed()
         // 赤の結論は絞り込んでも隠れたまま
-        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("決めた r").assertDoesNotExist()
     }
 
@@ -529,7 +529,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").performScrollTo().assertIsDisplayed()
 
         chip("画像").performScrollTo().performClick()
         composeRule.onNodeWithText("黄の既製").performScrollTo().assertIsDisplayed()
@@ -552,7 +552,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
         composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -570,7 +570,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onNodeWithText("4 件のうち 2 件を表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").assertIsDisplayed()
     }
 
     @Test
@@ -578,11 +578,11 @@ class ResultsScreenTest {
         showFilterable(filterTargets.filter { it.id != "r" })
 
         chip("下回る").performClick()
-        composeRule.onNodeWithText("条件に合う結果はありません").assertIsDisplayed()
+        composeRule.onNodeWithText("条件に合う結果はありません。").assertIsDisplayed()
         composeRule.onNodeWithText("絞り込みを外す").assertHasClickAction().performClick()
         composeRule.onNodeWithText("緑の画像").assertIsDisplayed()
         chip("下回る").assertIsNotSelected()
-        composeRule.onAllNodesWithText("条件に合う結果はありません").assertCountEquals(0)
+        composeRule.onAllNodesWithText("条件に合う結果はありません。").assertCountEquals(0)
     }
 
     @Test
@@ -615,7 +615,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
         composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
         // 赤で隠す決まりは一覧のキャッシュでも同じ
-        composeRule.onNodeWithText("結論はまだ出していません").assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("決めた r").assertDoesNotExist()
     }
 }

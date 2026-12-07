@@ -251,7 +251,7 @@ class StudioE2ETest {
         composeRule.waitUntil(30_000) { exists("損失の曲線") }
         scrollToAndWaitDisplayed(hasText("損失の曲線"))
         // 「損失の曲線」の見出しは読み込み中も表示される. 凡例の「学習の損失」は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
-        composeRule.waitUntilOrReport("30 秒待っても, 凡例の「学習の損失」が表示されませんでした") { exists("学習の損失") }
+        composeRule.waitUntilOrReport("30 秒待っても、凡例の「学習の損失」が表示されませんでした") { exists("学習の損失") }
         assertTrue(jobCardTexts("完了").contains("3 / 3"))
 
         // 7. 動き続ける学習は「実行中」で, 再取得するたびにエポックが進む
@@ -339,7 +339,7 @@ class StudioE2ETest {
         // 失敗の文が表示されたら, 150 秒を待たずに理由を出力してテストを失敗させる
         val rerunFailures = listOf("学習を開始できませんでした", "このジョブの設定では学習を開始できません", "学習を開始できたか分かりませんでした", "見つかりません")
         waitOrReport("やり直しの結果が表示されませんでした", 150_000) {
-            exists("新しい学習を開始しました") || jobCardCount() > jobsBefore ||
+            exists("新しい学習を開始しました。") || jobCardCount() > jobsBefore ||
                 rerunFailures.any { exists(it, substring = true) }
         }
         rerunFailures.forEach { failure ->
@@ -394,8 +394,8 @@ class StudioE2ETest {
         val unrotated = studioClasses(File(writePatternPhoto("unrotated.jpg", exifOrientation = null).path!!))
         val rotated = studioClasses(File(upright.path!!))
         val gap = maxPercentGap(unrotated, rotated)
-        Log.i("StudioE2ETest", "向きの確認: 回転していない写真 $unrotated, 回転した写真 $rotated, 差 $gap")
-        check(gap >= MIN_ORIENTATION_GAP) { "回転していない写真と回転した写真の結果の差が小さく ($gap), 向きの確認になりません: $unrotated と $rotated" }
+        Log.i("StudioE2ETest", "向きの確認: 回転していない写真 $unrotated、回転した写真 $rotated、差 $gap")
+        check(gap >= MIN_ORIENTATION_GAP) { "回転していない写真と回転した写真の結果の差が小さく ($gap)、向きの確認になりません: $unrotated と $rotated" }
         waitForHistoryRows(3)
 
         // 11d. 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が表示される (EXIF の向きを持つ写真を含む)
@@ -438,7 +438,7 @@ class StudioE2ETest {
         }
         gate("release", "mid.png")
         waitForPhotoOrFailure("枚のうち", substring = true, timeoutMillis = 480_000)
-        waitForText("3 枚のうち 3 枚の推論が成功しました", substring = true)
+        waitForText("3 枚のうち 3 枚の推論が成功しました。", substring = true)
         // 「写真ごとの結果」に 3 行が並び, 履歴は 3 件増える
         waitForText("写真ごとの結果")
         (1..3).forEach { number -> waitForText("$number 枚目: ", substring = true) }
@@ -480,7 +480,7 @@ class StudioE2ETest {
         controlStudio("pause")
         try {
             gate("release", "ready.jpg")
-            waitForPhotoOrFailure("推論しています. 数十秒かかることがあります", substring = true)
+            waitForPhotoOrFailure("推論しています。数十秒かかることがあります", substring = true)
             listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
                 scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
             }
@@ -504,7 +504,7 @@ class StudioE2ETest {
         // 順位が拮抗するとき (5 位のパーセントが小さいとき) に, 画面と ML-Studio の種類の集合が食い違いやすい. 後で原因を調べられるよう, 差と 5 位のパーセントを残す
         val fifthPercent = readyScreen.values.min()
         val readyGap = if (readyScreen.keys == readyStudio.keys) maxPercentGap(readyScreen, readyStudio) else null
-        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen, ML-Studio $readyStudio, パーセントの差の最大 $readyGap, 5 位のパーセント $fifthPercent")
+        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen、ML-Studio $readyStudio、パーセントの差の最大 $readyGap, 5 位のパーセント $fifthPercent")
         check(sameClasses(readyScreen, readyStudio)) {
             "アプリの結果 $readyScreen が ML-Studio の API (推論の段階) の結果 $readyStudio と違います"
         }
@@ -523,7 +523,7 @@ class StudioE2ETest {
         openTab("学習", "学習の進捗")
         waitForText("問題: $warningProblem")
         waitWithRefresh(60_000) {
-            hasJobCardWith("損失が NaN になりました") && hasJobCardWith("損失が下がっていません")
+            hasJobCardWith("損失が NaN になりました。") && hasJobCardWith("損失が下がっていません。")
         }
 
         // 12c. 実際のワーカーと同じ構成の Poller で確認すると, 警告が通知される. もう一度確認しても, 同じ警告は通知されない
@@ -536,8 +536,8 @@ class StudioE2ETest {
         openTab("結果", "結果の要約")
         waitForText("問題: $badProblem")
         waitForText(badBundle)
-        waitForText("結論はまだ出していません")
-        waitForText("比べる相手を明らかに下回りました")
+        waitForText("結論はまだ出していません。")
+        waitForText("比べる相手を明らかに下回りました。")
         assertDecidedHidden()
         // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できません」で, 決めたことの文が表示される
         waitForText(vectorBundle)
@@ -546,11 +546,11 @@ class StudioE2ETest {
         // 「承知の上で結論を見る」をタップすると, 結論のカード (判定のラベルと結論) が開く
         composeRule.onNode(hasContentDescription("詳細を見る: $badBundle") and hasClickAction()).performScrollTo().performClick()
         waitForText("結果の詳細")
-        waitForText("結論はまだ出していません")
+        waitForText("結論はまだ出していません。")
         assertDecidedHidden()
         composeRule.onAllNodes(hasText("承知の上で結論を見る") and hasClickAction())[0].performScrollTo().performClick()
         waitForText("この結果: ", substring = true)
-        composeRule.onNodeWithText("結論はまだ出していません").assertDoesNotExist()
+        composeRule.onNodeWithText("結論はまだ出していません。").assertDoesNotExist()
         // 決めたことは「詳しく」の中にある
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
@@ -558,7 +558,7 @@ class StudioE2ETest {
         // 「元の学習の損失の曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
         composeRule.onNode(hasText("元の学習の損失の曲線") and hasClickAction()).performScrollTo().performClick()
         waitForText("学習の進捗")
-        waitForText("この結果の元になった学習は, この問題の学習の一覧にありません", substring = true)
+        waitForText("この結果の元になった学習は、この問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細が開いたままなら一覧へ戻し, 次の手順のために 1 つ目の問題を選び直す
         composeRule.onNodeWithText("結果").performClick()
         composeRule.waitUntil(10_000) { exists("結果の要約") || exists("結果の詳細") }
@@ -607,24 +607,24 @@ class StudioE2ETest {
         } finally {
             if (!stopped) runCatching { controlStudio("resume") }
         }
-        waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
+        waitForText("続けられないため、途中で止めました", substring = true, timeoutMillis = 120_000)
         waitForText("4 枚のうち 1 枚の推論が成功しています", substring = true)
         waitForText("写真を選び直してください", substring = true)
         // 1 枚目は結果が残り, 2 枚目と 3 枚目は失敗し, 4 枚目は送っていない. 履歴は 1 件だけ増える
         waitForText("1 枚目: ", substring = true)
-        check(!exists("1 枚目: 推論できませんでした")) { "1 枚目が失敗として表示されています" }
-        waitForText("2 枚目: 推論できませんでした")
-        waitForText("3 枚目: 推論できませんでした")
-        waitForText("4 枚目: 送っていません")
+        check(!exists("1 枚目: 推論できませんでした。")) { "1 枚目が失敗として表示されています" }
+        waitForText("2 枚目: 推論できませんでした。")
+        waitForText("3 枚目: 推論できませんでした。")
+        waitForText("4 枚目: 送っていません。")
         waitForHistoryRows(rowsBeforeMidStop + 1)
 
         // 強制停止の後も, 念のため stop を送ってから, 停止した ML-Studio に 3 枚を送る (止まっていれば何もしない)
         controlStudio("stop")
         pickPhotos(listOf(writePhoto("stop1.png", 48, 64, 30), writePhoto("stop2.png", 64, 48, 120), writePhoto("stop3.png", 64, 64, 200)))
-        waitForText("続けられないため, 途中で止めました", substring = true, timeoutMillis = 120_000)
+        waitForText("続けられないため、途中で止めました", substring = true, timeoutMillis = 120_000)
         waitForText("3 枚のうち 0 枚の推論が成功しています", substring = true)
         waitForText("写真を選び直してください", substring = true)
-        waitForText("3 枚目: 送っていません")
+        waitForText("3 枚目: 送っていません。")
         waitForText("1 枚目: ", substring = true)
         waitForText("2 枚目: ", substring = true)
         openTab("問題", "問題の一覧と進捗")
@@ -648,7 +648,7 @@ class StudioE2ETest {
 
         // 16. 「ML-Studio との接続を開く」をタップし, 新しい接続コードを読み取ると, 再接続して一覧が表示される
         composeRule.onNodeWithText("ML-Studio との接続を開く").performScrollTo().performClick()
-        waitForText("ML-Studio との接続が切れました. Mac のターミナルに表示された QR コードをもう一度読み取ってください")
+        waitForText("ML-Studio との接続が切れました。Mac のターミナルに表示された QR コードをもう一度読み取ってください。")
         val reconnected = scan(connectLink(newCode))
         check(reconnected is ConnectStatus.Connected) { "起動し直した ML-Studio に接続できませんでした: $reconnected" }
         // カメラの代わりにテストが読み取ったので, 接続の画面には結果が届かない. 代わりに画面を作り直して一覧を開く
@@ -683,7 +683,7 @@ class StudioE2ETest {
         // 20. 画面を作り直した後, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
         // 1 つ目の問題の学習は手順 9 で停止したので, 欄には 2 つ目の問題の学習だけが残っている
         openTab("学習", "学習の進捗")
-        waitForText("問題のタブで問題を選んでください")
+        waitForText("問題のタブで問題を選んでください。")
         waitForText("実行中の学習")
         waitWithRefresh(30_000) { hasRunningCard(otherProblem) }
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
@@ -761,9 +761,9 @@ class StudioE2ETest {
         waitOrReport("学習のタブにエラーと帯が表示されませんでした", 60_000) {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
-        waitForText("接続するまで「学習を止める」は使えません")
+        waitForText("接続するまで「学習を止める」は使えません。")
         // 実行中の学習の欄にも, 保存したカードと「接続するまで曲線は開けません」の案内が表示される
-        waitForText("接続するまで曲線は開けません")
+        waitForText("接続するまで曲線は開けません。")
         // タップするのは, 学習のタブのジョブのカード (エポックの文を持つ). 実行中の学習の欄のカードは, 問題の名前を持つので除く
         val snapshotJobCard = hasText("実行中") and hasText("/ 100000", substring = true) and notRunningSectionCard()
         waitOrReport("実行中のジョブのカードが表示されませんでした") {
@@ -780,7 +780,7 @@ class StudioE2ETest {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
         waitOrReport("結果のカードと案内が表示されませんでした") {
-            exists("接続するまで結果の詳細は開けません") && exists(photoBundle)
+            exists("接続するまで結果の詳細は開けません。") && exists(photoBundle)
         }
         assertStaysAbsent("詳細を見る")
         // 26b. 赤の判定の結果を持つ問題に切り替えて結果のタブを開くと, 保存した赤の判定のカードが表示される
@@ -790,7 +790,7 @@ class StudioE2ETest {
         waitOrReport("帯と赤の判定のカードが表示されませんでした", 60_000) {
             exists(SNAPSHOT_BANNER, substring = true) && exists(badBundle) && exists("承知の上で結論を見る")
         }
-        waitForText("結論はまだ出していません")
+        waitForText("結論はまだ出していません。")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
         // 出力が列でない結果の保存したカードでも, 判定は「確認できません」で表示される
@@ -912,7 +912,7 @@ class StudioE2ETest {
             // 警告の学習の 2 つは必ず数える (他の問題で動く demo の学習に付いた警告も, 数に入ることがある)
             assertTrue("2 回目の確認で警告が 2 件以上ありません: $second", second is PollResult.Checked && second.warned >= 2)
             waitOrReport("学習の警告が通知されませんでした (${warningTitles()})", 10_000) {
-                warningTitles().containsAll(listOf("損失が NaN になりました", "損失が下がっていません"))
+                warningTitles().containsAll(listOf("損失が NaN になりました。", "損失が下がっていません。"))
             }
             notifications.cancelAll()
             val third = runBlocking { poller.poll() }

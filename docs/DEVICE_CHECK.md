@@ -41,7 +41,7 @@
     - 学習の警告: 学習を持たない追加の問題のうち 1 つで, 損失が NaN になる学習と損失が下がらない学習を実行する. ジョブのカードに 2 つの警告が表示されること. 警告が 1 回だけ通知されること
   - 結果のタブ: 「まだ無い」状態の案内
     - 赤の判定の結果: ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 推論した結果のカードで結論が隠れること. 「承知の上で結論を見る」をタップすると結論が開くこと. 最後に読めた一覧でも結論が隠れること
-    - 結果の詳細から曲線を開く: 赤の判定の結果の詳細で「元の学習の損失の曲線」をタップすると学習のタブに切り替わり, 元の学習が ML-Studio に無いので「この結果の元になった学習は, この問題の学習の一覧にありません. …」が表示されること
+    - 結果の詳細から曲線を開く: 赤の判定の結果の詳細で「元の学習の損失の曲線」をタップすると学習のタブに切り替わり, 元の学習が ML-Studio に無いので「この結果の元になった学習は、この問題の学習の一覧にありません。…」が表示されること
     - 判定が「確認できません」の結果: 出力の形をベクトルにした推論パッケージで推論し, カードに「確認できません」と決めたことの文が表示されること
   - 写真のタブ: 画像の分類の推論パッケージ (学習しない) で, 写真 1 枚, 大きな写真, 縦の写真, 3 枚の一括を推論し, 結果と履歴が表示されること. 結果が, ML-Studio の API (推論の段階) で推論した結果と同じこと (縦の写真の向きを含む)
     - 3 枚の一括では, 1 枚目の進捗と, 送信中にボタンが無効になること, 2 枚目と 3 枚目への進捗を確認する
@@ -113,7 +113,7 @@ QR コードは 1 回しか使えず, 表示してから 5 分で期限が切れ
 1. すること: `adb shell pm clear io.github.victor_von_pooh.mlmobile` を実行して, ML-Mobile を開く
    - [ ] こうなれば良い: 案内は表示されず, 「ML-Studio との接続」の画面に「QR コードを読み取る」が表示される
 2. すること: 端末の設定でこのアプリのカメラを「許可しない」にしておき, 「QR コードを読み取る」をタップする
-   - [ ] こうなれば良い: 「カメラを使う許可がありません. QR コードを読み取ったり写真を撮ったりするには, 端末の設定でこのアプリにカメラを許可してください」が表示される
+   - [ ] こうなれば良い: 「カメラを使う許可がありません。QR コードを読み取ったり写真を撮ったりするには、端末の設定でこのアプリにカメラを許可してください。」が表示される
 3. すること: 「設定を開く」をタップする
    - [ ] こうなれば良い: 端末の設定が開く
 4. すること: 設定でカメラを許可して戻り, Mac のターミナルに表示された QR コードを読み取る
@@ -121,7 +121,7 @@ QR コードは 1 回しか使えず, 表示してから 5 分で期限が切れ
 5. すること: 画面の項目を見る
    - [ ] こうなれば良い: 「ML-Studio の名前」「バージョン」「Mac の名前」「接続先」が表示され, 「問題を見る」で問題のタブが開く
 6. すること: 「接続先を削除」をタップし, Enter で QR コードを再表示して, 5 分以上待ってから読み取る
-   - [ ] こうなれば良い: 「QR コードに含まれる接続コードが使えません (合わないか, 期限切れか, 使用済みです). …」が表示される
+   - [ ] こうなれば良い: 「QR コードに含まれる接続コードが使えません (合わないか、期限切れか、使用済みです)。…」が表示される
 7. すること: もう一度 Enter で QR コードを再表示し, すぐに読み取る
    - [ ] こうなれば良い: 接続できる
 8. すること: 「ML-Studio との接続」の画面で「接続先を削除」をタップする
@@ -134,11 +134,11 @@ QR コードは 1 回しか使えず, 表示してから 5 分で期限が切れ
 次の確認は, 本物の ML-Studio に接続した `StudioE2ETest` の `walksFourTabsAgainstRealStudio` で行います. 実機では確認しません.
 Tailscale をオフにする代わりに, テストが ML-Studio を停止します. 問題のタブは, 下にスワイプする操作の代わりに, アクセシビリティの操作「再読み込み」で再取得します.
 
-- 使用済みの接続コードをもう一度読み取ると, ML-Studio が拒否し, 「QR コードに含まれる接続コードが使えません. …」のエラーになること. 保存済みの接続先は, そのまま使えること
-- ML-Studio を停止して問題のタブを再取得すると, 「ML-Studio に接続できません. …」が表示されること
-- ML-Studio を起動し直して「再読み込み」をタップすると, 「ML-Studio との接続が切れました. …」が表示されること (起動し直すとトークンが使えなくなる. 自動の再読み込みの途中でこの文が先に表示されることもあるので, テストは「再読み込み」のボタンが残っているときだけタップする)
+- 使用済みの接続コードをもう一度読み取ると, ML-Studio が拒否し, 「QR コードに含まれる接続コードが使えません。…」のエラーになること. 保存済みの接続先は, そのまま使えること
+- ML-Studio を停止して問題のタブを再取得すると, 「ML-Studio に接続できません。…」が表示されること
+- ML-Studio を起動し直して「再読み込み」をタップすると, 「ML-Studio との接続が切れました。…」が表示されること (起動し直すとトークンが使えなくなる. 自動の再読み込みの途中でこの文が先に表示されることもあるので, テストは「再読み込み」のボタンが残っているときだけタップする)
 - 「ML-Studio との接続を開く」をタップし, 起動し直した ML-Studio の接続コードを読み取ると, 再接続して問題のタブの一覧が表示されること
-- ML-Studio を一時停止して再取得すると, 「ML-Studio に接続できません. …」が表示されること. 再開して「再読み込み」をタップすると一覧が表示されること
+- ML-Studio を一時停止して再取得すると, 「ML-Studio に接続できません。…」が表示されること. 再開して「再読み込み」をタップすると一覧が表示されること
 - `AppContainer` と画面を作り直しても, 保存済みの接続先から始まり, トークンを復号し直して一覧が表示されること. テストのプロセスは終了できないので, アプリの終了の代わりに作り直す
 - プロセスを終了して開き直したときに接続が残ることは, 自動テストでは確認していません
 
@@ -159,7 +159,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 6. すること: Enter で QR コードを再表示して読み取り, 接続し直す
    - [ ] こうなれば良い: 接続できる (次の章へ進む)
 
-鍵だけが無くなる場合 (「保存した ML-Studio の接続情報を読み込めなかったため, 削除しました. …」) は, 端末で鍵だけを削除する手段が無いため, ここでは再現できません. 単体テストと画面のテストで確認しています.
+鍵だけが無くなる場合 (「保存した ML-Studio の接続情報を読み込めなかったため、削除しました。…」) は, 端末で鍵だけを削除する手段が無いため, ここでは再現できません. 単体テストと画面のテストで確認しています.
 
 ### 自動テストで確認する
 
@@ -174,7 +174,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 2. すること: 問題のタブで, 赤の判定の結果がある問題を選ぶ. 結果のタブで, 赤の判定のカードにある「承知の上で結論を見る」をタップして結論を開く. 学習のタブへ移り, 結果のタブへ戻る
    - [ ] こうなれば良い: 開いていた結論は隠れ, 「承知の上で結論を見る」に戻る
 3. すること: 学習のタブへ移って結果のタブへ戻り (結論を再び隠す), 赤の判定の結果で詳細を開く. 「承知の上で結論を見る」をタップする前に, 「共有する」をタップして, 共有シートで文を受けるアプリを選ぶ
-   - [ ] こうなれば良い: 共有シートが開き, 送った先に, 推論パッケージの名前, 問題, 種類, 推論した時刻, 学習の評価の文が届く. 結果の識別子と写真は付かない. 赤の判定では, 要約の代わりに「要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています」が付く
+   - [ ] こうなれば良い: 共有シートが開き, 送った先に, 推論パッケージの名前, 問題, 種類, 推論した時刻, 学習の評価の文が届く. 結果の識別子と写真は付かない. 赤の判定では, 要約の代わりに「要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。」が付く
 4. すること: 「承知の上で結論を見る」をタップしてから, もう一度「共有する」をタップする
    - [ ] こうなれば良い: 今度は決めたこと, この結果, 学習の評価, 次にすることが文に入り, 省いたことの文は付かない
 5. すること: Pixel 8 を横向きにして 4 つのタブを順に見て, 結果のタブでカードの「詳細を見る」をタップし, 学習のタブで曲線のあるジョブを選ぶ
@@ -233,7 +233,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - 判定のチップをもう一度タップすると, 種類の絞り込みだけが残ること: `ResultsScreenTest` の `levelChipTapAgainRemovesOnlyTheLevelFilter`
 - 種類と判定を組み合わせ, 「上回る」を追加すると, 両方に一致する結果が表示されること: `ResultsScreenTest` の `kindAndLevelCombine`, `severalLevelsAreAddedInsideOneKind`
 - 判定が色だけでなく文字列でも分かること: `ResultsScreenTest` の `showsHeadlineForEachLevelWithoutColorNames`
-- 一致する結果が無いと「条件に合う結果はありません」が表示され, 「絞り込みを外す」で全ての結果に戻ること: `ResultsScreenTest` の `showsNoMatchMessageAndClearsFilter`
+- 一致する結果が無いと「条件に合う結果はありません。」が表示され, 「絞り込みを外す」で全ての結果に戻ること: `ResultsScreenTest` の `showsNoMatchMessageAndClearsFilter`
 - 他のタブへ移って戻っても, 絞り込みが残ること: `ResultsFilterNavigationTest` の `filterStaysAfterSwitchingTabs`
 - 回転しても, 絞り込みが残ること: `ResultsFilterNavigationTest` の `filterStaysAfterRecreate`
 - 別の問題を選ぶと, 絞り込みが外れること: `ResultsFilterNavigationTest` の `filterIsClearedWhenAnotherProblemIsSelected`
@@ -258,7 +258,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - 比較中の凡例に, 2 つのジョブの名前と系列の名前が並ぶこと: `comparingShowsTwoJobsAndStopReturnsToOne`
 - 比較中の曲線の読み上げに, 2 つのジョブの系列ごとの最新の値と最初の値が入ること. どちらが実線でどちらが破線かも伝わること: `CurveReadAloudTest` の `descriptionReadsBothJobsLatestValuesAndWhichIsWhich`
 - 比較中に系列のボタンで隠すと, 読み上げからその系列が消えること. ボタンが, チェックボックスとして「表示中」「非表示」の状態付きで読まれること: `CurveReadAloudTest` の `descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState`
-- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると 2 つのジョブの値が 1 つのまとまりで表示されること. 点が無いエポックは「点なし」と読まれ, 最後で「最後のエポックです」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValuesOfBothJobsAndAnnounceTheEnd`
+- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると 2 つのジョブの値が 1 つのまとまりで表示されること. 点が無いエポックは「点なし」と読まれ, 最後で「最後のエポックです。」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValuesOfBothJobsAndAnnounceTheEnd`
 - 値の表示が, 更新されたときに自動で読み上げられること (liveRegion) と, 「閉じる」で消えること: `CurveReadAloudTest` の `readoutIsReadAsOneBlockAndCanBeClosed`
 - 比較中の値の表示に, 2 つのジョブの値が並ぶこと: `comparingShowsPartnerNameAndBothJobsValuesInReadout`
 - 「比べるのをやめる」で 1 つ目のジョブだけに戻ること: `comparingShowsTwoJobsAndStopReturnsToOne`
@@ -277,11 +277,11 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 接続した状態から始めます. 問題のタブで, 写真を受け付ける推論パッケージを持つ問題を選びます. 既製のモデルのパッケージを, この章で最初に推論します.
 
 1. すること: 端末の設定でこのアプリのカメラを「許可しない」にする. 写真のタブを開き, 既製のモデルの推論パッケージを選んで「写真を撮る」をタップする
-   - [ ] こうなれば良い: 「カメラを使う許可がありません. …」が表示される
+   - [ ] こうなれば良い: 「カメラを使う許可がありません。…」が表示される
 2. すること: 「設定を開く」で設定を開いてカメラを許可し, 戻って「写真を撮る」をタップする
    - [ ] こうなれば良い: カメラが開く
 3. すること: 横向きの写真を 1 枚撮って確定する (既製のモデルを初めて使う推論)
-   - [ ] こうなれば良い: 「写真を縮小しています…」「推論しています. 数十秒かかることがあります…」が表示される
+   - [ ] こうなれば良い: 「写真を縮小しています…」「推論しています。数十秒かかることがあります…」が表示される
 4. すること: 送信中に, 「写真を撮る」と「ギャラリーから選ぶ」をタップする
    - [ ] こうなれば良い: どちらもタップできない
 5. すること: 結果を待つ
@@ -293,7 +293,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 8. すること: 縦の写真をギャラリーからも選ぶ
    - [ ] こうなれば良い: 手順 7 と同じ結果になる
 9. すること: 大きな写真 (5000 万画素ほど) をギャラリーから選ぶ
-    - [ ] こうなれば良い: 縮小して送信でき, 結果が表示される (「写真を縮小しても大きすぎて送れません. …」が表示されない)
+    - [ ] こうなれば良い: 縮小して送信でき, 結果が表示される (「写真を縮小しても大きすぎて送れません。…」が表示されない)
 10. すること: 画像の推論パッケージに切り替え, 写真を 1 枚送る
     - [ ] こうなれば良い: 結果が表示される
 11. すること: 写真のタブの「履歴」を見る
@@ -315,7 +315,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 19. すること: 推論をもう 1 回行う (後の手順で使う)
     - [ ] こうなれば良い: 履歴が 1 件できる
 20. すること: (任意. 大きなモデルなど, 推論が 150 秒を超えるパッケージがあるときだけ) そのパッケージで写真を送る
-    - [ ] こうなれば良い: 150 秒を超えると「推論が時間内に終わりませんでした. …」が表示され, 「もう一度送る」で再送できる
+    - [ ] こうなれば良い: 150 秒を超えると「推論が時間内に終わりませんでした。…」が表示され, 「もう一度送る」で再送できる
 21. すること: 「ML-Studio との接続」の画面で「接続先を削除」をタップし, Enter で QR コードを再表示して読み取り, 写真のタブを開く
     - [ ] こうなれば良い: 履歴が消えている
 22. すること: 「ギャラリーから選ぶ」で写真を 3 枚選ぶ
@@ -331,7 +331,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 27. すること: ギャラリーの選び方の画面で, 11 枚以上選ぶ
     - [ ] こうなれば良い: 10 枚を超えて選べない (機種により, 選べない旨が表示されるか, 11 枚目をタップしても選択が増えない)
 28. すること: 5 枚以上を選んで送り, 2 枚目の途中で「やめる」をタップする
-    - [ ] こうなれば良い: 「途中でやめました. …」が表示され, 結果が得られた写真の行が残る. 「3 枚目から後は送っていません. …」と, 送っていない写真の行が表示される
+    - [ ] こうなれば良い: 「途中でやめました。…」が表示され, 結果が得られた写真の行が残る. 「3 枚目から後は送っていません。…」と, 送っていない写真の行が表示される
 29. すること: 続けて写真を選ぶ
     - [ ] こうなれば良い: 前の一覧が消えて, 新しい一覧になる. 前の結果は履歴に残っている
 30. すること: Pixel 8 を横向きにして, 結果の一覧が表示されている写真のタブを見る
@@ -341,7 +341,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 32. すること: 「推論パッケージ」のチップを 1 つタップする
     - [ ] こうなれば良い: チップが選んだ表示になり, そのパッケージの履歴だけが並ぶ. 「N 件のうち M 件を表示しています」が表示される. 11 件以上残るときは, 「もっと見る」に絞り込んだ後の残りの件数が表示され, タップすると続きが表示される
 33. すること: 条件に合う履歴が無い組み合わせにする (パッケージと種類のチップを, 重ならないものにする)
-    - [ ] こうなれば良い: 「条件に合う履歴はありません」と「絞り込みを外す」が表示される. タップすると全ての履歴に戻る
+    - [ ] こうなれば良い: 「条件に合う履歴はありません。」と「絞り込みを外す」が表示される. タップすると全ての履歴に戻る
 34. すること: 絞り込んだまま Pixel 8 を横向きにし, 続けて「この問題の履歴を全て消す」をタップする
     - [ ] こうなれば良い: 横向きでも絞り込みが残っている. 確認のダイアログに「絞り込みに関わらず」と表示され, 件数は絞り込む前の全ての件数になる. 「やめる」をタップすると何も消えない
 35. すること: 「問題」のタブで別の問題を選び, 写真のタブを開く
@@ -354,9 +354,9 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 次の確認は, エミュレータで `studio-e2e` が行います. 手順の番号は, この章の手順に合わせています. 端末の手順から外した確認には, 番号を付けていません. 画像の分類のパッケージは学習しないので, 結果の種類と確率に意味はありません. 結果が返ることと, ML-Studio の API (推論の段階) の結果と一致することだけを確認します.
 システムの写真の選択画面は開きません. 写真のファイルをテストが直接渡すので, 手順 6 の選択画面の動きは端末で確認します.
 
-- 手順 1 (カメラの許可が無いときの案内. studio-e2e ではなく, ML-Studio を使わない画面のテスト): 本物の写真のタブで「写真を撮る」をタップする. テストが許可のダイアログの代わりに「断った」を返すと, 「カメラを使う許可がありません. …」と「設定を開く」が表示され, カメラのアプリは開かない. システムの許可のダイアログの見た目と, 「設定を開く」で端末の設定が開くことは確認していない: `PhotoCameraDeniedTest` の `showsGuidanceWhenCameraPermissionIsDenied`
+- 手順 1 (カメラの許可が無いときの案内. studio-e2e ではなく, ML-Studio を使わない画面のテスト): 本物の写真のタブで「写真を撮る」をタップする. テストが許可のダイアログの代わりに「断った」を返すと, 「カメラを使う許可がありません。…」と「設定を開く」が表示され, カメラのアプリは開かない. システムの許可のダイアログの見た目と, 「設定を開く」で端末の設定が開くことは確認していない: `PhotoCameraDeniedTest` の `showsGuidanceWhenCameraPermissionIsDenied`
 - 手順 5 (結果が表示される部分と 150 秒以内): 写真 1 枚で「推論の結果」に「確からしさの高い種類」と「結論」が表示される. 送ってから結果が表示されるまでが 150 秒以内であることも確認する. 画像の分類のパッケージの種類は 2 つなので, 上位 5 つまで表示されることは確認できない. エラーのメッセージが表示されたら, テストが失敗する: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
-- 手順 3 の表示と手順 4 (既製のモデルの推論パッケージ): 既製のモデル (torchvision の resnet18) の推論パッケージを持つ問題を選び, ギャラリーの結果として写真を 1 枚渡す. 写真を開くところで待たせて「写真を縮小しています…」を表示させ, ML-Studio を一時停止して「推論しています. 数十秒かかることがあります…」を表示させる. どちらの間も「写真を撮る」と「ギャラリーから選ぶ」が無効になる. カメラで撮ること (手順 3 の撮影) は端末で確認する: 同上
+- 手順 3 の表示と手順 4 (既製のモデルの推論パッケージ): 既製のモデル (torchvision の resnet18) の推論パッケージを持つ問題を選び, ギャラリーの結果として写真を 1 枚渡す. 写真を開くところで待たせて「写真を縮小しています…」を表示させ, ML-Studio を一時停止して「推論しています。数十秒かかることがあります…」を表示させる. どちらの間も「写真を撮る」と「ギャラリーから選ぶ」が無効になる. カメラで撮ること (手順 3 の撮影) は端末で確認する: 同上
 - 手順 5 (既製のモデルの結果と 150 秒以内): 再開してから結果が表示されるまでが 150 秒以内 (縮小と一時停止の時間は含まない) で, 「推論の結果」の種類が 5 つ (上位 5 つ) と「結論」が表示される. 種類とパーセントが, ML-Studio の API (推論の段階) の結果と同じ (差は 3 ポイント以内). 重みは取得元からダウンロードし, CI ではキャッシュする: 同上
 - 手順 6 (別の写真): 大きな写真を送って, もう 1 回結果が表示される: 同上
 - 手順 8 (縦の写真をギャラリーから選ぶ): EXIF の向きを持つ縦の写真を送り, 種類とパーセントが, 向きどおりにピクセルを回転した写真を ML-Studio の API (推論の段階) で推論した結果と同じ (差は 3 ポイント以内. アプリは縮小して JPEG にして送るため). 回転していない写真の結果とは 10 ポイント以上違うことも確認する. カメラで撮る手順 7 と, 実際のギャラリーの選択画面は端末で確認する: 同上
@@ -368,7 +368,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - 手順 24 (写真ごとの結果): 「写真ごとの結果」に 3 行が並ぶ. 行の並ぶ順と, 行に表示される小さな写真は確認していない: 同上
 - 手順 26 (履歴の件数): 3 枚の一括の後に履歴が 3 件増える: 同上
 - 送っている間にボタンが無効になること (端末の手順から外した): 上の一時停止の間に, 「写真を撮る」と「ギャラリーから選ぶ」が無効になる: 同上
-- ML-Studio を停止して一括を送ったとき (端末の手順から外した): ML-Studio を停止してから 3 枚を選ぶ. 「続けられないため, 途中で止めました」と「3 枚のうち 0 枚の推論が成功しています」と「写真を選び直してください」が表示され, 1 枚目と 2 枚目の行に理由, 3 枚目の行に「送っていません」が表示される. 1 枚目が成功した後の 2 回のエラーで止まる流れ (送信の途中の停止) は, 推論が速く, タイミングを合わせられないため手動では確認していない. studio-e2e が, 2 枚目を待たせて ML-Studio を強制停止して確認している: 同上
+- ML-Studio を停止して一括を送ったとき (端末の手順から外した): ML-Studio を停止してから 3 枚を選ぶ. 「続けられないため、途中で止めました」と「3 枚のうち 0 枚の推論が成功しています」と「写真を選び直してください」が表示され, 1 枚目と 2 枚目の行に理由, 3 枚目の行に「送っていません」が表示される. 1 枚目が成功した後の 2 回のエラーで止まる流れ (送信の途中の停止) は, 推論が速く, タイミングを合わせられないため手動では確認していない. studio-e2e が, 2 枚目を待たせて ML-Studio を強制停止して確認している: 同上
 - ML-Studio の API (推論の段階) の結果との比較 (端末の手順から外した): 手順 5 の写真を, ML-Studio の API (推論の段階) でも推論し, 種類とパーセントを比べる. 結論の文は比べていないので, 端末で確認する: 同上
 - パッケージが無い問題: 「この問題に写真を受け付ける推論パッケージがありません」が表示される: 同上
 
@@ -377,11 +377,11 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 接続した状態から始めます. 接続した直後と, 通知をオンに戻した直後の最初の確認では, 基準の時刻を保存するだけです. それより前に終わった学習は通知しません. 学習を終わらせる前に, 最初の確認が済むまで, 確認の間隔の 2 倍 (既定の「15 分」では 30 分) 待ちます. 確認は間隔の中のどこで動くか決まっていないので, 続く 2 回の確認の間は最長で間隔の約 2 倍になります. 通知は, 学習を終わらせてから, 確認の間隔の 2 倍 (既定の「15 分」では最長 30 分ほど) 以内に表示されます. スマホの省電力などで, さらに遅れることがあります. Mac の ML-Studio の画面を開いていなくても同じです. ただし, 学習が動いている間とアプリを開いている間は約 1 分ごとに確認するので, 通知は学習が終わってから 1 分ほどで表示されます (手順 14 と 15).
 
 1. すること: 学習のタブを開く (通知を許可していない状態で)
-   - [ ] こうなれば良い: 「学習が終わったときに通知します. 通知を許可してください. …」が先に表示される
+   - [ ] こうなれば良い: 「学習が終わったときに通知します。通知を許可してください。…」が先に表示される
 2. すること: 「通知を許可する」をタップする
    - [ ] こうなれば良い: 許可のダイアログが表示される
 3. すること: 許可のダイアログで許可しない
-   - [ ] こうなれば良い: 「通知が許可されていないので, 学習が終わっても通知できません. …」が表示される
+   - [ ] こうなれば良い: 「通知が許可されていないので、学習が終わっても通知できません。…」が表示される
 4. すること: 「通知の設定を開く」をタップする
    - [ ] こうなれば良い: 端末の設定が開く
 5. すること: 端末の設定で通知を許可して戻る
@@ -400,7 +400,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 9. すること: 設定の画面で「新しい結果を通知する」を見る
     - [ ] こうなれば良い: オンになっていて, 「学習の警告を通知する」の下に並ぶ
 10. すること: アプリを閉じて, Mac の ML-Studio で推論を 1 件実行し, 結果を 1 件増やす. 接続してから 30 分以上たっていること
-    - [ ] こうなれば良い: 確認の間隔の 2 倍以内に, 「新しい結果があります」の通知が 1 件表示される. 本文は「問題: 〈問題の名前〉」になる
+    - [ ] こうなれば良い: 確認の間隔の 2 倍以内に, 「新しい結果があります。」の通知が 1 件表示される. 本文は「問題: 〈問題の名前〉」になる
     - [ ] こうなれば良い: 今まであった結果の通知は表示されない
 11. すること: その通知をタップする
     - [ ] こうなれば良い: 結果のタブが開き, 増えた結果の詳細が表示される
@@ -410,7 +410,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 13. すること: 「新しい結果を通知する」をオンに戻して, 確認の間隔の 2 倍待つ
     - [ ] こうなれば良い: オフの間に増えた結果の通知は表示されない
 14. すること: アプリを開いたまま, Mac で学習を 1 本完了させる
-    - [ ] こうなれば良い: 学習が終わってから 1 分ほどで「学習が終わりました」の通知が表示される
+    - [ ] こうなれば良い: 学習が終わってから 1 分ほどで「学習が終わりました。」の通知が表示される
 15. すること: Mac で学習を開始し, 学習が始まったことを学習のタブで確かめてからアプリを閉じる. スマホは画面を点けたまま置き, 学習が終わるのを待つ
     - [ ] こうなれば良い: 学習が終わってから 1 分ほどで通知が表示される (画面を消して置いた場合は, 省電力のために数分から十数分ほど遅れても良い)
 
@@ -452,7 +452,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
   - 開始時刻と終了時刻が同じときは, 時間帯を使わないことを伝える文が表示されること: `SettingsScreenTest` の `sameStartAndEndShowsNoteInsteadOfRange`
   - オフに戻すと時刻の行が消えること: `SettingsScreenTest` の `turningOffQuietHoursHidesTimeRows`
 - 時間帯 (23:00 から 7:00) の間は何回確認しても通知が表示されず, 7:00 になると, 時間帯の間に終わった学習の通知がまとめて表示されること: `TrainingNotificationTest` (エミュレータ) の `quietHoursShowNothingAndNotifyTogetherAfterTheyEnd`
-- 時間帯の間に 12 件終わると、10 件は 1 件ずつ通知され、残りの 2 件は「ほか 2 件の学習が終わりました」の 1 件にまとまること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
+- 時間帯の間に 12 件終わると、10 件は 1 件ずつ通知され、残りの 2 件は「ほか 2 件の学習が終わりました。」の 1 件にまとまること: `TrainingNotificationTest` (エミュレータ) の `manyFinishedDuringQuietHoursAreSummarizedAsOthers`
 - 開始時刻と終了時刻が同じときは, 時間帯を使わずに通知が表示されること: `TrainingNotificationTest` (エミュレータ) の `sameStartAndEndMeansQuietHoursAreNotUsed`
 - 開始時刻は時間帯に含まれ, 終了時刻は含まれないこと: `QuietHoursTest` の `startIsIncludedAndEndIsExcluded`
 - 一覧の一部しか読めなかった回に、保存した警告を削除しないこと: `TrainingEventsPollerTest` の `truncatedListKeepsNotifiedWarningsOfJobsNotInTheList`、`partialListWithFailedProblemsKeepsNotifiedWarnings`
@@ -461,7 +461,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 - 一覧とジョブのカードに, アイコンと文で警告が表示され, 「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`, `jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
 - 実際の ML-Studio で, 損失が NaN になる学習と損失が下がらない学習のジョブのカードに, 2 つの警告が表示されること. 警告が通知され, もう一度確認しても同じ警告は通知されないこと: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
-- 新しい結果が 1 件増えたら通知が 1 件表示され, タイトルが「新しい結果があります」, 本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
+- 新しい結果が 1 件増えたら通知が 1 件表示され, タイトルが「新しい結果があります。」, 本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
 - 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
 - 新しい結果の確認が、問題の数によらず 2 回のリクエストで済むこと。`incomplete` の回は `since` を進めないこと。古い ML-Studio (404) では問題ごとの取得に戻ること。初回に過去の結果を通知しないこと: `TrainingEventsPollerTest` の `recentResultsNeedTwoRequestsNoMatterHowManyProblems`、`incompleteRoundDoesNotAdvanceSinceButStillNotifies`、`truncatedAndIncompleteRoundStillAdvancesSince`、`oldStudioWithoutRecentRouteFallsBackToPerProblemReadsAndKeepsSince`、`firstCheckWithoutSinceDoesNotNotifyPastResultsAndSetsTheBaseline`
@@ -488,7 +488,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 1. すること: 問題のタブで, 準備の「学習の用意」の通りに 1 本動かしている問題を選ぶ
    - [ ] こうなれば良い: 上の帯に「問題: 〈名前〉」が表示される
 2. すること: ホーム画面の空いている所を長押しして「ウィジェット」を開く
-   - [ ] こうなれば良い: 「学習の進捗」と「選んでいる問題の学習の状態とエポックを表示します. …」が表示される
+   - [ ] こうなれば良い: 「学習の進捗」と「選んでいる問題の学習の状態とエポックを表示します。…」が表示される
 3. すること: 「学習の進捗」をホーム画面に置く
    - [ ] こうなれば良い: ホーム画面に置かれ, 「問題: 〈名前〉」と「実行中 12 / 20」のような文が, 動いている ML-Studio の状態どおりに表示される
 4. すること: 何も触らずに待つ (通知はオフのまま)
@@ -505,8 +505,8 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 - 置いた直後に, 問題の名前, 状態とエポック, 更新の時刻, 「更新」のボタンが表示されること: `regularShowsProblemStatusUpdatedTimeAndRefreshButton`
 - 「更新」のボタンが, タップすると `RefreshAction` が実行されるボタンで, 文字が「更新」であること: `refreshButtonRunsRefreshActionAndIsLabeledRefresh`. 更新の時刻の行が, 読み込んだ状態の時刻の文になること: `updatedTimeFollowsTheSnapshot`. タップして再読み込みする処理は `TrainingWidgetUpdaterTest`
 - ウィジェットの本体をタップすると, MainActivity を開く Intent になり, 問題の ID と名前, 接続先の ID が extras に入っていること (固定の値で比べる): `regularBodyOpensTrainingOfThatProblem`, `smallBodyOpensTrainingOfThatProblem`. 接続していないときは extras が無いこと: `notConnectedShowsNoProblemAndAsksToConnect`
-- ML-Studio を停止して読めなかったときに, 前の状態が残り「最新の状態は読み込めませんでした」が表示されること: `staleReadKeepsPreviousStatusAndShowsNotice`
-- 接続を削除した後に, 問題と状態が消えて「ML-Studio に接続していません. アプリで接続してください」が表示されること: `notConnectedShowsNoProblemAndAsksToConnect`. 保存した問題を削除することは `TrainingWidgetUpdaterTest` の `forgetsProblemAndStateWhenConnectionIsCleared`
+- ML-Studio を停止して読めなかったときに, 前の状態が残り「最新の状態は読み込めませんでした。」が表示されること: `staleReadKeepsPreviousStatusAndShowsNotice`
+- 接続を削除した後に, 問題と状態が消えて「ML-Studio に接続していません。アプリで接続してください。」が表示されること: `notConnectedShowsNoProblemAndAsksToConnect`. 保存した問題を削除することは `TrainingWidgetUpdaterTest` の `forgetsProblemAndStateWhenConnectionIsCleared`
 - 接続し直した後に, 選んだ問題の状態だけが表示されること: `reconnectedWidgetShowsOnlyTheNewProblem`
 - 横 2 マス × 縦 1 マスでは, 状態の 1 行だけが表示され「更新」のボタンが表示されないこと, 小さくしてタップすると学習のタブを開くこと, 古い状態には「(古い)」が付くこと: `smallShowsOnlyOneStatusLineWithoutRefreshButton`, `smallBodyOpensTrainingOfThatProblem`, `smallMarksStaleStatus`
 - 大きさを戻すと, 問題の名前と「更新」のボタンが戻ること: `backToRegularShowsAllPartsAgain`
@@ -558,11 +558,11 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, カスタムアクション, 役割と状態) を確認します.
 読み上げの文は, アプリの関数を使わず固定の文字列と比べます. TalkBack が実際に読む速さや聞こえ方は, この章の手順で確認します.
 
-- 曲線の説明が「損失の曲線のグラフ. 横はエポック, 縦は損失」で始まり, 系列ごとの最新の値と最初の値が続くこと. 学習全体のエポック数が分かれば「エポック 12 / 20」の形になること: `CurveReadAloudTest` の `descriptionReadsLatestAndFirstValueOfEachSeries`
+- 曲線の説明が「損失の曲線のグラフ。横はエポック、縦は損失。」で始まり, 系列ごとの最新の値と最初の値が続くこと. 学習全体のエポック数が分かれば「エポック 12 / 20」の形になること: `CurveReadAloudTest` の `descriptionReadsLatestAndFirstValueOfEachSeries`
 - 学習全体のエポック数が分からないときは「エポック 12」だけになること: `CurveReadAloudTest` の `descriptionOmitsTotalEpochsWhenUnknown`
-- 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中. 最後の 1 つは非表示にできません」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
+- 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中。最後の 1 つは非表示にできません。」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
-- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 つのまとまりで表示されること. 両端で「最初のエポックです」「最後のエポックです」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
+- 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 つのまとまりで表示されること. 両端で「最初のエポックです。」「最後のエポックです。」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
 - 問題, 学習, 結果, 写真の 4 つのタブの中身が, 暗い表示でも文字と背景の差が十分で, 白い背景のままの部品が無いこと: `ProblemsScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest`, `PhotoScreenshotTest` の `dark` (明るい表示は `light`). 画面の下のタブの並びは撮っていない
 - ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 後の処理中, 完了) と `endedDark` (中断, 失敗)
 - 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンの取り消し線と, 薄くなった線の見本が見えること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
@@ -574,17 +574,17 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
-- 警告のあるカードで, 状態名の次に「警告: 損失が NaN になりました」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
-- 学習を止めるよう要求した後に「止めるよう要求しました. エポックの区切りで止まります」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
+- 警告のあるカードで, 状態名の次に「警告: 損失が NaN になりました。」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
+- 学習を止めるよう要求した後に「止めるよう要求しました。エポックの区切りで止まります。」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
 - 赤の判定で隠した結論のボタンが「承知の上で結論を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `readsHeldBriefAndButtonForScreenReader`, `ResultDetailScreenTest` の `hidesBriefForRedUntilAcknowledged`
 - 設定の「確認の間隔」の見出しの次に, 4 つの選択肢が 1 つのグループとして並び, 選んでいる選択肢だけが選択済みになること: `SettingsReadAloudTest` の `intervalChoicesAreReadAsOneGroupWithSelectedChoice`
-- 時間帯の始まりと終わりの行が「開始時刻, 23 時 0 分. タップして選び直します」のように 1 つのボタンとして読まれること: `SettingsReadAloudTest` の `quietHoursSwitchAndTimeRowsAreReadWithRoles`
+- 時間帯の始まりと終わりの行が「開始時刻、23 時 0 分。タップして選び直します」のように 1 つのボタンとして読まれること: `SettingsReadAloudTest` の `quietHoursSwitchAndTimeRowsAreReadWithRoles`
 - 時刻を選ぶダイアログで「数字で入力する」に切り替えられること: `SettingsScreenTest` の `timePickerCanSwitchToNumberInputAndBack`
 - 写真のタブの推論の結果で, 種類と百分率が「丸 87.3%」の 1 つの文で 1 回だけ読まれること: `PhotoReadAloudTest` の `predictionReadsEachClassAndPercentOnce`
-- 写真の履歴の行が 1 つのボタンとして「時刻, 推論パッケージの名前」と読まれ, 一覧の縮小画像は読まれないこと: `PhotoReadAloudTest` の `historyRowIsOneButtonAndThumbnailIsNotReadInList`
-- 履歴の詳細の縮小画像が「推論した写真. 最も確からしい種類は 〈名前〉」と読まれること: `PhotoReadAloudTest` の `historyDetailReadsThumbnailAsPredictionSummary`
+- 写真の履歴の行が 1 つのボタンとして「時刻、推論パッケージの名前」と読まれ, 一覧の縮小画像は読まれないこと: `PhotoReadAloudTest` の `historyRowIsOneButtonAndThumbnailIsNotReadInList`
+- 履歴の詳細の縮小画像が「推論した写真。最も確からしい種類は 〈名前〉。」と読まれること: `PhotoReadAloudTest` の `historyDetailReadsThumbnailAsPredictionSummary`
 - 写真の一括送信で, 進捗が 1 枚ごとに 1 回だけ読み上げられ, 終わると結果の枚数が 1 回読み上げられること. 一覧は liveRegion に含まれないこと: `PhotoReadAloudTest` の `batchProgressIsAnnouncedOncePerPhotoAndListIsNotAnnounced`
 - 一括送信の「やめる」と各行がボタンとして読まれること: `PhotoReadAloudTest` の `batchRowsAndCancelAreOperableButtons`
 - 履歴の絞り込みの見出しが「履歴の絞り込み: 推論パッケージ」のように, パッケージを選ぶ部品の見出しと見分けられること: `PhotoReadAloudTest` の `filterGroupLabelsAreHeadingsDistinctFromBundleChoice`
@@ -625,7 +625,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 6. すること: ウィジェットの「更新」をタップする
    - [ ] こうなれば良い: 外でも時刻が更新される
 7. すること: 外で Tailscale をオフにし, 問題のタブを再読み込みする
-   - [ ] こうなれば良い: 「ML-Studio に接続できません. …」が表示される. 前に読めた一覧があれば, 「<時刻> の時点の一覧です」の帯と一緒に表示される (13 章)
+   - [ ] こうなれば良い: 「ML-Studio に接続できません。…」が表示される. 前に読めた一覧があれば, 「<時刻> の時点の一覧です」の帯と一緒に表示される (13 章)
 8. すること: Tailscale をオンに戻して再読み込みする
    - [ ] こうなれば良い: 一覧が戻る
 
@@ -703,7 +703,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 - 同じ宛先の上書き: 同じ ML-Studio の QR コードをもう一度読み取っても, 一覧の件数は増えない
 - 切り替えた後の写真の履歴: 推論の代わりに履歴の保存先へ 1 件追加し, 切り替えると保存先が空になることを確認する (推論そのものは 5 章の `studio-e2e` が確認する)
 - 切り替えた後のショートカット: 「学習」のショートカットで学習のタブが開き, 前の ML-Studio で選んでいた問題は表示されない
-- 5 件の上限: 同じ ML-Studio を別の名前で追加して 5 件にする. 設定の「新しい ML-Studio を追加」の代わりに「保存できるのは 5 件までです. …」が表示される. 6 件目を読み取ると上限のエラーになり, 保存済みの接続先は変わらない
+- 5 件の上限: 同じ ML-Studio を別の名前で追加して 5 件にする. 設定の「新しい ML-Studio を追加」の代わりに「保存できるのは 5 件までです。…」が表示される. 6 件目を読み取ると上限のエラーになり, 保存済みの接続先は変わらない
 - 接続の画面の「接続先を削除」: 今使っている ML-Studio に接続できない (名前解決を失敗させる) とき, 削除すると「何も無い」状態にならず, もう一方に接続して案内が表示され, 問題のタブが開く
 - 接続の画面を開いたままショートカットを使っても, 接続の画面のままになる
 - 「接続先を削除」の後は問題のタブのままで, ショートカットの学習のタブへは移らない
@@ -734,11 +734,11 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 3. すること: Pixel 8 の Tailscale をオフにする (Mac は動かしたままにする)
    - [ ] こうなれば良い: Tailscale が接続していない表示になる
 4. すること: 問題のタブを下にスワイプして再読み込みする
-   - [ ] こうなれば良い: 「ML-Studio に接続できません. …」の文と「再読み込み」の下に, 前に読めた問題のカードが残る. 帯は表示されない
+   - [ ] こうなれば良い: 「ML-Studio に接続できません。…」の文と「再読み込み」の下に, 前に読めた問題のカードが残る. 帯は表示されない
 5. すること: 学習のタブを初めて開く
-   - [ ] こうなれば良い: エラーの文の下に, 「<時刻> の時点の一覧です. ML-Studio に接続すると更新されます」の帯と, 保存した実行中のジョブのカードが表示される. 帯に「接続するまで「学習を止める」は使えません」が付き, 「学習を止める」は表示されない. 時刻は手順 1 で一覧が表示された頃になっている
+   - [ ] こうなれば良い: エラーの文の下に, 「<時刻> の時点の一覧です。ML-Studio に接続すると更新されます」の帯と, 保存した実行中のジョブのカードが表示される. 帯に「接続するまで「学習を止める」は使えません。」が付き, 「学習を止める」は表示されない. 時刻は手順 1 で一覧が表示された頃になっている
 6. すること: 結果のタブを初めて開く
-   - [ ] こうなれば良い: 帯と保存した結果のカードが表示される. 帯に「接続するまで結果の詳細は開けません」が付き, 「詳細を見る」は表示されない
+   - [ ] こうなれば良い: 帯と保存した結果のカードが表示される. 帯に「接続するまで結果の詳細は開けません。」が付き, 「詳細を見る」は表示されない
 7. すること: Tailscale をオンにする. 設定を開き, 今の ML-Studio の「削除」をタップする. 確認のダイアログが表示されたら「削除する」をタップする. 接続の画面が表示されたら, ML-Studio を起動し直し, 表示された新しい QR コードを読み取る (読み取り済みの QR コードは使えない)
    - [ ] こうなれば良い: 接続できて, 問題のタブに一覧が表示される
 8. すること: 問題のタブで学習のジョブがある問題を選び, Tailscale をオフにして, まだ開いていない学習のタブを開く. 続けて結果のタブも開く
@@ -760,12 +760,12 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 そのため, 一時停止の前に画面を作り直して問題のタブまでを開き, 学習と結果のタブは一時停止の後で初めて開きます.
 
 - 接続できているときは, 結果のタブに「詳細を見る」, 学習のタブの実行中のジョブに「学習を止める」が表示され, 帯は表示されないこと
-- 1 度読めた問題のタブは, ML-Studio を一時停止して再取得すると, 前の一覧が残って「ML-Studio に接続できません. …」が追加され, 帯は付かないこと
-- 学習のタブを一時停止の後で初めて開くと, エラーの下に「<時刻> の時点の一覧です. …」の帯と, 保存した実行中のジョブのカードが表示されること
-  - 帯に「接続するまで「学習を止める」は使えません」が付くこと
-  - 実行中の学習の欄にも, 「接続するまで曲線は開けません」が表示されること
+- 1 度読めた問題のタブは, ML-Studio を一時停止して再取得すると, 前の一覧が残って「ML-Studio に接続できません。…」が追加され, 帯は付かないこと
+- 学習のタブを一時停止の後で初めて開くと, エラーの下に「<時刻> の時点の一覧です。…」の帯と, 保存した実行中のジョブのカードが表示されること
+  - 帯に「接続するまで「学習を止める」は使えません。」が付くこと
+  - 実行中の学習の欄にも, 「接続するまで曲線は開けません。」が表示されること
   - ジョブのカードをタップしても, 「学習を止める」, 損失の曲線, 「選択中」が表示されないこと
-- 結果のタブを一時停止の後で初めて開くと, 帯と保存した結果のカードが表示され, 帯に「接続するまで結果の詳細は開けません」が付くこと. 「詳細を見る」は表示されないこと
+- 結果のタブを一時停止の後で初めて開くと, 帯と保存した結果のカードが表示され, 帯に「接続するまで結果の詳細は開けません。」が付くこと. 「詳細を見る」は表示されないこと
 - ML-Studio を再開して「再読み込み」を実行すると, 帯が消えて「詳細を見る」が表示されること. 学習のタブに「学習を止める」が戻り, 実行中の学習の欄のカードをタップできること
 - もう一度一時停止して再取得すると, 1 度読めた学習のタブにはエラーが表示され, 前の一覧が残り, 帯は付かないこと
 - 設定で今の ML-Studio を削除して接続の画面に移り, ML-Studio を起動し直して得た新しい接続コードで再接続すると, 一覧が表示されること
@@ -802,14 +802,14 @@ TileService は, システムがバインドするまで使えません. その�
 - 2 行目の文と読み上げに, 問題名と ID が入らないこと (ロック画面でも, 「ほか N 件」のときも同じ): `TileDisplayTest` の `noTextOfAnyStateCarriesProblemNameOrId`, `TileTextTest` の `noTextCarriesProblemName`, `TileStringsTest` の `tileStringsTakeNoArguments`
 - 完了と失敗が 2 行目の文に表示され, タイルが明るくないこと: `TileDisplayTest` の `endedJobsAreSpokenAsStateWords`, `TileTextTest` の `endedJobsUseStateWordsAndAreInactive`
 - ML-Studio が停止して取得できないときは, 前の文に「(古い)」が付き, エラーの番号は表示されないこと: `TileDisplayTest` の `staleSnapshotAddsOldMarkAndNoErrorNumber`, `staleAfterReconnectIsAsked`
-- 「未接続」「問題を選んでいません」「学習はまだありません」が, それぞれの状態で表示されること: `TileDisplayTest` の `statesWithoutJob`, `TileTextTest` の `statesWithoutJob`
-- 接続を削除すると「未接続」になり, 再接続した後は「未接続」が残らず「問題を選んでいません」になること: `TileRefreshTest` の `notConnectedIsReplacedAfterReconnectEvenWhenFresh`, `TileTextTest` の `alwaysReloadsWhenNotConnected`
+- 「未接続」「問題を選んでいません。」「学習はまだありません。」が, それぞれの状態で表示されること: `TileDisplayTest` の `statesWithoutJob`, `TileTextTest` の `statesWithoutJob`
+- 接続を削除すると「未接続」になり, 再接続した後は「未接続」が残らず「問題を選んでいません。」になること: `TileRefreshTest` の `notConnectedIsReplacedAfterReconnectEvenWhenFresh`, `TileTextTest` の `alwaysReloadsWhenNotConnected`
 - 学習が無い問題を選んで再取得すると, 前の問題の「実行中」が残らないこと: `TileRefreshTest` の `reloadedNoTrainingReplacesPreviousRunningText`
 - タイルとウィジェットが, 同じ状態から同じ文を作ること (実行中の 2 行目の文): `TileRefreshTest` の `tileAndWidgetUseSameWordsForRunningJob`
 - 読み上げが「学習の進捗」に続けて「実行中 10 エポック中 3」や「完了」になり, 「スラッシュ」「オン」「オフ」と読まれないこと: `TileDisplayTest` の `runningIsSpokenWithoutSlash`, `endedJobsAreSpokenAsStateWords`
 - 「(ほか 1 件)」が付くこと: `TileDisplayTest` の `othersAreCountedWithoutName`, `TileTextTest` の `runningOfAnotherProblemShowsOthersWithoutName`
 - 1 本止めた後の再取得で「(ほか 1 件)」が消えること: `TileRefreshTest` の `othersMarkDisappearsAfterReload`, `TileTextTest` の `noOthersLeavesTextAsIs`
-- 全て止めた後の再取得で「問題を選んでいません」になること: `TileRefreshTest` の `noProblemAfterAllStoppedReplacesRunningText`
+- 全て止めた後の再取得で「問題を選んでいません。」になること: `TileRefreshTest` の `noProblemAfterAllStoppedReplacesRunningText`
 
 ## 15. 全ての問題の実行中の学習
 
@@ -819,7 +819,7 @@ TileService は, システムがバインドするまで使えません. その�
 1. すること: アプリを最近使ったアプリの一覧から上にスワイプして終了し, 開き直してから, 問題のタブで何も選ばずに学習のタブを開く
    - [ ] こうなれば良い: 見出し, 「実行中の学習」の欄, 問題のタブで選ぶ案内が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
 2. すること: アプリを終了して開き直し, 問題のタブまでを開く. 学習のタブはまだ開かず, Pixel 8 の Tailscale をオフにしてから, 学習のタブを初めて開く
-   - [ ] こうなれば良い: 実行中の学習の欄に, エラーメッセージ, 「<時刻> の時点の一覧です. …」の帯, 保存した一覧のカードが表示される. 帯に「接続するまで曲線は開けません」が付き, カードをタップしても何も起きない
+   - [ ] こうなれば良い: 実行中の学習の欄に, エラーメッセージ, 「<時刻> の時点の一覧です。…」の帯, 保存した一覧のカードが表示される. 帯に「接続するまで曲線は開けません。」が付き, カードをタップしても何も起きない
 3. すること: Tailscale をオンにして再接続し, 学習のタブで「再読み込み」を実行するか, 下にスワイプして再読み込みする
    - [ ] こうなれば良い: 帯が消え, カードをタップできる
 
@@ -838,7 +838,7 @@ TileService は, システムがバインドするまで使えません. その�
 - 画面を作り直し, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示されること. 欄のカードをタップすると曲線が表示されること
 - ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示され, 前に読めたカードが残ること. 画面を開いたままのときは, 帯は付かない
 - ML-Studio を再開し, 欄の「再読み込み」をタップすると, エラーメッセージが消えること. カードをタップすると曲線が表示されること (Tailscale をオフにする代わり)
-- 学習のタブをまだ開いていない画面で, ML-Studio を一時停止してから学習のタブを初めて開くと, 実行中の学習の欄に帯と保存した一覧のカードが表示されること. 帯に「接続するまで曲線は開けません」が付くこと
+- 学習のタブをまだ開いていない画面で, ML-Studio を一時停止してから学習のタブを初めて開くと, 実行中の学習の欄に帯と保存した一覧のカードが表示されること. 帯に「接続するまで曲線は開けません。」が付くこと
 - 再開して「再読み込み」を実行すると, 帯が消えてカードをタップできること (Tailscale をオフにする代わり). ディスクから保存した一覧を読み込み直すことは, 手順 2 で確認します
 
 画面テストでは, 次の点を確認します.

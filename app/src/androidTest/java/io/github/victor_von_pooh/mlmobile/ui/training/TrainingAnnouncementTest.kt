@@ -113,7 +113,7 @@ class TrainingAnnouncementTest {
         composeRule.waitForIdle()
 
         assertEquals(
-            listOf("止めるよう要求しました. エポックの区切りで止まります"),
+            listOf("止めるよう要求しました。エポックの区切りで止まります。"),
             composeRule.liveRegionAnnouncements(),
         )
     }
@@ -129,6 +129,6 @@ class TrainingAnnouncementTest {
         rerun.value = RerunState(startedFrom = "j2")
         composeRule.waitForIdle()
 
-        assertEquals(listOf("新しい学習を開始しました"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("新しい学習を開始しました。"), composeRule.liveRegionAnnouncements())
     }
 }

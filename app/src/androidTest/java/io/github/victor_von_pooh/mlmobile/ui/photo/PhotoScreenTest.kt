@@ -123,7 +123,7 @@ class PhotoScreenTest {
         // 送っている間はタップできず, 二重に送らない. 回るアイコンと文で進捗を伝える
         composeRule.onNodeWithText("写真を撮る").assertIsNotEnabled()
         composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
-        composeRule.onNodeWithText("推論しています. 数十秒かかることがあります…").assertIsDisplayed()
+        composeRule.onNodeWithText("推論しています。数十秒かかることがあります…").assertIsDisplayed()
         // パッケージの選び直しもタップできない
         composeRule.onNodeWithText("既製の分類").performClick()
         assertEquals(emptyList<String>(), selectedIds)
@@ -191,13 +191,13 @@ class PhotoScreenTest {
         val red = PhotoPrediction(
             id = "r2", bundle = "図形の分類",
             experimentVerdictJson = Json.parseToJsonElement(
-                """{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}""",
+                """{"level": "bad", "reason": "比べる相手を明らかに下回りました。", "text": "20 枚中 3 枚だけ当たりました"}""",
             ),
         )
         show(send = PhotoSend.Done(red))
 
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").performScrollTo().assertIsDisplayed()
         // 種類の確からしさと結論は出さない. 結論そのものが応答に無いので「承知の上で結論を見る」も出さない
         composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
@@ -212,20 +212,20 @@ class PhotoScreenTest {
         show(send = PhotoSend.Done(red))
 
         // 見出しが無い赤は, 結果のタブと同じ既定の見出しを表示する
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun omitsHeldSentenceWhenTextIsNull() {
         val red = PhotoPrediction(
             id = "r3", bundle = "図形の分類",
-            experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": null}"""),
+            experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました。", "text": null}"""),
         )
         show(send = PhotoSend.Done(red))
 
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -250,10 +250,10 @@ class PhotoScreenTest {
     fun explainsEachPhotoErrorWithoutRetry() {
         // 同じ写真を送り直しても成功しない理由は, 何が起きたかと何をするかの文だけで, 送り直すボタンを表示しない
         val cases = mapOf(
-            ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて, ML-Studio が受け付けませんでした. 別の写真を選ぶか, 撮り直してください",
-            ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない形式の写真です. JPEG か PNG の写真を選んでください",
-            ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか, この推論パッケージが写真を受け付けません. 別の写真を選ぶか, 写真を受け付けるパッケージを選び直してください",
-            ApiProblem.NotFound to "選んだ推論パッケージが ML-Studio に見つかりません. 画面を下にスワイプして一覧を再読み込みし, 選び直してください",
+            ApiProblem.UnexpectedStatus(413) to "写真が大きすぎて、ML-Studio が受け付けませんでした。別の写真を選ぶか、撮り直してください。",
+            ApiProblem.UnexpectedStatus(415) to "ML-Studio が対応していない形式の写真です。JPEG か PNG の写真を選んでください。",
+            ApiProblem.UnexpectedStatus(400) to "ML-Studio が写真を読めないか、この推論パッケージが写真を受け付けません。別の写真を選ぶか、写真を受け付けるパッケージを選び直してください。",
+            ApiProblem.NotFound to "選んだ推論パッケージが ML-Studio に見つかりません。画面を下にスワイプして一覧を再読み込みし、選び直してください。",
         )
         // 理由を状態に持ち, 同じ画面の理由を順に差し替える (理由ごとに画面を組み直さないため)
         val problem = mutableStateOf<ApiProblem>(ApiProblem.NotFound)
@@ -301,7 +301,7 @@ class PhotoScreenTest {
     fun showsPrepareFailureWithoutResend() {
         show(send = PhotoSend.Rejected(PrepareFailure.TooLarge))
 
-        composeRule.onNodeWithText("写真を縮小しても大きすぎて送れません. 別の写真を選んでください").assertIsDisplayed()
+        composeRule.onNodeWithText("写真を縮小しても大きすぎて送れません。別の写真を選んでください。").assertIsDisplayed()
         composeRule.onNodeWithText("もう一度送る").assertDoesNotExist()
         // 別の写真を選び直せる
         composeRule.onNodeWithText("写真を撮る").assertIsEnabled()

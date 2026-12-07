@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -149,12 +150,7 @@ fun CurveChart(
     // 比べているときは, どちらが選んだ学習でどちらが比べる学習かを伝える
     val compareIntro = compare?.let { stringResource(R.string.curve_compare_description, it.label, it.otherLabel) }
     val description = remember(intro, compareIntro, windowText, zoomedIn, summary) {
-        buildString {
-            append(intro)
-            if (compareIntro != null) append(". ").append(compareIntro)
-            if (zoomedIn) append(". ").append(windowText)
-            summary.forEach { append(". ").append(it) }
-        }
+        joinSentences(listOfNotNull(intro, compareIntro, windowText.takeIf { zoomedIn }) + summary)
     }
     val previousLabel = stringResource(R.string.curve_read_previous)
     val nextLabel = stringResource(R.string.curve_read_next)

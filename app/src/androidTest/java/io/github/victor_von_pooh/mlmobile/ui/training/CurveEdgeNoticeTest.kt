@@ -56,13 +56,13 @@ class CurveEdgeNoticeTest {
         act("前のエポックの値を読む")
         assertNull(notice())
         waitForNotice()
-        assertEquals("最初のエポックです", notice())
+        assertEquals("最初のエポックです。", notice())
 
         // 続けて同じ端に着いたときも, いったん空になってから入れ直される
         act("前のエポックの値を読む")
         assertNull(notice())
         waitForNotice()
-        assertEquals("最初のエポックです", notice())
+        assertEquals("最初のエポックです。", notice())
 
         // 端から離れたら空になる
         act("次のエポックの値を読む")
@@ -79,6 +79,6 @@ class CurveEdgeNoticeTest {
         act("次のエポックの値を読む")
         assertNull(notice())
         waitForNotice()
-        assertEquals("最後のエポックです", notice())
+        assertEquals("最後のエポックです。", notice())
     }
 }

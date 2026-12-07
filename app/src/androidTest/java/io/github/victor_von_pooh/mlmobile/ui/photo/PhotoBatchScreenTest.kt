@@ -77,9 +77,9 @@ class PhotoBatchScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("3 枚のうち 1 枚の推論が成功しました. 推論できなかったのは 2 枚です").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚のうち 1 枚の推論が成功しました。推論できなかったのは 2 枚です。").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真ごとの結果").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 枚目: 推論できませんでした。").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("写真が大きすぎて", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("この写真を読めませんでした", substring = true).performScrollTo().assertIsDisplayed()
         // 終わった後は「やめる」を表示しない
@@ -99,7 +99,7 @@ class PhotoBatchScreenTest {
             BatchOutcome.Done(
                 PhotoPrediction(
                     id = "r2", bundle = "図形の分類",
-                    experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}"""),
+                    experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad", "reason": "比べる相手を明らかに下回りました。", "text": "20 枚中 3 枚だけ当たりました"}"""),
                 ),
                 finishedAtMillis = 1_764_549_000_000L,
             ),
@@ -109,10 +109,10 @@ class PhotoBatchScreenTest {
 
         // 一覧の行には種類ではなく「結論はまだ出していません」と判定の見出しを表示する. 緑などの行は今のまま
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません").performClick()
+        composeRule.onNodeWithText("2 枚目: 結論はまだ出していません。").performClick()
         composeRule.onNodeWithText("2 枚目の結果").assertIsDisplayed()
         composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").assertIsDisplayed()
         composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
@@ -131,11 +131,11 @@ class PhotoBatchScreenTest {
         )
 
         // 止めた理由は読み上げのアナウンスの 1 行に入る
-        composeRule.onNodeWithText("続けられないため, 途中で止めました (ML-Studio が他の写真を処理中です)", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("続けられないため、途中で止めました (ML-Studio が他の写真を処理中です)", substring = true).performScrollTo().assertIsDisplayed()
         // 止めた写真の行には「写真を選び直してください」で終わる文が表示される (タップできる部品は無い)
-        composeRule.onNodeWithText("ML-Studio がいま他の写真を処理中で, 受け付けられません", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio がいま他の写真を処理中で、受け付けられません", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("3 枚目から後は送っていません", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("3 枚目: 送っていません").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("5 枚目: 送っていません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("3 枚目: 送っていません。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("5 枚目: 送っていません。").performScrollTo().assertIsDisplayed()
     }
 }

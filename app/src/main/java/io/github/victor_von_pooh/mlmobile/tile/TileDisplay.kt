@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.tile
 
 import android.content.Context
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import kotlinx.coroutines.Deferred
@@ -25,7 +26,7 @@ data class TileDisplay(
     val active: Boolean,
 ) {
     /** Android 10 は stateDescription が無いので, 見出しと状態を 1 つの文にまとめたもの. */
-    val combinedDescription: String get() = "$label. $spoken"
+    val combinedDescription: String get() = joinSentences(listOf(label, spoken))
 }
 
 /** 保存してある状態 [snapshot] から, タイルに表示する文字列を作る. */
@@ -34,7 +35,7 @@ fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
     val status = text.status.resolve(context)
     val statusSpoken = text.statusSpoken.resolve(context)
     // 読み上げは状態に, 失敗の 1 文を続ける
-    val spoken = listOfNotNull(statusSpoken, text.notice?.resolve(context)).joinToString(". ")
+    val spoken = joinSentences(listOfNotNull(statusSpoken, text.notice?.resolve(context)))
     return TileDisplay(
         label = context.getString(R.string.tile_label),
         // 前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える (ウィジェットの小さい表示と同じ)

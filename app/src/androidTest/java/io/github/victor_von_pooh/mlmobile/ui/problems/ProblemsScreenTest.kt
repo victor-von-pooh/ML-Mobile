@@ -141,7 +141,7 @@ class ProblemsScreenTest {
 
         stageRow("学習・評価").performClick()
         // 詳細の読み上げは「なし」で終わらず, 理由の行も含む
-        composeRule.onNodeWithContentDescription("なし. この段階の進捗を読み込めませんでした").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("なし。この段階の進捗を読み込めませんでした。").assertIsDisplayed()
     }
 
     @Test
@@ -269,9 +269,9 @@ class ProblemsScreenTest {
         show(Loadable(value = listOf(churn)))
 
         stageRow("モデルの作成・選定").performClick()
-        composeRule.onNodeWithText("理由は ML-Studio から返っていません").assertIsDisplayed()
+        composeRule.onNodeWithText("理由は ML-Studio から返っていません。").assertIsDisplayed()
         stageRow("学習・評価").performClick()
-        composeRule.onNodeWithText("この段階の進捗を読み込めませんでした").assertIsDisplayed()
+        composeRule.onNodeWithText("この段階の進捗を読み込めませんでした。").assertIsDisplayed()
         // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は, 理由が無いときの 1 つだけ
         composeRule.onAllNodesWithText("ML-Studio", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("手順", substring = true).assertCountEquals(0)
@@ -385,7 +385,7 @@ class ProblemsScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます").assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
         composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }

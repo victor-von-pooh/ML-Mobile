@@ -41,7 +41,7 @@ class ResultsScreenshotTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります. 正解率は 91% です",
+            reason = "当てになります。正解率は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
@@ -51,9 +51,9 @@ class ResultsScreenshotTest {
     )
 
     private val results = listOf(
-        result("a", "image", "bad", "比べる相手を明らかに下回りました", "2026-12-01T09:30:00"),
-        result("b", "image", "good", "比べる相手を上回りました", "2026-12-01T08:10:00"),
-        result("c", "ready", "unclear", "比べる相手と差があるとは言えません", "2026-11-30T21:05:00"),
+        result("a", "image", "bad", "比べる相手を明らかに下回りました。", "2026-12-01T09:30:00"),
+        result("b", "image", "good", "比べる相手を上回りました。", "2026-12-01T08:10:00"),
+        result("c", "ready", "unclear", "比べる相手と差があるとは言えません。", "2026-11-30T21:05:00"),
         InferenceResult(id = "d", bundle = "既製の分類", kind = "ready", createdAt = null),
     )
 

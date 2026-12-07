@@ -128,7 +128,7 @@ class LargeFontCheckTest {
         assertEquals(
             emptyList<String>(),
             problemsOf {
-                Text("長い文を 1 行に省略して表示します. ".repeat(5), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
+                Text("長い文を 1 行に省略して表示します。".repeat(5), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp))
             },
         )
     }

@@ -61,7 +61,7 @@ class TrainingWarningScreenTest {
     fun runningCardShowsNotFiniteWarningAndSpeaksIt() {
         showRunning(job("a", "loss_not_finite"))
 
-        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        composeRule.onNodeWithText("損失が NaN になりました。").assertIsDisplayed()
         // 読み上げは「警告: 」を付けた文
         composeRule.onNode(hasContentDescription("警告: 損失が NaN になりました", substring = true)).assertIsDisplayed()
     }
@@ -70,23 +70,23 @@ class TrainingWarningScreenTest {
     fun runningCardShowsStalledWarning() {
         showRunning(job("a", "loss_stalled"))
 
-        composeRule.onNodeWithText("損失が下がっていません").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("警告: 損失が下がっていません", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("損失が下がっていません。").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("警告: 損失が下がっていません。", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun runningCardsShowWarningOnlyOnTheJobThatHasIt() {
         showRunning(job("a", "loss_stalled"), job("b", "none"), job("c", null), job("d", "from_the_future"))
 
-        assertEquals(1, composeRule.onAllNodesWithText("損失が下がっていません").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("損失が下がっていません。").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました。").fetchSemanticsNodes().size)
     }
 
     @Test
     fun jobCardShowsWarning() {
         showJobs(job("a", "loss_not_finite"))
 
-        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        composeRule.onNodeWithText("損失が NaN になりました。").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("警告: 損失が NaN になりました", substring = true)).assertIsDisplayed()
     }
 
@@ -95,8 +95,8 @@ class TrainingWarningScreenTest {
         // warning を返さない古い ML-Studio
         showJobs(job("a", null))
 
-        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithText("損失が下がっていません").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("損失が NaN になりました。").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("損失が下がっていません。").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("警告", substring = true).fetchSemanticsNodes().size)
     }
 }
