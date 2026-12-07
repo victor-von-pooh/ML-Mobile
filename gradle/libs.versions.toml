@@ -4,7 +4,7 @@
 [versions]
 # 組み立ての道具
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 
 # 画面 (Jetpack Compose と Material 3)
 composeBom = "2026.11.01"
