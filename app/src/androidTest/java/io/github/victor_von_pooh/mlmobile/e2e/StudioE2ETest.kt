@@ -110,9 +110,9 @@ import java.time.LocalTime
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
  * 1 つ目の問題は, 損失が NaN になる学習と, 損失が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
- * 2 つ目の問題は, 赤の判定の結果と, 要約が無い結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
+ * 2 つ目の問題は, 赤の判定の結果と, 判定が「確認できません」の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
- * 要約が無い結果のカードで, 要約の欄が「-」で表示されることも確認する.
+ * 判定が「確認できません」の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
  * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の損失の曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
@@ -539,9 +539,9 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません")
         waitForText("比べる相手を明らかに下回りました")
         assertDecidedHidden()
-        // 同じ問題で要約が無い結果のカードでは, 要約の欄が「-」で表示される
+        // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できません」で, 決めたことの文が表示される
         waitForText(vectorBundle)
-        assertTrue("要約が無い結果のカードに「-」が表示されていません", vectorCardShowsNone())
+        assertVectorCardShowsUnknown("結果のカード")
         // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
         // 「承知の上で結論を見る」をタップすると, 結論のカード (判定のラベルと結論) が開く
         composeRule.onNode(hasContentDescription("詳細を見る: $badBundle") and hasClickAction()).performScrollTo().performClick()
@@ -793,9 +793,9 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
-        // 要約が無い結果の保存したカードでも, 要約の欄は「-」で表示される
+        // 出力が列でない結果の保存したカードでも, 判定は「確認できません」で表示される
         waitForText(vectorBundle)
-        assertTrue("保存した要約が無い結果のカードに「-」が表示されていません", vectorCardShowsNone())
+        assertVectorCardShowsUnknown("保存した結果のカード")
 
         // 27. ML-Studio を再開して「再読み込み」を実行すると, 帯が消えて新しい結果が表示される. 学習のタブには「学習を止める」が戻る
         controlStudio("resume")
@@ -879,12 +879,16 @@ class StudioE2ETest {
             .fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 要約が無い結果のカードに「-」があるか. カードは, 名前 [vectorBundle] を持ち, 名前 [badBundle] を持たない部分で探す.
-     * 画面の他の場所の「-」は数えない.
+     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉「確認できません」と決めたことの文 (「件を推論」) があるか確認する.
+     * カードは, 名前 [vectorBundle] を持ち, 名前 [badBundle] を持たない部分で探す. 画面の他の場所の同じ文は数えない.
      */
-    private fun vectorCardShowsNone(): Boolean {
+    private fun assertVectorCardShowsUnknown(where: String) {
         val card = hasAnyDescendant(hasText(vectorBundle)) and hasAnyDescendant(hasText(badBundle)).not()
-        return composeRule.onAllNodes(hasText("-") and hasAnyAncestor(card)).fetchSemanticsNodes().isNotEmpty()
+        for (text in listOf("確認できません", "件を推論")) {
+            val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(card))
+                .fetchSemanticsNodes().isNotEmpty()
+            assertTrue("$where に「$text」が表示されていません", found)
+        }
     }
 
     /**
