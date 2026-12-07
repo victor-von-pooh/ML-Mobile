@@ -135,7 +135,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.10"
       # ML-Studio の依存を先にインストールする (エミュレータを起動してから接続コードの 5 分を使い切らないため)
