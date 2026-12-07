@@ -67,14 +67,24 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
  * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
  * 理由の文は判定の言葉から始まる (「当てになります. …」). 画面は言葉だけを太字にして続きを並べるので,
- * 頭の言葉を除く. 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
+ * 頭の言葉を除く. ML-Provide は判定の言葉を常体 (「当てになる。…」) で返すので, 常体の形 ([PLAIN_HEADS]) でも除く.
+ * 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
  * 理由が無いか空なら空の文字 (言葉だけを表示する).
  */
 fun reasonRest(head: String, reason: String?): String {
     if (reason.isNullOrBlank()) return ""
     // startsWith は「その文字で始まるか」, removePrefix は始まっていればその部分を取り除く
-    return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
+    val prefix = listOfNotNull(head, PLAIN_HEADS[head]).firstOrNull { reason.startsWith(it) }
+    return if (prefix != null) reason.removePrefix(prefix) else " $reason"
 }
+
+/** 判定の言葉 (この画面の「です・ます」) と, ML-Provide が理由の頭に付ける常体の言葉の対応 */
+private val PLAIN_HEADS =
+    mapOf(
+        "当てになります" to "当てになる",
+        "当てになりません" to "当てにならない",
+        "確認できません" to "確認できない",
+    )
 
 /**
  * 判定の既定の見出しの文の番号. ML-Provide の画面と同じ文. 灰 (判定が無いか判定できない) は, 段階の理由の有無によらず
