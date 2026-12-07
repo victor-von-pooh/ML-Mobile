@@ -62,8 +62,13 @@ sealed interface ApiProblem {
     /** ML-Studio か段階のアプリが応答できない (500 から 599. ML-Studio は段階が応答できないと 502 を返す). */
     data class ServerError(val status: Int) : ApiProblem
 
-    /** 上のどれでもない状態コード [status] が返った (転送の 3xx など). */
-    data class UnexpectedStatus(val status: Int) : ApiProblem
+    /**
+     * 上のどれでもない状態コード [status] が返った (転送の 3xx など).
+     *
+     * [detail] は, 学習のやり直しが 409 で断られ, ML-Studio が同時に動かせる学習の上限の文を返したときだけ入る
+     * (それ以外の ML-Studio の文は持たない. 画面の言い方をアプリでそろえるため).
+     */
+    data class UnexpectedStatus(val status: Int, val detail: String? = null) : ApiProblem
 
     /** 応答は 200 だが, 中身の JSON を読めないか大きすぎる. */
     data object UnreadableBody : ApiProblem

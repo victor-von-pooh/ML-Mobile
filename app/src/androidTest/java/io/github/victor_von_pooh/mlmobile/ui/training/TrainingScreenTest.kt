@@ -495,6 +495,15 @@ class TrainingScreenTest {
     }
 
     @Test
+    fun showsRerunLimitDetailFromStudio() {
+        val limit = "同時に動かせる学習は 2 本までです。動いている学習が終わるのを待つか、学習を止めてから始めてください。"
+        showContent(rerun = RerunState(problem = ApiProblem.UnexpectedStatus(409, limit)))
+        composeRule.onNodeWithText(limit).assertIsDisplayed()
+        composeRule.onAllNodesWithText("409", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("学習の環境を準備している途中か", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun showsRerunMightHaveStartedOnServerError() {
         showContent(rerun = RerunState(problem = ApiProblem.ServerError(502)))
         composeRule.onNodeWithText("学習を開始できたか分かりませんでした", substring = true).assertIsDisplayed()

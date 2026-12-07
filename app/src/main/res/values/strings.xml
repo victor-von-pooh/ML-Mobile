@@ -139,6 +139,7 @@
     <string name="training_rerun_confirm_message">新しい学習を開始します. config ファイルを使う学習では, 現在のファイルの内容が使われます</string>
     <string name="training_rerun_confirm">やり直す</string>
     <string name="training_rerun_conflict">学習を開始できませんでした. このジョブがまだ終わっていないか, 学習の環境を準備している途中か, やり直しを処理している途中です. しばらく待ってから一覧を再読み込みし, もう一度試してください</string>
+    <string name="training_rerun_limit">%1$s</string>
     <string name="training_rerun_refused">このジョブの設定では学習を開始できません. Mac の ML-Studio の画面で config を確認してください</string>
     <string name="training_rerun_no_answer">学習を開始できたか分かりませんでした. 一覧を再読み込みして, 新しい学習が無ければ, もう一度試してください</string>
     <!-- 全ての問題の実行中の学習の欄 (学習のタブの上). 状態, エポック, 経過時間の語はジョブのカードと同じ -->
