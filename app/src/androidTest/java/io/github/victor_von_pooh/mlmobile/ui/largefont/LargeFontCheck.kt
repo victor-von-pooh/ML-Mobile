@@ -126,7 +126,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
             failures += "押せる大きさが 48dp 未満 (${bounds.width / density}dp x ${bounds.height / density}dp): ${node.describe()}"
         }
     }
-    if (skipped > 0) Log.w("LargeFont", "タップできるものを取り直せず, 調べなかった数: $skipped")
+    if (skipped > 0) Log.w("LargeFont", "タップできるものを取り直せず、調べなかった数: $skipped")
     return LargeFontReport(failures.distinct(), skipped)
 }
 

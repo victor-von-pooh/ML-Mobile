@@ -113,7 +113,7 @@ class PhotoTest {
         // 赤の実験から作ったパッケージの応答は classes と conclusion のキー自体を持たない
         val body = """
             {"id": "r2", "bundle": "図形の分類", "created_at": "2026-12-01T10:00:00+09:00",
-             "experiment_verdict": {"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}}
+             "experiment_verdict": {"level": "bad", "reason": "比べる相手を明らかに下回りました。", "text": "20 枚中 3 枚だけ当たりました"}}
         """.trimIndent()
 
         val prediction = (client(engine(body = body)).uploadPhoto("b1", jpeg) as ApiResult.Ok).value
@@ -121,7 +121,7 @@ class PhotoTest {
         assertEquals("r2", prediction.id)
         assertEquals(emptyList<PhotoClass>(), prediction.classes)
         assertNull(prediction.conclusion)
-        assertEquals(PhotoHeldVerdict("比べる相手を明らかに下回りました", "20 枚中 3 枚だけ当たりました"), prediction.heldVerdict)
+        assertEquals(PhotoHeldVerdict("比べる相手を明らかに下回りました。", "20 枚中 3 枚だけ当たりました"), prediction.heldVerdict)
     }
 
     @Test

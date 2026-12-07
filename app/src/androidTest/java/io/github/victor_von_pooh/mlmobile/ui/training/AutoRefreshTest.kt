@@ -185,14 +185,14 @@ class AutoRefreshTest {
     fun runningSectionDropsFinishedJobWithoutSwipe() {
         showScreen(trainingViewModel(), runningViewModel())
         composeRule.onAllNodes(sectionCard).assertCountEquals(1)
-        composeRule.onAllNodes(hasText("実行中の学習はありません")).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("実行中の学習はありません。")).assertCountEquals(0)
 
         finished = true
         advance(AUTO_REFRESH_MS)
 
         // 上の欄も一覧も, 終わった状態に変わる
         composeRule.onAllNodes(sectionCard).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("実行中の学習はありません")).assertCountEquals(1)
+        composeRule.onAllNodes(hasText("実行中の学習はありません。")).assertCountEquals(1)
         assertState("完了", 1)
     }
 
@@ -331,7 +331,7 @@ class AutoRefreshTest {
         composeRule.mainClock.autoAdvance = false
         finished = true
         advance(AUTO_REFRESH_MS)
-        composeRule.onAllNodes(hasText("実行中の学習はありません")).assertCountEquals(1)
+        composeRule.onAllNodes(hasText("実行中の学習はありません。")).assertCountEquals(1)
     }
 
     /** ライフサイクルの状態を手動で変えられる LifecycleOwner. バックグラウンドに回り, フォアグラウンドに戻る動きを起こすために使う. */

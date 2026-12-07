@@ -133,7 +133,7 @@ class LargeFontLandscapeAndDialogTest {
         composeRule.onNode(hasText("学習を止める") and hasClickAction()).performScrollTo().performClick()
 
         composeRule.onNodeWithText("この学習を止めますか").assertIsDisplayed()
-        composeRule.onNodeWithText("エポックの区切りで止まります").assertIsDisplayed()
+        composeRule.onNodeWithText("エポックの区切りで止まります。").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

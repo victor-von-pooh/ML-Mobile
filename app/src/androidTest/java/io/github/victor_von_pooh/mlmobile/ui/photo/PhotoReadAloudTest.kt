@@ -116,7 +116,7 @@ class PhotoReadAloudTest {
         // 終わると, 結果の枚数が 1 回だけ読まれる. 一覧と「やめる」は liveRegion に含まれない
         send = PhotoSend.Batch(PhotoBatch(total = 3, items = listOf(done(1), done(2), done(3)), running = false))
         composeRule.waitForIdle()
-        assertEquals(listOf("3 枚のうち 3 枚の推論が成功しました"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("3 枚のうち 3 枚の推論が成功しました。"), composeRule.liveRegionAnnouncements())
         composeRule.onNodeWithText("1 枚目: 丸 87.3%").performScrollTo().assert(!hasLiveRegionSelfOrAncestor)
     }
 
@@ -178,9 +178,9 @@ class PhotoReadAloudTest {
         assertEquals("結果を開く", row.config.getOrNull(SemanticsActions.OnClick)?.label)
         val spoken = row.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         assertEquals(1, spoken.size)
-        assertEquals(true, spoken[0].endsWith(", 図形の分類"))
+        assertEquals(true, spoken[0].endsWith("、図形の分類"))
         // 時刻の部分が空でない
-        assertEquals(true, spoken[0].removeSuffix(", 図形の分類").isNotBlank())
+        assertEquals(true, spoken[0].removeSuffix("、図形の分類").isNotBlank())
         // 縮小画像は同じ行のテキストと内容が同じなので, 一覧では読まれない
         composeRule.onAllNodes(hasContentDescription("推論した写真", substring = true)).assertCountEquals(0)
     }
@@ -191,7 +191,7 @@ class PhotoReadAloudTest {
 
         composeRule.onAllNodes(hasText("あ 87.3%") and hasClickAction())[0].performScrollTo().performClick()
 
-        composeRule.waitUntilCount(hasContentDescription("推論した写真. 最も確からしい種類は あ 87.3%"))
+        composeRule.waitUntilCount(hasContentDescription("推論した写真。最も確からしい種類は あ 87.3%。"))
     }
 
     @Test
@@ -218,7 +218,7 @@ class PhotoReadAloudTest {
 
         chip("文字").assertIsSelected()
         chip("図形の分類").assertIsNotSelected()
-        assertEquals(listOf("3 件のうち 1 件を表示しています"), composeRule.liveRegionAnnouncements())
+        assertEquals(listOf("3 件のうち 1 件を表示しています。"), composeRule.liveRegionAnnouncements())
 
         // 選択を解除すると, 件数の文は空になる
         chip("文字").performClick()

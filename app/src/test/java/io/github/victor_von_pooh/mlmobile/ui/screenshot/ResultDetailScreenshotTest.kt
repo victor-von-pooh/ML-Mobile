@@ -32,7 +32,7 @@ class ResultDetailScreenshotTest {
         brief = Brief(
             decided = "12 行のうち 7 行を「解約」と判断しました.",
             verdict = "unknown",
-            reason = "確認できません. 学習の評価で比べる相手と差があるとは言えません.",
+            reason = "確認できません。学習の評価で比べる相手と差があるとは言えません.",
             next = "正解のある表で確認してください.",
             headline = "12 件のうち 7 件を「解約」と判断した",
             headlineNote = "保留の 1 件は正解率に数えない。",
@@ -40,7 +40,7 @@ class ResultDetailScreenshotTest {
         ),
         experimentVerdictJson = buildJsonObject {
             put("level", "unclear")
-            put("reason", "比べる相手と差があるとは言えません")
+            put("reason", "比べる相手と差があるとは言えません。")
         },
         jobJson = JsonPrimitive("a1b2c3d4e5f6"),
     )

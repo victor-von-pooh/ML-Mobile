@@ -17,7 +17,7 @@ class ResultsTest {
     private val resultsJson = """
         {"items": [
           {"id": "r3", "bundle": "解約の予測", "kind": "image", "created_at": "2026-12-01T09:30:00+09:00",
-           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "reason": "当てになります. 正解率は 91% です",
+           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "reason": "当てになります。正解率は 91% です",
                      "next": "新しい顧客で試してください", "extra": 1}, "extra": 1},
           {"id": "r2", "bundle": "既製の分類", "kind": "ready", "created_at": "2026-11-30T21:05:00+09:00", "brief": null},
           {"id": "r1", "bundle": "新しい種類", "kind": "hologram", "created_at": null,
@@ -55,7 +55,7 @@ class ResultsTest {
         val brief = first.brief!!
         assertEquals("解約を見分けます", brief.decided)
         assertEquals(Verdict.Reliable, brief.verdictType)
-        assertEquals("当てになります. 正解率は 91% です", brief.reason)
+        assertEquals("当てになります。正解率は 91% です", brief.reason)
         assertEquals("新しい顧客で試してください", brief.next)
     }
 
@@ -121,7 +121,7 @@ class ResultsTest {
               {"id": "g", "experiment_verdict": {"level": "good", "reason": "上回りました", "p_value": 0.1}},
               {"id": "u", "experiment_verdict": {"level": "unclear", "reason": "差があるとは言えません"}},
               {"id": "b", "experiment_verdict": {"level": "bad", "reason": "下回りました"}},
-              {"id": "n", "experiment_verdict": {"level": null, "reason": "判定できません"}},
+              {"id": "n", "experiment_verdict": {"level": null, "reason": "判定できません。"}},
               {"id": "m"}
             ]}
         """.trimIndent()
@@ -132,7 +132,7 @@ class ResultsTest {
             results.take(4).map { it.experimentVerdict!!.levelType },
         )
         assertEquals("上回りました", results[0].experimentVerdict!!.reason)
-        assertEquals("判定できません", results[3].experimentVerdict!!.reason)
+        assertEquals("判定できません。", results[3].experimentVerdict!!.reason)
         // 項目が無い (古い ML-Studio) は判定なし
         assertNull(results[4].experimentVerdict)
     }

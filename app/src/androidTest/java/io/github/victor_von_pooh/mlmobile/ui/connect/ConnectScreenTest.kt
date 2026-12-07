@@ -95,7 +95,7 @@ class ConnectScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("接続しました。").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio").assertIsDisplayed()
         composeRule.onNodeWithText("0.4.0").assertIsDisplayed()
         // Mac の名前が無いときは「-」. 名前と値は読み上げで 1 つにまとめた行なので, 「Mac の名前」の行の値として確認する
@@ -164,7 +164,7 @@ class ConnectScreenTest {
     fun showsVersionsWhenApiVersionDiffers() {
         show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.UnsupportedApiVersion(listOf(2)))))
 
-        composeRule.onNodeWithText("(ML-Studio: 2, アプリ: 1)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("(ML-Studio: 2、アプリ: 1)", substring = true).assertIsDisplayed()
     }
 
     @Test

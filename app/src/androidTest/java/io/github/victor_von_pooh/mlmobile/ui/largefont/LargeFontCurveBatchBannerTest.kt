@@ -188,11 +188,11 @@ class LargeFontCurveBatchBannerTest {
         val availableWidth = (plotLeftFor(scale) - TICK_LABEL_GAP).value
         val availableHeight = (plotBottomFor(scale) - TICK_LABEL_GAP).value
         assertTrue(
-            "倍率 $scale: 縦の目盛りの文字の幅 ${widestDp}dp が, 左の余白から ${TICK_LABEL_GAP.value}dp を除いた幅 ${availableWidth}dp を超えている",
+            "倍率 $scale: 縦の目盛りの文字の幅 ${widestDp}dp が、左の余白から ${TICK_LABEL_GAP.value}dp を除いた幅 ${availableWidth}dp を超えている",
             widestDp <= availableWidth,
         )
         assertTrue(
-            "倍率 $scale: 横の目盛りの文字の高さ ${heightDp}dp が, 下の余白から ${TICK_LABEL_GAP.value}dp を除いた高さ ${availableHeight}dp を超えている",
+            "倍率 $scale: 横の目盛りの文字の高さ ${heightDp}dp が、下の余白から ${TICK_LABEL_GAP.value}dp を除いた高さ ${availableHeight}dp を超えている",
             heightDp <= availableHeight,
         )
     }
@@ -233,7 +233,7 @@ class LargeFontCurveBatchBannerTest {
             PhotoBatch(
                 total = 5,
                 items = listOf(
-                    done(1, "丸のとても長い名前の種類", "丸の可能性が高いです. 縁がなめらかで, 角がありません"),
+                    done(1, "丸のとても長い名前の種類", "丸の可能性が高いです。縁がなめらかで、角がありません"),
                     BatchItem(2, BatchOutcome.Rejected(PrepareFailure.Unreadable), null),
                 ),
             ),
@@ -241,7 +241,7 @@ class LargeFontCurveBatchBannerTest {
 
         composeRule.onNodeWithText("5 枚中 3 枚目を推論しています…").performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText("やめる") and hasClickAction()).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("2 枚目: 推論できませんでした").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 枚目: 推論できませんでした。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -284,7 +284,7 @@ class LargeFontCurveBatchBannerTest {
             ),
         )
 
-        composeRule.onNodeWithText("5 枚目: 送っていません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("5 枚目: 送っていません。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -300,7 +300,7 @@ class LargeFontCurveBatchBannerTest {
 
     @Test
     fun snapshotBannerWithoutTime() {
-        showLargeInColumn { SnapshotBanner(savedAt = "", note = "接続するまで曲線は開けません") }
+        showLargeInColumn { SnapshotBanner(savedAt = "", note = "接続するまで曲線は開けません。") }
 
         composeRule.onNodeWithText("前に読めた一覧です", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
@@ -330,7 +330,7 @@ class LargeFontCurveBatchBannerTest {
             )
         }
 
-        composeRule.onNodeWithText("接続するまで曲線は開けません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで曲線は開けません。").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio に接続すると更新されます", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }

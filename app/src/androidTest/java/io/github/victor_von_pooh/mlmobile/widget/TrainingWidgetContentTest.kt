@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -114,7 +115,7 @@ class TrainingWidgetContentTest {
     @Test
     fun regularBodyOpensTrainingOfThatProblem() {
         val s = snapshot(job())
-        val spoken = spokenParts(widgetText(s), WidgetSize.Regular).joinToString(". ") { it.resolve(context) }
+        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Regular).map { it.resolve(context) })
         render(s, regular, connection = 77) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
@@ -124,14 +125,14 @@ class TrainingWidgetContentTest {
     fun staleReadKeepsPreviousStatusAndShowsNotice() {
         render(snapshot(job(), WidgetFailure.Unreadable), regular) {
             onNode(hasText("実行中 12 / 20")).assertExists()
-            onNode(hasText("最新の状態は読み込めませんでした")).assertExists()
+            onNode(hasText("最新の状態は読み込めませんでした。")).assertExists()
         }
     }
 
     @Test
     fun notConnectedShowsNoProblemAndAsksToConnect() {
         render(snapshot(WidgetState.NotConnected), regular) {
-            onNode(hasText("ML-Studio に接続していません. アプリで接続してください")).assertExists()
+            onNode(hasText("ML-Studio に接続していません。アプリで接続してください。")).assertExists()
             onNode(hasText("問題: 解約の引き止め")).assertDoesNotExist()
             onNode(opensTraining()).assertExists()
         }
@@ -159,7 +160,7 @@ class TrainingWidgetContentTest {
     @Test
     fun smallBodyOpensTrainingOfThatProblem() {
         val s = snapshot(job())
-        val spoken = spokenParts(widgetText(s), WidgetSize.Small).joinToString(". ") { it.resolve(context) }
+        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Small).map { it.resolve(context) })
         render(s, small, connection = 77) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
@@ -204,7 +205,7 @@ class TrainingWidgetContentTest {
     @Test
     fun runningJobBodyOpensTheCurveOfThatJob() {
         val s = snapshot(job(jobId = "job-a"))
-        val spoken = spokenParts(widgetText(s), WidgetSize.Regular).joinToString(". ") { it.resolve(context) }
+        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Regular).map { it.resolve(context) })
         render(s, regular) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", "job-a", 77))).assertExists()
             onNode(opensTraining("p1", "解約の引き止め", "job-b", 77)).assertDoesNotExist()
@@ -216,11 +217,11 @@ class TrainingWidgetContentTest {
         val s = snapshot(job())
         val time = updatedLine(s)
         render(s, regular) {
-            onNode(hasContentDescription("問題: 解約の引き止め. 実行中 20 エポック中 12. $time. 学習のタブを開く")).assertExists()
+            onNode(hasContentDescription("問題: 解約の引き止め。実行中 20 エポック中 12。$time。学習のタブを開く")).assertExists()
             onNode(hasContentDescription(context.getString(R.string.widget_refresh_spoken))).assertExists()
         }
         render(s, small) {
-            onNode(hasContentDescription("問題: 解約の引き止め. 実行中 20 エポック中 12. 学習のタブを開く")).assertExists()
+            onNode(hasContentDescription("問題: 解約の引き止め。実行中 20 エポック中 12。学習のタブを開く")).assertExists()
         }
     }
 }

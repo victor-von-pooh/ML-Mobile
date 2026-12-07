@@ -13,8 +13,23 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
 
 /** 文にする. 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). ウィジェットとタイルが使う. */
-fun Message.resolve(context: android.content.Context): String =
-    context.getString(id, *args.map { if (it is Message) it.resolve(context) else it }.toTypedArray())
+fun Message.resolve(context: android.content.Context): String {
+    val resolved = args.map { if (it is Message) it.resolve(context) else it }
+    // 「(ほか N 件)」を添える文は, 文の「。」の前に括弧を置く
+    if (id == R.string.widget_with_others) return context.formatWithNote(id, *resolved.toTypedArray())
+    return context.getString(id, *resolved.toTypedArray())
+}
+
+/**
+ * 先頭の引数が文のとき, その後ろに括弧を添える文 [id] を作る. 引数の末尾の「。」を外して差し込み,
+ * あれば結果の末尾に戻す (「問題を選んでいません (古い)。」にし, 「。 (古い)」にしないため).
+ */
+fun android.content.Context.formatWithNote(id: Int, vararg args: Any): String {
+    val first = args.first().toString()
+    val rest = args.drop(1).toTypedArray()
+    val text = getString(id, first.removeSuffix("。"), *rest)
+    return if (first.endsWith("。")) "$text。" else text
+}
 
 /**
  * ML-Studio への問い合わせが失敗した理由 [problem] を, 画面に表示する文 (何が起きたか + 何をするか) に振り分ける.

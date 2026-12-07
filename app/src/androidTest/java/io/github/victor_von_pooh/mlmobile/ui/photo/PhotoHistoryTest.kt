@@ -113,7 +113,7 @@ class PhotoHistoryTest {
     @Test
     fun addsOneHistoryAfterInferenceAndOpensDetail() {
         val viewModel = show()
-        composeRule.onNodeWithText("まだ履歴がありません. 写真で推論すると, ここに残ります").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("まだ履歴がありません。写真で推論すると、ここに残ります。").performScrollTo().assertIsDisplayed()
 
         inferOnce(viewModel)
         waitForRows(1)
@@ -127,9 +127,9 @@ class PhotoHistoryTest {
         composeRule.waitUntilCount(hasText("履歴の詳細"))
         composeRule.onNodeWithText("履歴の詳細").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodes(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasContentDescription("推論した写真。最も確からしい種類は 丸 87.3%。")).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNode(hasContentDescription("推論した写真. 最も確からしい種類は 丸 87.3%")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論した写真。最も確からしい種類は 丸 87.3%。")).assertIsDisplayed()
         composeRule.onNodeWithText("推論パッケージ: 図形の分類").assertIsDisplayed()
         // 結論は直前の推論の結果のカードと詳細のダイアログの 2 か所に表示される
         assertEquals(2, composeRule.onAllNodesWithTextCount("丸の可能性が高いです"))
@@ -146,7 +146,7 @@ class PhotoHistoryTest {
                 PhotoHistoryEntry(
                     id = "", problemId = "p1", problemName = "図形の仕分け", bundleId = "b1", bundleName = "図形の分類",
                     savedAtMillis = 1_000L,
-                    heldVerdict = PhotoHeldVerdict("比べる相手を明らかに下回りました", "20 枚中 3 枚だけ当たりました"),
+                    heldVerdict = PhotoHeldVerdict("比べる相手を明らかに下回りました。", "20 枚中 3 枚だけ当たりました"),
                 ),
                 null,
             )
@@ -154,14 +154,14 @@ class PhotoHistoryTest {
         show(store)
 
         // 行は種類の代わりに「結論はまだ出していません」を題にする
-        composeRule.waitUntilCount(hasText("結論はまだ出していません"))
+        composeRule.waitUntilCount(hasText("結論はまだ出していません。"))
         // 行の副題の次の行に判定の見出しも表示する (一括の行と同じ)
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("結論はまだ出していません").performScrollTo().performClick()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").performScrollTo().performClick()
 
         composeRule.waitUntilCount(hasText("履歴の詳細"))
         // 見出しは行と詳細の 2 か所に表示される
-        assertEquals(2, composeRule.onAllNodesWithTextCount("比べる相手を明らかに下回りました"))
+        assertEquals(2, composeRule.onAllNodesWithTextCount("比べる相手を明らかに下回りました。"))
         composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").assertIsDisplayed()
         composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
@@ -196,7 +196,7 @@ class PhotoHistoryTest {
         composeRule.onNodeWithText("この履歴を消す").performClick()
 
         composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodesWithTextCount("丸 87.3%") == 0 }
-        composeRule.onNodeWithText("まだ履歴がありません. 写真で推論すると, ここに残ります").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("まだ履歴がありません。写真で推論すると、ここに残ります。").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -320,13 +320,13 @@ class PhotoHistoryTest {
 
         chip("文字").performScrollTo().performClick()
         chip("文字").assertIsSelected()
-        composeRule.onNodeWithText("15 件のうち 2 件を表示しています").assertIsDisplayed()
+        composeRule.onNodeWithText("15 件のうち 2 件を表示しています。").assertIsDisplayed()
         assertEquals(2, rowCount("あ 87.3%"))
         assertEquals(0, rowCount("丸 87.3%"))
 
         // 種類のチップでも絞れる. 組の間は両方に当たるものだけ
         chip("丸").performScrollTo().performClick()
-        composeRule.onNodeWithText("条件に合う履歴はありません").assertExists()
+        composeRule.onNodeWithText("条件に合う履歴はありません。").assertExists()
     }
 
     @Test
@@ -334,7 +334,7 @@ class PhotoHistoryTest {
         showSeeded()
 
         chip("図形の分類").performScrollTo().performClick()
-        composeRule.onNodeWithText("15 件のうち 13 件を表示しています").assertExists()
+        composeRule.onNodeWithText("15 件のうち 13 件を表示しています。").assertExists()
         // 絞り込んだ後の 13 件のうち 10 件を表示し, 残りは 3 件
         assertEquals(10, rowCount("丸 87.3%"))
         composeRule.onNodeWithText("もっと見る (残り 3 件)").performScrollTo().performClick()
@@ -348,11 +348,11 @@ class PhotoHistoryTest {
 
         chip("文字").performScrollTo().performClick()
         chip("丸").performScrollTo().performClick()
-        composeRule.onNodeWithText("条件に合う履歴はありません").assertExists()
+        composeRule.onNodeWithText("条件に合う履歴はありません。").assertExists()
         assertEquals(0, rowCount("あ 87.3%"))
 
         composeRule.onNodeWithText("絞り込みを外す").performScrollTo().assertHasClickAction().performClick()
-        composeRule.onAllNodesWithText("条件に合う履歴はありません").assertCountEquals(0)
+        composeRule.onAllNodesWithText("条件に合う履歴はありません。").assertCountEquals(0)
         chip("文字").assertIsNotSelected()
         assertEquals(2, rowCount("あ 87.3%"))
     }
@@ -363,12 +363,12 @@ class PhotoHistoryTest {
 
         chip("文字").performScrollTo().performClick()
         composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
-        composeRule.waitUntilCount(hasText("絞り込みに関わらず", substring = true))
-        composeRule.onNodeWithText("絞り込みに関わらず, この問題の履歴 15 件と, 保存した縮小画像を全て消します. 元には戻せません")
+        composeRule.waitUntilCount(hasText("絞り込みに関係なく", substring = true))
+        composeRule.onNodeWithText("絞り込みに関係なく、この問題の履歴 15 件と、保存した縮小画像を全て消します。元には戻せません。")
             .assertExists()
         composeRule.onNodeWithText("全て消す").performClick()
 
-        composeRule.waitUntilCount(hasText("まだ履歴がありません. 写真で推論すると, ここに残ります"))
+        composeRule.waitUntilCount(hasText("まだ履歴がありません。写真で推論すると、ここに残ります。"))
         assertTrue(runBlocking { PhotoHistoryStore(directory).observe("p1").first() }.isEmpty())
     }
 
@@ -404,7 +404,7 @@ class PhotoHistoryTest {
         val history = androidx.compose.runtime.mutableStateOf(listOf(a, b))
         val filter = androidx.compose.runtime.mutableStateOf(PhotoHistoryFilter(bundleIds = setOf("b2")))
         showHoisted(history, filter)
-        composeRule.onNodeWithText("2 件のうち 1 件を表示しています").assertExists()
+        composeRule.onNodeWithText("2 件のうち 1 件を表示しています。").assertExists()
 
         // 1 件ずつ消して空になったら, 絞り込みも外れる
         composeRule.runOnUiThread { history.value = listOf(b) }

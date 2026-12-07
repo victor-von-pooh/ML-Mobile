@@ -45,6 +45,8 @@ import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.MainActivity
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import io.github.victor_von_pooh.mlmobile.ui.common.formatWithNote
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 
 /**
@@ -149,7 +151,7 @@ internal fun WidgetContent(context: Context, text: WidgetText, state: WidgetStat
     // 読み上げは各行を 1 つの文にまとめ, タップすると学習のタブが開くことも伝える (行ごとに読むと途切れるため).
     // 状態の行は「12 / 20」の「/」を読ませないよう, 読み上げ用の文を使う
     val size = LocalSize.current.let { widgetSizeOf(it.width, it.height) }
-    val spoken = spokenParts(text, size).joinToString(". ") { it.resolve(context) }
+    val spoken = joinSentences(spokenParts(text, size).map { it.resolve(context) })
 
     if (size == WidgetSize.Small) {
         // 小さい大きさ: 状態の 1 行だけ. 全体をタップすると学習のタブが開く. 更新のボタンは置かない
@@ -166,7 +168,7 @@ internal fun WidgetContent(context: Context, text: WidgetText, state: WidgetStat
             Text(
                 // 再読み込みに失敗して前の状態を表示しているときは, 見た目でも分かるよう「(古い)」を添える
                 text = text.compactStatus.resolve(context).let {
-                    if (notice != null) context.getString(R.string.widget_compact_stale, it) else it
+                    if (notice != null) context.formatWithNote(R.string.widget_compact_stale, it) else it
                 },
                 maxLines = 2,
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold),

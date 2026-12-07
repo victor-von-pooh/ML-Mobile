@@ -45,6 +45,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.data.needsConnect
 import androidx.compose.material3.CircularProgressIndicator
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.share.photoShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
@@ -69,7 +70,7 @@ internal fun BatchSummary(batch: PhotoBatch) {
         else -> stringResource(R.string.photo_batch_finished, batch.total, batch.doneCount)
     }
     val failed = batch.failedCount
-    val text = if (!batch.running && failed > 0) head + ". " + stringResource(R.string.photo_batch_failed_count, failed) else head
+    val text = if (!batch.running && failed > 0) joinSentences(listOf(head, stringResource(R.string.photo_batch_failed_count, failed))) else head
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

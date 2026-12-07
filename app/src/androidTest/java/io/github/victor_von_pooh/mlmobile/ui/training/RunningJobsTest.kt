@@ -180,8 +180,8 @@ class RunningJobsTest {
     fun showsShortNoticeWhenNothingIsRunning() {
         show(MainViewModel(SavedStateHandle()), ApiResult.Ok(RunningJobs(emptyList())))
 
-        composeRule.waitUntilCount(hasText("実行中の学習はありません"))
-        composeRule.onNodeWithText("実行中の学習はありません").assertIsDisplayed()
+        composeRule.waitUntilCount(hasText("実行中の学習はありません。"))
+        composeRule.onNodeWithText("実行中の学習はありません。").assertIsDisplayed()
     }
 
     @Test
@@ -198,8 +198,8 @@ class RunningJobsTest {
         val running = RunningJobs(listOf(RunningJob("p1", "解約の引き止め", jobA)), truncated = true)
         show(MainViewModel(SavedStateHandle()), ApiResult.Ok(running))
 
-        composeRule.waitUntilCount(hasText("新しい 50 件だけを表示しています"))
-        composeRule.onNodeWithText("新しい 50 件だけを表示しています").assertIsDisplayed()
+        composeRule.waitUntilCount(hasText("新しい 50 件だけを表示しています。"))
+        composeRule.onNodeWithText("新しい 50 件だけを表示しています。").assertIsDisplayed()
         composeRule.onNodeWithText("学習の一覧を読み込めませんでした", substring = true).assertDoesNotExist()
     }
 

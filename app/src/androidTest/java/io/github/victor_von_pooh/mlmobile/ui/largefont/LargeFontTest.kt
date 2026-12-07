@@ -110,7 +110,7 @@ class LargeFontTest {
             ),
         )
 
-        composeRule.onNodeWithText("接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("接続しました。").assertIsDisplayed()
         composeRule.onNodeWithText("問題を見る").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("接続先を削除").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
@@ -131,7 +131,7 @@ class LargeFontTest {
         name = "解約の引き止めと顧客の離れ方の分析",
         progress = mapOf(
             "problem" to StageProgress("done", "学習のプロジェクトを書き出しました"),
-            "data" to StageProgress("stale", "問題の答えが変わりました. データの分析をやり直してください"),
+            "data" to StageProgress("stale", "問題の答えが変わりました。データの分析をやり直してください"),
             "model" to StageProgress("blocked", "前の段階が終わっていません"),
             "train" to null,
             "infer" to StageProgress("paused"),
@@ -242,9 +242,9 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("損失が NaN になりました").assertIsDisplayed()
+        composeRule.onNodeWithText("損失が NaN になりました。").assertIsDisplayed()
         // 欄は縦に並べるだけで, 画面の外のカードは描かれないことがある. 文があることだけを確認する
-        composeRule.onNodeWithText("損失が下がっていません").assertExists()
+        composeRule.onNodeWithText("損失が下がっていません。").assertExists()
         composeRule.assertFitsLargeFont()
     }
 
@@ -262,7 +262,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("損失が NaN になりました").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("損失が NaN になりました。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -294,12 +294,12 @@ class LargeFontTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります. 正解率は 91% です",
+            reason = "当てになります。正解率は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
             put("level", "good")
-            put("reason", "比べる相手を上回りました")
+            put("reason", "比べる相手を上回りました。")
         },
     )
     private val red = InferenceResult(
@@ -307,7 +307,7 @@ class LargeFontTest {
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
-            put("reason", "比べる相手を明らかに下回りました")
+            put("reason", "比べる相手を明らかに下回りました。")
         },
     )
 
@@ -338,7 +338,7 @@ class LargeFontTest {
     fun resultDetailRedBeforeAndAfterAcknowledge() {
         showResultDetail(red)
 
-        composeRule.onNodeWithText("結論はまだ出していません").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("結論はまだ出していません。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
         composeRule.onNodeWithText("承知の上で結論を見る").performScrollTo().performClick()
         composeRule.onNodeWithText("決めた赤").performScrollTo().assertIsDisplayed()

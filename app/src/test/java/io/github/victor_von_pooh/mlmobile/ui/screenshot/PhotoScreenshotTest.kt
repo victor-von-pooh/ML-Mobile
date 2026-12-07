@@ -46,7 +46,7 @@ class PhotoScreenshotTest {
     private val redPrediction = PhotoPrediction(
         id = "r2", bundle = "図形の分類",
         experimentVerdictJson = Json.parseToJsonElement(
-            """{"level": "bad", "reason": "比べる相手を明らかに下回りました", "text": "20 枚中 3 枚だけ当たりました"}""",
+            """{"level": "bad", "reason": "比べる相手を明らかに下回りました。", "text": "20 枚中 3 枚だけ当たりました"}""",
         ),
     )
 

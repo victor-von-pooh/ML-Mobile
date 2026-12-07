@@ -67,7 +67,7 @@ class CurveGestureTest {
 
     private fun chart() = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
 
-    private val windowRegex = Regex("エポック ([0-9.]+) から ([0-9.]+) を見ています")
+    private val windowRegex = Regex("エポック ([0-9.]+) から ([0-9.]+) を見ています。")
 
     /** 曲線の下の「エポック 〜 から 〜 を見ています」の 2 つの数. */
     private fun window(): Pair<Double, Double> {

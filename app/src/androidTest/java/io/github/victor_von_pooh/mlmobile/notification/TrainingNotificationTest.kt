@@ -187,10 +187,10 @@ class TrainingNotificationTest {
 
         val byJob = awaitShown(3).associateBy { it.tag }
         assertEquals(3, byJob.size)
-        assertEquals("学習が終わりました", byJob.getValue("job-a").title())
+        assertEquals("学習が終わりました。", byJob.getValue("job-a").title())
         assertEquals("問題: 解約の引き止め", byJob.getValue("job-a").text())
-        assertEquals("学習を中断しました", byJob.getValue("job-b").title())
-        assertEquals("学習が失敗しました", byJob.getValue("job-c").title())
+        assertEquals("学習を中断しました。", byJob.getValue("job-b").title())
+        assertEquals("学習が失敗しました。", byJob.getValue("job-c").title())
         assertEquals("問題: 図形の仕分け", byJob.getValue("job-c").text())
     }
 
@@ -230,13 +230,13 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"))
 
         assertEquals(PollResult.Checked(1, completed = true), poll())
-        assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
+        assertEquals(listOf("学習を中断しました。"), awaitShown(1).map { it.title() })
 
         // オンに戻しても, オフの間に終わった完了の通知は後から表示されない.
         // モックは job-a を返し続けるが, 1 回目の確認で since が進んだので, since より後の分には含まれない
         runBlocking { container.settingsStore.setNotifyCompleted(true) }
         assertEquals(PollResult.Checked(0), poll())
-        assertEquals(listOf("学習を中断しました"), awaitShown(1).map { it.title() })
+        assertEquals(listOf("学習を中断しました。"), awaitShown(1).map { it.title() })
     }
 
     @Test
@@ -263,7 +263,7 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed"), Event("job-b", "stopped"), Event("job-c", "failed"))
 
         assertEquals(PollResult.Checked(1, completed = true), poll())
-        assertEquals(listOf("学習が失敗しました"), awaitShown(1).map { it.title() })
+        assertEquals(listOf("学習が失敗しました。"), awaitShown(1).map { it.title() })
     }
 
     @Test
@@ -325,8 +325,8 @@ class TrainingNotificationTest {
         // 7:00 ちょうどで時間帯が終わり, 間に終わった 2 件がまとめて表示される
         assertEquals(PollResult.Checked(2, completed = true), poll(LocalTime.of(7, 0)))
         val byJob = awaitShown(2).associateBy { it.tag }
-        assertEquals("学習が終わりました", byJob.getValue("job-a").title())
-        assertEquals("学習が失敗しました", byJob.getValue("job-b").title())
+        assertEquals("学習が終わりました。", byJob.getValue("job-a").title())
+        assertEquals("学習が失敗しました。", byJob.getValue("job-b").title())
     }
 
     @Test
@@ -341,8 +341,8 @@ class TrainingNotificationTest {
         // 10 件は 1 件ずつ, 残りの 2 件は「ほか 2 件」の 1 つにまとまる
         val notes = awaitShown(11)
         assertEquals(11, notes.size)
-        assertEquals(1, notes.count { it.title() == "ほか 2 件の学習が終わりました" })
-        assertEquals(10, notes.count { it.title() == "学習を中断しました" })
+        assertEquals(1, notes.count { it.title() == "ほか 2 件の学習が終わりました。" })
+        assertEquals(10, notes.count { it.title() == "学習を中断しました。" })
     }
 
     @Test
@@ -375,7 +375,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(1, completed = true), poll())
         val note = awaitShown(1).single()
         assertEquals("job-a", note.tag)
-        assertEquals("学習が終わりました", note.title())
+        assertEquals("学習が終わりました。", note.title())
     }
 
     @Test
@@ -403,9 +403,9 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(3, completed = true), poll())
         val byJob = awaitShown(3).associateBy { it.tag }
         assertEquals(setOf("job-a", "job-b", "job-c"), byJob.keys)
-        assertEquals("学習が終わりました", byJob.getValue("job-a").title())
-        assertEquals("学習を中断しました", byJob.getValue("job-b").title())
-        assertEquals("学習が失敗しました", byJob.getValue("job-c").title())
+        assertEquals("学習が終わりました。", byJob.getValue("job-a").title())
+        assertEquals("学習を中断しました。", byJob.getValue("job-b").title())
+        assertEquals("学習が失敗しました。", byJob.getValue("job-c").title())
 
         // その後の確認では、同じ通知が増えない
         assertEquals(PollResult.Checked(0), poll())
@@ -433,7 +433,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(1, completed = true), poll())
         val byJob = awaitShown(2).associateBy { it.tag }
         assertEquals(setOf("job-a", "job-new"), byJob.keys)
-        assertEquals("学習が終わりました", byJob.getValue("job-new").title())
+        assertEquals("学習が終わりました。", byJob.getValue("job-new").title())
     }
 
     @Test
@@ -478,7 +478,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Checked(0, 0, 1), poll())
 
         val note = awaitShown(1).single()
-        assertEquals("新しい結果があります", note.title())
+        assertEquals("新しい結果があります。", note.title())
         assertEquals("問題: 解約の引き止め", note.text())
         assertEquals("result!p1!r2", note.tag)
         // 警告の確認 (オン) が同じ回に動いても, 確認済みの記録は消えない
@@ -528,7 +528,7 @@ class TrainingNotificationTest {
         assertEquals(0, awaitShown(0).size)
 
         assertEquals(PollResult.Checked(0, 0, 1), poll(LocalTime.of(12, 0)))
-        assertEquals("新しい結果があります", awaitShown(1).single().title())
+        assertEquals("新しい結果があります。", awaitShown(1).single().title())
     }
 
     @Test
