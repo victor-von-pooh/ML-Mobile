@@ -133,7 +133,7 @@ start_studio() {
   ML_STUDIO_E2E_LOOPBACK=1 \
   ML_STUDIO_HOME="$WORK/studio" ML_PATHFINDER_HOME="$WORK/pathfinder" ML_FATHOM_HOME="$WORK/fathom" \
   ML_CREATEARCHITECTURE_HOME="$WORK/createarchitecture" ML_CREATEARCHITECTURE_MODULES= \
-  ML_DASHBOARD_HOME="$WORK/dashboard" \
+  ML_DASHBOARD_HOME="$WORK/dashboard" ML_DASHBOARD_MAX_JOBS=8 \
   ML_PROVIDE_HOME="$WORK/provide" ML_PROVIDE_UNITS= ML_PROVIDE_PROCEDURES= \
   ML_STUDIO_TOKEN="$TOKEN" \
     python3 "$ROOT/scripts/studio-e2e-server.py" --log "$LOG" --control-port "$CONTROL_PORT" --studio-port "$PORT" --cwd "$STUDIO_DIR/backend" -- \
