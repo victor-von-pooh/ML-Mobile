@@ -181,6 +181,26 @@ class TrainingTest {
     }
 
     @Test
+    fun keepsOnlyLimitDetailOfRerunConflict() = runTest {
+        val limit = "同時に動かせる学習は 2 本までです。動いている学習が終わるのを待つか、学習を止めてから始めてください。"
+        val (kept, _) = call(HttpStatusCode.Conflict, """{"detail": "$limit"}""") { rerunJob("j2") }
+        assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(409, limit)), kept)
+
+        // 他の文, 長すぎる文, 複数行の文, 文字列でない値, JSON でない本文は持たない
+        val bodies = listOf(
+            """{"detail": "同時に動かせるのは 2 本です"}""",
+            """{"detail": "同時に動かせる学習は ${"あ".repeat(300)}"}""",
+            """{"detail": "同時に動かせる学習は 2 本までです。\n別の行"}""",
+            """{"detail": ["同時に動かせる学習は"]}""",
+            "not json",
+        )
+        for (body in bodies) {
+            val (dropped, _) = call(HttpStatusCode.Conflict, body) { rerunJob("j2") }
+            assertEquals(ApiResult.Failed(ApiProblem.UnexpectedStatus(409)), dropped)
+        }
+    }
+
+    @Test
     fun separatesFailuresBeforeAndAfterSending() = runTest {
         suspend fun rerunWith(error: java.io.IOException): ApiResult<TrainingJob> {
             val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())

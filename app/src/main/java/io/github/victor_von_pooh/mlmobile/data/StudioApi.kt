@@ -26,6 +26,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -360,6 +362,30 @@ class StudioApi(engine: HttpClientEngine) {
     private fun timedOutAfterSending(e: IOException): Boolean =
         e !is ConnectTimeoutException && (e is HttpRequestTimeoutException || e is SocketTimeoutException)
 
+    /**
+     * 409 の応答の本文 (`{"detail": "..."}`) から, 同時に動かせる学習の上限の文だけを取り出す.
+     * 文が [LIMIT_DETAIL_PREFIX] で始まる, 改行の無い [LIMIT_DETAIL_MAX_LENGTH] 字以内の 1 行でなければ, 読めなくても null.
+     */
+    private suspend fun readLimitDetail(response: HttpResponse): String? =
+        try {
+            val bytes = response.bodyAsChannel().readRemaining(LIMIT_DETAIL_MAX_BYTES + 1).readByteArray()
+            val detail = if (bytes.size > LIMIT_DETAIL_MAX_BYTES) {
+                null
+            } else {
+                (json.parseToJsonElement(bytes.decodeToString()) as? JsonObject)
+                    ?.get("detail")?.let { it as? JsonPrimitive }?.takeIf { it.isString }?.content
+            }
+            detail?.takeIf {
+                it.startsWith(LIMIT_DETAIL_PREFIX) && it.length <= LIMIT_DETAIL_MAX_LENGTH && '\n' !in it
+            }
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: IOException) {
+            null
+        }
+
     /** 応答 [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
         val problem = when (val status = response.status.value) {
@@ -369,6 +395,7 @@ class StudioApi(engine: HttpClientEngine) {
             429 -> ApiProblem.TooManyFailures
             404 -> ApiProblem.NotFound
             in 500..599 -> ApiProblem.ServerError(status)
+            409 -> ApiProblem.UnexpectedStatus(status, readLimitDetail(response))
             else -> ApiProblem.UnexpectedStatus(status)
         }
         if (problem != null) return ApiResult.Failed(problem)
@@ -409,6 +436,15 @@ class StudioApi(engine: HttpClientEngine) {
 
         /** 応答の本文の大きさの上限 (64 KiB). `GET /info` の応答は 1 KiB にも満たない. */
         const val MAX_BODY_BYTES = 64L * 1024
+
+        /** 同時に動かせる学習の上限の文 (学習のやり直しの 409) の頭. ML-Studio がこの形の文だけを返す. */
+        const val LIMIT_DETAIL_PREFIX = "同時に動かせる学習は"
+
+        /** 上限の文として読む長さの上限 (文字数). */
+        const val LIMIT_DETAIL_MAX_LENGTH = 200
+
+        /** 409 の応答の本文を読む大きさの上限 (バイト). 上限の文は 200 字 (UTF-8 で 600 バイト) まで. */
+        const val LIMIT_DETAIL_MAX_BYTES = 2048L
 
         /**
          * 経路の形. `/` で始まる区切りを 1 つ以上並べ, 各区切りは英数字と `-` と `_` だけの 1 字から 128 字まで
