@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.settings
 
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotice
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotices
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
@@ -67,7 +69,9 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = SettingsViewModel(settings, connections, scheduler)
+    private val notices = ForgetNotices()
+
+    private fun viewModel() = SettingsViewModel(settings, connections, scheduler, notices)
 
     @Test
     fun defaultsAreOnAndFifteenMinutes() = runTest {
@@ -272,6 +276,31 @@ class SettingsViewModelTest {
 
         assertTrue(switched)
         assertEquals(home, connections.connection.first())
+        // 黙って別の ML-Studio に替えないよう, 案内を置き場に置く (名前が無い接続先は宛先)
+        assertEquals(ForgetNotice(lab.url, home.url), notices.notice.value)
+    }
+
+    @Test
+    fun removingInactiveOrLastPostsNoNotice() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        val viewModel = viewModel()
+
+        viewModel.remove(home.url, {}, {})
+        viewModel.remove(lab.url, {}, {})
+
+        assertNull(notices.notice.value)
+    }
+
+    @Test
+    fun switchingByUserClearsOldNotice() = runTest {
+        connections.save(home)
+        connections.save(lab)
+        notices.post(ForgetNotice("前の接続先", "次の接続先"))
+
+        viewModel().switchTo(home.url) {}
+
+        assertNull(notices.notice.value)
     }
 
     @Test

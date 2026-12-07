@@ -38,6 +38,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -101,6 +105,7 @@ import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermission
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterState
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotices
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsScreen
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailScreen
@@ -159,6 +164,7 @@ enum class MainTab(
  * @param onOpenSettings 設定の画面を開くとき (上の帯の歯車)
  * @param openRequests 通知をタップして開いたときの要求の置き場. 要求が来たら, その問題を選んで学習のタブを開く
  * @param shortcutRequests アイコンの長押しのショートカットの要求の置き場. 要求が来たら, 選んでいる問題はそのままでそのタブを開く
+ * @param forgetNotices 今使う接続先を削除して別の ML-Studio に替わったときの案内の置き場. あれば, 閉じるまで画面の下に表示する
  * @param rememberedProblem ショートカットで開いたときに, 選んでいる問題が空なら戻す問題を読む処理 (既定は端末に保存した問題. 今の接続先のものだけ).
  *   戻す問題が無ければ null
  * @param currentConnection 今の接続先のキー ([connectionKeyOf]). 通知の要求が別の接続先のものかを見分ける. 接続していなければ null
@@ -187,6 +193,7 @@ fun MainScreen(
     widthClass: WidthClass = currentWidthClass(),
     openRequests: TrainingOpenRequests = container.trainingOpenRequests,
     shortcutRequests: ShortcutRequests = container.shortcutRequests,
+    forgetNotices: ForgetNotices = container.forgetNotices,
     rememberedProblem: suspend () -> SelectedProblem? = { rememberedProblemOf(container.widgetStore, container.connectionStore) },
     currentConnection: suspend () -> Int? = { container.connectionStore.activeUrl()?.let(::connectionKeyOf) },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
@@ -257,6 +264,26 @@ fun MainScreen(
         shortcutRequests.consume(target)
     }
 
+    // 削除して別の ML-Studio に替わった案内は, 閉じるまで残す (接続の画面は接続できるとすぐ移るので, ここで引き継ぐ).
+    // Snackbar は表示されると読み上げで伝わる. 画面を回して作り直しても, 閉じていなければ置き場から出し直す
+    val snackbarHostState = remember { SnackbarHostState() }
+    val forgetNotice by forgetNotices.notice.collectAsStateWithLifecycle()
+    val noticeText = forgetNotice?.let { stringResource(R.string.connect_forget_notice, it.removed, it.next) }
+    val noticeClose = stringResource(R.string.connect_forget_notice_close)
+    LaunchedEffect(forgetNotice) {
+        val notice = forgetNotice ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = noticeText.orEmpty(),
+            actionLabel = noticeClose,
+            duration = SnackbarDuration.Indefinite,
+        )
+        // 閉じられたら (ボタンまたはスワイプ) 置き場からも消す. 別の案内に替わって止められたときは消さない
+        if (result == SnackbarResult.ActionPerformed || result == SnackbarResult.Dismissed) forgetNotices.dismiss(notice)
+    }
+    // 設定や接続の画面へ移るときは案内を消す (戻ってきたときに古い案内を出し直さないため)
+    val openConnectAndClear = { forgetNotices.clear(); onOpenConnect() }
+    val openSettingsAndClear = { forgetNotices.clear(); onOpenSettings() }
+
     // 結果のタブを離れたとき, 承知の上で見た状態を空にする (ML-Provide が別の結果に移ると戻すのと合わせるため).
     // タブの状態は saveState で保存するので結果の ViewModel はタブを離れても残り, 捨てられることに頼れない.
     // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
@@ -306,10 +333,11 @@ fun MainScreen(
             topBar = {
                 MainTopBar(
                     useRail = useRail,
-                    onOpenConnect = onOpenConnect,
-                    onOpenSettings = onOpenSettings,
+                    onOpenConnect = openConnectAndClear,
+                    onOpenSettings = openSettingsAndClear,
                 )
             },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             // 縦の帯を使う幅では下の帯は表示しない
             bottomBar = { if (!useRail) MainTabBar(navController) },
         ) { innerPadding ->
@@ -334,7 +362,7 @@ fun MainScreen(
                         selectedId = selected?.id,
                         onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
                         onLoaded = mainViewModel::update,
-                        onOpenConnect = onOpenConnect,
+                        onOpenConnect = openConnectAndClear,
                     )
                 }
                 composable<TrainingRoute> {
@@ -353,7 +381,7 @@ fun MainScreen(
                             val problem = selected
                             if (problem == null) {
                                 // 問題を選んでいなければ, 問題のタブで選ぶ案内を表示する
-                                TrainingPlaceholder(runningJobs, openRunning, onOpenConnect)
+                                TrainingPlaceholder(runningJobs, openRunning, openConnectAndClear)
                             } else {
                                 // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
                                 // 替えても (すでに RESUMED なので) 再読み込みの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
@@ -376,7 +404,7 @@ fun MainScreen(
                                         onOpenRunning = openRunning,
                                         problemName = problem.name,
                                         curveViewModelFactory = curveViewModelFactory,
-                                        onOpenConnect = onOpenConnect,
+                                        onOpenConnect = openConnectAndClear,
                                         sideBySide = widthClass.isExpanded,
                                     )
                                 }
@@ -422,7 +450,7 @@ fun MainScreen(
                                     onFilterChange = mainViewModel::setResultsFilter,
                                     onOpenDetail = openDetail,
                                     onDetailHidden = {},
-                                    onOpenConnect = onOpenConnect,
+                                    onOpenConnect = openConnectAndClear,
                                     onOpenCurve = { job -> openResultCurve(problem, job) },
                                     listScroll = resultsListScroll,
                                     skipInitialRefresh = skipInitialRefresh,
@@ -431,7 +459,7 @@ fun MainScreen(
                                 ResultsScreen(
                                     viewModel = resultsViewModel,
                                     problemName = problem.name,
-                                    onOpenConnect = onOpenConnect,
+                                    onOpenConnect = openConnectAndClear,
                                     acknowledged = acknowledged,
                                     onAcknowledge = mainViewModel::acknowledge,
                                     filter = resultsFilter,
@@ -487,7 +515,7 @@ fun MainScreen(
                                             selectionSwitch.armed = true
                                             navController.popBackStack(ResultsRoute, inclusive = false)
                                         },
-                                        onOpenConnect = onOpenConnect,
+                                        onOpenConnect = openConnectAndClear,
                                         onOpenCurve = { job -> openResultCurve(problem, job) },
                                         listScroll = resultsListScroll,
                                         skipInitialRefresh = skipInitialRefresh,
@@ -501,7 +529,7 @@ fun MainScreen(
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
                                         onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
-                                        onOpenConnect = onOpenConnect,
+                                        onOpenConnect = openConnectAndClear,
                                         onOpenCurve = { job -> openResultCurve(problem, job) },
                                     )
                                 }
@@ -526,7 +554,7 @@ fun MainScreen(
                                 viewModel = photoViewModel,
                                 problemName = problem.name,
                                 problemId = problem.id,
-                                onOpenConnect = onOpenConnect,
+                                onOpenConnect = openConnectAndClear,
                                 historyFilter = PhotoHistoryFilterState(photoHistoryFilter, mainViewModel::setPhotoHistoryFilter),
                             )
                         }

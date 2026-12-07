@@ -265,6 +265,10 @@ class StudioMultiE2ETest {
         waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         assertTrue("B を削除した後に B の問題が残っています", !exists(problemB, substring = true))
+        // 設定から削除したときも, 黙って替えずに案内を問題のタブに表示する
+        composeRule.waitUntil(LONG_WAIT) {
+            composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("に接続しました", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
 
         // 7. 最後の 1 件の A を削除すると, 接続の画面に戻って「QR コードを読み取る」が表示される
         openSettings()
@@ -352,12 +356,12 @@ class StudioMultiE2ETest {
 
         // 6. 「接続先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
         composeRule.onNodeWithText("接続先を削除").performClick()
-        // 案内は 1 つの文 (「…」を削除して, 「…」に接続しました). 接続できると画面が移るので, 1 つの確認で待つ
+        // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
+        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
+        // 案内は 1 つの文 (「…」を削除して, 「…」に接続しました). 接続の画面から引き継いで, 問題のタブに残る
         composeRule.waitUntil(LONG_WAIT) {
             composeRule.onAllNodes(hasText("を削除して", substring = true) and hasText("に接続しました", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
-        // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
-        waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         waitForText(problemA, substring = true, timeoutMillis = LONG_WAIT)
         assertTrue("A に切り替わったのに QR コードを読み取る案内になっています", !exists("QR コードを読み取る"))
 

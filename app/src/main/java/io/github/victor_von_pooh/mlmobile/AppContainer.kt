@@ -21,6 +21,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.ui.connect.DeviceNameReader
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotices
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoCapture
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidget
 import io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetScheduler
@@ -132,6 +133,9 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /** 通知をタップして開いたときの「この問題の学習を見せる」要求の置き場. [MainActivity] が渡し, 接続した後の画面が受ける. */
     val trainingOpenRequests = TrainingOpenRequests()
+
+    /** 今使う接続先を削除して別の ML-Studio に替わったときの案内の置き場. 接続の画面と設定が置き, 接続した後の画面が読む. */
+    val forgetNotices = ForgetNotices()
 
     /** アプリのアイコンを長押ししたショートカットの「このタブを開く」要求の置き場. 流れは [trainingOpenRequests] と同じ. */
     val shortcutRequests = ShortcutRequests()

@@ -99,6 +99,7 @@ class ConnectViewModel(
     private val store: ConnectionStore,
     private val api: StudioApi,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val notices: ForgetNotices = ForgetNotices(),
     private val deviceName: () -> String? = { null },
 ) : ViewModel() {
     // 書けるのはこの型の中だけ (MutableStateFlow). 外には読むだけの形 (StateFlow) で見せる
@@ -194,6 +195,7 @@ class ConnectViewModel(
         checkJob?.cancel()
         tried = null
         triedLink = null
+        notices.clear()
         _state.update { it.copy(status = ConnectStatus.Loading, url = null, forgetNotice = null) }
         checkJob = viewModelScope.launch {
             val active = store.studios.first().firstOrNull { it.active }
@@ -209,9 +211,10 @@ class ConnectViewModel(
                     if (saved == null) {
                         _state.update { it.copy(status = ConnectStatus.NoConnection) }
                     } else {
-                        _state.update {
-                            it.copy(forgetNotice = ForgetNotice(result.removed.name ?: result.removed.url, result.next.name ?: result.next.url))
-                        }
+                        val notice = ForgetNotice(result.removed.name ?: result.removed.url, result.next.name ?: result.next.url)
+                        // 接続できて画面が移った後も読めるよう, 置き場にも置く
+                        notices.post(notice)
+                        _state.update { it.copy(forgetNotice = notice) }
                         connectSaved(saved)
                     }
                 }
@@ -243,6 +246,7 @@ class ConnectViewModel(
         tried = null
         triedLink = link
         checkJob?.cancel()
+        notices.clear()
         _state.update { it.copy(status = ConnectStatus.Checking, url = link.url, restored = false, forgetNotice = null) }
         checkJob = viewModelScope.launch {
             // 保存できる件数に届いているときは, 使い捨ての接続コードを交換する前に断る
@@ -324,6 +328,7 @@ class ConnectViewModel(
                         container.connectionStore,
                         container.studioApi,
                         deviceName = container.deviceNameReader::read,
+                        notices = container.forgetNotices,
                     )
                 }
             }

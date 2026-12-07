@@ -60,8 +60,9 @@ class ConnectViewModelTest {
     private fun viewModelOf(
         store: ConnectionStore,
         api: StudioApi,
+        notices: ForgetNotices = ForgetNotices(),
         deviceName: () -> String? = { null },
-    ) = ConnectViewModel(store, api, UnconfinedTestDispatcher(), deviceName)
+    ) = ConnectViewModel(store, api, UnconfinedTestDispatcher(), notices, deviceName)
 
     @Before
     fun setUp() {
@@ -311,6 +312,36 @@ class ConnectViewModelTest {
         assertEquals("ML-Studio", (viewModel.state.value.status as ConnectStatus.Connected).info.name)
         // 替わったことを案内に表示する (名前が無い接続先は宛先)
         assertEquals(ForgetNotice("ML-Studio", "http://lab.example.ts.net:8000"), viewModel.state.value.forgetNotice)
+    }
+
+    @Test
+    fun forgetPostsNoticeThatOutlivesTheViewModel() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection("http://lab.example.ts.net:8000", "lab-token"))
+        store.save(Connection(url, token))
+        val notices = ForgetNotices()
+        val viewModel = viewModelOf(store, api { json(infoJson) }, notices = notices)
+        advanceUntilIdle()
+
+        viewModel.forget()
+        advanceUntilIdle()
+
+        // 接続の画面を離れて ViewModel が消えても読めるよう, 置き場に残る
+        assertEquals(ForgetNotice("ML-Studio", "http://lab.example.ts.net:8000"), notices.notice.value)
+    }
+
+    @Test
+    fun forgetWithoutOtherStudioPostsNoNotice() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection(url, token))
+        val notices = ForgetNotices()
+        val viewModel = viewModelOf(store, api { json(infoJson) }, notices = notices)
+        advanceUntilIdle()
+
+        viewModel.forget()
+        advanceUntilIdle()
+
+        assertNull(notices.notice.value)
     }
 
     @Test
