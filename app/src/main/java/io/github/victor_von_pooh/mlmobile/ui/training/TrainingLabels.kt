@@ -157,7 +157,7 @@ fun stopProblemMessage(problem: ApiProblem): Message =
  */
 fun rerunProblemMessage(problem: ApiProblem): Message =
     when {
-        // 同時に動かせる学習の上限に達した理由は, ML-Studio の文をそのまま出す (待つ以外にすることが違うため)
+        // 同時に動かせる学習の上限に達した理由は, ML-Studio の文をそのまま出す (待つ以外の対処が違うため)
         problem is ApiProblem.UnexpectedStatus && problem.status == 409 && problem.detail != null ->
             Message(R.string.training_rerun_limit, listOf(problem.detail))
         problem is ApiProblem.UnexpectedStatus && problem.status == 409 -> Message(R.string.training_rerun_conflict)

@@ -364,7 +364,7 @@ class StudioApi(engine: HttpClientEngine) {
 
     /**
      * 409 の応答の本文 (`{"detail": "..."}`) から, 同時に動かせる学習の上限の文だけを取り出す.
-     * 文が [LIMIT_DETAIL_PREFIX] で始まる, 改行の無い [LIMIT_DETAIL_MAX_LENGTH] 字以内の 1 行でなければ, 読めなくても null.
+     * 文が [LIMIT_DETAIL_PREFIX] で始まる, 改行の無い [LIMIT_DETAIL_MAX_LENGTH] 字以内の 1 行でなければ null (本文を読めないときも null).
      */
     private suspend fun readLimitDetail(response: HttpResponse): String? =
         try {
