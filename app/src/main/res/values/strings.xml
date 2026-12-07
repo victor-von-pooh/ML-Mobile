@@ -20,6 +20,7 @@
     <string name="connect_rescan">QR コードをもう一度読み取る</string>
     <string name="connect_retry">もう一度接続する</string>
     <string name="connect_forget">接続先を削除</string>
+    <string name="connect_forget_notice_close">閉じる</string>
     <string name="connect_forget_notice">「%1$s」を削除して, 「%2$s」に接続しました</string>
     <string name="connect_open_main">問題を見る</string>
 

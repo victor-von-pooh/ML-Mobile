@@ -36,6 +36,8 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotice
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotices
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
@@ -81,6 +83,7 @@ class MainScreenTest {
         rememberedProblem: suspend () -> SelectedProblem? = { null },
         findProblemName: suspend (String) -> String? = { null },
         currentConnection: suspend () -> Int? = { CONNECTION_KEY },
+        forgetNotices: ForgetNotices = ForgetNotices(),
     ) {
         composeRule.setContent {
             MLMobileTheme {
@@ -91,6 +94,7 @@ class MainScreenTest {
                     onOpenSettings = { openedSettings++ },
                     openRequests = openRequests,
                     shortcutRequests = shortcutRequests,
+                    forgetNotices = forgetNotices,
                     rememberedProblem = rememberedProblem,
                     findProblemName = findProblemName,
                     currentConnection = currentConnection,
@@ -110,6 +114,47 @@ class MainScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題").assertIsSelected()
         composeRule.onNodeWithText("学習").assertIsNotSelected()
+    }
+
+    @Test
+    fun showsForgetNoticeUntilClosed() {
+        val notices = ForgetNotices()
+        notices.post(ForgetNotice("B", "A"))
+        show(forgetNotices = notices)
+
+        // 接続の画面から引き継いだ案内が, 問題のタブで読める. 他のタブへ移っても残る
+        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+        composeRule.onNodeWithText("学習").performClick()
+        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+
+        // 「閉じる」で消え, 置き場からも消える
+        composeRule.onNodeWithText("閉じる").performClick()
+        composeRule.waitUntilOrReport("案内が消えません") {
+            composeRule.onAllNodes(hasText("を削除して", substring = true)).fetchSemanticsNodes().isEmpty()
+        }
+        assertNull(notices.notice.value)
+    }
+
+    @Test
+    fun showsNoForgetNoticeWhenNothingPosted() {
+        show()
+
+        composeRule.onNodeWithText("問題の一覧と進捗").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodes(hasText("を削除して", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun openingSettingsClearsForgetNotice() {
+        val notices = ForgetNotices()
+        notices.post(ForgetNotice("B", "A"))
+        show(forgetNotices = notices)
+        composeRule.onNodeWithText("「B」を削除して, 「A」に接続しました").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("設定を開く").performClick()
+
+        // 設定から戻ったときに古い案内を出し直さない
+        assertEquals(1, openedSettings)
+        assertNull(notices.notice.value)
     }
 
     @Test

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotice
+import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotices
 import io.github.victor_von_pooh.mlmobile.data.CheckInterval
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
@@ -91,6 +93,7 @@ class SettingsViewModel(
     private val settings: SettingsStore,
     private val connections: ConnectionStore,
     private val scheduler: TrainingEventsScheduler,
+    private val notices: ForgetNotices = ForgetNotices(),
 ) : ViewModel() {
     private val switchProblem = MutableStateFlow<SwitchProblem?>(null)
 
@@ -200,6 +203,8 @@ class SettingsViewModel(
         if (!busy.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             switchProblem.value = null
+            // 自分で選んだ切り替えなので, 前の削除の案内は残さない
+            notices.clear()
             // 画面を移る (成功) 以外では必ず戻す. 移る処理が投げたときも戻す (leaving は移り終えてから立てる). 例外で戻らないと, 設定のボタンがタップできないままになる
             var leaving = false
             try {
@@ -232,9 +237,11 @@ class SettingsViewModel(
             switchProblem.value = null
             var leaving = false
             try {
-                when (connections.remove(url)) {
+                when (val result = connections.remove(url)) {
                     RemoveResult.Removed -> Unit
                     is RemoveResult.SwitchedToOther -> {
+                        // 接続の画面で削除したときと同じ案内を, 切り替えた後の問題のタブに出す
+                        notices.post(ForgetNotice(result.removed.name ?: result.removed.url, result.next.name ?: result.next.url))
                         onSwitched()
                         leaving = true
                     }
@@ -265,6 +272,7 @@ class SettingsViewModel(
                         settings = container.settingsStore,
                         connections = container.connectionStore,
                         scheduler = container.eventsScheduler,
+                        notices = container.forgetNotices,
                     )
                 }
             }
