@@ -51,6 +51,10 @@ class ResultsLabelsTest {
     @Test
     fun cutsHeadOfReason() {
         assertEquals(". 正解率は 91% です", reasonRest("当てになります", "当てになります. 正解率は 91% です"))
+        // ML-Provide が常体で返す頭も除く (言葉が二重にならない)
+        assertEquals("。正解率は 91%。", reasonRest("当てになります", "当てになる。正解率は 91%。"))
+        assertEquals("。出力が列でない。", reasonRest("確認できません", "確認できない。出力が列でない。"))
+        assertEquals("。外れが多い。", reasonRest("当てになりません", "当てにならない。外れが多い。"))
         // 頭が違えば, 言葉の後ろに理由をそのまま続ける
         assertEquals(" 理由です", reasonRest("確認できません", "理由です"))
         assertEquals("", reasonRest("確認できません", null))
