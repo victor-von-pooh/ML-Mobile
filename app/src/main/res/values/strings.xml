@@ -251,7 +251,7 @@
     <string name="kind_items">ファイルの組</string>
     <string name="kind_noise">ノイズだけ</string>
     <string name="kind_ready">既製のモデル</string>
-    <string name="kind_rank">並べる (利用者とアイテム)</string>
+    <string name="kind_rank">並べる (ユーザーとアイテム)</string>
     <string name="kind_group">グループ分け</string>
     <string name="kind_anomaly">異常スコア</string>
     <string name="kind_uplift">効果の見積もり</string>
