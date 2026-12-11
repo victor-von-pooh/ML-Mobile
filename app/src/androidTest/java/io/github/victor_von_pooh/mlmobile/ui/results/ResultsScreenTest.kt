@@ -173,6 +173,21 @@ class ResultsScreenTest {
     }
 
     @Test
+    fun numbersSameTitlesAndKeepsThemWhileFiltering() {
+        // 同じ分に作った同じ種類の結果は, 種類を添えても題が同じなので, 作成の順の番号を添える (一覧は新しい順)
+        val newer = levelResult("n", "image", "good", "09:30").copy(createdAt = "2026-12-01T09:30:40")
+        val older = levelResult("o", "image", "bad", "09:30")
+        showFilterable(listOf(newer, older))
+
+        composeRule.onNodeWithText("12/1 09:30 の結果 (画像 2)").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (画像 1)")).performScrollTo().assertHasClickAction()
+        // 絞り込んで 1 件だけになっても, 題は絞り込む前の一覧で決めたまま (開く前と後で題が変わらない)
+        chip("下回る").performClick()
+        composeRule.onNodeWithText("12/1 09:30 の結果 (画像 1)").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("12/1 09:30 の結果 (画像 2)").assertCountEquals(0)
+    }
+
+    @Test
     fun showsEmptyMessage() {
         showContent(Loadable(value = emptyList()))
 

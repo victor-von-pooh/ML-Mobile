@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -167,8 +168,9 @@ fun ResultDetailContent(
         when {
             result != null -> ResultDetailCard(
                 result = result,
-                // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧が無ければこの結果だけで決める
-                title = resultTitleMessage(result, state.value ?: listOf(result)).resolve(LocalContext.current),
+                // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧に無い結果も, 足してから同じ数え方で決める
+                title = remember(state.value, result) { resultTitleMessage(result, state.value.orEmpty()) }
+                    .resolve(LocalContext.current),
                 problemName = problemName,
                 problemId = problemId,
                 acknowledged = acknowledged,
@@ -198,7 +200,7 @@ fun ResultDetailContent(
 /**
  * 詳細の中身. ML-Provide の分類の結果の画面と同じ並び (ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく) で表示する.
  * 赤の学習の評価で要約を隠している間と, 要約が無い結果は, 結論と理由のカードの代わりに一覧と同じ判定の行を出す.
- * [announce] は一覧と並べているか.
+ * 題 [title] は一覧のカードと同じ (作成日時から作る. 作り方は [resultTitleMessage] を見る). [announce] は一覧と並べているか.
  */
 @Composable
 private fun ResultDetailCard(

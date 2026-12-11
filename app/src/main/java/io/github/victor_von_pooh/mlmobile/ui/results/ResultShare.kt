@@ -8,8 +8,8 @@ import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
 import io.github.victor_von_pooh.mlmobile.ui.share.words
 
 /**
- * 結果 [result] を他のアプリへ共有する文. 先頭の行は画面と同じ題 [title] (「12/10 22:53 の結果」). 画面に表示されている内容に合わせ, 判定が赤で結論を隠している間
- * ([acknowledged] が偽) は要約を入れない ([resultShareText]).
+ * 結果 [result] を他のアプリへ共有する文. 画面と同じ題 [title] (「12/10 22:53 の結果」), 問題, 種類, 推論した時刻の順に並べ,
+ * その後に画面と同じ順で要約と学習の評価を並べる. 判定が赤で結論を隠している間 ([acknowledged] が偽) は要約を入れない ([resultShareText]).
  *
  * 画面と同じ振り分け ([bundleKindMessage], [fullTimeMessage], [verdictName]) で文にする.
  * 問題の名前は入れる (貼った先で何の問題の結果か分かるように. 名前が無く識別子で代えている問題は「-」). 結果の識別子は入れない (内部の識別子を共有の文に混ぜないため).

@@ -53,7 +53,8 @@ fun secondsBetween(startIso: String?, endIso: String?, zone: ZoneId = ZoneId.sys
     return if (millis < 0L) null else millis / 1000.0
 }
 
-private fun parseInstant(iso: String?, zone: ZoneId): java.time.Instant? {
+/** 時刻の文字 [iso] を時刻にする. 読み方は [formatTime] と同じ (時差の無い時刻は [zone] の時刻とみなす). 無いか読めなければ null. */
+fun parseInstant(iso: String?, zone: ZoneId = ZoneId.systemDefault()): java.time.Instant? {
     if (iso.isNullOrBlank()) return null
     return try {
         OffsetDateTime.parse(iso).toInstant()

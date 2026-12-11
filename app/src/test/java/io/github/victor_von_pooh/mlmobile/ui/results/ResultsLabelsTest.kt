@@ -86,6 +86,104 @@ class ResultsLabelsTest {
     }
 
     @Test
+    fun numbersSameTitlesAndCountsResultNotInList() {
+        val time = "2026-11-30T21:05:00"
+        // 一覧は新しい順. 同じ分の画像が 2 つと, 同じ分の既製のモデルが 1 つ
+        val newer = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:40")
+        val older = InferenceResult(id = "b", kind = "image", createdAt = time)
+        val ready = InferenceResult(id = "c", kind = "ready", createdAt = time)
+        val list = listOf(newer, older, ready)
+        val image = Message(R.string.kind_image)
+        fun numbered(n: Int) = Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(image, n))))
+        // 種類を添えても同じ題になる 2 つは, 古い方から 1, 2 と番号を添える. 題が 1 つしか無い結果には番号を付けない
+        val titles = resultTitles(list)
+        assertEquals(numbered(1), titles["b"])
+        assertEquals(numbered(2), titles["a"])
+        assertEquals(Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.kind_ready))), titles["c"])
+        // 1 件ずつ決めても, 一覧でまとめて決めたのと同じ題になる
+        list.forEach { assertEquals(titles[it.id], resultTitleMessage(it, list)) }
+
+        // 一覧に無い結果を詳細で開いたとき (通知から開くなど) も, その結果を足して数える
+        assertEquals(numbered(2), resultTitleMessage(newer, listOf(older, ready)))
+        // 一覧が読めていなければ, その結果だけで決める
+        assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage(newer, emptyList()))
+
+        // 作成日時の無い同じ種類の結果も, 番号で見分ける
+        val noTime = listOf(newer.copy(createdAt = null), older.copy(createdAt = null))
+        assertEquals(
+            Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(image, 1)))),
+            resultTitles(noTime)["b"],
+        )
+    }
+
+    @Test
+    fun numbersResultsOfSameSecondFromBackOfList() {
+        // 作成日時が秒まで同じ 2 件は, 一覧 (新しい順) の後ろの方が 1 番
+        val first = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:10")
+        val second = InferenceResult(id = "b", kind = "image", createdAt = "2026-11-30T21:05:10")
+        val titles = resultTitles(listOf(first, second))
+        assertEquals(imageNumbered(1), titles["b"])
+        assertEquals(imageNumbered(2), titles["a"])
+    }
+
+    @Test
+    fun keepsNumbersWhenNewResultIsAddedToTop() {
+        val a = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:20")
+        val b = InferenceResult(id = "b", kind = "image", createdAt = "2026-11-30T21:05:10")
+        val before = resultTitles(listOf(a, b))
+        // 読める日時の新しい結果を先頭に足しても, 前の番号は変わらない
+        val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-11-30T21:05:50")
+        val afterReadable = resultTitles(listOf(newer, a, b))
+        assertEquals(before["a"], afterReadable["a"])
+        assertEquals(before["b"], afterReadable["b"])
+        assertEquals(imageNumbered(3), afterReadable["n"])
+        // 作成日時の無い新しい結果を先頭に足しても, 前の番号を押し出さない (題が違うので番号の組にも入らない)
+        val noTime = InferenceResult(id = "z", kind = "image", createdAt = null)
+        val afterNull = resultTitles(listOf(noTime, a, b))
+        assertEquals(before["a"], afterNull["a"])
+        assertEquals(before["b"], afterNull["b"])
+        // 日時の読めない結果同士は, 一覧の後ろが 1 番. 読める日時の結果の番号には影響しない
+        val noTime2 = noTime.copy(id = "y")
+        val noTimes = resultTitles(listOf(noTime, noTime2, a, b))
+        assertEquals(Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(Message(R.string.kind_image), 1)))), noTimes["y"])
+        assertEquals(before["a"], noTimes["a"])
+    }
+
+    @Test
+    fun numbersPartResults() {
+        val a = InferenceResult(id = "a", createdAt = "2026-11-30T21:05:20", partJson = JsonPrimitive("天気"))
+        val b = InferenceResult(id = "b", createdAt = "2026-11-30T21:05:10", partJson = JsonPrimitive("天気"))
+        val titles = resultTitles(listOf(a, b))
+        fun part(n: Int) = Message(
+            R.string.results_title_with_clue,
+            listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.results_title_part, listOf("天気")), n))),
+        )
+        assertEquals(part(1), titles["b"])
+        assertEquals(part(2), titles["a"])
+    }
+
+    @Test
+    fun numbersByActualInstantWhenOffsetsDiffer() {
+        // 時差の書き方だけが違う. 実際の時刻は a (+09:00 の 21:05:10 = 12:05:10Z) が b (Z の 12:05:30) より前
+        // 生の文字で比べると b (「…T12」) が a (「…T21」) より前になり, 逆の順になる
+        val a = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:10+09:00")
+        val b = InferenceResult(id = "b", kind = "image", createdAt = "2026-11-30T12:05:30Z")
+        val titles = resultTitles(listOf(b, a))
+        assertEquals(1, numberOf(titles.getValue("a")))
+        assertEquals(2, numberOf(titles.getValue("b")))
+    }
+
+    private fun imageNumbered(n: Int) = Message(
+        R.string.results_title_with_clue,
+        listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.kind_image), n))),
+    )
+
+    private fun numberOf(title: Message): Int {
+        val clue = title.args.last() as Message
+        return clue.args.last() as Int
+    }
+
+    @Test
     fun cutsHeadOfReason() {
         assertEquals("。正解率は 91% です", reasonRest("当てになります", "当てになります。正解率は 91% です"))
         // ML-Studio の理由はまだ「. 」区切りで届く
