@@ -52,7 +52,9 @@ class TrainingScreenshotTest {
     private val jobs = listOf(
         TrainingJob(
             job = "j4", state = "running", startedAt = "2026-11-30T21:05:00",
-            epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, warning = "loss_stalled",
+            // 残りは 12 エポックに 725 秒の速さで 8 エポック分 (実際に近い値). 早期終了を使うので「長くて 8 分ほど」と出る
+            epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, remainingSec = 483.0, mayStopEarly = true,
+            warning = "loss_stalled",
         ),
         TrainingJob(
             job = "j3", state = "finishing", startedAt = "2026-11-30T20:40:00",

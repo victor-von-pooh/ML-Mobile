@@ -147,7 +147,7 @@ class JobCardReadAloudTest {
     fun elapsedAndRemainingAreReadAsSeparateLinesOutsideTheCard() {
         show(Loadable(value = listOf(running)))
 
-        listOf("経過時間 2 分", "残り時間 11 分 40 秒").forEach { line ->
+        listOf("経過時間 2 分", "残り時間 約 12 分").forEach { line ->
             val node = composeRule.onNode(hasContentDescription(line))
             node.assertExists()
             val config = node.fetchSemanticsNode().config

@@ -139,7 +139,10 @@ private fun JsonObject.positiveInt(name: String): Int? {
  * @property finishedAt 終わった時刻. 動いている間は null
  * @property epoch エポックの進捗. 無ければ null
  * @property elapsedSec 経過の秒. 無ければ null
- * @property remainingSec 残りの秒の目安. 求められなければ null
+ * @property remainingSec 残りの秒の目安. 最初のエポックを終えるまでと, 求められなければ null
+ * @property remainingAfter 残りの秒がまだ無いときに, いつ出るか (`epoch` は最初のエポックの後, `valid` は最初の検証の後).
+ *   残りが出ているときと, 終わるまで出ない学習 (1 エポックだけなど) は null
+ * @property mayStopEarly 早期終了で予定より早く終わりうるか (学習の設定で早期終了を使う). 真なら残りの秒は上限. 無ければ偽 (返さない古い ML-Studio)
  * @property warning 警告の値 (`none`, `loss_not_finite`, `loss_stalled`). 無ければ null (警告が無い古い ML-Studio. `none` と同じに扱う)
  * @property part 段に分けた問題の段の名前. 段が 1 つの問題では null
  * @property earlyStopJson 早期終了の JSON のまま. 読むときに [earlyStop] で型にする (崩れた値で一覧の全体を読めなくしないため)
@@ -153,6 +156,8 @@ data class TrainingJob(
     val epoch: EpochProgress? = null,
     @SerialName("elapsed_sec") val elapsedSec: Double? = null,
     @SerialName("remaining_sec") val remainingSec: Double? = null,
+    @SerialName("may_stop_early") val mayStopEarly: Boolean = false,
+    @SerialName("remaining_after") val remainingAfter: String? = null,
     val warning: String? = null,
     val part: String? = null,
     @SerialName("early_stop") val earlyStopJson: JsonElement? = null,
