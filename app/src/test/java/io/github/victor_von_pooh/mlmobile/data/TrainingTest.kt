@@ -9,6 +9,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -232,5 +233,77 @@ class TrainingTest {
 
         assertEquals(ApiResult.Failed(ApiProblem.NotFound), result)
         assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
+    fun readsEarlyStopFromJobs() = runTest {
+        val body = """
+            {"items": [
+              {"job": "j3", "state": "completed", "epoch": {"current": 25, "total": 50},
+               "early_stop": {"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}},
+              {"job": "j2", "state": "completed", "early_stop": null},
+              {"job": "j1", "state": "completed"}
+            ]}
+        """.trimIndent()
+
+        val (result, _) = call(body = body) { fetchTraining("a1b2c3d4e5f6") }
+
+        val jobs = (result as ApiResult.Ok).value
+        assertEquals(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss", mode = MonitorMode.Min), jobs[0].earlyStop)
+        // null と, 項目を返さない古い ML-Studio は, 早期終了を表示しない
+        assertNull(jobs[1].earlyStop)
+        assertNull(jobs[2].earlyStop)
+    }
+
+    @Test
+    fun readsEarlyStopFromStopAndRerunResponses() = runTest {
+        val body = """{"job": "j2", "state": "completed", "early_stop": {"epoch": 8, "best_epoch": null, "monitor": null, "mode": null}}"""
+
+        val (stopped, _) = call(body = body) { stopJob("j2") }
+        val (rerun, _) = call(HttpStatusCode.Created, body) { rerunJob("j2") }
+
+        assertEquals(EarlyStop(epoch = 8), (stopped as ApiResult.Ok).value.earlyStop)
+        assertEquals(EarlyStop(epoch = 8), (rerun as ApiResult.Ok).value.earlyStop)
+    }
+
+    @Test
+    fun readsBrokenEarlyStopWithoutBreakingTheList() = runTest {
+        // 崩れた値でも一覧の全体は読め, 読めない項目だけを外す
+        val body = """
+            {"items": [
+              {"job": "a", "state": "completed", "early_stop": {"epoch": "25"}},
+              {"job": "b", "state": "completed", "early_stop": {"epoch": true}},
+              {"job": "c", "state": "completed", "early_stop": {"epoch": 2.5}},
+              {"job": "d", "state": "completed", "early_stop": {"epoch": 0}},
+              {"job": "e", "state": "completed", "early_stop": [25]},
+              {"job": "f", "state": "completed", "early_stop": 25},
+              {"job": "g", "state": "completed",
+               "early_stop": {"epoch": 25.0, "best_epoch": "15", "monitor": 3, "mode": "lower"}},
+              {"job": "h", "state": "completed",
+               "early_stop": {"epoch": 25, "best_epoch": -1, "monitor": "  ", "mode": "max"}}
+            ]}
+        """.trimIndent()
+
+        val (result, _) = call(body = body) { fetchTraining("a1b2c3d4e5f6") }
+
+        val jobs = (result as ApiResult.Ok).value
+        assertEquals(8, jobs.size)
+        for (job in jobs.take(6)) assertNull(job.job, job.earlyStop)
+        assertEquals(EarlyStop(epoch = 25), jobs[6].earlyStop)
+        assertEquals(EarlyStop(epoch = 25, mode = MonitorMode.Max), jobs[7].earlyStop)
+    }
+
+    @Test
+    fun keepsEarlyStopThroughSavedList() {
+        // SnapshotStore と同じ設定
+        val savedJson = Json { ignoreUnknownKeys = true }
+        // 最後に読めた一覧として保存し, 読み直しても早期終了が残る
+        val job = savedJson.decodeFromString<TrainingJob>(
+            """{"job": "j3", "state": "completed", "early_stop": {"epoch": 25, "best_epoch": 15, "monitor": "acc", "mode": "max"}}""",
+        )
+
+        val saved = savedJson.decodeFromString<TrainingJob>(savedJson.encodeToString(job))
+
+        assertEquals(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "acc", mode = MonitorMode.Max), saved.earlyStop)
     }
 }

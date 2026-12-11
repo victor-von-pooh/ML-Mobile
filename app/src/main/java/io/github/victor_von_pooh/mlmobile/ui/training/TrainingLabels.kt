@@ -5,8 +5,10 @@ import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.MonitorMode
 import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.data.VALID_LOSS_SERIES
@@ -240,3 +242,31 @@ fun curveSeriesLabelRes(name: String): Int? =
 /** 系列の名前 [name] を画面に表示する名前にする. 未知の名前は値のまま返す. */
 fun curveSeriesLabel(resources: Resources, name: String): String =
     curveSeriesLabelRes(name)?.let { resources.getString(it) } ?: name
+
+/**
+ * 早期終了 [stop] を伝える 1 行の文. 3 通りに分ける (ML-Studio の docs/DESIGN.md の「学習の早期終了」と同じ).
+ *
+ * - 最良のエポックと指標があるとき: 「「検証の損失」の最良は 15 エポック目で、その後良くならなかったので 25 エポックで止めました。」
+ * - 指標だけがあるとき: 「「検証の損失」が良くならなかったので、25 エポックで止めました。」
+ * - 指標が無いとき: 「指標が良くならなかったので、25 エポックで止めました。」
+ *
+ * 指標の名前の後ろには, 良い向きが分かれば「(小さいほど良い)」「(大きいほど良い)」を添える.
+ * 指標の名前は引数の中の [Message] で返すので, 画面では [io.github.victor_von_pooh.mlmobile.ui.common.resolve] で文にする.
+ *
+ * @param monitorLabel 指標を画面に表示する名前 ([curveSeriesLabel]). 指標が無ければ null
+ */
+fun earlyStopMessage(stop: EarlyStop, monitorLabel: String?): Message {
+    val monitor: Any? = monitorLabel?.let { label ->
+        when (stop.mode) {
+            MonitorMode.Min -> Message(R.string.training_early_stop_min, listOf(label))
+            MonitorMode.Max -> Message(R.string.training_early_stop_max, listOf(label))
+            null -> label
+        }
+    }
+    return when {
+        monitor != null && stop.bestEpoch != null ->
+            Message(R.string.training_early_stop_best, listOf(monitor, stop.bestEpoch, stop.epoch))
+        monitor != null -> Message(R.string.training_early_stop_monitor, listOf(monitor, stop.epoch))
+        else -> Message(R.string.training_early_stop_plain, listOf(stop.epoch))
+    }
+}

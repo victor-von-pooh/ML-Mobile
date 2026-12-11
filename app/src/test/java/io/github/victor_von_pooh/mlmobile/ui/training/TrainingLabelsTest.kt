@@ -3,8 +3,10 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.data.MonitorMode
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
@@ -230,6 +232,48 @@ class TrainingLabelsTest {
         assertEquals(
             Message(R.string.curve_series_single, listOf("学習の損失", "1", "0.900")),
             curveSeriesMessage(series, label = "学習の損失"),
+        )
+    }
+
+    @Test
+    fun writesEarlyStopInThreeWays() {
+        // 最良のエポックと指標があるとき
+        assertEquals(
+            Message(R.string.training_early_stop_best, listOf("検証の損失", 15, 25)),
+            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss"), "検証の損失"),
+        )
+        // 指標だけがあるとき
+        assertEquals(
+            Message(R.string.training_early_stop_monitor, listOf("acc", 25)),
+            earlyStopMessage(EarlyStop(epoch = 25, monitor = "acc"), "acc"),
+        )
+        // 指標が無いとき. 最良のエポックがあっても, 何の最良かが言えないので使わない
+        assertEquals(
+            Message(R.string.training_early_stop_plain, listOf(25)),
+            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15), null),
+        )
+    }
+
+    @Test
+    fun addsModeAfterMonitorName() {
+        assertEquals(
+            Message(
+                R.string.training_early_stop_best,
+                listOf(Message(R.string.training_early_stop_min, listOf("検証の損失")), 15, 25),
+            ),
+            earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証の損失"),
+        )
+        assertEquals(
+            Message(
+                R.string.training_early_stop_monitor,
+                listOf(Message(R.string.training_early_stop_max, listOf("acc")), 25),
+            ),
+            earlyStopMessage(EarlyStop(25, null, "acc", MonitorMode.Max), "acc"),
+        )
+        // 指標が無ければ, 向きが分かっても添える名前が無い
+        assertEquals(
+            Message(R.string.training_early_stop_plain, listOf(25)),
+            earlyStopMessage(EarlyStop(25, null, null, MonitorMode.Min), null),
         )
     }
 }

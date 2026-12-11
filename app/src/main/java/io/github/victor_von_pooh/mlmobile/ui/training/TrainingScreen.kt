@@ -2,6 +2,7 @@ package io.github.victor_von_pooh.mlmobile.ui.training
 
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -35,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -69,6 +73,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -527,15 +532,31 @@ private fun JobCard(
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row {
+                val earlyStop = job.earlyStop
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stateName,
                         style = MaterialTheme.typography.titleMedium,
                         // 同じ欄 (まとめた部品) に contentDescription が 1 つでもあると, TalkBack は Text を読み上げない.
                         // そのため, 状態名にも contentDescription を付けて読み上げる.
                         // 「選択中」の Text は付けない. selectable が「選択済み」を伝えるので, 読み上げなくてよい
-                        modifier = Modifier.weight(1f).semantics { contentDescription = stateName },
+                        modifier = Modifier.semantics { contentDescription = stateName },
                     )
+                    // 早期終了で止まった学習は, 状態 (「完了」) の横に「早期終了」と出す. 途中で落ちたのではないと一目で分かるようにするため
+                    if (earlyStop != null) {
+                        val earlyLabel = stringResource(R.string.training_early_stop)
+                        Text(
+                            text = earlyLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .semantics { contentDescription = earlyLabel },
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
                     if (selected && !showingSnapshot) {
                         Text(
                             text = stringResource(R.string.training_selected),
@@ -543,6 +564,16 @@ private fun JobCard(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                }
+                if (earlyStop != null) {
+                    val context = LocalContext.current
+                    val monitorLabel = earlyStop.monitor?.let { curveSeriesLabel(context.resources, it) }
+                    val earlyText = earlyStopMessage(earlyStop, monitorLabel).resolve(context)
+                    Text(
+                        text = earlyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { contentDescription = earlyText },
+                    )
                 }
                 TrainingWarningRow(job.trainingWarning)
                 // 段に分けた問題の段の学習だけ, どの段の学習かを出す
