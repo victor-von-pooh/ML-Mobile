@@ -86,6 +86,37 @@ class ResultsLabelsTest {
     }
 
     @Test
+    fun numbersTitlesThatStaySameAndCountsResultMissingFromList() {
+        val time = "2026-11-30T21:05:00"
+        // 一覧は新しい順. 同じ分の画像が 2 つと, 同じ分の既製のモデルが 1 つ
+        val newer = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:40")
+        val older = InferenceResult(id = "b", kind = "image", createdAt = time)
+        val ready = InferenceResult(id = "c", kind = "ready", createdAt = time)
+        val list = listOf(newer, older, ready)
+        val image = Message(R.string.kind_image)
+        fun numbered(n: Int) = Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(image, n))))
+        // 種類を添えても同じ題になる 2 つは, 古い方から 1, 2 と番号を添える. 題が 1 つしか無い結果には番号を付けない
+        val titles = resultTitles(list)
+        assertEquals(numbered(1), titles["b"])
+        assertEquals(numbered(2), titles["a"])
+        assertEquals(Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.kind_ready))), titles["c"])
+        // 1 件ずつ決めても, 一覧でまとめて決めたのと同じ題になる
+        list.forEach { assertEquals(titles[it.id], resultTitleMessage(it, list)) }
+
+        // 一覧に無い結果を詳細で開いたとき (通知から開くなど) も, その結果を足して数える
+        assertEquals(numbered(2), resultTitleMessage(newer, listOf(older, ready)))
+        // 一覧が読めていなければ, その結果だけで決める
+        assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage(newer, emptyList()))
+
+        // 作成日時の無い同じ種類の結果も, 番号で見分ける
+        val noTime = listOf(newer.copy(createdAt = null), older.copy(createdAt = null))
+        assertEquals(
+            Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(image, 1)))),
+            resultTitles(noTime)["b"],
+        )
+    }
+
+    @Test
     fun cutsHeadOfReason() {
         assertEquals("。正解率は 91% です", reasonRest("当てになります", "当てになります。正解率は 91% です"))
         // ML-Studio の理由はまだ「. 」区切りで届く

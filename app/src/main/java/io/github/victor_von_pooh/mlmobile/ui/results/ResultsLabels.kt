@@ -50,25 +50,60 @@ fun verdictName(verdict: Verdict): Int =
 /**
  * 結果 [result] の題. 作成日時から「12/10 22:53 の結果」にする.
  * ユーザーが結果を見分けたいのは「いつの結果か」なので, パッケージの名前 (内部の実験の場所を含む) は題に使わない.
- *
- * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (「天気」の段)」).
- * 段に分けた問題の結果は, 段の名前 (つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
- * 段の無い結果は, 同じ一覧 [others] に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
- * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
+ * 手がかりの添え方は [resultTitles] と同じ. [others] に [result] が無くても (通知から一覧に無い結果を開いたときなど),
+ * [result] を一覧の先頭 (新しい側) に足してから決めるので, 一覧と同じ数え方になる.
  *
  * 引数に [Message] を入れ子で持つので, 文にするときは [resolve] を使う.
  */
 fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>): Message {
-    val time = formatTime(result.createdAt)
-    val part = resultPartClue(result)
-    val kind = bundleKindMessage(result.bundleKind)
-    return when {
-        time == null -> Message(R.string.results_title_no_time, listOf(part ?: kind))
-        part != null -> Message(R.string.results_title_with_clue, listOf(time, part))
-        others.count { formatTime(it.createdAt) == time } > 1 -> Message(R.string.results_title_with_clue, listOf(time, kind))
-        else -> Message(R.string.results_card_title, listOf(time))
+    val list = if (others.any { it.id == result.id }) others else listOf(result) + others
+    return resultTitles(list).getValue(result.id)
+}
+
+/**
+ * 一覧 [results] の全ての結果の題を, 結果の識別子ごとに返す. 一覧の全体を 1 回だけ見る (画面は一覧が変わったときだけ作り直す).
+ *
+ * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (「天気」の段)」).
+ * 段に分けた問題の結果は, 段の名前 (つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
+ * 段の無い結果は, 同じ一覧に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
+ * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
+ * それでも同じ題が残る結果 (同じ分の同じ種類など) は, 手がかりに作成の順の通し番号を添える (「(画像 1)」「(画像 2)」).
+ * 作成日時 (秒まで) の古い方から 1, 2, … と数える. 日時が同じか読めないときは, 一覧 (新しい順) の後ろを古い方とする.
+ * 再読み込みで新しい結果が増えても, 前の結果の番号は変わらない.
+ */
+fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
+    val perMinute = results.groupingBy { formatTime(it.createdAt) }.eachCount()
+    val parts = results.associate { result ->
+        val time = formatTime(result.createdAt)
+        val part = resultPartClue(result)
+        val clue = when {
+            time == null || part != null -> part ?: bundleKindMessage(result.bundleKind)
+            (perMinute[time] ?: 0) > 1 -> bundleKindMessage(result.bundleKind)
+            else -> null
+        }
+        result.id to TitleParts(time, clue)
+    }
+    // 同じ題が残る組に, 古い方から番号を振る. 組の中は同じ分なので, 時刻の文字の並びで古い順になる
+    // (一覧を逆にしてから安定な並べ替えをするので, 時刻が同じなら一覧の後ろが先)
+    val numbers = mutableMapOf<String, Int>()
+    results.asReversed().groupBy { parts.getValue(it.id) }.values
+        .filter { it.size > 1 }
+        .forEach { same ->
+            same.sortedBy { it.createdAt.orEmpty() }.forEachIndexed { index, result -> numbers[result.id] = index + 1 }
+        }
+    return parts.mapValues { (id, title) ->
+        val clue = title.clue?.let { clue -> numbers[id]?.let { Message(R.string.results_title_clue_number, listOf(clue, it)) } ?: clue }
+        when {
+            // 時刻の無い結果は, 必ず段か種類の手がかりを持つ
+            title.time == null -> Message(R.string.results_title_no_time, listOfNotNull(clue))
+            clue != null -> Message(R.string.results_title_with_clue, listOf(title.time, clue))
+            else -> Message(R.string.results_card_title, listOf(title.time))
+        }
     }
 }
+
+/** 題の材料. 時刻 ([formatTime] の文字. 無ければ null) と, 括弧に添える手がかり (無ければ null). */
+private data class TitleParts(val time: String?, val clue: Message?)
 
 /** 題に添える段の手がかり (「「天気」の段」か「全てをつないだ最終の答え」). 段の無い結果は null. */
 private fun resultPartClue(result: InferenceResult): Message? {

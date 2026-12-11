@@ -91,6 +91,36 @@ class ResultDetailScreenTest {
     }
 
     @Test
+    fun titlesSameAsListEvenWhenResultIsNotInList() {
+        // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
+        val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")
+        val older = InferenceResult(id = "o", kind = "image", createdAt = "2026-12-01T09:30:00")
+        showState(Loadable(value = listOf(newer, older)), id = older.id)
+        composeRule.onNodeWithText("12/1 09:30 の結果 (画像 1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun titlesResultMissingFromListLikeTheList() {
+        // 通知から開くなどで一覧に無い結果も, 一覧に足してから数えるので, 一覧に入ったときと同じ題になる
+        val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")
+        val older = InferenceResult(id = "o", kind = "image", createdAt = "2026-12-01T09:30:00")
+        composeRule.setContent {
+            MLMobileTheme {
+                ResultDetailContent(
+                    state = Loadable(value = listOf(older)),
+                    resultId = newer.id,
+                    detail = newer,
+                    problemName = "解約の引き止め",
+                    acknowledged = false,
+                    onAcknowledge = {},
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("12/1 09:30 の結果 (画像 2)").assertIsDisplayed()
+    }
+
+    @Test
     fun opensCurveOnlyWhenResultHasJob() {
         show(green.copy(jobJson = JsonPrimitive("a1b2c3d4e5f6")))
 

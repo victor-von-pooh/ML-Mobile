@@ -173,11 +173,13 @@ fun ResultsContent(
             )
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
             // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
+            // 題は絞り込む前の一覧で 1 回だけ作る (絞り込みで題が変わらないように. 再コンポーズのたびに全件を見直さないように)
+            val titles = remember(results) { resultTitles(results) }
+            val context = LocalContext.current
             shown.forEach { result ->
                 ResultCard(
                     result = result,
-                    // 同じ題があるかは, 絞り込む前の一覧で見る (絞り込みで題が変わらないように)
-                    title = resultTitleMessage(result, results).resolve(LocalContext.current),
+                    title = (titles[result.id] ?: resultTitleMessage(result, results)).resolve(context),
                     acknowledged = result.id in acknowledged,
                     selected = result.id == selectedId,
                     onAcknowledge = { onAcknowledge(result.id) },
@@ -189,7 +191,7 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. 題 [title] ([resultTitleMessage]. 作成日時の「12/10 22:53 の結果」), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. 題 [title] (作成日時から作る. 作り方は [resultTitles] を見る), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
  * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
