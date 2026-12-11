@@ -41,11 +41,12 @@ class ResultsLabelsTest {
     }
 
     @Test
-    fun formatsTimeOrNone() {
-        // 時差の無い時刻は書かれたまま表示する
-        assertEquals(Message(R.string.training_time, listOf("11/30 21:05")), timeMessage("2026-11-30T21:05:00"))
-        assertEquals(Message(R.string.value_none), timeMessage(null))
-        assertEquals(Message(R.string.value_none), timeMessage("昨日"))
+    fun titlesResultWithTime() {
+        // 題は作成日時の「11/30 21:05 の結果」. 時差の無い時刻は書かれたまま表示する
+        assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage("2026-11-30T21:05:00"))
+        // 時刻が無いか読めなければ題は無い (画面は「-」)
+        assertNull(resultTitleMessage(null))
+        assertNull(resultTitleMessage("昨日"))
     }
 
     @Test

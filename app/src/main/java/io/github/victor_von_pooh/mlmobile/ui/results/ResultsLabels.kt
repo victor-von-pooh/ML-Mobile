@@ -47,11 +47,12 @@ fun verdictName(verdict: Verdict): Int =
         Verdict.Unknown, Verdict.Unrecognized -> R.string.verdict_unknown
     }
 
-/** 時刻の文字 [iso] を「11/30 21:05」の文にする. 無いか読めなければ「-」. */
-fun timeMessage(iso: String?): Message {
-    val time = formatTime(iso) ?: return Message(R.string.value_none)
-    return Message(R.string.training_time, listOf(time))
-}
+/**
+ * 結果の題. 作成日時 [iso] から「12/10 22:53 の結果」にする. 時刻が無いか読めなければ null (画面は「-」).
+ * ユーザーが結果を見分けたいのは「いつの結果か」なので, パッケージの名前 (内部の実験の場所を含む) は題に使わない.
+ */
+fun resultTitleMessage(iso: String?): Message? =
+    formatTime(iso)?.let { Message(R.string.results_card_title, listOf(it)) }
 
 /** 時刻の文字 [iso] を, 年を含む「2026/11/30 21:05」の文にする (詳細の画面用). 無いか読めなければ「-」. */
 fun fullTimeMessage(iso: String?): Message {

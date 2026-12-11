@@ -50,7 +50,6 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
-import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -186,7 +185,7 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. パッケージの名前, パッケージの種類, 作成日時, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. 題 (作成日時の「12/10 22:53 の結果」), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
  * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
@@ -209,10 +208,10 @@ private fun ResultCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val name = result.bundle?.takeUnless { it.isBlank() }
+            val name = resultTitleMessage(result.createdAt)?.let { stringResource(it.id, *it.args.toTypedArray()) }
             val noneSpoken = stringResource(R.string.value_none_spoken)
             Text(
-                // 名前が空なら「-」を表示し, 読み上げでは「なし」と読ませる
+                // 時刻が無ければ「-」を表示し, 読み上げでは「なし」と読ませる
                 text = name ?: stringResource(R.string.value_none),
                 style = MaterialTheme.typography.titleMedium,
                 // 見出しにして, 読み上げの見出しの移動で結果のカードの間を飛べるようにする
@@ -231,14 +230,12 @@ private fun ResultCard(
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             // 段に分けた問題の結果だけ, どの段の結果かを出す
             resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
-            InfoRow(R.string.results_created, timeMessage(result.createdAt))
             ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上のタップできる大きさを保つ).
-            // 読み上げにはパッケージの名前を添え, カードが複数あっても何の詳細か分かるようにする
-            // 名前が無いカードは, 作成日時を添えて見分けられるようにする (時刻も無ければ「なし」)
+            // 読み上げには題を添え, カードが複数あっても何の詳細か分かるようにする (時刻が無ければ「なし」)
             val showingSnapshot = LocalShowingSnapshot.current
-            val openName = name ?: formatTime(result.createdAt)?.let { stringResource(R.string.results_open_detail_time, it) } ?: noneSpoken
+            val openName = name ?: noneSpoken
             val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
             if (!showingSnapshot) {
                 TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
@@ -325,7 +322,7 @@ internal fun HeldNotice() {
     }
 }
 
-/** 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] はパッケージの名前 (無ければ null), [onShow] はタップしたとき. */
+/** 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] は結果の題 (無ければ null), [onShow] はタップしたとき. */
 @Composable
 internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

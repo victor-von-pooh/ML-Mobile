@@ -322,7 +322,7 @@ class LargeFontTest {
         }
 
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("解約の予測").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("12/1 09:30 の結果").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

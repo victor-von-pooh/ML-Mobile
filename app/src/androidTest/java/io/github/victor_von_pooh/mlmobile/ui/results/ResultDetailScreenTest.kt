@@ -8,12 +8,14 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,7 +58,7 @@ class ResultDetailScreenTest {
     )
 
     private val red = InferenceResult(
-        id = "r3", bundle = "赤のパッケージ", kind = "ready",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready", createdAt = "2026-12-02T10:00:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -110,10 +112,10 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("結果の詳細")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
-        composeRule.onNodeWithText("解約の予測")
+        // 題は一覧と同じ作成日時で, パッケージの名前は出さない
+        composeRule.onNodeWithText("12/1 09:30 の結果")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        // 詳細の時刻は年を含む
-        composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).assertIsDisplayed()
+        composeRule.onAllNodesWithText("解約の予測").assertCountEquals(0)
         // ラベル, 結論, 理由の箇条の順. 結論の 1 文と箇条が無い (一覧の値) ときは, 決めたことと理由の文で出す
         composeRule.onNodeWithText("この結果: 良い").assertIsDisplayed()
         composeRule.onNodeWithText("結論").assertIsDisplayed()
@@ -126,6 +128,8 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("詳しく").performScrollTo().assertHasClickAction().performClick()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("結果の識別子 r2")).performScrollTo().assertIsDisplayed()
+        // 年を含む作成日時は「詳しく」に出す
+        composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).performScrollTo().assertIsDisplayed()
         // 2 つの判定は見出し (heading) を付けて分けて表示する
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
@@ -195,7 +199,7 @@ class ResultDetailScreenTest {
 
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
-            .assert(hasContentDescription("承知の上で結論を見る: 赤のパッケージ"))
+            .assert(hasContentDescription("承知の上で結論を見る: 12/2 10:00 の結果"))
             .performClick()
 
         composeRule.onNodeWithText("決めた赤").assertIsDisplayed()
