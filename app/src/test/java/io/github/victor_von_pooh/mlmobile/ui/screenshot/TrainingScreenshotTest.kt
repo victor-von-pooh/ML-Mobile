@@ -58,7 +58,7 @@ class TrainingScreenshotTest {
             job = "j3", state = "finishing", startedAt = "2026-11-30T20:40:00",
             epoch = EpochProgress(20.0, 20.0), elapsedSec = 1500.0,
         ),
-        // 早期終了で止まった学習. 状態の横の「早期終了」と 1 行の文の見え方を撮る
+        // 早期終了で止まった学習. 状態の横の「早期終了」と短い文の見え方を撮る
         TrainingJob(
             job = "j2", state = "completed", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
             epoch = EpochProgress(25.0, 50.0), elapsedSec = 2100.0,

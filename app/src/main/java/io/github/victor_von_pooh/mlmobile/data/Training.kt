@@ -88,7 +88,7 @@ enum class MonitorMode {
  * @property epoch 止めたエポック (1 から数える)
  * @property bestEpoch 指標が最も良かったエポック. 分からなければ null
  * @property monitor 見ていた指標の名前 (`valid/loss` など). 分からなければ null
- * @property mode 指標の良い向き. 分からなければ null
+ * @property mode 指標の良い向き. 分からなければ null. 読むが, 画面の文には使わない ([io.github.victor_von_pooh.mlmobile.ui.training.earlyStopMessage])
  */
 data class EarlyStop(
     val epoch: Int,
@@ -102,7 +102,7 @@ data class EarlyStop(
  *
  * - 項目が無い, `null`, オブジェクトでない, `epoch` が 1 以上の整数でないときは null (早期終了を表示しない)
  * - `best_epoch` は 1 以上の整数だけを読み, 他は null
- * - `monitor` は空でない文字だけを読み, 他は null
+ * - `monitor` は文字だけを読み, 前後の空白を取る. 空になれば null
  * - `mode` は `min` と `max` だけを読み, 他は null
  *
  * 型の合わない値で例外にすると学習の一覧の全体が読めなくなるので, JSON の木のまま受けてここで取り出す.
@@ -110,7 +110,7 @@ data class EarlyStop(
 fun parseEarlyStop(element: JsonElement?): EarlyStop? {
     val obj = element as? JsonObject ?: return null
     val epoch = obj.positiveInt("epoch") ?: return null
-    val monitor = (obj["monitor"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeUnless { it.isBlank() }
+    val monitor = (obj["monitor"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeUnless { it.isEmpty() }
     val mode = when ((obj["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content) {
         "min" -> MonitorMode.Min
         "max" -> MonitorMode.Max

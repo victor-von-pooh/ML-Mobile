@@ -18,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 早期終了で止まった学習のカードに, 状態の横の「早期終了」と 1 行の文が表示され, 読み上げられることを確認する.
+ * 早期終了で止まった学習のカードに, 状態の横の「早期終了」と短い文が表示され, 読み上げられることを確認する.
  * 50 エポックの予定が 25 エポックで「完了」になったとき, 途中で落ちたのではないと分かるようにするため.
  */
 @RunWith(AndroidJUnit4::class)
@@ -53,10 +53,10 @@ class EarlyStopScreenTest {
     }
 
     @Test
-    fun showsLabelAndSentenceWithBestEpochAndMode() {
+    fun showsLabelAndSentenceWithBestEpoch() {
         show(job("a", """{"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}"""))
 
-        val sentence = "「検証の損失 (小さいほど良い)」の最良は 15 エポック目で、その後良くならなかったので 25 エポックで止めました。"
+        val sentence = "「検証の損失」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。"
         composeRule.onNodeWithText("早期終了").assertIsDisplayed()
         composeRule.onNodeWithText(sentence).assertIsDisplayed()
         // カードは 1 つにまとめて読むので, 状態, 「早期終了」, 文が同じ欄の読み上げに入る
@@ -69,7 +69,7 @@ class EarlyStopScreenTest {
     fun showsSentenceWithMonitorOnly() {
         show(job("a", """{"epoch": 25, "best_epoch": null, "monitor": "acc", "mode": "max"}"""))
 
-        composeRule.onNodeWithText("「acc (大きいほど良い)」が良くならなかったので、25 エポックで止めました。").assertIsDisplayed()
+        composeRule.onNodeWithText("「acc」が良くならなかったので、25 エポックで止めました。").assertIsDisplayed()
     }
 
     @Test

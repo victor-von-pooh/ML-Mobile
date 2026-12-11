@@ -294,6 +294,15 @@ class TrainingTest {
     }
 
     @Test
+    fun trimsSpacesAroundMonitorName() = runTest {
+        val body = """{"items": [{"job": "a", "state": "completed", "early_stop": {"epoch": 25, "monitor": "  valid/loss\t"}}]}"""
+
+        val (result, _) = call(body = body) { fetchTraining("a1b2c3d4e5f6") }
+
+        assertEquals("valid/loss", (result as ApiResult.Ok).value.single().earlyStop?.monitor)
+    }
+
+    @Test
     fun keepsEarlyStopThroughSavedList() {
         // SnapshotStore と同じ設定
         val savedJson = Json { ignoreUnknownKeys = true }

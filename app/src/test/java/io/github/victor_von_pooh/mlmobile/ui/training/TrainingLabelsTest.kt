@@ -255,25 +255,15 @@ class TrainingLabelsTest {
     }
 
     @Test
-    fun addsModeAfterMonitorName() {
+    fun leavesModeOutOfSentence() {
+        // 向きが分かっても添えない (「」と括弧が重なって読みにくいため)
         assertEquals(
-            Message(
-                R.string.training_early_stop_best,
-                listOf(Message(R.string.training_early_stop_min, listOf("検証の損失")), 15, 25),
-            ),
+            Message(R.string.training_early_stop_best, listOf("検証の損失", 15, 25)),
             earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証の損失"),
         )
         assertEquals(
-            Message(
-                R.string.training_early_stop_monitor,
-                listOf(Message(R.string.training_early_stop_max, listOf("acc")), 25),
-            ),
+            Message(R.string.training_early_stop_monitor, listOf("acc", 25)),
             earlyStopMessage(EarlyStop(25, null, "acc", MonitorMode.Max), "acc"),
-        )
-        // 指標が無ければ, 向きが分かっても添える名前が無い
-        assertEquals(
-            Message(R.string.training_early_stop_plain, listOf(25)),
-            earlyStopMessage(EarlyStop(25, null, null, MonitorMode.Min), null),
         )
     }
 }
