@@ -44,6 +44,15 @@ val FILTER_LEVELS: List<VerdictLevel> =
     listOf(VerdictLevel.Good, VerdictLevel.Unclear, VerdictLevel.Bad, VerdictLevel.None)
 
 /**
+ * 判定のチップに表示する段階. [results] にある段階と, 今選んでいる段階を, [FILTER_LEVELS] の順に並べる.
+ * 一覧に無い段階のチップは押しても 0 件になるだけなので出さない. 選んでいる段階を残すのは, 種類と同じく外す操作を見失わないため.
+ */
+fun filterLevels(results: List<InferenceResult>, filter: ResultsFilter): List<VerdictLevel> {
+    val present = results.mapTo(mutableSetOf()) { it.experimentVerdict?.levelType ?: VerdictLevel.None } + filter.levels
+    return FILTER_LEVELS.filter { it in present }
+}
+
+/**
  * 種類のチップに表示する種類. [results] にある種類と, 今選んでいる種類を, 画像, 既製のモデル, 不明の順に並べる.
  * 選んでいる種類を残すのは, 再読み込みで一覧から消えても, 外す操作を見失わないため.
  */
