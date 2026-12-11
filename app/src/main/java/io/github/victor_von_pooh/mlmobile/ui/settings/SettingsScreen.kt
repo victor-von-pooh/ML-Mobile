@@ -105,7 +105,7 @@ internal fun kindLabel(kind: NotificationKind): Int =
  * @param onSwitched 接続先を切り替え終えたとき (新しい接続先に接続し直す画面へ移る)
  * @param onAddStudio 「新しい ML-Studio を追加」をタップしたとき (QR コードを読み取る画面へ移る)
  * @param permissionContent 通知をオンにしているときに, スイッチの下へ表示する通知の許可の案内.
- *   既定は学習のタブと同じコンポーネント (許可されていれば何も表示されない). 画面のテストでは端末に頼らないものに替えられる
+ *   既定は [NotificationPermissionGate] (許可されていれば何も表示されない). 画面のテストでは端末に頼らないものに替えられる
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -21,7 +21,6 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
 import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
@@ -31,21 +30,13 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** 学習のタブの上の「実行中の学習」の欄を確認する. */
 @RunWith(AndroidJUnit4::class)
 class RunningJobsTest {
-    /**
-     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
-     * (API 33 以降のエミュレータは既定で未許可).
-     */
-    @get:Rule(order = 0)
-    val permission: TestRule = notificationPermissionRule()
-
-    @get:Rule(order = 1)
+    @get:Rule
     val composeRule = createComposeRule()
 
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)

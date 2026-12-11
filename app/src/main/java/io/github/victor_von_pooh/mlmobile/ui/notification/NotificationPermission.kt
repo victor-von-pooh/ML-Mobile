@@ -68,7 +68,8 @@ fun notificationAccess(
     }
 
 /**
- * 学習のタブの上に表示する, 通知の許可を求めるコンポーネント. 許可されていれば何も表示しない.
+ * 設定の画面に表示する, 通知の許可を求めるコンポーネント. 許可されていれば何も表示しない.
+ * 学習のタブでは, これでなく 1 度だけの案内 ([TrainingNotificationPrompt]) を使う. 断った人が後から許可する場所は, ここに残す.
  *
  * 流れは次のとおり (カメラの許可 [io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate] と同じ考え).
  * 1. 許可されていなければ, 何のために通知を使うかを書き, タップされてから Android の許可のダイアログを表示する

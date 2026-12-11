@@ -206,6 +206,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[CHECK_INTERVAL_MINUTES] = interval.minutes.toInt() }
     }
 
+    /**
+     * 学習のタブで通知の許可を 1 度求め終えたか. 許可した, 断った, 「今はしない」を選んだのどれかで真になる.
+     * 真になった後は学習のタブで求めず, 設定の画面にだけ案内を残す (アプリを開き直しても, 断った人に何度も求めないため).
+     */
+    val notificationPromptDone: Flow<Boolean> = data.map { it[NOTIFICATION_PROMPT_DONE] ?: false }
+
+    /** 学習のタブで通知の許可を求め終えたことを保存する. */
+    suspend fun setNotificationPromptDone() {
+        dataStore.edit { it[NOTIFICATION_PROMPT_DONE] = true }
+    }
+
     /** 今の設定を 1 度だけ読む (アプリの始まりに仕事を登録するときに使う). */
     suspend fun snapshot(): Snapshot = Snapshot(notificationsEnabled.first(), checkInterval.first())
 
@@ -224,5 +235,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val QUIET_END_MINUTE = intPreferencesKey("quiet_end_minute")
         const val MINUTES_PER_DAY = 24 * 60
         val CHECK_INTERVAL_MINUTES = intPreferencesKey("check_interval_minutes")
+        val NOTIFICATION_PROMPT_DONE = booleanPreferencesKey("notification_prompt_done")
     }
 }
