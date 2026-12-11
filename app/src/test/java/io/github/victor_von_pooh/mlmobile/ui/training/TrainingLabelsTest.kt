@@ -10,6 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.MonitorMode
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -46,6 +47,48 @@ class TrainingLabelsTest {
         assertEquals(Message(R.string.duration_seconds, listOf(59L)), durationMessage(59.4))
         assertEquals(Message(R.string.duration_minutes, listOf(2L, 5L)), durationMessage(125.0))
         assertEquals(Message(R.string.duration_hours, listOf(1L, 1L)), durationMessage(3700.0))
+    }
+
+    @Test
+    fun formatsRemaining() {
+        // 見積もりなので分まで (四捨五入). 1 分未満は「1 分ほど」
+        val running = TrainingJob(job = "j", state = "running", remainingSec = 483.0)
+        assertEquals(Message(R.string.remaining_minutes, listOf(8L)), remainingMessage(running))
+        assertEquals(Message(R.string.remaining_under_minute), remainingMessage(running.copy(remainingSec = 41.0)))
+        assertEquals(Message(R.string.remaining_hours_only, listOf(1L)), remainingMessage(running.copy(remainingSec = 3600.0)))
+        assertEquals(Message(R.string.remaining_hours, listOf(1L, 5L)), remainingMessage(running.copy(remainingSec = 3900.0)))
+        // 早期終了を使う学習は「長くて」を付ける
+        val early = running.copy(mayStopEarlyJson = JsonPrimitive(true))
+        assertEquals(Message(R.string.remaining_minutes_upper, listOf(8L)), remainingMessage(early))
+        assertEquals(Message(R.string.remaining_under_minute_upper), remainingMessage(early.copy(remainingSec = 30.0)))
+        assertEquals(Message(R.string.remaining_hours_only_upper, listOf(2L)), remainingMessage(early.copy(remainingSec = 7200.0)))
+        assertEquals(Message(R.string.remaining_hours_upper, listOf(1L, 5L)), remainingMessage(early.copy(remainingSec = 3900.0)))
+        // 1 秒より短ければ, PC と同じく「まもなく終わります」 (上限でも同じ)
+        assertEquals(Message(R.string.remaining_soon), remainingMessage(running.copy(remainingSec = 0.4)))
+        assertEquals(Message(R.string.remaining_soon), remainingMessage(early.copy(remainingSec = 0.4)))
+        // 分の境界
+        assertEquals(Message(R.string.remaining_under_minute), remainingMessage(running.copy(remainingSec = 59.9)))
+        assertEquals(Message(R.string.remaining_minutes, listOf(1L)), remainingMessage(running.copy(remainingSec = 60.0)))
+        assertEquals(Message(R.string.remaining_minutes, listOf(1L)), remainingMessage(running.copy(remainingSec = 89.0)))
+        assertEquals(Message(R.string.remaining_minutes, listOf(2L)), remainingMessage(running.copy(remainingSec = 90.0)))
+        assertEquals(Message(R.string.remaining_hours_only, listOf(1L)), remainingMessage(running.copy(remainingSec = 3599.0)))
+        // 残りが無いときは, いつ出るかを書く. 有限でない値も無いのと同じ
+        val first = running.copy(remainingSec = null, remainingAfterJson = JsonPrimitive("epoch"))
+        assertEquals(Message(R.string.training_remaining_after_first_epoch), remainingMessage(first))
+        assertEquals(
+            Message(R.string.training_remaining_after_first_epoch),
+            remainingMessage(first.copy(remainingSec = Double.NaN)),
+        )
+        assertEquals(
+            Message(R.string.training_remaining_after_first_valid),
+            remainingMessage(first.copy(remainingAfterJson = JsonPrimitive("valid"))),
+        )
+        // 終わるまで出ない学習 (1 エポックだけなど) は欄を出さない
+        assertNull(remainingMessage(first.copy(remainingAfterJson = null)))
+        // 状態が分からないジョブは, 最初のエポックの間とは限らないので「-」
+        assertEquals(Message(R.string.value_none), remainingMessage(first.copy(state = "unknown")))
+        // 後の処理中は欄を出さない
+        assertNull(remainingMessage(running.copy(state = "finishing")))
     }
 
     @Test

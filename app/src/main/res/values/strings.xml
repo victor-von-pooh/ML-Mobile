@@ -112,6 +112,8 @@
     <string name="training_part_value">%1$s</string>
     <string name="training_elapsed">経過時間</string>
     <string name="training_remaining">残り時間</string>
+    <string name="training_remaining_after_first_epoch">最初のエポックが終わると出ます</string>
+    <string name="training_remaining_after_first_valid">最初の検証が終わると出ます</string>
     <string name="training_started">開始時刻</string>
     <string name="training_finished">終了時刻</string>
     <string name="training_taken">所要時間</string>
@@ -124,6 +126,15 @@
     <string name="duration_seconds">%1$d 秒</string>
     <string name="duration_minutes">%1$d 分 %2$d 秒</string>
     <string name="duration_hours">%1$d 時間 %2$d 分</string>
+    <string name="remaining_soon">まもなく終わります</string>
+    <string name="remaining_under_minute">1 分ほど</string>
+    <string name="remaining_minutes">約 %1$d 分</string>
+    <string name="remaining_hours_only">約 %1$d 時間</string>
+    <string name="remaining_hours">約 %1$d 時間 %2$d 分</string>
+    <string name="remaining_under_minute_upper">長くて 1 分ほど</string>
+    <string name="remaining_minutes_upper">長くて %1$d 分ほど</string>
+    <string name="remaining_hours_only_upper">長くて %1$d 時間ほど</string>
+    <string name="remaining_hours_upper">長くて %1$d 時間 %2$d 分ほど</string>
     <string name="training_stop">学習を止める</string>
     <string name="training_stopping">止めています…</string>
     <string name="training_stop_requested">止めるよう要求しました。エポックの区切りで止まります。</string>

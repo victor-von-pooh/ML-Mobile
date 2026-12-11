@@ -618,7 +618,8 @@ private fun JobCard(
                         liveElapsedSec(job.elapsedSec, loadedAtMs, nowMs)
                     }
                     InfoRow(R.string.training_elapsed, elapsedMessage(elapsed))
-                    InfoRow(R.string.training_remaining, durationMessage(job.remainingSec))
+                    // 後の処理中は残り時間の欄を出さない (見積もれないため. 状態の名前で後の処理中と分かる)
+                    remainingMessage(job)?.let { InfoRow(R.string.training_remaining, it) }
                 }
             }
             // 状態の名前が変わったときだけ伝える, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.

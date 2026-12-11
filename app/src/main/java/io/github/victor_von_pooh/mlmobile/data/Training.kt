@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
@@ -139,11 +140,17 @@ private fun JsonObject.positiveInt(name: String): Int? {
  * @property finishedAt 終わった時刻. 動いている間は null
  * @property epoch エポックの進捗. 無ければ null
  * @property elapsedSec 経過の秒. 無ければ null
- * @property remainingSec 残りの秒の目安. 求められなければ null
+ * @property remainingSec 残りの秒の目安. 最初のエポックを終えるまでと, 求められなければ null
+ * @property mayStopEarlyJson 学習の設定で早期終了を使うかの JSON のまま. 読むときに [mayStopEarly] で型にする
+ *   (崩れた値で一覧の全体を読めなくしないため)
+ * @property remainingAfterJson 残りの秒がいつ出るかの JSON のまま. 読むときに [remainingAfter] で型にする (同じ理由)
  * @property warning 警告の値 (`none`, `loss_not_finite`, `loss_stalled`). 無ければ null (警告が無い古い ML-Studio. `none` と同じに扱う)
  * @property part 段に分けた問題の段の名前. 段が 1 つの問題では null
  * @property earlyStopJson 早期終了の JSON のまま. 読むときに [earlyStop] で型にする (崩れた値で一覧の全体を読めなくしないため)
  */
+/** 残りの秒がいつ出るかの, 知っている値. */
+private val REMAINING_AFTER_VALUES = setOf("epoch", "valid")
+
 @Serializable
 data class TrainingJob(
     val job: String,
@@ -153,10 +160,22 @@ data class TrainingJob(
     val epoch: EpochProgress? = null,
     @SerialName("elapsed_sec") val elapsedSec: Double? = null,
     @SerialName("remaining_sec") val remainingSec: Double? = null,
+    @SerialName("may_stop_early") val mayStopEarlyJson: JsonElement? = null,
+    @SerialName("remaining_after") val remainingAfterJson: JsonElement? = null,
     val warning: String? = null,
     val part: String? = null,
     @SerialName("early_stop") val earlyStopJson: JsonElement? = null,
 ) {
+    /** 学習の設定で早期終了を使うか. 真なら残りの秒は上限. 真偽値の true のときだけ真 (無い, 崩れた値, 古い ML-Studio は偽). */
+    val mayStopEarly: Boolean get() = (mayStopEarlyJson as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+
+    /**
+     * 残りの秒がまだ無いときに, いつ出るか (`epoch` は最初のエポックの後, `valid` は最初の検証の後).
+     * 残りが出ているとき, 終わるまで出ない学習 (1 エポックだけなど), 知らない値, 崩れた値は null.
+     */
+    val remainingAfter: String? get() = (remainingAfterJson as? JsonPrimitive)
+        ?.takeIf { it.isString }?.content?.takeIf { it in REMAINING_AFTER_VALUES }
+
     /** 早期終了で止まったこと. 止まっていない学習と, 項目を返さない古い ML-Studio では null. */
     val earlyStop: EarlyStop? get() = parseEarlyStop(earlyStopJson)
 

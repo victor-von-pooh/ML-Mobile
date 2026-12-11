@@ -64,6 +64,48 @@ fun durationMessage(seconds: Double?): Message {
 }
 
 /**
+ * 残り時間の欄の値. 後の処理中は欄を出さないので null (学習の後の処理の長さは見積もれないため).
+ *
+ * 学習中で残りがまだ無いとき (ML-Dashboard は最初の検証を含むエポックを終えるまで見積もらない) は, いつ出るかを
+ * 書く (「-」だと, なぜ出ないのか, 待てば出るのかが分からないため). 終わるまで出ない学習は欄を出さない.
+ * 見積もりなので, 秒まで書くと正確そうに見えすぎる. 分まで (四捨五入) にし, 1 分未満は「1 分ほど」.
+ * 早期終了を使う学習は, 予定より早く終わることがあるので「長くて 8 分ほど」と上限として書く (「約」は付けない).
+ * 言い方は PC の ML-Dashboard の残り時間にそろえる.
+ */
+fun remainingMessage(job: TrainingJob): Message? {
+    if (job.jobState == JobState.Finishing) return null
+    val seconds = job.remainingSec?.takeIf { it.isFinite() }
+    if (seconds == null) {
+        // 状態が分からないジョブは, 最初のエポックの間とは限らないので「-」
+        if (job.jobState != JobState.Running) return Message(R.string.value_none)
+        return when (job.remainingAfter) {
+            "epoch" -> Message(R.string.training_remaining_after_first_epoch)
+            "valid" -> Message(R.string.training_remaining_after_first_valid)
+            // 終わるまで出ない学習 (1 エポックだけなど) と, 返さない古い ML-Studio は欄を出さない
+            else -> null
+        }
+    }
+    val upper = job.mayStopEarly
+    // 1 秒より短ければ, PC と同じく「まもなく終わります」
+    if (seconds < 1) return Message(R.string.remaining_soon)
+    if (seconds < 60) {
+        return Message(if (upper) R.string.remaining_under_minute_upper else R.string.remaining_under_minute)
+    }
+    val minutes = Math.round(seconds / 60)
+    return when {
+        minutes < 60 -> Message(if (upper) R.string.remaining_minutes_upper else R.string.remaining_minutes, listOf(minutes))
+        minutes % 60 == 0L -> Message(
+            if (upper) R.string.remaining_hours_only_upper else R.string.remaining_hours_only,
+            listOf(minutes / 60),
+        )
+        else -> Message(
+            if (upper) R.string.remaining_hours_upper else R.string.remaining_hours,
+            listOf(minutes / 60, minutes % 60),
+        )
+    }
+}
+
+/**
  * 動いているジョブの経過の秒を, 読み込んだ時刻 [loadedAtMs] から今 [nowMs] までの分だけ進める
  * (どちらも端末が起きてからのミリ秒. 時計の種類は [TrainingViewModel] の `clock` を見る).
  * 読み込んだ [elapsedSec] は読み込んだ時点の値なので, 次に読み込むまでの間をカードの側で加える.

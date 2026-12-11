@@ -52,7 +52,8 @@ class ElapsedTimeTest {
     /** 最初に読み込んだ時点で, 動き始めて 125 秒たっているジョブ. */
     private val baseRunning = TrainingJob(
         job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
-        epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0,
+        // 3 エポック目で残りが出ている (実際に近い値)
+        epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 1062.0,
     )
 
     /** ML-Studio のレスポンス. 動いているジョブの経過の秒は, 時計が進んだ分だけ増える. */
