@@ -91,7 +91,7 @@ class ResultDetailScreenTest {
     }
 
     @Test
-    fun titlesSameAsListEvenWhenResultIsNotInList() {
+    fun titlesSameAsListForResultInList() {
         // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
         val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")
         val older = InferenceResult(id = "o", kind = "image", createdAt = "2026-12-01T09:30:00")

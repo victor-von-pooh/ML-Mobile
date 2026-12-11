@@ -10,6 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.common.parseInstant
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
 // (JVM の単体テストで振り分けを確認できるようにするため. ui/training/TrainingLabels.kt と同じ考え).
@@ -68,8 +69,10 @@ fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>): 
  * 段の無い結果は, 同じ一覧に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
  * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
  * それでも同じ題が残る結果 (同じ分の同じ種類など) は, 手がかりに作成の順の通し番号を添える (「(画像 1)」「(画像 2)」).
- * 作成日時 (秒まで) の古い方から 1, 2, … と数える. 日時が同じか読めないときは, 一覧 (新しい順) の後ろを古い方とする.
- * 再読み込みで新しい結果が増えても, 前の結果の番号は変わらない.
+ * 作成日時 (秒まで) の古い方から 1, 2, … と数える. 日時は時差を直した実際の時刻で比べる (時差の無い時刻は端末の時差で読む).
+ * 作成日時が同じ, または読めないときは, 一覧 (新しい順) の後ろを古い方とする.
+ * 読めない日時と null は, 読めた日時より新しい側 (最後の番号) に置く.
+ * 作成日時が読める結果は, 新しい結果が増えても番号が変わらない. 古い結果が一覧から消えると, 番号は詰まる.
  */
 fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
     val perMinute = results.groupingBy { formatTime(it.createdAt) }.eachCount()
@@ -83,13 +86,15 @@ fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
         }
         result.id to TitleParts(time, clue)
     }
-    // 同じ題が残る組に, 古い方から番号を振る. 組の中は同じ分なので, 時刻の文字の並びで古い順になる
-    // (一覧を逆にしてから安定な並べ替えをするので, 時刻が同じなら一覧の後ろが先)
+    // 同じ題が残る組に, 古い方から番号を振る.
+    // 一覧を逆にして (古い側が先) から, 日時が読める結果 -> 読めない結果の順に, 時刻で安定に並べ替える.
+    // 安定なので, 時刻が同じか読めない結果は一覧の後ろが先になる
     val numbers = mutableMapOf<String, Int>()
     results.asReversed().groupBy { parts.getValue(it.id) }.values
         .filter { it.size > 1 }
         .forEach { same ->
-            same.sortedBy { it.createdAt.orEmpty() }.forEachIndexed { index, result -> numbers[result.id] = index + 1 }
+            same.sortedWith(compareBy<InferenceResult> { parseInstant(it.createdAt) == null }.thenBy { parseInstant(it.createdAt) })
+                .forEachIndexed { index, result -> numbers[result.id] = index + 1 }
         }
     return parts.mapValues { (id, title) ->
         val clue = title.clue?.let { clue -> numbers[id]?.let { Message(R.string.results_title_clue_number, listOf(clue, it)) } ?: clue }
