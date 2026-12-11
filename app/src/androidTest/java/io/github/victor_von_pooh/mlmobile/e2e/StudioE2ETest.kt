@@ -113,7 +113,7 @@ import java.time.LocalTime
  * 2 つ目の問題は, 赤の判定の結果と, 判定が「確認できません」の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
  * 判定が「確認できません」の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
- * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss の曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
+ * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
  * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
@@ -560,8 +560,8 @@ class StudioE2ETest {
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
         // 12e. 赤の判定の結果は, 元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
-        // 「元の学習の loss の曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
-        composeRule.onNode(hasText("元の学習の loss の曲線") and hasClickAction()).performScrollTo().performClick()
+        // 「元の学習の loss 曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
+        composeRule.onNode(hasText("元の学習の loss 曲線") and hasClickAction()).performScrollTo().performClick()
         waitForText("学習の進捗")
         waitForText("この結果の元になった学習は、この問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細が開いたままなら一覧へ戻し, 次の手順のために 1 つ目の問題を選び直す

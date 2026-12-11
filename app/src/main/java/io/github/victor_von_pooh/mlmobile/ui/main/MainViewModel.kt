@@ -119,7 +119,7 @@ class MainViewModel(
 
     /**
      * 問題 [problem] を選び, その学習のタブでジョブ [job] の曲線を開く要求を置く.
-     * [fromResult] は結果の詳細の「元の学習の loss の曲線」から開くときに true にする.
+     * [fromResult] は結果の詳細の「元の学習の loss 曲線」から開くときに true にする.
      */
     fun openJob(problem: SelectedProblem, job: String, fromResult: Boolean = false) {
         select(problem)

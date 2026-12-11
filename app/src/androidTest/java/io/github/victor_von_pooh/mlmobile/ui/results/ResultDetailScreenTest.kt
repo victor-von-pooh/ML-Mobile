@@ -124,7 +124,7 @@ class ResultDetailScreenTest {
     fun opensCurveOnlyWhenResultHasJob() {
         show(green.copy(jobJson = JsonPrimitive("a1b2c3d4e5f6")))
 
-        composeRule.onNodeWithText("元の学習の loss の曲線").performScrollTo().assertHasClickAction().performClick()
+        composeRule.onNodeWithText("元の学習の loss 曲線").performScrollTo().assertHasClickAction().performClick()
         assertEquals(listOf("a1b2c3d4e5f6"), opened)
     }
 
@@ -132,7 +132,7 @@ class ResultDetailScreenTest {
     fun hidesCurveButtonWithoutJob() {
         show(green)
 
-        composeRule.onNodeWithText("元の学習の loss の曲線").assertDoesNotExist()
+        composeRule.onNodeWithText("元の学習の loss 曲線").assertDoesNotExist()
     }
 
     @Test
