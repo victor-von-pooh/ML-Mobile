@@ -48,11 +48,37 @@ fun verdictName(verdict: Verdict): Int =
     }
 
 /**
- * 結果の題. 作成日時 [iso] から「12/10 22:53 の結果」にする. 時刻が無いか読めなければ null (画面は「-」).
+ * 結果 [result] の題. 作成日時から「12/10 22:53 の結果」にする.
  * ユーザーが結果を見分けたいのは「いつの結果か」なので, パッケージの名前 (内部の実験の場所を含む) は題に使わない.
+ *
+ * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (「天気」の段)」).
+ * 段に分けた問題の結果は, 段の名前 (つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
+ * 段の無い結果は, 同じ一覧 [others] に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
+ * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
+ *
+ * 引数に [Message] を入れ子で持つので, 文にするときは [resolve] を使う.
  */
-fun resultTitleMessage(iso: String?): Message? =
-    formatTime(iso)?.let { Message(R.string.results_card_title, listOf(it)) }
+fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>): Message {
+    val time = formatTime(result.createdAt)
+    val part = resultPartClue(result)
+    val kind = bundleKindMessage(result.bundleKind)
+    return when {
+        time == null -> Message(R.string.results_title_no_time, listOf(part ?: kind))
+        part != null -> Message(R.string.results_title_with_clue, listOf(time, part))
+        others.count { formatTime(it.createdAt) == time } > 1 -> Message(R.string.results_title_with_clue, listOf(time, kind))
+        else -> Message(R.string.results_card_title, listOf(time))
+    }
+}
+
+/** 題に添える段の手がかり (「「天気」の段」か「全てをつないだ最終の答え」). 段の無い結果は null. */
+private fun resultPartClue(result: InferenceResult): Message? {
+    val part = result.part
+    return when {
+        result.chain != null -> Message(R.string.results_chain_value)
+        part != null -> Message(R.string.results_title_part, listOf(part))
+        else -> null
+    }
+}
 
 /** 時刻の文字 [iso] を, 年を含む「2026/11/30 21:05」の文にする (詳細の画面用). 無いか読めなければ「-」. */
 fun fullTimeMessage(iso: String?): Message {

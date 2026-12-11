@@ -5,9 +5,12 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
-import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -41,12 +44,45 @@ class ResultsLabelsTest {
     }
 
     @Test
-    fun titlesResultWithTime() {
+    fun titlesResultWithTimeAndCluesForSameMinute() {
+        val time = "2026-11-30T21:05:00"
+        val image = InferenceResult(id = "a", kind = "image", createdAt = time)
+        val ready = InferenceResult(id = "b", kind = "ready", createdAt = time)
+        val later = InferenceResult(id = "c", kind = "image", createdAt = "2026-11-30T22:00:00")
         // 題は作成日時の「11/30 21:05 の結果」. 時差の無い時刻は書かれたまま表示する
-        assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage("2026-11-30T21:05:00"))
-        // 時刻が無いか読めなければ題は無い (画面は「-」)
-        assertNull(resultTitleMessage(null))
-        assertNull(resultTitleMessage("昨日"))
+        assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage(image, listOf(image, later)))
+        // 同じ分の結果が他にあれば, 種類を添える
+        assertEquals(
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.kind_image))),
+            resultTitleMessage(image, listOf(image, ready, later)),
+        )
+        // 段のある結果は, 同じ分の結果が無くても段の名前を添える. つないだ最終の答えはその旨を添える
+        val part = image.copy(partJson = JsonPrimitive("天気"))
+        assertEquals(
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_part, listOf("天気")))),
+            resultTitleMessage(part, listOf(part)),
+        )
+        val chain = image.copy(
+            chainJson = buildJsonObject {
+                put("final", "判定")
+                put("parts", buildJsonArray { add("天気"); add("判定") })
+            },
+        )
+        assertEquals(
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_chain_value))),
+            resultTitleMessage(chain, listOf(chain)),
+        )
+        // 時刻が無いか読めなければ, 段か種類を題にする (パッケージの名前は使わない)
+        val noTime = InferenceResult(id = "d", bundle = "内部の名前 (x/2026-12-10/22-51-29)", kind = "image", createdAt = "昨日")
+        assertEquals(
+            Message(R.string.results_title_no_time, listOf(Message(R.string.kind_image))),
+            resultTitleMessage(noTime, listOf(noTime)),
+        )
+        val noTimePart = noTime.copy(createdAt = null, partJson = JsonPrimitive("天気"))
+        assertEquals(
+            Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_part, listOf("天気")))),
+            resultTitleMessage(noTimePart, listOf(noTimePart)),
+        )
     }
 
     @Test

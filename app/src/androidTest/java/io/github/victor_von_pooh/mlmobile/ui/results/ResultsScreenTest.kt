@@ -33,6 +33,7 @@ import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -87,8 +88,8 @@ class ResultsScreenTest {
         // 種類の語は絞り込みのチップにも表示されるので, カードの側は項目の名前との連結で確認する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
-        // 題に時刻があるので, 作成日時の行は別に出さない
-        composeRule.onAllNodesWithText("作成日時", substring = true).assertCountEquals(0)
+        // 題に時刻があるので, 作成日時の行は別に出さない (時刻の無い結果の題「作成日時の分からない結果」とは別に, 項目名だけを探す)
+        composeRule.onAllNodesWithText("作成日時").assertCountEquals(0)
         // 項目の名前の文字は読み上げでは値と連結して読むので, 名前と値の連結で確認する
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
@@ -102,9 +103,10 @@ class ResultsScreenTest {
     fun showsDashAndSpokenNoneForMissingValues() {
         showContent(Loadable(value = listOf(withoutBrief)))
 
-        // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い結果の題も同じ
+        // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("なし")).assertIsDisplayed()
+        // 時刻が無い結果の題は, 種類を手がかりにする
+        composeRule.onNodeWithText("作成日時の分からない結果 (既製のモデル)").assertIsDisplayed()
         // パッケージの種類が読めれば, 読み上げは名前と値を連結する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
     }
@@ -134,11 +136,40 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun readsMissingTimeAsNone() {
-        // 作成日時が読めない結果の題は「-」で, 読み上げは「なし」
-        showContent(Loadable(value = listOf(InferenceResult(id = "r9", bundle = " ", createdAt = "昨日"))))
+    fun titlesMissingTimeWithPartOrKind() {
+        // 作成日時が読めない結果の題は, 段があれば段, 無ければ種類を手がかりにする (パッケージの名前は使わない)
+        showContent(
+            Loadable(
+                value = listOf(
+                    InferenceResult(id = "r9", bundle = "内部の名前", kind = "image", createdAt = "昨日"),
+                    InferenceResult(id = "r8", bundle = "内部の名前", kind = "image", partJson = JsonPrimitive("天気")),
+                ),
+            ),
+        )
 
-        composeRule.onNode(hasContentDescription("なし")).assertIsDisplayed()
+        composeRule.onNodeWithText("作成日時の分からない結果 (画像)").assertIsDisplayed()
+        composeRule.onNodeWithText("作成日時の分からない結果 (「天気」の段)").assertIsDisplayed()
+        composeRule.onAllNodesWithText("内部の名前", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun addsCluesToTitlesOfSameMinute() {
+        // 同じ分の結果は, 段があれば段の名前, 無ければ種類を題と読み上げに添える (TalkBack で見分けられるように)
+        val time = "2026-12-01T09:30:00"
+        showContent(
+            Loadable(
+                value = listOf(
+                    InferenceResult(id = "a", kind = "image", createdAt = time),
+                    InferenceResult(id = "b", kind = "ready", createdAt = time),
+                    InferenceResult(id = "c", kind = "table", createdAt = time, partJson = JsonPrimitive("天気")),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("12/1 09:30 の結果 (画像)").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (画像)")).assertHasClickAction()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (既製のモデル)")).performScrollTo().assertHasClickAction()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (「天気」の段)")).performScrollTo().assertHasClickAction()
     }
 
     @Test
@@ -365,7 +396,7 @@ class ResultsScreenTest {
         }
 
         composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果")).assertHasClickAction().performClick()
-        composeRule.onNode(hasContentDescription("詳細を見る: なし")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 作成日時の分からない結果 (既製のモデル)")).performScrollTo().performClick()
 
         assertEquals(listOf("r2", "r1"), opened)
     }
