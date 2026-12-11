@@ -86,7 +86,9 @@ class ShareTest {
         button.performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         button.performClick()
         assertEquals(1, shared.size)
-        assertTrue(shared[0].contains("推論の結果: 赤のパッケージ"))
+        // 先頭の行は画面と同じ題. パッケージの名前は入れない
+        assertTrue(shared[0].startsWith("12/1 09:30 の結果\n"))
+        assertFalse(shared[0].contains("赤のパッケージ"))
         assertTrue(shared[0].contains("学習の評価: 比べる相手を明らかに下回りました"))
         assertTrue(shared[0].contains("要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。"))
         assertFalse(shared[0].contains("決めた赤"))
@@ -102,9 +104,9 @@ class ShareTest {
 
     @Test
     fun resultTextUsesRealStrings() {
-        val text = resultShareTextOf(context, red, "解約の引き止め", "p1", acknowledged = false)
+        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "解約の引き止め", "p1", acknowledged = false)
         assertEquals(
-            "推論の結果: 赤のパッケージ\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
+            "12/1 09:30 の結果\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
                 "学習の評価: 比べる相手を明らかに下回りました。\n" +
                 "要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。",
             text,
@@ -113,7 +115,7 @@ class ShareTest {
 
     @Test
     fun resultTextOmitsProblemIdUsedAsName() {
-        val text = resultShareTextOf(context, red, "p-secret", "p-secret", acknowledged = true)
+        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "p-secret", "p-secret", acknowledged = true)
         assertTrue(text.contains("問題: -"))
         assertFalse(text.contains("p-secret"))
     }

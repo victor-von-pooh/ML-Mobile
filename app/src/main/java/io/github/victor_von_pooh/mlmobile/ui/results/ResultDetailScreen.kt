@@ -3,25 +3,16 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import io.github.victor_von_pooh.mlmobile.data.Verdict
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,27 +22,37 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
@@ -164,7 +165,17 @@ fun ResultDetailContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(result, problemName, problemId, acknowledged, onAcknowledge, announce = !showBack, onOpenCurve = onOpenCurve)
+            result != null -> ResultDetailCard(
+                result = result,
+                // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧が無ければこの結果だけで決める
+                title = resultTitleMessage(result, state.value ?: listOf(result)).resolve(LocalContext.current),
+                problemName = problemName,
+                problemId = problemId,
+                acknowledged = acknowledged,
+                onAcknowledge = onAcknowledge,
+                announce = !showBack,
+                onOpenCurve = onOpenCurve,
+            )
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
             state.value == null && state.problem != null ->
                 ProblemPanel(problem = state.problem, onRetry = onRefresh, onOpenConnect = onOpenConnect)
@@ -192,6 +203,7 @@ fun ResultDetailContent(
 @Composable
 private fun ResultDetailCard(
     result: InferenceResult,
+    title: String,
     problemName: String,
     problemId: String?,
     acknowledged: Boolean,
@@ -199,7 +211,7 @@ private fun ResultDetailCard(
     announce: Boolean,
     onOpenCurve: (String) -> Unit,
 ) {
-    val name = resultTitleMessage(result.createdAt)?.let { stringResource(it.id, *it.args.toTypedArray()) }
+    val name = title
     val brief = result.brief
     val showsConclusion = brief != null && !(holdsBrief(result) && !acknowledged)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -208,15 +220,13 @@ private fun ResultDetailCard(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val noneSpoken = stringResource(R.string.value_none_spoken)
                 Text(
-                    text = name ?: stringResource(R.string.value_none),
+                    text = name,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics {
                         heading()
-                        // 一覧と並べているとき, 結果を選び替えたことを読み上げで伝える (右の欄の名前が替わるため)
+                        // 一覧と並べているとき, 結果を選び替えたことを読み上げで伝える (右の欄の題が替わるため)
                         if (announce) liveRegion = LiveRegionMode.Polite
-                        if (name == null) contentDescription = noneSpoken
                     },
                 )
                 if (showsConclusion && brief != null) {
@@ -324,7 +334,7 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
 @Composable
 private fun MoreSection(
     result: InferenceResult,
-    name: String?,
+    name: String,
     problemName: String,
     problemId: String?,
     acknowledged: Boolean,
@@ -382,7 +392,7 @@ private fun MoreSection(
                     // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
                     val context = LocalContext.current
                     // 読み上げは「12/10 22:53 の結果を共有する」(題をそのまま渡すと「の結果」が重なるため, 時刻だけを渡す)
-                    ShareButton(bundleName = formatTime(result.createdAt), textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })
+                    ShareButton(bundleName = formatTime(result.createdAt), textProvider = { resultShareTextOf(context, result, name, problemName, problemId, acknowledged) })
                 }
             }
         }

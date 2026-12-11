@@ -49,7 +49,7 @@ fun shareProblemName(name: String?, id: String?): String? =
 private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke(id, args.toList())
 
 /**
- * 結果を共有するときのテキスト. パッケージの名前, 種類, 時刻の後に, 画面と同じ順で決めたこと, この結果, 学習の評価, 次にすることを 1 行ずつ並べる.
+ * 結果を共有するときのテキスト. 題 (画面と同じ「12/10 22:53 の結果」), 問題, 種類, 時刻の後に, 画面と同じ順で決めたこと, この結果, 学習の評価, 次にすることを 1 行ずつ並べる.
  *
  * 判定が赤で結論を隠している間 ([holdBrief] が true) は, 要約を入れず, 代わりに省いた項目と理由を明記して添える
  * (「要約 (決めたこと, この結果, 次にすること) は, 学習の評価が比べる相手を明らかに下回ったため省いています」).
@@ -57,7 +57,7 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  * 学習の評価の行は隠さない. 学習の評価は, 要約を省く文や「要約: -」の前に置く.
  *
  * @param words 文の要素を取得する関数
- * @param bundleName パッケージの名前. 無ければ null (「-」)
+ * @param title 結果の題 (画面と同じ. パッケージの名前は内部の場所を含み, 貼った先でも読んで分からないので使わない)
  * @param problemName 問題の名前 (貼った先で何の問題の結果か分かるように入れる). 無ければ null (「-」)
  * @param kind 種類の名前 (「画像」など)
  * @param time 時刻の文字. 無ければ null (「-」)
@@ -70,7 +70,7 @@ private fun Words.text(@StringRes id: Int, vararg args: String): String = invoke
  */
 fun resultShareText(
     words: Words,
-    bundleName: String?,
+    title: String,
     problemName: String?,
     kind: String,
     time: String?,
@@ -81,7 +81,7 @@ fun resultShareText(
     next: String?,
     holdBrief: Boolean,
 ): String = buildList {
-    add(words.text(R.string.share_result_title, bundleName.orNone()))
+    add(words.text(R.string.share_result_title, title))
     add(words.text(R.string.share_problem, problemName.orNone()))
     add(words.text(R.string.share_kind, kind))
     add(words.text(R.string.share_created, time.orNone()))

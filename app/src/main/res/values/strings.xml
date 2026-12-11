@@ -201,6 +201,9 @@
     <string name="results_chain_value">全てをつないだ最終の答え</string>
     <string name="results_created">作成日時</string>
     <string name="results_card_title">%1$s の結果</string>
+    <string name="results_title_with_clue">%1$s の結果 (%2$s)</string>
+    <string name="results_title_no_time">作成日時の分からない結果 (%1$s)</string>
+    <string name="results_title_part">「%1$s」の段</string>
     <string name="results_brief">要約</string>
     <string name="results_decided">決めたこと</string>
     <string name="results_verdict">この結果</string>
@@ -349,7 +352,7 @@
     <string name="share_button_spoken">%1$s の結果を共有する</string>
     <string name="share_button_spoken_plain">推論の結果を共有する</string>
     <string name="share_chooser_title">推論の結果を共有</string>
-    <string name="share_result_title">推論の結果: %1$s</string>
+    <string name="share_result_title">%1$s</string>
     <string name="share_kind">種類: %1$s</string>
     <string name="share_created">推論した時刻: %1$s</string>
     <string name="share_problem">問題: %1$s</string>

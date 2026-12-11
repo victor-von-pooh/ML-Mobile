@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,9 +48,10 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -174,6 +176,8 @@ fun ResultsContent(
             shown.forEach { result ->
                 ResultCard(
                     result = result,
+                    // 同じ題があるかは, 絞り込む前の一覧で見る (絞り込みで題が変わらないように)
+                    title = resultTitleMessage(result, results).resolve(LocalContext.current),
                     acknowledged = result.id in acknowledged,
                     selected = result.id == selectedId,
                     onAcknowledge = { onAcknowledge(result.id) },
@@ -185,7 +189,7 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. 題 (作成日時の「12/10 22:53 の結果」), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. 題 [title] ([resultTitleMessage]. 作成日時の「12/10 22:53 の結果」), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
  * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
@@ -194,6 +198,7 @@ fun ResultsContent(
 @Composable
 private fun ResultCard(
     result: InferenceResult,
+    title: String,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -208,17 +213,11 @@ private fun ResultCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val name = resultTitleMessage(result.createdAt)?.let { stringResource(it.id, *it.args.toTypedArray()) }
-            val noneSpoken = stringResource(R.string.value_none_spoken)
             Text(
-                // 時刻が無ければ「-」を表示し, 読み上げでは「なし」と読ませる
-                text = name ?: stringResource(R.string.value_none),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 // 見出しにして, 読み上げの見出しの移動で結果のカードの間を飛べるようにする
-                modifier = Modifier.semantics {
-                    heading()
-                    if (name == null) contentDescription = noneSpoken
-                },
+                modifier = Modifier.semantics { heading() },
             )
             if (selected) {
                 Text(
@@ -230,13 +229,12 @@ private fun ResultCard(
             InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
             // 段に分けた問題の結果だけ, どの段の結果かを出す
             resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
-            ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
+            ResultJudgements(result, bundleName = title, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上のタップできる大きさを保つ).
-            // 読み上げには題を添え, カードが複数あっても何の詳細か分かるようにする (時刻が無ければ「なし」)
+            // 読み上げには題を添え, カードが複数あっても何の詳細か分かるようにする (同じ分の結果は題に段か種類が入る)
             val showingSnapshot = LocalShowingSnapshot.current
-            val openName = name ?: noneSpoken
-            val openSpoken = stringResource(R.string.results_open_detail_spoken, openName)
+            val openSpoken = stringResource(R.string.results_open_detail_spoken, title)
             if (!showingSnapshot) {
                 TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
                     Text(stringResource(R.string.results_open_detail))

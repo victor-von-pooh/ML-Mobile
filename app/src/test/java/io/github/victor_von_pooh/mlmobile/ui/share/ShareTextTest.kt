@@ -11,7 +11,7 @@ import org.junit.Test
 /** 共有の文を作る関数の確認. 文の部品は strings.xml と同じ形の決めた文で取得する. */
 class ShareTextTest {
     private val templates = mapOf(
-        R.string.share_result_title to "推論の結果: %s",
+        R.string.share_result_title to "%s",
         R.string.share_kind to "種類: %s",
         R.string.share_created to "推論した時刻: %s",
         R.string.share_problem to "問題: %s",
@@ -33,7 +33,7 @@ class ShareTextTest {
     private fun result(hasBrief: Boolean = true, hold: Boolean = false, headline: String? = "比べる相手を上回りました") =
         resultShareText(
             words = words,
-            bundleName = "解約の予測",
+            title = "12/1 09:30 の結果",
             problemName = "解約の引き止め",
             kind = "画像",
             time = "2026/12/1 09:30",
@@ -46,10 +46,10 @@ class ShareTextTest {
         )
 
     @Test
-    fun resultTextListsNameKindTimeVerdictAndBrief() {
+    fun resultTextListsTitleKindTimeVerdictAndBrief() {
         assertEquals(
             listOf(
-                "推論の結果: 解約の予測",
+                "12/1 09:30 の結果",
                 "問題: 解約の引き止め",
                 "種類: 画像",
                 "推論した時刻: 2026/12/1 09:30",
@@ -84,29 +84,29 @@ class ShareTextTest {
     @Test
     fun showsDashForMissingValues() {
         val text = resultShareText(
-            words = words, bundleName = null, problemName = null, kind = "不明", time = null, experimentHeadline = null,
+            words = words, title = "作成日時の分からない結果 (不明)", problemName = null, kind = "不明", time = null, experimentHeadline = null,
             hasBrief = false, decided = null, verdictText = null, next = null, holdBrief = false,
         )
-        assertEquals("推論の結果: -\n問題: -\n種類: 不明\n推論した時刻: -\n要約: -", text)
+        assertEquals("作成日時の分からない結果 (不明)\n問題: -\n種類: 不明\n推論した時刻: -\n要約: -", text)
     }
 
     @Test
     fun dashesBlankBriefParts() {
         val text = resultShareText(
-            words = words, bundleName = "  ", problemName = null, kind = "画像", time = null, experimentHeadline = null,
+            words = words, title = "作成日時の分からない結果 (画像)", problemName = null, kind = "画像", time = null, experimentHeadline = null,
             hasBrief = true, decided = "決めた", verdictText = "", next = null, holdBrief = false,
         )
-        assertEquals("推論の結果: -\n問題: -\n種類: 画像\n推論した時刻: -\n決めたこと: 決めた\nこの結果: -\n次にすること: -", text)
+        assertEquals("作成日時の分からない結果 (画像)\n問題: -\n種類: 画像\n推論した時刻: -\n決めたこと: 決めた\nこの結果: -\n次にすること: -", text)
     }
 
     @Test
     fun collapsesEmptyBriefAndBlankHeadline() {
         val text = resultShareText(
-            words = words, bundleName = "x", problemName = "p", kind = "画像", time = "t", experimentHeadline = " ",
+            words = words, title = "x", problemName = "p", kind = "画像", time = "t", experimentHeadline = " ",
             hasBrief = true, decided = null, verdictText = "", next = " ", holdBrief = true,
         )
         // 要約の 3 項目が全て無ければ, 隠すものも無いので注記なしで「要約: -」の 1 行
-        assertEquals("推論の結果: x\n問題: p\n種類: 画像\n推論した時刻: t\n学習の評価: -\n要約: -", text)
+        assertEquals("x\n問題: p\n種類: 画像\n推論した時刻: t\n学習の評価: -\n要約: -", text)
     }
 
     @Test
