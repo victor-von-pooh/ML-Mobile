@@ -38,6 +38,35 @@ class TrainingTest {
     }
 
     @Test
+    fun keepsRemainingFieldsThroughJson() {
+        // 書いて読み直しても, 早期終了を使うかと残りがいつ出るかが残る
+        val json = Json { ignoreUnknownKeys = true }
+        val job = json.decodeFromString(
+            TrainingJob.serializer(),
+            """{"job": "j", "state": "running", "may_stop_early": true, "remaining_after": "valid"}""",
+        )
+        val again = json.decodeFromString(TrainingJob.serializer(), json.encodeToString(TrainingJob.serializer(), job))
+        assertTrue(again.mayStopEarly)
+        assertEquals("valid", again.remainingAfter)
+    }
+
+    @Test
+    fun readsBrokenRemainingFieldsAsMissing() {
+        // 型の崩れた値 (null, 数, 文字列の "true", 知らない値) でも一覧の全体を読み, 無いのと同じに扱う
+        val json = Json { ignoreUnknownKeys = true }
+        listOf(
+            """{"job": "j", "may_stop_early": null, "remaining_after": null}""",
+            """{"job": "j", "may_stop_early": 1, "remaining_after": 2}""",
+            """{"job": "j", "may_stop_early": "true", "remaining_after": "later"}""",
+            """{"job": "j", "may_stop_early": {}, "remaining_after": []}""",
+        ).forEach { text ->
+            val job = json.decodeFromString(TrainingJob.serializer(), text)
+            assertFalse(job.mayStopEarly)
+            assertNull(job.remainingAfter)
+        }
+    }
+
+    @Test
     fun readsJobs() = runTest {
         val (result, engine) = call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }
 

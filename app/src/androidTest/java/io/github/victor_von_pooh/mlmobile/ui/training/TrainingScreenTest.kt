@@ -47,6 +47,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,7 +65,8 @@ class TrainingScreenTest {
 
     private val running = TrainingJob(
         job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
-        epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null, remainingAfter = "epoch",
+        epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null,
+        remainingAfterJson = JsonPrimitive("epoch"),
     )
     private val completed = TrainingJob(
         job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
@@ -245,7 +247,7 @@ class TrainingScreenTest {
         // 値の無い欄 (完了の開始) は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
         // 最初のエポックの間の残り時間は, 「-」でなく, いつ出るかを書く
-        composeRule.onNodeWithText("最初のエポックの後に出ます").assertIsDisplayed()
+        composeRule.onNodeWithText("最初のエポックが終わると出ます").assertIsDisplayed()
     }
 
     @Test
@@ -530,12 +532,12 @@ class TrainingScreenTest {
 
     @Test
     fun showsRemainingByState() {
-        val early = running.copy(job = "j4", remainingSec = 700.0, mayStopEarly = true)
+        val early = running.copy(job = "j4", remainingSec = 700.0, mayStopEarlyJson = JsonPrimitive(true))
         val finishing = running.copy(job = "j5", state = "finishing", remainingSec = 30.0)
         showContent(jobs = listOf(running, early, finishing))
 
         // 最初のエポックの間は, いつ出るかを読む
-        composeRule.onAllNodes(hasContentDescription("残り時間 最初のエポックの後に出ます")).assertCountEquals(1)
+        composeRule.onAllNodes(hasContentDescription("残り時間 最初のエポックが終わると出ます")).assertCountEquals(1)
         // 早期終了を使う学習は上限として出す
         composeRule.onAllNodes(hasContentDescription("残り時間 長くて 12 分ほど")).assertCountEquals(1)
         // 後の処理中のカードには残り時間の欄が無い (3 枚のうち 2 枚だけ)

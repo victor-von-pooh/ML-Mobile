@@ -24,6 +24,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,12 +54,14 @@ class TrainingScreenshotTest {
         TrainingJob(
             job = "j4", state = "running", startedAt = "2026-11-30T21:05:00",
             // 残りは 12 エポックに 725 秒の速さで 8 エポック分 (実際に近い値). 早期終了を使うので「長くて 8 分ほど」と出る
-            epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, remainingSec = 483.0, mayStopEarly = true,
+            epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, remainingSec = 483.0,
+            mayStopEarlyJson = JsonPrimitive(true),
             warning = "loss_stalled",
         ),
+        // 5 エポックごとに検証する学習の, 最初の検証の前. 残り時間がいつ出るかの見え方を撮る
         TrainingJob(
-            job = "j3", state = "finishing", startedAt = "2026-11-30T20:40:00",
-            epoch = EpochProgress(20.0, 20.0), elapsedSec = 1500.0,
+            job = "j3", state = "running", startedAt = "2026-11-30T20:40:00",
+            epoch = EpochProgress(3.0, 20.0), elapsedSec = 190.0, remainingAfterJson = JsonPrimitive("valid"),
         ),
         // 早期終了で止まった学習. 状態の横の「早期終了」と短い文の見え方を撮る
         TrainingJob(

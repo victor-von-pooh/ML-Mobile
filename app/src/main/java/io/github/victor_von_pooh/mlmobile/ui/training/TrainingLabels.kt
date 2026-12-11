@@ -86,6 +86,8 @@ fun remainingMessage(job: TrainingJob): Message? {
         }
     }
     val upper = job.mayStopEarly
+    // 1 秒より短ければ, PC と同じく「まもなく終わります」
+    if (seconds < 1) return Message(R.string.remaining_soon)
     if (seconds < 60) {
         return Message(if (upper) R.string.remaining_under_minute_upper else R.string.remaining_under_minute)
     }
