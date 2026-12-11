@@ -85,7 +85,7 @@ class TrainingScreenshotTest {
         ),
     )
 
-    /** エポック 1 から 20 まで. 学習の損失は 1 / エポック, 検証の損失は 1.2 / エポック. */
+    /** エポック 1 から 20 まで. 学習の loss は 1 / エポック, 検証の loss は 1.2 / エポック. */
     private val curve = Curve(
         monitor = "valid/loss",
         series = listOf(
@@ -117,11 +117,11 @@ class TrainingScreenshotTest {
         Screenshots.capture(
             composeRule, name, darkTheme,
             beforeCapture = {
-                composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
+                composeRule.onNode(hasContentDescription("loss の曲線のグラフ", substring = true))
                     .performTouchInput { click(Offset(width * 0.5f, centerY)) }
                 // ダブルタップを待つ時間 (仮想の時計) を進めて, 1 回のタップとして扱わせる
                 composeRule.mainClock.advanceTimeBy(1_000)
-                composeRule.onNodeWithText("検証の損失").performClick()
+                composeRule.onNodeWithText("検証の loss").performClick()
             },
         ) {
             Column(modifier = Modifier.padding(16.dp)) { CurveChart(curve) }

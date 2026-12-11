@@ -87,17 +87,17 @@ class RunningJobCardReadAloudTest {
         // 問題名と状態名の次に「警告: …」を読み上げ, その後にエポックを読み上げる. 警告の無いカードは警告を読み上げない
         assertEquals(
             listOf(
-                listOf("解約の引き止め", "実行中", "警告: 損失が NaN になりました。", "エポック 3 / 20"),
-                listOf("図形の仕分け", "実行中", "警告: 損失が下がっていません。", "エポック 3 / 20"),
+                listOf("解約の引き止め", "実行中", "警告: loss が NaN になりました。", "エポック 3 / 20"),
+                listOf("図形の仕分け", "実行中", "警告: loss が下がっていません。", "エポック 3 / 20"),
                 listOf("需要の予測", "実行中", "エポック 3 / 20"),
             ),
             cards.map { it.config.getOrNull(SemanticsProperties.ContentDescription) },
         )
         // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
-        assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "損失が NaN になりました。" })
+        assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "loss が NaN になりました。" })
         // カードの外に, 警告を読み上げる要素が別に無い
         val order = composeRule.talkBackOrderOfAll()
-        assertEquals(1, order.count { it.contains("損失が NaN になりました。") })
-        assertEquals(1, order.count { it.contains("損失が下がっていません。") })
+        assertEquals(1, order.count { it.contains("loss が NaN になりました。") })
+        assertEquals(1, order.count { it.contains("loss が下がっていません。") })
     }
 }

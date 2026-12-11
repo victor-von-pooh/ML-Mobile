@@ -441,7 +441,7 @@ private fun ResultsContentPreview() {
             brief = Brief(
                 decided = "解約しそうな顧客を見分けます",
                 verdict = "reliable",
-                reason = "当てになります。検証の正解率は 91% です",
+                reason = "当てになります。検証の accuracy は 91% です",
                 next = "新しい顧客で試してください",
             ),
             experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },

@@ -41,7 +41,7 @@ class ResultsScreenshotTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。正解率は 91% です",
+            reason = "当てになります。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {

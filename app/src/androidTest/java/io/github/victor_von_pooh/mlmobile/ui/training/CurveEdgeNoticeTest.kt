@@ -27,7 +27,7 @@ class CurveEdgeNoticeTest {
     )
 
     private fun act(label: String) {
-        val chart = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
+        val chart = composeRule.onNode(hasContentDescription("loss の曲線のグラフ", substring = true))
         val action = chart.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
         composeRule.runOnUiThread { action.action() }
         // 操作の直後の 1 フレームだけ進める. 空にする処理はここで走り, 文を入れ直すのは待ちの後になる

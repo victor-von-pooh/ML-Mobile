@@ -105,7 +105,7 @@ class RunningJobsTest {
 
         composeRule.waitUntil(5_000) { mainViewModel.selected.value == SelectedProblem("p2", "図形の仕分け") }
         composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
-        composeRule.waitUntilCount(hasText("損失の曲線"))
+        composeRule.waitUntilCount(hasText("loss の曲線"))
         composeRule.waitForIdle()
         // タップしたジョブの曲線だけを, 1 回だけ読む
         assertEquals(listOf("job-b"), curveLoadedFor.toList())

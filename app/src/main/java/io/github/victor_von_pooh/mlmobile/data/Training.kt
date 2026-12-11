@@ -41,7 +41,7 @@ enum class JobState(val value: String?) {
 }
 
 /**
- * 動いている学習の警告 (一覧の `warning`). 損失がおかしいときに ML-Studio が付ける.
+ * 動いている学習の警告 (一覧の `warning`). loss がおかしいときに ML-Studio が付ける.
  *
  * @property value 応答の JSON の中の値
  */
@@ -49,10 +49,10 @@ enum class TrainingWarning(val value: String) {
     /** 警告なし. 判定しなかったときも. */
     None("none"),
 
-    /** 最新のエポックで, 学習か検証の損失が NaN か無限大. */
+    /** 最新のエポックで, 学習か検証の loss が NaN か無限大. */
     LossNotFinite("loss_not_finite"),
 
-    /** 最良のエポックの後に検証を 10 回しても, 検証の損失が下がらない. */
+    /** 最良のエポックの後に検証を 10 回しても, 検証の loss が下がらない. */
     LossStalled("loss_stalled"),
     ;
 
@@ -243,7 +243,7 @@ data class CurveSeries(
 }
 
 /**
- * ジョブの損失の曲線 (`GET /jobs/{job}/curve`).
+ * ジョブの loss の曲線 (`GET /jobs/{job}/curve`).
  *
  * @property x 横の軸の名前 (今は `epoch` だけ)
  * @property monitor 実験が監視する指標の名前. 無ければ null
@@ -283,7 +283,7 @@ suspend fun StudioClient.fetchTraining(problem: String): ApiResult<List<Training
         is ApiResult.Failed -> result
     }
 
-/** ジョブ [job] の損失の曲線を読む. */
+/** ジョブ [job] の loss の曲線を読む. */
 suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
     get(curvePath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), Curve.serializer())
 

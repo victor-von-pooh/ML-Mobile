@@ -1,13 +1,13 @@
 """
-studio-e2e で学習の警告 (損失が NaN, 損失が下がらない) を発生させる学習のスクリプト
+studio-e2e で学習の警告 (loss が NaN, loss が下がらない) を発生させる学習のスクリプト
 
 studio-e2e.sh が demo のプロジェクトのコピーに train_nan.py と train_stalled.py
 の名前で置き, ML-Dashboard のジョブの API で起動する. 動きはファイルの名前で決める.
 
-- train_nan.py: 学習率をわざと大きくして発散させ, 数エポックで損失が NaN になる
-- train_stalled.py: 学習率を 0 にして, 損失が全く下がらない
+- train_nan.py: 学習率をわざと大きくして発散させ, 数エポックで loss が NaN になる
+- train_stalled.py: 学習率を 0 にして, loss が全く下がらない
 
-ML-Found の Trainer は損失が NaN になるとエラーで止まる. 警告は動いている学習
+ML-Found の Trainer は loss が NaN になるとエラーで止まる. 警告は動いている学習
 にだけ付くので, Trainer を使わずに torch の学習のループを回し, ML-Found の
 ロガーで Trainer と同じ形のエポックの行 (「エポック N: train/loss=…」) を書く.
 run.json と progress.json も ML-Found の docs/FORMAT.md の形で書く (ML-Dashboard
@@ -34,7 +34,7 @@ PLANNED_EPOCHS = 100000
 # 1 エポックの間に待つ秒 (CPU をエミュレータに譲るため)
 EPOCH_SECONDS = 0.5
 
-# 発散させる学習率と, 損失が下がらない学習率
+# 発散させる学習率と, loss が下がらない学習率
 LEARNING_RATES = {"nan": 1.0e20, "stalled": 0.0}
 
 
@@ -74,12 +74,12 @@ def write_json(path: Path, data: dict) -> None:
 
 def number_text(value: float) -> str:
     """
-    損失の値を Trainer のエポックの行と同じ書き方にする関数
+    loss の値を Trainer のエポックの行と同じ書き方にする関数
 
     Parameters
     ----------
     value: float
-        損失
+        loss
 
     Returns
     ----------

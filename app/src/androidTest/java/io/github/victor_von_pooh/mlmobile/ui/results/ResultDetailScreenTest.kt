@@ -48,7 +48,7 @@ class ResultDetailScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。正解率は 91% です",
+            reason = "当てになります。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
@@ -124,7 +124,7 @@ class ResultDetailScreenTest {
     fun opensCurveOnlyWhenResultHasJob() {
         show(green.copy(jobJson = JsonPrimitive("a1b2c3d4e5f6")))
 
-        composeRule.onNodeWithText("元の学習の損失の曲線").performScrollTo().assertHasClickAction().performClick()
+        composeRule.onNodeWithText("元の学習の loss の曲線").performScrollTo().assertHasClickAction().performClick()
         assertEquals(listOf("a1b2c3d4e5f6"), opened)
     }
 
@@ -132,7 +132,7 @@ class ResultDetailScreenTest {
     fun hidesCurveButtonWithoutJob() {
         show(green)
 
-        composeRule.onNodeWithText("元の学習の損失の曲線").assertDoesNotExist()
+        composeRule.onNodeWithText("元の学習の loss の曲線").assertDoesNotExist()
     }
 
     @Test
@@ -152,7 +152,7 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("当てにできる理由")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNodeWithText("当てになります。正解率は 91% です").assertIsDisplayed()
+        composeRule.onNodeWithText("当てになります。accuracy は 91% です").assertIsDisplayed()
         // 種類, 識別子, 要約の 4 行は「詳しく」を開くと出る
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().assertHasClickAction().performClick()
@@ -165,7 +165,7 @@ class ResultDetailScreenTest {
         composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasContentDescription("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("当てになります。正解率は 91% です")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになります。accuracy は 91% です")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
@@ -176,13 +176,13 @@ class ResultDetailScreenTest {
         val detail = listed.copy(
             brief = listed.brief?.copy(
                 headline = "12 件のうち 7 件を「解約」と判断した",
-                headlineNote = "保留の 1 件は正解率に数えない。",
-                points = listOf("正解率は 92% (12 件中 11 件)。", "差があるとは言えない。"),
+                headlineNote = "保留の 1 件は accuracy に数えない。",
+                points = listOf("accuracy は 92% (12 件中 11 件)。", "差があるとは言えない。"),
             ),
             experimentVerdictJson = buildJsonObject {
                 put("level", "good")
                 put("reason", "比べる相手を上回りました。")
-                put("text", "正解率 0.92 は比べる相手の 0.75 を上回ります")
+                put("text", "accuracy 0.92 は比べる相手の 0.75 を上回ります")
             },
         )
         composeRule.setContent {
@@ -202,18 +202,18 @@ class ResultDetailScreenTest {
         // 詳細の値があれば, 結論の 1 文, 補足, 理由の箇条を出す
         composeRule.onNodeWithText("この結果: 注意").assertIsDisplayed()
         composeRule.onNodeWithText("12 件のうち 7 件を「解約」と判断した").assertIsDisplayed()
-        composeRule.onNodeWithText("保留の 1 件は正解率に数えない。").assertIsDisplayed()
+        composeRule.onNodeWithText("保留の 1 件は accuracy に数えない。").assertIsDisplayed()
         composeRule.onNodeWithText("なぜ当てにできないか").assertIsDisplayed()
-        composeRule.onNodeWithText("正解率は 92% (12 件中 11 件)。").assertIsDisplayed()
+        composeRule.onNodeWithText("accuracy は 92% (12 件中 11 件)。").assertIsDisplayed()
         composeRule.onNodeWithText("差があるとは言えない。").assertIsDisplayed()
         // 上から, ラベル, 結論, 理由の順
         val y = { text: String -> composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         assertTrue(y("この結果: 注意") < y("12 件のうち 7 件を「解約」と判断した"))
         assertTrue(y("12 件のうち 7 件を「解約」と判断した") < y("なぜ当てにできないか"))
         // 学習の評価の数字は「詳しく」の中
-        composeRule.onNodeWithText("正解率 0.92 は比べる相手の 0.75 を上回ります").assertDoesNotExist()
+        composeRule.onNodeWithText("accuracy 0.92 は比べる相手の 0.75 を上回ります").assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().performClick()
-        composeRule.onNodeWithText("正解率 0.92 は比べる相手の 0.75 を上回ります").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("accuracy 0.92 は比べる相手の 0.75 を上回ります").performScrollTo().assertIsDisplayed()
     }
 
     @Test

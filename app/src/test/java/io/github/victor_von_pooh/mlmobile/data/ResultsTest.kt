@@ -17,7 +17,7 @@ class ResultsTest {
     private val resultsJson = """
         {"items": [
           {"id": "r3", "bundle": "解約の予測", "kind": "image", "created_at": "2026-12-01T09:30:00+09:00",
-           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "reason": "当てになります。正解率は 91% です",
+           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "reason": "当てになります。accuracy は 91% です",
                      "next": "新しい顧客で試してください", "extra": 1}, "extra": 1},
           {"id": "r2", "bundle": "既製の分類", "kind": "ready", "created_at": "2026-11-30T21:05:00+09:00", "brief": null},
           {"id": "r1", "bundle": "新しい種類", "kind": "hologram", "created_at": null,
@@ -55,7 +55,7 @@ class ResultsTest {
         val brief = first.brief!!
         assertEquals("解約を見分けます", brief.decided)
         assertEquals(Verdict.Reliable, brief.verdictType)
-        assertEquals("当てになります。正解率は 91% です", brief.reason)
+        assertEquals("当てになります。accuracy は 91% です", brief.reason)
         assertEquals("新しい顧客で試してください", brief.next)
     }
 

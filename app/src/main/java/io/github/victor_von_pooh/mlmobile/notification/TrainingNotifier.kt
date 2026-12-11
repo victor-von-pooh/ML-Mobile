@@ -37,7 +37,7 @@ fun finishedTitle(state: JobState): Int? =
 @StringRes
 fun warningTitle(warning: TrainingWarning): Int? = warningText(warning)
 
-/** 損失の行の文字列を選ぶ. 書式引数は値, エポックの順. */
+/** loss の行の文字列を選ぶ. 書式引数は値, エポックの順. */
 @StringRes
 fun lossLineRes(loss: FinalLoss): Int =
     if (loss.validation) R.string.notification_training_loss_valid else R.string.notification_training_loss_train
@@ -50,7 +50,7 @@ fun lossLineRes(loss: FinalLoss): Int =
  */
 data class NotificationBody(val collapsed: String?, val expanded: String?)
 
-/** 問題の行 [problem] と損失の行 [loss] (どちらも無ければ null) から, 通知の本文を作る. */
+/** 問題の行 [problem] と loss の行 [loss] (どちらも無ければ null) から, 通知の本文を作る. */
 fun notificationBody(problem: String?, loss: String?): NotificationBody {
     val lines = listOfNotNull(problem, loss)
     return NotificationBody(

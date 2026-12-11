@@ -195,7 +195,7 @@ class LargeFontTest {
         }
 
         composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
-        composeRule.onNodeWithText("損失の曲線").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("loss の曲線").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -242,9 +242,9 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("損失が NaN になりました。").assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN になりました。").assertIsDisplayed()
         // 欄は縦に並べるだけで, 画面の外のカードは描かれないことがある. 文があることだけを確認する
-        composeRule.onNodeWithText("損失が下がっていません。").assertExists()
+        composeRule.onNodeWithText("loss が下がっていません。").assertExists()
         composeRule.assertFitsLargeFont()
     }
 
@@ -262,7 +262,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("損失が NaN になりました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN になりました。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -294,7 +294,7 @@ class LargeFontTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。正解率は 91% です",
+            reason = "当てになります。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {

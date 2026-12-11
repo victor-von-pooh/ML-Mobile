@@ -283,8 +283,8 @@ class TrainingNotificationTest {
         poll()
 
         val note = awaitShown(1).single()
-        assertEquals("問題: 解約の引き止め / 検証の損失 0.123 (10 エポック目)", note.text())
-        assertEquals("問題: 解約の引き止め\n検証の損失 0.123 (10 エポック目)", note.bigText())
+        assertEquals("問題: 解約の引き止め / 検証の loss 0.123 (10 エポック目)", note.text())
+        assertEquals("問題: 解約の引き止め\n検証の loss 0.123 (10 エポック目)", note.bigText())
     }
 
     @Test
@@ -292,7 +292,7 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed", curve = TRAIN_CURVE))
         poll()
 
-        assertEquals("問題: 解約の引き止め / 学習の損失 0.310 (10 エポック目)", awaitShown(1).single().text())
+        assertEquals("問題: 解約の引き止め / 学習の loss 0.310 (10 エポック目)", awaitShown(1).single().text())
     }
 
     @Test

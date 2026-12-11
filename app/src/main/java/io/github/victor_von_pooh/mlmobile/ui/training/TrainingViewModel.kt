@@ -78,7 +78,7 @@ fun needsAutoRefresh(jobs: Loadable<List<TrainingJob>>?, running: Loadable<List<
  * 学習の進捗の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
- * 損失の曲線は, ジョブごとに [CurveViewModel] が読む.
+ * loss の曲線は, ジョブごとに [CurveViewModel] が読む.
  *
  * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは保存した接続先の ML-Studio に問い合わせ,
  *   単体テストでは決めた応答を返す処理を渡す
@@ -231,7 +231,7 @@ class TrainingViewModel(
 }
 
 /**
- * 損失の曲線の ViewModel. ジョブ 1 つにつき 1 つ作り, そのジョブの曲線を読む.
+ * loss の曲線の ViewModel. ジョブ 1 つにつき 1 つ作り, そのジョブの曲線を読む.
  *
  * @param load 曲線を 1 回読む処理
  */

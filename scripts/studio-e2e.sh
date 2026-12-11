@@ -2,7 +2,7 @@
 # 本物の ML-Studio を起動し, エミュレータの ML-Mobile から接続して 4 つのタブを確認する (CI の studio-e2e ジョブが使う).
 # サンプルの問題を 2 つ作り, それぞれに学習のプロジェクト (ML-Dashboard の demo) を関連付ける. 追加の問題も 4 つ作り, 問題は合計で 6 つにする. 追加の問題のうち 1 つには, 学習の警告のための学習を結び付ける (学習を持つ問題は 3 つ, 持たない問題は 3 つになる).
 # 学習は 5 本開始する. 1 つ目の問題は数エポックで終わる学習と動き続ける学習, 2 つ目の問題は動き続ける学習. 残りの 2 本は学習の警告のための学習.
-# 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, 損失が NaN になる学習と下がらない学習を 1 本ずつ開始する.
+# 学習の警告と赤の判定のサンプルも作る. 学習の警告は, 追加の問題の 1 つに, loss が NaN になる学習と下がらない学習を 1 本ずつ開始する.
 # 赤の判定は, ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 追加の問題の 1 つで推論する. その後にテストを実行する.
 # ML-Studio は scripts/studio-e2e-server.py が疑似端末の下で動かす. テストは, このサーバーの HTTP エンドポイントで ML-Studio の停止, 起動, 一時停止, 再開を要求する.
 #
@@ -420,7 +420,7 @@ start_long_job() {
 }
 
 # 学習の警告が付く 2 本の学習を開始し, 警告が付くまでエポックが進むのを待つ. 使い方: start_warning_jobs 問題の ID
-# 損失が下がらない警告は, 最良のエポック (1) の後に検証が 10 回必要なので, 12 エポックまで待つ
+# loss が下がらない警告は, 最良のエポック (1) の後に検証が 10 回必要なので, 12 エポックまで待つ
 start_warning_jobs() {
   local project_id script job id epoch
   project_id="$(link_project "$1" warning)" || return 1
@@ -482,7 +482,7 @@ start_long_job "$PROJECT_ID"
 start_long_job "$OTHER_PROJECT_ID"
 
 # 1 つ目の追加の問題に学習のプロジェクトを結び付け, 学習の警告が付く 2 本の学習を開始する
-# train_nan.py は損失が NaN になり, train_stalled.py は損失が下がらない (中身は scripts/studio-e2e-warning-train.py)
+# train_nan.py は loss が NaN になり, train_stalled.py は loss が下がらない (中身は scripts/studio-e2e-warning-train.py)
 # どちらも止めるまで動き続けるので, ジョブの ID を LONG_IDS に追加して, 終了時に止める
 start_warning_jobs "${EXTRA_IDS[0]}" || exit 1
 

@@ -32,16 +32,16 @@
   - 接続: 接続コードの交換 (`POST /pair`), `GET /info`, トークンの保存, 保存した接続先への再接続
   - 問題のタブ: サンプルの問題 6 件 (学習を持つ 3 件と, 持たない 3 件) が一覧に表示され, 選べること. 5 つの段階の状態が ML-Studio の API と同じこと
   - 学習のタブ
-    - 終わった学習の損失の曲線
+    - 終わった学習の loss の曲線
     - 実行中の学習のエポックの進捗
     - 実行中の学習の欄
     - 「学習を止める」のダイアログと, ジョブが中断になるまで
     - 完了した学習の「同じ設定でやり直す」の確認ダイアログ. 「やめる」ではジョブの数が変わらず, 「やり直す」では新しいジョブが一覧に追加されること
     - 学習は 5 つ. 1 つ目の問題は数エポックで終わる学習と実行中の学習, 2 つ目の問題は実行中の学習
-    - 学習の警告: 学習を持たない追加の問題のうち 1 つで, 損失が NaN になる学習と損失が下がらない学習を実行する. ジョブのカードに 2 つの警告が表示されること. 警告が 1 回だけ通知されること
+    - 学習の警告: 学習を持たない追加の問題のうち 1 つで, loss が NaN になる学習と loss が下がらない学習を実行する. ジョブのカードに 2 つの警告が表示されること. 警告が 1 回だけ通知されること
   - 結果のタブ: 「まだ無い」状態の案内
     - 赤の判定の結果: ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 推論した結果のカードで結論が隠れること. 「承知の上で結論を見る」をタップすると結論が開くこと. 最後に読めた一覧でも結論が隠れること
-    - 結果の詳細から曲線を開く: 赤の判定の結果の詳細で「元の学習の損失の曲線」をタップすると学習のタブに切り替わり, 元の学習が ML-Studio に無いので「この結果の元になった学習は、この問題の学習の一覧にありません。…」が表示されること
+    - 結果の詳細から曲線を開く: 赤の判定の結果の詳細で「元の学習の loss の曲線」をタップすると学習のタブに切り替わり, 元の学習が ML-Studio に無いので「この結果の元になった学習は、この問題の学習の一覧にありません。…」が表示されること
     - 判定が「確認できません」の結果: 出力の形をベクトルにした推論パッケージで推論し, カードに「確認できません」と決めたことの文が表示されること
   - 写真のタブ: 画像の分類の推論パッケージ (学習しない) で, 写真 1 枚, 大きな写真, 縦の写真, 3 枚の一括を推論し, 結果と履歴が表示されること. 結果が, ML-Studio の API (推論の段階) で推論した結果と同じこと (縦の写真の向きを含む)
     - 3 枚の一括では, 1 枚目の進捗と, 送信中にボタンが無効になること, 2 枚目と 3 枚目への進捗を確認する
@@ -198,7 +198,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - 実行中, 後の処理中, 完了のジョブのカードで, 進捗バーの色と文字が暗い背景でも読めること: `TrainingScreenshotTest` の `dark` (明るい表示は `light`)
 - 段階の行を開いた詳細の文字が, 暗い表示でも読めること: `ProblemsStatesScreenshotTest` の `stageDetailDark` (明るい表示は `stageDetailLight`)
 - 問題のタブの 5 つの段階の状態が, ML-Studio の API が返す状態と同じであること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio` (本物の ML-Studio. 以下の 4 つも同じテスト)
-- 終わったジョブのカードをタップすると, 損失の曲線が表示され, カードにエポック「3 / 3」が表示されること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
+- 終わったジョブのカードをタップすると, loss の曲線が表示され, カードにエポック「3 / 3」が表示されること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 動き続ける学習が「実行中」で, 再取得するたびにエポックが進むこと. 再取得は, アクセシビリティの操作「再読み込み」で行う: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 「学習を止める」をタップすると「この学習を止めますか」のダイアログが表示され, 「やめる」では学習が動き続けること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - もう一度「学習を止める」をタップし, ダイアログの「学習を止める」をタップすると「止めるよう要求しました」が表示され, 再取得するとジョブが「中断」になること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
@@ -438,9 +438,9 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 - 全ての種類をオフにすると電池の補足が表示され, 1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
 - 全体のスイッチをオフにすると種類のスイッチが操作できなくなり, 選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
 - 保存した種類のスイッチの状態を読み込み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`, `SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
-- 完了の通知に検証の損失の行が表示され, 広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
-- 検証の損失が無いときは学習の損失の行が表示されること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
-- 中断の通知には損失の行が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
+- 完了の通知に検証の loss の行が表示され, 広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
+- 検証の loss が無いときは学習の loss の行が表示されること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
+- 中断の通知には loss の行が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
 - 警告が発生したときに 1 回だけ通知し, 同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`, `notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
 - 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
 - 「通知しない時間帯」の間は通知せず, 終わった後に通知すること: `TrainingEventsPollerTest` の `quietHoursSkipWarningsAndNotifyAfterwards`
@@ -461,7 +461,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 - 古い ML-Studio (`warning` が無い) では何も表示されないこと: `TrainingEventsPollerTest` の `oldStudioWithoutWarningShowsNothing`, `TrainingWarningScreenTest` の `jobCardShowsNothingWithoutWarning`
 - 一覧とジョブのカードに, アイコンと文で警告が表示され, 「警告: …」と読まれること: `TrainingWarningScreenTest` の `runningCardShowsNotFiniteWarningAndSpeaksIt`, `jobCardShowsWarning`
 - 文字を最大にしても、警告のカードが崩れないこと: `LargeFontTest` の `jobCardsWithWarnings`、`trainingJobCardWithWarning`
-- 実際の ML-Studio で, 損失が NaN になる学習と損失が下がらない学習のジョブのカードに, 2 つの警告が表示されること. 警告が通知され, もう一度確認しても同じ警告は通知されないこと: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
+- 実際の ML-Studio で, loss が NaN になる学習と loss が下がらない学習のジョブのカードに, 2 つの警告が表示されること. 警告が通知され, もう一度確認しても同じ警告は通知されないこと: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
 - 新しい結果が 1 件増えたら通知が 1 件表示され, タイトルが「新しい結果があります。」, 本文が「問題: 〈名前〉」になること: `TrainingNotificationTest` (エミュレータ) の `newResultShowsTitleAndProblemName`
 - 初回の確認では今ある結果を通知せず、同じ結果を 2 度通知しないこと: `TrainingNotificationTest` (エミュレータ) の `existingResultsAreNotNotifiedOnFirstCheckAndSameResultIsNotShownTwice`、`TrainingEventsPollerTest` の `firstCheckOnlyRemembersExistingResults`、`ResultAlertsTest` の `firstTimeNotifiesNothingAndRemembersEverything`
 - 新しい結果だけを通知すること: `ResultAlertsTest` の `notifiesResultsThatWereNotSeen`、`TrainingEventsPollerTest` の `notifiesOnlyTheNewResultAndNotAgain`、`notifiesNewResultOfAnotherProblemWithItsName`、`sameResultIdInAnotherProblemIsANewResult`
@@ -559,7 +559,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescription, stateDescription, カスタムアクション, 役割と状態) を確認します.
 読み上げの文は, アプリの関数を使わず固定の文字列と比べます. TalkBack が実際に読む速さや聞こえ方は, この章の手順で確認します.
 
-- 曲線の説明が「損失の曲線のグラフ。横はエポック、縦は損失。」で始まり, 系列ごとの最新の値と最初の値が続くこと. 学習全体のエポック数が分かれば「エポック 12 / 20」の形になること: `CurveReadAloudTest` の `descriptionReadsLatestAndFirstValueOfEachSeries`
+- 曲線の説明が「loss の曲線のグラフ。横はエポック、縦は loss。」で始まり, 系列ごとの最新の値と最初の値が続くこと. 学習全体のエポック数が分かれば「エポック 12 / 20」の形になること: `CurveReadAloudTest` の `descriptionReadsLatestAndFirstValueOfEachSeries`
 - 学習全体のエポック数が分からないときは「エポック 12」だけになること: `CurveReadAloudTest` の `descriptionOmitsTotalEpochsWhenUnknown`
 - 系列のボタンで隠すと読み上げから消え, ボタンが「非表示」と読まれること. 最後の 1 系列は操作できず「表示中。最後の 1 つは非表示にできません。」と読まれること: `CurveReadAloudTest` の `hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason`. タップで切り替わることは `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
@@ -575,7 +575,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
-- 警告のあるカードで, 状態名の次に「警告: 損失が NaN になりました。」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
+- 警告のあるカードで, 状態名の次に「警告: loss が NaN になりました。」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
 - 学習を止めるよう要求した後に「止めるよう要求しました。エポックの区切りで止まります。」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
@@ -765,7 +765,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 - 学習のタブを一時停止の後で初めて開くと, エラーの下に「<時刻> の時点の一覧です。…」の帯と, 保存した実行中のジョブのカードが表示されること
   - 帯に「接続するまで「学習を止める」は使えません。」が付くこと
   - 実行中の学習の欄にも, 「接続するまで曲線は開けません。」が表示されること
-  - ジョブのカードをタップしても, 「学習を止める」, 損失の曲線, 「選択中」が表示されないこと
+  - ジョブのカードをタップしても, 「学習を止める」, loss の曲線, 「選択中」が表示されないこと
 - 結果のタブを一時停止の後で初めて開くと, 帯と保存した結果のカードが表示され, 帯に「接続するまで結果の詳細は開けません。」が付くこと. 「詳細を見る」は表示されないこと
 - ML-Studio を再開して「再読み込み」を実行すると, 帯が消えて「詳細を見る」が表示されること. 学習のタブに「学習を止める」が戻り, 実行中の学習の欄のカードをタップできること
 - もう一度一時停止して再取得すると, 1 度読めた学習のタブにはエラーが表示され, 前の一覧が残り, 帯は付かないこと
@@ -831,7 +831,7 @@ TileService は, システムがバインドするまで使えません. その�
 `StudioE2ETest` の `walksFourTabsAgainstRealStudio` では, ML-Studio が 2 つの問題の学習を同時に動かし, 次の点を確認します.
 
 - 見出し「学習の進捗」の下の「実行中の学習」の欄に, 2 つの問題の学習が表示されること
-- 欄のカードをタップすると, 選んでいる問題が切り替わり, 損失の曲線が表示されること. 結果と写真のタブに, その問題の名前が表示されること
+- 欄のカードをタップすると, 選んでいる問題が切り替わり, loss の曲線が表示されること. 結果と写真のタブに, その問題の名前が表示されること
 - 学習を止めると, 再取得した後に欄から消え, 動かしている 2 つ目の問題の学習は残ること
 - 問題のタブで選んでいる問題を変えても, 欄には全ての問題の学習が表示されること
 - 問題が 6 つあるとき, 学習のタブを開くと, 下にスワイプして再読み込みしなくても欄のカードが表示されること. 読み込みが長く止まらないこと

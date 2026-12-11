@@ -56,7 +56,7 @@ class EarlyStopScreenTest {
     fun showsLabelAndSentenceWithBestEpoch() {
         show(job("a", """{"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}"""))
 
-        val sentence = "「検証の損失」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。"
+        val sentence = "「検証の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。"
         composeRule.onNodeWithText("早期終了").assertIsDisplayed()
         composeRule.onNodeWithText(sentence).assertIsDisplayed()
         // カードは 1 つにまとめて読むので, 状態, 「早期終了」, 文が同じ欄の読み上げに入る

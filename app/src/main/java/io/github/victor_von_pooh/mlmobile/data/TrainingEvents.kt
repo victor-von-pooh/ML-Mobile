@@ -66,7 +66,7 @@ suspend fun StudioClient.fetchInfo(): ApiResult<StudioInfo> =
  * @property problemName 問題の名前. 分からなければ null (画面では「-」)
  * @property state 終わったときの状態. [Completed][JobState.Completed], [Stopped][JobState.Stopped], [Failed][JobState.Failed] のどれか
  * @property connection 通知したときの接続先のキー ([connectionKeyOf]). 通知をタップしたとき, 今の接続先と違えば開かないために載せる. 分からなければ null
- * @property loss 完了した学習の最終エポックの損失. 中断と失敗のとき, 曲線に損失が無いとき, 曲線を読めなかったときは null
+ * @property loss 完了した学習の最終エポックの loss. 中断と失敗のとき, 曲線に loss が無いとき, 曲線を読めなかったときは null
  */
 data class FinishedTraining(
     val job: String,
@@ -78,22 +78,22 @@ data class FinishedTraining(
 )
 
 /**
- * 曲線の最後の点にある損失. 通知の本文に付ける.
+ * 曲線の最後の点にある loss. 通知の本文に付ける.
  *
- * @property validation 検証の損失 (`valid/loss`) なら true, 学習の損失 (`train/loss`) なら false
- * @property value 損失の値
+ * @property validation 検証の loss (`valid/loss`) なら true, 学習の loss (`train/loss`) なら false
+ * @property value loss の値
  * @property epoch その点のエポック
  */
 data class FinalLoss(val validation: Boolean, val value: Double, val epoch: Double)
 
-/** 検証の損失を表す系列の名前. */
+/** 検証の loss を表す系列の名前. */
 const val VALID_LOSS_SERIES = "valid/loss"
 
-/** 学習の損失を表す系列の名前. */
+/** 学習の loss を表す系列の名前. */
 const val TRAIN_LOSS_SERIES = "train/loss"
 
 /**
- * 曲線から最後の損失を選ぶ. 検証の損失の最後の点があればそれを, 無ければ学習の損失の最後の点を使う. どちらも無ければ null.
+ * 曲線から最後の loss を選ぶ. 検証の loss の最後の点があればそれを, 無ければ学習の loss の最後の点を使う. どちらも無ければ null.
  */
 fun Curve.finalLoss(): FinalLoss? {
     series.firstOrNull { it.name == VALID_LOSS_SERIES }?.pairs?.lastOrNull()
@@ -435,7 +435,7 @@ class TrainingEventsPoller(
     }
 
     /**
-     * 完了したジョブの曲線を 1 回読み, 最後の損失を返す. 損失は通知に必須ではないので, 完了以外のジョブと, 曲線を読めないとき
+     * 完了したジョブの曲線を 1 回読み, 最後の loss を返す. loss は通知に必須ではないので, 完了以外のジョブと, 曲線を読めないとき
      * (通信の失敗, 形が合わない) は null にして, 通知は今までどおり表示する.
      */
     private suspend fun finalLossOf(event: TrainingEvent): FinalLoss? {

@@ -178,7 +178,7 @@ enum class MainTab(
  * @param trainingViewModelFactory 学習のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param runningJobsViewModelFactory 学習のタブの上の「実行中の学習」の ViewModel の作り方. 全ての問題の実行中の学習を読む.
  *   画面のテストでは決まった一覧を返すものを渡せる
- * @param curveViewModelFactory 損失の曲線の ViewModel の作り方. 引数はジョブの識別子
+ * @param curveViewModelFactory loss の曲線の ViewModel の作り方. 引数はジョブの識別子
  * @param resultsViewModelFactory 結果のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  * @param photoViewModelFactory 写真のタブの ViewModel の作り方. 引数は選んだ問題の識別子
  */
@@ -307,7 +307,7 @@ fun MainScreen(
     // 結果の一覧のスクロール位置. 一覧と詳細が別の行き先でも, 幅が変わっても位置を保つために 1 か所で持つ.
     // 問題を替えたら新しくする (key). rememberScrollState は回転でも位置を保持する
     val resultsListScroll = key(selected?.id) { rememberScrollState() }
-    // 結果の詳細の「元の学習の損失の曲線」. 実行中の学習の 1 件をタップしたときと同じ openJob で, 学習のタブでその曲線を開く
+    // 結果の詳細の「元の学習の loss の曲線」. 実行中の学習の 1 件をタップしたときと同じ openJob で, 学習のタブでその曲線を開く
     val openResultCurve: (SelectedProblem, String) -> Unit = { problem, job ->
         mainViewModel.openJob(problem, job, fromResult = true)
         navController.openTab(MainTab.Training)
@@ -745,7 +745,7 @@ private fun NavHostController.onTabClick(tab: MainTab, selected: Boolean) {
  * 読み上げは左の一覧から右の詳細の順に進む (見出しの移動も同じ順).
  *
  * @param detailId 右に表示する結果の識別子. 選んでいなければ null
- * @param onOpenCurve 詳細の「元の学習の損失の曲線」をタップしたとき (ジョブの識別子)
+ * @param onOpenCurve 詳細の「元の学習の loss の曲線」をタップしたとき (ジョブの識別子)
  * @param listScroll 一覧のスクロール位置
  * @param skipInitialRefresh 一覧を最初に表示するときの再読み込みを省くか (結果のタブの中で結果を選んだときだけ true)
  */
