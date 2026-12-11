@@ -57,7 +57,7 @@ class CurveGestureTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** エポック 1 から 21 まで. 学習の損失は 1 / エポック, 検証の損失は 1.2 / エポック. */
+    /** エポック 1 から 21 まで. 学習の loss は 1 / エポック, 検証の loss は 1.2 / エポック. */
     private val curve = Curve(
         series = listOf(
             CurveSeries("train/loss", (1..21).map { listOf(it.toDouble(), 1.0 / it) }),
@@ -65,7 +65,7 @@ class CurveGestureTest {
         ),
     )
 
-    private fun chart() = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true))
+    private fun chart() = composeRule.onNode(hasContentDescription("loss の曲線のグラフ", substring = true))
 
     private val windowRegex = Regex("エポック ([0-9.]+) から ([0-9.]+) を見ています。")
 
@@ -230,17 +230,17 @@ class CurveGestureTest {
     fun tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem() {
         showChart()
 
-        // 左の端をタップするとエポック 1. 学習の損失は 1 / 1 = 1.00, 検証の損失は 1.2 / 1 = 1.20
+        // 左の端をタップするとエポック 1. 学習の loss は 1 / 1 = 1.00, 検証の loss は 1.2 / 1 = 1.20
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("エポック 1").assertExistsNow()
-        composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
-        composeRule.onNodeWithText("検証の損失: 1.20").assertExistsNow()
+        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
+        composeRule.onNodeWithText("検証の loss: 1.20").assertExistsNow()
 
         // 右の端をタップすると, 値の表示がエポック 21 に切り替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
         tapChart { Offset(width - 3f, centerY) }
         composeRule.onNodeWithText("エポック 21").assertExistsNow()
-        composeRule.onNodeWithText("学習の損失: 0.048").assertExistsNow()
-        composeRule.onNodeWithText("検証の損失: 0.057").assertExistsNow()
+        composeRule.onNodeWithText("学習の loss: 0.048").assertExistsNow()
+        composeRule.onNodeWithText("検証の loss: 0.057").assertExistsNow()
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
 
         // 横の真ん中をタップすると, エポック 11 の値が表示される. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
@@ -250,8 +250,8 @@ class CurveGestureTest {
             Offset(left + (width - left - PLOT_RIGHT.toPx()) / 2, centerY)
         }
         composeRule.onNodeWithText("エポック 11").assertExistsNow()
-        composeRule.onNodeWithText("学習の損失: 0.091").assertExistsNow()
-        composeRule.onNodeWithText("検証の損失: 0.109").assertExistsNow()
+        composeRule.onNodeWithText("学習の loss: 0.091").assertExistsNow()
+        composeRule.onNodeWithText("検証の loss: 0.109").assertExistsNow()
         // 値の表示は曲線の右上に現れる
         val chartBounds = chart().fetchSemanticsNode().boundsInRoot
         val closeBounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
@@ -266,9 +266,9 @@ class CurveGestureTest {
 
         // 長押しでも表示される. 「閉じる」で消える
         chart().performTouchInput { longClick(Offset(2f, centerY)) }
-        composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
+        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
         composeRule.onNodeWithText("閉じる").performClick()
-        composeRule.onAllNodesWithText("学習の損失: ", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("学習の loss: ", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -284,16 +284,16 @@ class CurveGestureTest {
             composeRule.runOnUiThread { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
             return results.single().layoutInput.style.textDecoration == TextDecoration.LineThrough
         }
-        assertEquals(false, struck("検証の損失"))
+        assertEquals(false, struck("検証の loss"))
 
-        composeRule.onNodeWithText("検証の損失").performClick()
-        assertEquals(true, struck("検証の損失"))
-        assertEquals(false, struck("学習の損失"))
+        composeRule.onNodeWithText("検証の loss").performClick()
+        assertEquals(true, struck("検証の loss"))
+        assertEquals(false, struck("学習の loss"))
 
         // 隠した系列は, 値の表示にも含まれない
         tapChart { Offset(2f, centerY) }
-        composeRule.onNodeWithText("学習の損失: 1.00").assertExistsNow()
-        composeRule.onAllNodesWithText("検証の損失: ", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
+        composeRule.onAllNodesWithText("検証の loss: ", substring = true).assertCountEquals(0)
     }
 
     @Test

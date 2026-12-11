@@ -83,13 +83,13 @@ class NotificationRotationTest {
         composeRule.activityRule.scenario.onActivity(::show)
         composeRule.runOnIdle { requests.post(TrainingOpenRequest("p1", "解約の引き止め", "job-b")) }
         composeRule.waitUntil(5_000) { "job-b" in curveLoadedFor }
-        composeRule.waitUntilCount(hasText("損失の曲線"))
+        composeRule.waitUntilCount(hasText("loss の曲線"))
 
         // 画面の回転と同じように Activity を作り直す
         composeRule.activityRule.scenario.recreate()
         composeRule.activityRule.scenario.onActivity(::show)
 
-        composeRule.waitUntilCount(hasText("損失の曲線"))
+        composeRule.waitUntilCount(hasText("loss の曲線"))
         // 開いたままで、別のジョブの曲線は読み込んでいない
         assertEquals(setOf("job-b"), curveLoadedFor.toSet())
         assertEquals(null, requests.request.value)

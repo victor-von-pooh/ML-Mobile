@@ -114,7 +114,7 @@ class StudioApi(engine: HttpClientEngine) {
     /** ML-Studio の応答の JSON を読む決まり. ML-Studio が項目を追加しても読めるように, 知らない項目は読み飛ばす. */
     private val json = Json {
         ignoreUnknownKeys = true
-        // NaN と無限大の値 (損失が発散した曲線など) が来ても応答の全体を読めなくしない. 描くときに点ごと除く
+        // NaN と無限大の値 (loss が発散した曲線など) が来ても応答の全体を読めなくしない. 描くときに点ごと除く
         allowSpecialFloatingPointValues = true
     }
 

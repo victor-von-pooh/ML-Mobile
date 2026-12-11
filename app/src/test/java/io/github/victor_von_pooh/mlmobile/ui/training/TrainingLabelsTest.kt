@@ -273,8 +273,8 @@ class TrainingLabelsTest {
     fun seriesMessageUsesGivenLabel() {
         val series = CurveSeries("train/loss", listOf(listOf(1.0, 0.9)))
         assertEquals(
-            Message(R.string.curve_series_single, listOf("学習の損失", "1", "0.900")),
-            curveSeriesMessage(series, label = "学習の損失"),
+            Message(R.string.curve_series_single, listOf("学習の loss", "1", "0.900")),
+            curveSeriesMessage(series, label = "学習の loss"),
         )
     }
 
@@ -282,8 +282,8 @@ class TrainingLabelsTest {
     fun writesEarlyStopInThreeWays() {
         // 最良のエポックと指標があるとき
         assertEquals(
-            Message(R.string.training_early_stop_best, listOf("検証の損失", 15, 25)),
-            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss"), "検証の損失"),
+            Message(R.string.training_early_stop_best, listOf("検証の loss", 15, 25)),
+            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss"), "検証の loss"),
         )
         // 指標だけがあるとき
         assertEquals(
@@ -301,8 +301,8 @@ class TrainingLabelsTest {
     fun leavesModeOutOfSentence() {
         // 向きが分かっても添えない (「」と括弧が重なって読みにくいため)
         assertEquals(
-            Message(R.string.training_early_stop_best, listOf("検証の損失", 15, 25)),
-            earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証の損失"),
+            Message(R.string.training_early_stop_best, listOf("検証の loss", 15, 25)),
+            earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証の loss"),
         )
         assertEquals(
             Message(R.string.training_early_stop_monitor, listOf("acc", 25)),

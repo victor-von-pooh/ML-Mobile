@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** 学習の終わりの通知をタップしたとき, 通知のジョブの損失の曲線まで開くことを確認する. */
+/** 学習の終わりの通知をタップしたとき, 通知のジョブの loss の曲線まで開くことを確認する. */
 @RunWith(AndroidJUnit4::class)
 class NotificationOpensJobTest {
     @get:Rule
@@ -90,7 +90,7 @@ class NotificationOpensJobTest {
         composeRule.waitUntil(5_000) { requests.request.value == null && mainViewModel.requestedJob.value == null }
         assertEquals(SelectedProblem("p1", "解約の引き止め"), mainViewModel.selected.value)
         // 曲線の欄の見出しが表示される (一覧は非同期で表示されるので待つ)
-        composeRule.waitUntilCount(hasText("損失の曲線"))
+        composeRule.waitUntilCount(hasText("loss の曲線"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class NotificationOpensJobTest {
         // 一覧に無いジョブでも落ちず, 学習のタブを開いて要求は空になる
         composeRule.waitUntil(5_000) { requests.request.value == null && mainViewModel.requestedJob.value == null }
         composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
-        composeRule.onNodeWithText("損失の曲線").assertDoesNotExist()
+        composeRule.onNodeWithText("loss の曲線").assertDoesNotExist()
         assertEquals("p1", mainViewModel.selected.value?.id)
     }
 

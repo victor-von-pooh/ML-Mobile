@@ -75,7 +75,7 @@ import kotlinx.serialization.json.put
  * @param onBack 結果の一覧へ戻るとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param showBack 「結果の一覧へ戻る」を表示するか. 一覧と並べて表示する広い画面では, 一覧が横に見えているので表示しない
- * @param onOpenCurve 「元の学習の損失の曲線」をタップしたとき (ジョブの識別子)
+ * @param onOpenCurve 「元の学習の loss 曲線」をタップしたとき (ジョブの識別子)
  */
 @Composable
 fun ResultDetailScreen(
@@ -131,7 +131,7 @@ fun ResultDetailScreen(
  * @param onRefresh 再読み込みするとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param showBack 「結果の一覧へ戻る」を表示するか
- * @param onOpenCurve 「元の学習の損失の曲線」をタップしたとき (ジョブの識別子). 行は結果がジョブの識別子を持つときだけ表示する
+ * @param onOpenCurve 「元の学習の loss 曲線」をタップしたとき (ジョブの識別子). 行は結果がジョブの識別子を持つときだけ表示する
  * @param detail 詳細の経路で読めた結果. 無ければ一覧の結果で出す
  */
 @Composable

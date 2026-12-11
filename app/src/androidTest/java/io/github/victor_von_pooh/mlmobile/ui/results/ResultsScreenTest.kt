@@ -53,7 +53,7 @@ class ResultsScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。正解率は 91% です",
+            reason = "当てになります。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
     )
@@ -94,8 +94,8 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 判定の言葉の後ろに, 理由の続きが同じ文で続く
-        composeRule.onNode(hasContentDescription("当てになります。正解率は 91% です")).assertIsDisplayed()
-        composeRule.onNodeWithText("当てになります。正解率は 91% です").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになります。accuracy は 91% です")).assertIsDisplayed()
+        composeRule.onNodeWithText("当てになります。accuracy は 91% です").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).assertIsDisplayed()
     }
 

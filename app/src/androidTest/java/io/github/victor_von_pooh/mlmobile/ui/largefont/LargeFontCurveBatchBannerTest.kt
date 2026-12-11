@@ -53,7 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 文字を最大 (fontScale 2.0) にしたときの, 損失の曲線の値の表示と拡大のボタン, 写真をまとめて送る画面, 前に読めた一覧の帯のテスト.
+ * 文字を最大 (fontScale 2.0) にしたときの, loss の曲線の値の表示と拡大のボタン, 写真をまとめて送る画面, 前に読めた一覧の帯のテスト.
  * 値の表示の位置は, 倍率 1.0, 1.3, 1.31, 2.0 でも確認する.
  */
 @RunWith(AndroidJUnit4::class)
@@ -70,7 +70,7 @@ class LargeFontCurveBatchBannerTest {
         Column(Modifier.verticalScroll(rememberScrollState())) { content() }
     }
 
-    // ---- 損失の曲線 ----
+    // ---- loss の曲線 ----
 
     private fun series(name: String, base: Double) =
         CurveSeries(name, (1..10).map { listOf(it.toDouble(), base / it) })
@@ -100,7 +100,7 @@ class LargeFontCurveBatchBannerTest {
         showCurve(fourSeries, view, onViewChange = { change -> view = change(view) })
 
         composeRule.onNodeWithText("エポック 5").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("学習の損失: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("学習の loss: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("val/accuracy: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText("閉じる") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
@@ -115,7 +115,7 @@ class LargeFontCurveBatchBannerTest {
         showCurve(fourSeries, CurveView(selected = 5.0), scale = scale)
         composeRule.waitForIdle()
         val readout = composeRule.onNodeWithText("エポック 5").fetchSemanticsNode()
-        val chart = composeRule.onNode(hasContentDescription("損失の曲線のグラフ", substring = true)).fetchSemanticsNode()
+        val chart = composeRule.onNode(hasContentDescription("loss の曲線のグラフ", substring = true)).fetchSemanticsNode()
         return Placement(readout.boundsInRoot.top, chart.boundsInRoot.top, chart.boundsInRoot.bottom)
     }
 

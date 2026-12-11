@@ -252,7 +252,7 @@ data class InferenceResult(
 
     /**
      * 元の実験を作ったジョブの識別子. 文字列で, 12 桁の 16 進数 (`0`〜`9` と `a`〜`f`) のときだけ返す.
-     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「元の学習の損失の曲線」を表示しない).
+     * 無い, `null`, 文字列でない, 形に合わない場合は null (画面は「元の学習の loss 曲線」を表示しない).
      */
     val job: String?
         get() = (jobJson as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(JOB_FORM::matches)

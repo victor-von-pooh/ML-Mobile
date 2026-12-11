@@ -109,11 +109,11 @@ import java.time.LocalTime
  * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 150 秒以内に上位 5 つの種類が表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
- * 1 つ目の問題は, 損失が NaN になる学習と, 損失が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
+ * 1 つ目の問題は, loss が NaN になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
  * 2 つ目の問題は, 赤の判定の結果と, 判定が「確認できません」の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
  * 判定が「確認できません」の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
- * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の損失の曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
+ * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
  * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
@@ -246,12 +246,12 @@ class StudioE2ETest {
         waitUntilJobCard("完了")
         waitUntilJobCard("実行中")
 
-        // 6. 終わった学習のカードをタップすると, 損失の曲線がグラフで表示される. カードにはエポックが表示される
+        // 6. 終わった学習のカードをタップすると, loss の曲線がグラフで表示される. カードにはエポックが表示される
         jobCard("完了").performScrollTo().performClick()
-        composeRule.waitUntil(30_000) { exists("損失の曲線") }
-        scrollToAndWaitDisplayed(hasText("損失の曲線"))
-        // 「損失の曲線」の見出しは読み込み中も表示される. 凡例の「学習の損失」は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
-        composeRule.waitUntilOrReport("30 秒待っても、凡例の「学習の損失」が表示されませんでした") { exists("学習の損失") }
+        composeRule.waitUntil(30_000) { exists("loss の曲線") }
+        scrollToAndWaitDisplayed(hasText("loss の曲線"))
+        // 「loss の曲線」の見出しは読み込み中も表示される. 凡例の「学習の loss」は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
+        composeRule.waitUntilOrReport("30 秒待っても、凡例の「学習の loss」が表示されませんでした") { exists("学習の loss") }
         assertTrue(jobCardTexts("完了").contains("3 / 3"))
 
         // 7. 動き続ける学習は「実行中」で, 再取得するたびにエポックが進む
@@ -276,12 +276,12 @@ class StudioE2ETest {
         waitForText("問題: $otherProblem")
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) && hasRunningCard(otherProblem) }
 
-        // 7d. 1 つ目の問題のカードをタップすると, 選んでいる問題が 1 つ目に切り替わり, 損失の曲線が表示される
+        // 7d. 1 つ目の問題のカードをタップすると, 選んでいる問題が 1 つ目に切り替わり, loss の曲線が表示される
         // カードが見えるまで待つ (再取得の途中でカードが消えていることがある)
         waitWithRefresh(30_000) { hasRunningCard(PROBLEM_NAME) }
         composeRule.onAllNodes(runningCardMatcher(PROBLEM_NAME))[0].performScrollTo().performClick()
         waitForText("問題: $PROBLEM_NAME")
-        waitForText("損失の曲線")
+        waitForText("loss の曲線")
 
         // 7e. 経過時間は, 再取得しなくても 1 分ごとに進む. 欄の 1 つ目の問題のカードと, 学習のジョブのカードで同じ値になる
         // 1 つ目の問題を選んでおり, 実行中の学習は 1 つだけなので, 欄の 1 つ目の問題のカードと学習のジョブのカードは同じジョブ
@@ -518,16 +518,16 @@ class StudioE2ETest {
 
         // 12b から 12d は, 学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (DEVICE_CHECK.md の 4 章の「自動テストで確認する」)
         // 12b. 警告の学習を持つ問題を選ぶ. 学習のタブで, 2 つのジョブのカードに警告が表示される
-        // 1 つは損失が NaN になった学習, もう 1 つは損失が下がらない学習
+        // 1 つは loss が NaN になった学習, もう 1 つは loss が下がらない学習
         selectProblem(warningProblem)
         openTab("学習", "学習の進捗")
         waitForText("問題: $warningProblem")
         waitWithRefresh(60_000) {
-            hasJobCardWith("損失が NaN になりました。") && hasJobCardWith("損失が下がっていません。")
+            hasJobCardWith("loss が NaN になりました。") && hasJobCardWith("loss が下がっていません。")
         }
 
         // 12c. 実際のワーカーと同じ構成の Poller で確認すると, 警告が通知される. もう一度確認しても, 同じ警告は通知されない
-        // 他の問題で動き続ける demo の学習にも, 損失が下がらなくなると警告が付く. そのため, 警告の学習を持つ問題の通知だけを数える
+        // 他の問題で動き続ける demo の学習にも, loss が下がらなくなると警告が付く. そのため, 警告の学習を持つ問題の通知だけを数える
         checkWarningNotifications()
 
         // 12d. 赤の判定の結果を持つ問題を選ぶ. 結果のタブのカードでは, 結論が隠れる
@@ -560,8 +560,8 @@ class StudioE2ETest {
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
         // 12e. 赤の判定の結果は, 元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
-        // 「元の学習の損失の曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
-        composeRule.onNode(hasText("元の学習の損失の曲線") and hasClickAction()).performScrollTo().performClick()
+        // 「元の学習の loss 曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
+        composeRule.onNode(hasText("元の学習の loss 曲線") and hasClickAction()).performScrollTo().performClick()
         waitForText("学習の進捗")
         waitForText("この結果の元になった学習は、この問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細が開いたままなら一覧へ戻し, 次の手順のために 1 つ目の問題を選び直す
@@ -693,7 +693,7 @@ class StudioE2ETest {
         waitWithRefresh(30_000) { hasRunningCard(otherProblem) }
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
         waitForText("問題: $otherProblem")
-        waitForText("損失の曲線")
+        waitForText("loss の曲線")
 
         // 21. ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示される. 開いたままの画面は, 前に読めたカードをそのまま残す
         // 「再読み込み」の操作は, 学習のタブの全体を再取得する (欄も含む). 欄の中にエラーメッセージが表示されることで, 欄が再取得されたことを確認する
@@ -729,7 +729,7 @@ class StudioE2ETest {
         }
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
-        waitForText("損失の曲線")
+        waitForText("loss の曲線")
 
         // 23 から 28 は, 接続できないときの最後に読めた一覧と帯 (DEVICE_CHECK.md の 13 章の「自動テストで確認する」)
         // 帯と一覧のキャッシュは, まだ 1 度も読めていないタブにだけ表示される. 1 度読めたタブでは, 前の一覧が残ってエラーが追加されるだけで, 帯は付かない.
@@ -761,7 +761,7 @@ class StudioE2ETest {
         assertNoSnapshotBanner()
 
         // 25. 学習のタブを初めて開くと, エラーの下に帯と案内, 保存した実行中のジョブのカードが表示される
-        // 「学習を止める」と損失の曲線は表示されず, カードをタップしても何も起きない
+        // 「学習を止める」と loss の曲線は表示されず, カードをタップしても何も起きない
         openTab("学習", "学習の進捗")
         waitOrReport("学習のタブにエラーと帯が表示されませんでした", 60_000) {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
@@ -775,7 +775,7 @@ class StudioE2ETest {
             composeRule.onAllNodes(snapshotJobCard).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodes(snapshotJobCard)[0].performScrollTo().performTouchInput { click() }
-        assertStaysAbsent("学習を止める", "同じ設定でやり直す", "損失の曲線", "選択中")
+        assertStaysAbsent("学習を止める", "同じ設定でやり直す", "loss の曲線", "選択中")
 
         // 26. 結果のタブを初めて開くと, エラーの下に帯と案内, 保存した結果のカードが表示される. 「詳細を見る」は表示されない
         // 結果は 1 つ目の問題にしか無いので, 問題のタブで 1 つ目の問題に切り替える
@@ -928,7 +928,7 @@ class StudioE2ETest {
     private fun checkWarningNotifications() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val notifications = context.getSystemService(NotificationManager::class.java)
-        // 警告の学習を持つ問題の通知だけを数える. 他の問題で動く demo の学習は, 損失の動きで警告が付いたり消えたりするため
+        // 警告の学習を持つ問題の通知だけを数える. 他の問題で動く demo の学習は, loss の動きで警告が付いたり消えたりするため
         fun warningTitles(): List<String> = notifications.activeNotifications
             .filter { it.tag?.startsWith("warning!") == true }
             .filter { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.contains(warningProblem) == true }
@@ -941,7 +941,7 @@ class StudioE2ETest {
             // 警告の学習の 2 つは必ず数える (他の問題で動く demo の学習に付いた警告も, 数に入ることがある)
             assertTrue("2 回目の確認で警告が 2 件以上ありません: $second", second is PollResult.Checked && second.warned >= 2)
             waitOrReport("学習の警告が通知されませんでした (${warningTitles()})", 10_000) {
-                warningTitles().containsAll(listOf("損失が NaN になりました。", "損失が下がっていません。"))
+                warningTitles().containsAll(listOf("loss が NaN になりました。", "loss が下がっていません。"))
             }
             notifications.cancelAll()
             val third = runBlocking { poller.poll() }

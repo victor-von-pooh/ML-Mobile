@@ -185,11 +185,11 @@ class ResultsLabelsTest {
 
     @Test
     fun cutsHeadOfReason() {
-        assertEquals("。正解率は 91% です", reasonRest("当てになります", "当てになります。正解率は 91% です"))
+        assertEquals("。accuracy は 91% です", reasonRest("当てになります", "当てになります。accuracy は 91% です"))
         // ML-Studio の理由はまだ「. 」区切りで届く
-        assertEquals(". 正解率は 91% です", reasonRest("当てになります", "当てになります. 正解率は 91% です"))
+        assertEquals(". accuracy は 91% です", reasonRest("当てになります", "当てになります. accuracy は 91% です"))
         // ML-Provide が常体で返す頭も除く (言葉が二重にならない)
-        assertEquals("。正解率は 91%。", reasonRest("当てになります", "当てになる。正解率は 91%。"))
+        assertEquals("。accuracy は 91%。", reasonRest("当てになります", "当てになる。accuracy は 91%。"))
         assertEquals("。出力が列でない。", reasonRest("確認できません", "確認できない。出力が列でない。"))
         assertEquals("。外れが多い。", reasonRest("当てになりません", "当てにならない。外れが多い。"))
         // 頭が違えば, 言葉の後ろに理由をそのまま続ける

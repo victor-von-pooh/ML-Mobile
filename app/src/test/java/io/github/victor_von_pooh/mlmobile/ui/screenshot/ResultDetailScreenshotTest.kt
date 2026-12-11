@@ -35,7 +35,7 @@ class ResultDetailScreenshotTest {
             reason = "確認できません。学習の評価で比べる相手と差があるとは言えません.",
             next = "正解のある表で確認してください.",
             headline = "12 件のうち 7 件を「解約」と判断した",
-            headlineNote = "保留の 1 件は正解率に数えない。",
+            headlineNote = "保留の 1 件は accuracy に数えない。",
             points = listOf("当たった割合は 92% (12 件中 11 件)。", "いつも「解約しない」でも 75% になる。", "確かめた件数が少なく、差があるとは言えない。"),
         ),
         experimentVerdictJson = buildJsonObject {
