@@ -74,7 +74,7 @@ class MainScreenAdaptiveTest {
                     ApiResult.Ok(
                         listOf(
                             InferenceResult(
-                                id = "r1", bundle = "解約の予測",
+                                id = "r1", bundle = "解約の予測", createdAt = "2026-12-01T09:30:00",
                                 brief = Brief(decided = "解約を見分けます"),
                                 experimentVerdictJson = buildJsonObject {
                                     put("level", "bad")
@@ -130,7 +130,7 @@ class MainScreenAdaptiveTest {
 
         // 詳細を開くと一覧と入れ替わり, 「結果の一覧へ戻る」が表示される
         openResultsTab()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
@@ -147,7 +147,7 @@ class MainScreenAdaptiveTest {
         // 縦の帯でもタブは移れ, 結果の詳細は一覧と入れ替わる
         openResultsTab()
         composeRule.onNodeWithText("結果").assertIsSelected()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
@@ -166,7 +166,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()
 
         // 選ぶと, 一覧を残したまま右に詳細が表示される. 赤の判定の結論は隠れたまま
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -187,7 +187,7 @@ class MainScreenAdaptiveTest {
     fun expandedKeepsAcknowledgeRulesAndRotationState() {
         show(WidthClass.Expanded)
         openResultsTab()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
 
         // 右の詳細で結論を見ると, 左の一覧でも見える
         composeRule.onAllNodesWithText("承知の上で結論を見る").onFirst().performClick()
@@ -214,7 +214,7 @@ class MainScreenAdaptiveTest {
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(WidthClass.Expanded, mainViewModel)
         openResultsTab()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         composeRule.onNodeWithText("問題").performClick()
@@ -247,7 +247,7 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
 
         composeRule.runOnIdle { widthClass.value = WidthClass.Expanded }
@@ -265,8 +265,8 @@ class MainScreenAdaptiveTest {
                     loads.incrementAndGet()
                     ApiResult.Ok(
                         listOf(
-                            InferenceResult(id = "r1", bundle = "解約の予測", brief = Brief(decided = "解約を見分けます")),
-                            InferenceResult(id = "r2", bundle = "文字の分類", brief = Brief(decided = "文字を分けます")),
+                            InferenceResult(id = "r1", bundle = "解約の予測", createdAt = "2026-12-01T09:30:00", brief = Brief(decided = "解約を見分けます")),
+                            InferenceResult(id = "r2", bundle = "文字の分類", createdAt = "2026-12-02T10:00:00", brief = Brief(decided = "文字を分けます")),
                         ),
                     )
                 }
@@ -295,15 +295,15 @@ class MainScreenAdaptiveTest {
         }
         openResultsTab()
         // 結果の一覧は非同期で表示されるので, カードが表示されるのを待つ
-        composeRule.waitUntilCount(hasText("文字の分類"))
-        composeRule.onNodeWithText("文字の分類").assertIsDisplayed()
+        composeRule.waitUntilCount(hasText(LETTERS))
+        composeRule.onNodeWithText(LETTERS).assertIsDisplayed()
         composeRule.waitForIdle()
         val afterOpen = loads.get()
 
         // 2 件続けて選んでも再読み込みしない. 選んだカードには「選択中」が付く
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        composeRule.clickDetail("文字の分類")
+        composeRule.clickDetail(LETTERS)
         composeRule.onNodeWithText("選択中").assertIsDisplayed()
         composeRule.waitForIdle()
         assertEquals(afterOpen, loads.get())
@@ -343,8 +343,8 @@ class MainScreenAdaptiveTest {
             .assertIsDisplayed()
             .clickCardHeader()
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.waitUntilCount(hasContentDescription("詳細を見る: 解約の予測"))
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntilCount(hasContentDescription("詳細を見る: $CHURN"))
+        composeRule.onNode(hasContentDescription("詳細を見る: $CHURN")).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         // 一覧はカードまでスクロールしてあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)
         composeRule.onNodeWithText("結果の要約").assertExists()
@@ -372,7 +372,7 @@ class MainScreenAdaptiveTest {
             }
         }
         openResultsTab()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail(CHURN)
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.waitForIdle()
         val beforeLeaving = loads.get()
@@ -385,3 +385,7 @@ class MainScreenAdaptiveTest {
         assertTrue("戻ったときに読み直すこと", loads.get() > beforeLeaving)
     }
 }
+
+// 結果のカードの題 (作成日時から作る. 解約の予測と文字の分類の結果)
+private const val CHURN = "12/1 09:30 の結果"
+private const val LETTERS = "12/2 10:00 の結果"

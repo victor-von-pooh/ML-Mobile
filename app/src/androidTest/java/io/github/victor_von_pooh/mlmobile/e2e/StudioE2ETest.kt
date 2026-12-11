@@ -535,17 +535,21 @@ class StudioE2ETest {
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
         waitForText("問題: $badProblem")
-        waitForText(badBundle)
-        waitForText("結論はまだ出していません。")
+        waitForText(HELD_BRIEF)
+        // カードの題は作成日時 (「12/10 22:53 の結果」) で, パッケージの名前は出さない
+        waitOrReport("結果のカードの題が作成日時になっていません") { existsResultTitle() }
+        assertStaysAbsent(badBundle, vectorBundle)
         // 判定の理由は ML-Studio の文 (末尾に「。」が無い) をそのまま出すので, 部分一致で探す
         waitForText("比べる相手を明らかに下回りました", substring = true)
         assertDecidedHidden()
         // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できません」で, 決めたことの文が表示される
-        waitForText(vectorBundle)
+        waitOrReport("出力が列でない結果のカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("結果のカード")
         // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
         // 「承知の上で結論を見る」をタップすると, 結論のカード (判定のラベルと結論) が開く
-        composeRule.onNode(hasContentDescription("詳細を見る: $badBundle") and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(
+            hasContentDescription("詳細を見る: ", substring = true) and hasClickAction() and hasAnyAncestor(badCard),
+        ).performScrollTo().performClick()
         waitForText("結果の詳細")
         waitForText("結論はまだ出していません。")
         assertDecidedHidden()
@@ -738,7 +742,7 @@ class StudioE2ETest {
         // 赤の判定の結果を持つ問題でも, 結果の一覧を保存させる (手順 26b で, 保存した赤の判定のカードを見る)
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
-        waitOrReport("赤の判定のカードが表示されませんでした") { exists(badBundle) && exists("詳細を見る") }
+        waitOrReport("赤の判定のカードが表示されませんでした") { exists(HELD_BRIEF) && exists("詳細を見る") }
         selectProblem(otherProblem)
         openTab("学習", "学習の進捗")
         waitForText("問題: $otherProblem")
@@ -781,7 +785,7 @@ class StudioE2ETest {
             exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
         }
         waitOrReport("結果のカードと案内が表示されませんでした") {
-            exists("接続するまで結果の詳細は開けません。") && exists(photoBundle)
+            exists("接続するまで結果の詳細は開けません。") && existsResultTitle()
         }
         assertStaysAbsent("詳細を見る")
         // 26b. 赤の判定の結果を持つ問題に切り替えて結果のタブを開くと, 保存した赤の判定のカードが表示される
@@ -789,13 +793,13 @@ class StudioE2ETest {
         selectProblem(badProblem)
         openTab("結果", "結果の要約")
         waitOrReport("帯と赤の判定のカードが表示されませんでした", 60_000) {
-            exists(SNAPSHOT_BANNER, substring = true) && exists(badBundle) && exists("承知の上で結論を見る")
+            exists(SNAPSHOT_BANNER, substring = true) && exists(HELD_BRIEF) && exists("承知の上で結論を見る")
         }
         waitForText("結論はまだ出していません。")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
         // 出力が列でない結果の保存したカードでも, 判定は「確認できません」で表示される
-        waitForText(vectorBundle)
+        waitOrReport("出力が列でない結果の保存したカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("保存した結果のカード")
 
         // 27. ML-Studio を再開して「再読み込み」を実行すると, 帯が消えて新しい結果が表示される. 学習のタブには「学習を止める」が戻る
@@ -879,14 +883,38 @@ class StudioE2ETest {
         composeRule.onAllNodes(hasText(text, substring = true) and hasClickAction() and notRunningSectionCard())
             .fetchSemanticsNodes().isNotEmpty()
 
+    /** 結果のカードの題 (作成日時から作る「12/10 22:53 の結果」) を持つ部品. */
+    private val resultTitle = SemanticsMatcher("結果のカードの題") { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { RESULT_TITLE.matches(it.text) }
+    }
+
+    /** 結果のカードの題があるか. */
+    private fun existsResultTitle(): Boolean = composeRule.onAllNodes(resultTitle).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * 赤の判定の結果のカード. 結論を隠した文 [HELD_BRIEF] と題を持ち, 決めたことの文 (「件を推論」) を持たない部分で探す.
+     * 出力が列でない結果のカードと, それを含む一覧の全体は除かれる.
+     */
+    private val badCard = hasAnyDescendant(hasText(HELD_BRIEF)) and hasAnyDescendant(resultTitle) and
+        hasAnyDescendant(hasText("件を推論", substring = true)).not()
+
+    /**
+     * 出力が列でない結果のカード. 決めたことの文 (「件を推論」) と題を持ち, 結論を隠した文 [HELD_BRIEF] を持たない部分で探す.
+     * 赤の判定の結果のカードと, それを含む一覧の全体は除かれる.
+     */
+    private val vectorCard = hasAnyDescendant(hasText("件を推論", substring = true)) and hasAnyDescendant(resultTitle) and
+        hasAnyDescendant(hasText(HELD_BRIEF)).not()
+
+    /** 出力が列でない結果のカードがあるか. */
+    private fun existsVectorCard(): Boolean = composeRule.onAllNodes(vectorCard).fetchSemanticsNodes().isNotEmpty()
+
     /**
      * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉「確認できません」と決めたことの文 (「件を推論」) があるか確認する.
-     * カードは, 名前 [vectorBundle] を持ち, 名前 [badBundle] を持たない部分で探す. 画面の他の場所の同じ文は数えない.
+     * 画面の他の場所の同じ文は数えない.
      */
     private fun assertVectorCardShowsUnknown(where: String) {
-        val card = hasAnyDescendant(hasText(vectorBundle)) and hasAnyDescendant(hasText(badBundle)).not()
         for (text in listOf("確認できません", "件を推論")) {
-            val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(card))
+            val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(vectorCard))
                 .fetchSemanticsNodes().isNotEmpty()
             assertTrue("$where に「$text」が表示されていません", found)
         }
@@ -1555,6 +1583,12 @@ class StudioE2ETest {
 
         /** 赤の判定で隠した結論 (決めたこと) の文の一部. 画像 1 枚の推論では「1 行のうち 1 行を「…」と判断しました」になる. */
         const val BAD_DECIDED = "と判断しました"
+
+        /** 赤の判定の結果のカードで, 結論を隠したときの文. */
+        const val HELD_BRIEF = "結論はまだ出していません。"
+
+        /** 結果のカードの題の形 (「12/10 22:53 の結果」). */
+        val RESULT_TITLE = Regex("""\d{1,2}/\d{1,2} \d{2}:\d{2} の結果""")
 
         /** 動き続ける学習 (エポック 10 万) のカードのエポックの文. */
         val EPOCH_PATTERN = Regex("""(\d+) / 100000""")

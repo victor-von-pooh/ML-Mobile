@@ -73,18 +73,23 @@ class ResultsFilterNavigationTest {
         }
     }
 
-    private fun result(id: String, kind: String, level: String?, bundle: String) = InferenceResult(
-        id = id, bundle = bundle, kind = kind,
+    private fun result(id: String, kind: String, level: String?, time: String) = InferenceResult(
+        id = id, bundle = "パッケージ $id", kind = kind, createdAt = "2026-12-01T$time:00",
         brief = Brief(decided = "決めた $id"),
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
 
     /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差なし) の既製のモデル. */
     private val threeResults = listOf(
-        result("g", "image", "good", "緑の画像"),
-        result("y", "ready", "unclear", "黄の既製"),
-        result("r", "image", "bad", "赤の画像"),
+        result("g", "image", "good", "01:00"),
+        result("y", "ready", "unclear", "02:00"),
+        result("r", "image", "bad", "03:00"),
     )
+
+    // カードの題 (作成日時から作る. 緑の画像, 黄の既製のモデル, 赤の画像)
+    private val greenImage = "12/1 01:00 の結果"
+    private val yellowReady = "12/1 02:00 の結果"
+    private val redImage = "12/1 03:00 の結果"
 
     private fun resultsFactory(results: List<InferenceResult>): (String) -> ViewModelProvider.Factory = {
         viewModelFactory { initializer { ResultsViewModel { ApiResult.Ok(results) } } }
@@ -146,10 +151,10 @@ class ResultsFilterNavigationTest {
 
     @Test
     fun keepsScrollPositionAfterReturningFromDetail() {
-        val many = (1..15).map { result("id$it", "image", "good", "結果%02d".format(it)) }
+        val many = (1..15).map { result("id$it", "image", "good", "%02d:00".format(it)) }
         show(results = many)
         openResultsTab()
-        val lastButton = hasContentDescription("詳細を見る: 結果15")
+        val lastButton = hasContentDescription("詳細を見る: 12/1 15:00 の結果")
         composeRule.waitUntilCount(lastButton)
         // 一番下のカードは, スクロール前は画面の外にある
         composeRule.onNode(lastButton).assertIsNotDisplayed()
@@ -161,7 +166,7 @@ class ResultsFilterNavigationTest {
         // 一覧に戻り, スクロール位置が保たれている (先頭に戻らず, 一番下のカードが見える)
         composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
         composeRule.onNode(lastButton).assertIsDisplayed()
-        composeRule.onNodeWithText("結果01").assertIsNotDisplayed()
+        composeRule.onNodeWithText("12/1 01:00 の結果").assertIsNotDisplayed()
     }
 
     @Test
@@ -176,8 +181,8 @@ class ResultsFilterNavigationTest {
 
         composeRule.waitUntilCount(chip("下回る"))
         composeRule.onNode(chip("下回る")).assertIsSelected()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
         composeRule.onNodeWithText("3 件のうち 1 件を表示しています。").assertIsDisplayed()
     }
 
@@ -194,8 +199,8 @@ class ResultsFilterNavigationTest {
 
         composeRule.waitUntilCount(chip("下回る"))
         composeRule.onNode(chip("下回る")).assertIsSelected()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
     }
 
     @Test
@@ -213,29 +218,29 @@ class ResultsFilterNavigationTest {
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
         composeRule.waitUntilCount(chip("下回る"))
         composeRule.onNode(chip("下回る")).assertIsNotSelected()
-        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun expandedShowsPlaceholderWhenFilterHidesSelectedResult() {
         show(widthClass = WidthClass.Expanded)
         openResultsTab()
-        composeRule.clickDetail("赤の画像")
+        composeRule.clickDetail(redImage)
         composeRule.onNodeWithText("詳しく").assertIsDisplayed()
 
         // 詳細を表示している赤の結果が隠れる絞り込みにすると, 右の詳細欄は案内に戻る
         clickChip("上回る")
         composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()
         composeRule.onNodeWithText("詳しく").assertDoesNotExist()
-        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun backAfterDetailWasHiddenByFilterLeavesResultsTab() {
         show(widthClass = WidthClass.Expanded)
         openResultsTab()
-        composeRule.clickDetail("赤の画像")
+        composeRule.clickDetail(redImage)
         clickChip("上回る")
         composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()
 

@@ -80,11 +80,14 @@ class ResultsScreenTest {
         composeRule.onNodeWithText("結果の要約")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
-        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+        // 題は作成日時の「12/1 09:30 の結果」で, パッケージの名前 (内部の名前を含む) は出さない
+        composeRule.onNodeWithText("12/1 09:30 の結果").assertIsDisplayed()
+        composeRule.onAllNodesWithText("解約の予測").assertCountEquals(0)
         // 種類の語は絞り込みのチップにも表示されるので, カードの側は項目の名前との連結で確認する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
-        composeRule.onNodeWithText("12/1 09:30").assertIsDisplayed()
+        // 題に時刻があるので, 作成日時の行は別に出さない
+        composeRule.onAllNodesWithText("作成日時", substring = true).assertCountEquals(0)
         // 項目の名前の文字は読み上げでは値と連結して読むので, 名前と値の連結で確認する
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
@@ -98,9 +101,9 @@ class ResultsScreenTest {
     fun showsDashAndSpokenNoneForMissingValues() {
         showContent(Loadable(value = listOf(withoutBrief)))
 
-        // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い欄も同じ
+        // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」. 時刻が無い結果の題も同じ
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("作成日時 なし")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("なし")).assertIsDisplayed()
         // パッケージの種類が読めれば, 読み上げは名前と値を連結する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
     }
@@ -130,8 +133,9 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun readsEmptyBundleNameAsNone() {
-        showContent(Loadable(value = listOf(InferenceResult(id = "r9", bundle = " "))))
+    fun readsMissingTimeAsNone() {
+        // 作成日時が読めない結果の題は「-」で, 読み上げは「なし」
+        showContent(Loadable(value = listOf(InferenceResult(id = "r9", bundle = " ", createdAt = "昨日"))))
 
         composeRule.onNode(hasContentDescription("なし")).assertIsDisplayed()
     }
@@ -165,7 +169,7 @@ class ResultsScreenTest {
     fun keepsResultsWhenReloadFails() {
         showContent(Loadable(value = listOf(withBrief), problem = ApiProblem.Unreachable))
 
-        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+        composeRule.onNodeWithText("12/1 09:30 の結果").assertIsDisplayed()
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
 
@@ -179,7 +183,7 @@ class ResultsScreenTest {
     }
 
     private fun withVerdict(level: String?, reason: String?, id: String = "v") = InferenceResult(
-        id = id, bundle = "パッケージ $id", kind = "image",
+        id = id, bundle = "パッケージ $id", kind = "image", createdAt = "2026-12-02T10:00:00",
         brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てになりません", next = "次 $id"),
         experimentVerdictJson = buildJsonObject {
             put("level", level)
@@ -287,11 +291,11 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("承知の上で結論を見る")
             .assertHasClickAction()
-            // 読み上げにはパッケージの名前を添える (カードが複数あっても何の結論か分かるため)
-            .assert(hasContentDescription("承知の上で結論を見る: パッケージ v"))
+            // 読み上げには結果の題を添える (カードが複数あっても何の結論か分かるため)
+            .assert(hasContentDescription("承知の上で結論を見る: 12/2 10:00 の結果"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         // 結果のカードの名前は見出し
-        composeRule.onNodeWithText("パッケージ v").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("12/2 10:00 の結果").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test
@@ -359,8 +363,8 @@ class ResultsScreenTest {
             }
         }
 
-        composeRule.onNode(hasContentDescription("詳細を見る: 解約の予測")).assertHasClickAction().performClick()
-        composeRule.onNode(hasContentDescription("詳細を見る: 既製の分類")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果")).assertHasClickAction().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: なし")).performScrollTo().performClick()
 
         assertEquals(listOf("r2", "r1"), opened)
     }
@@ -379,7 +383,7 @@ class ResultsScreenTest {
         // 誤りの文, 帯, 一覧のキャッシュの中身が一緒に表示される
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText(bannerText).assertIsDisplayed()
-        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+        composeRule.onNodeWithText("12/1 09:30 の結果").assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 値の無い欄は「-」
         assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
@@ -432,8 +436,8 @@ class ResultsScreenTest {
         composeRule.onNodeWithText(bannerText).assertDoesNotExist()
     }
 
-    private fun levelResult(id: String, kind: String, level: String?, bundle: String) = InferenceResult(
-        id = id, bundle = bundle, kind = kind,
+    private fun levelResult(id: String, kind: String, level: String?, time: String) = InferenceResult(
+        id = id, bundle = "パッケージ $id", kind = kind, createdAt = "2026-12-01T$time:00",
         brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
@@ -459,11 +463,17 @@ class ResultsScreenTest {
     private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
 
     private val filterTargets = listOf(
-        levelResult("g", "image", "good", "緑の画像"),
-        levelResult("y", "ready", "unclear", "黄の既製"),
-        levelResult("r", "image", "bad", "赤の画像"),
-        levelResult("n", "ready", null, "灰の既製"),
+        levelResult("g", "image", "good", "01:00"),
+        levelResult("y", "ready", "unclear", "02:00"),
+        levelResult("r", "image", "bad", "03:00"),
+        levelResult("n", "ready", null, "04:00"),
     )
+
+    // 絞り込みの対象のカードの題 (緑の画像, 黄の既製のモデル, 赤の画像, 灰の既製のモデル)
+    private val greenImage = "12/1 01:00 の結果"
+    private val yellowReady = "12/1 02:00 の結果"
+    private val redImage = "12/1 03:00 の結果"
+    private val grayReady = "12/1 04:00 の結果"
 
     @Test
     fun filterChipsShowTextAndKindsOnlyWhenTwoOrMore() {
@@ -498,9 +508,9 @@ class ResultsScreenTest {
 
         chip("下回る").assertIsNotSelected().performClick()
         chip("下回る").assertIsSelected()
-        composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
-        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).assertIsDisplayed()
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
+        composeRule.onAllNodesWithText(yellowReady).assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 1 件を表示しています。").assertIsDisplayed()
         // 赤の結論は絞り込んでも隠れたまま
         composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
@@ -512,12 +522,12 @@ class ResultsScreenTest {
         showFilterable(filterTargets)
 
         chip("既製のモデル").performClick()
-        composeRule.onNodeWithText("黄の既製").assertIsDisplayed()
-        composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
-        composeRule.onAllNodesWithText("赤の画像").assertCountEquals(0)
+        composeRule.onNodeWithText(yellowReady).assertIsDisplayed()
+        composeRule.onNodeWithText(grayReady).assertIsDisplayed()
+        composeRule.onAllNodesWithText(redImage).assertCountEquals(0)
         chip("判定できない").performClick()
-        composeRule.onNodeWithText("灰の既製").assertIsDisplayed()
-        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+        composeRule.onNodeWithText(grayReady).assertIsDisplayed()
+        composeRule.onAllNodesWithText(yellowReady).assertCountEquals(0)
     }
 
     @Test
@@ -525,15 +535,15 @@ class ResultsScreenTest {
         showFilterable(filterTargets)
 
         chip("画像").performScrollTo().performClick()
-        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
+        composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(yellowReady).assertCountEquals(0)
+        composeRule.onAllNodesWithText(grayReady).assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").performScrollTo().assertIsDisplayed()
 
         chip("画像").performScrollTo().performClick()
-        composeRule.onNodeWithText("黄の既製").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("灰の既製").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(yellowReady).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(grayReady).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("4 件のうち", substring = true).assertCountEquals(0)
     }
 
@@ -543,15 +553,15 @@ class ResultsScreenTest {
 
         chip("画像").performScrollTo().performClick()
         chip("下回る").performScrollTo().performClick()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
 
         // 「上回る」を追加すると, 画像のうち「上回る」か「下回る」の結果が表示される. 既製のモデルは表示されない
         chip("上回る").performScrollTo().performClick()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
-        composeRule.onAllNodesWithText("灰の既製").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(yellowReady).assertCountEquals(0)
+        composeRule.onAllNodesWithText(grayReady).assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").performScrollTo().assertIsDisplayed()
     }
 
@@ -561,15 +571,15 @@ class ResultsScreenTest {
 
         chip("画像").performScrollTo().performClick()
         chip("下回る").performScrollTo().performClick()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
 
         // 「下回る」を外すと, 種類の絞り込みだけが残る
         chip("下回る").performScrollTo().performClick()
         chip("下回る").assertIsNotSelected()
         chip("画像").assertIsSelected()
-        composeRule.onNodeWithText("緑の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("赤の画像").performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText("黄の既製").assertCountEquals(0)
+        composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(yellowReady).assertCountEquals(0)
         composeRule.onNodeWithText("4 件のうち 2 件を表示しています。").assertIsDisplayed()
     }
 
@@ -580,7 +590,7 @@ class ResultsScreenTest {
         chip("下回る").performClick()
         composeRule.onNodeWithText("条件に合う結果はありません。").assertIsDisplayed()
         composeRule.onNodeWithText("絞り込みを外す").assertHasClickAction().performClick()
-        composeRule.onNodeWithText("緑の画像").assertIsDisplayed()
+        composeRule.onNodeWithText(greenImage).assertIsDisplayed()
         chip("下回る").assertIsNotSelected()
         composeRule.onAllNodesWithText("条件に合う結果はありません。").assertCountEquals(0)
     }
@@ -612,8 +622,8 @@ class ResultsScreenTest {
         }
 
         chip("下回る").performClick()
-        composeRule.onNodeWithText("赤の画像").assertIsDisplayed()
-        composeRule.onAllNodesWithText("緑の画像").assertCountEquals(0)
+        composeRule.onNodeWithText(redImage).assertIsDisplayed()
+        composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
         // 赤で隠す決まりは一覧のキャッシュでも同じ
         composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("決めた r").assertDoesNotExist()

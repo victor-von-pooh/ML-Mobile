@@ -82,7 +82,7 @@ class ShareTest {
         // 共有は「詳しく」の中
         composeRule.onNodeWithText("詳しく").performScrollTo().performClick()
         // 読み上げの名前とタップできる大きさ
-        val button = composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する")
+        val button = composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する")
         button.performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         button.performClick()
         assertEquals(1, shared.size)
@@ -93,7 +93,7 @@ class ShareTest {
         assertFalse(shared[0].contains("secret-id-1"))
 
         composeRule.onNodeWithText("承知の上で結論を見る").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("赤のパッケージ の結果を共有する").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する").performScrollTo().performClick()
         assertEquals(2, shared.size)
         assertTrue(shared[1].contains("決めたこと: 決めた赤"))
         assertTrue(shared[1].contains("この結果: 当てになりません"))

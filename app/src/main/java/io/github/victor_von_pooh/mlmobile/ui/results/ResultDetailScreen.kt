@@ -51,6 +51,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
@@ -198,7 +199,7 @@ private fun ResultDetailCard(
     announce: Boolean,
     onOpenCurve: (String) -> Unit,
 ) {
-    val name = result.bundle?.takeUnless { it.isBlank() }
+    val name = resultTitleMessage(result.createdAt)?.let { stringResource(it.id, *it.args.toTypedArray()) }
     val brief = result.brief
     val showsConclusion = brief != null && !(holdsBrief(result) && !acknowledged)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -218,7 +219,6 @@ private fun ResultDetailCard(
                         if (name == null) contentDescription = noneSpoken
                     },
                 )
-                InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
                 if (showsConclusion && brief != null) {
                     ConclusionBlock(brief)
                 } else {
@@ -363,6 +363,8 @@ private fun MoreSection(
                 ) {
                     InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
                     resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
+                    // 題は月日と時刻だけなので, 年を含む作成日時はここに出す
+                    InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
                     InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
                     if (showsConclusion) {
                         ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
@@ -379,7 +381,8 @@ private fun MoreSection(
                     }
                     // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
                     val context = LocalContext.current
-                    ShareButton(bundleName = name, textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })
+                    // 読み上げは「12/10 22:53 の結果を共有する」(題をそのまま渡すと「の結果」が重なるため, 時刻だけを渡す)
+                    ShareButton(bundleName = formatTime(result.createdAt), textProvider = { resultShareTextOf(context, result, problemName, problemId, acknowledged) })
                 }
             }
         }

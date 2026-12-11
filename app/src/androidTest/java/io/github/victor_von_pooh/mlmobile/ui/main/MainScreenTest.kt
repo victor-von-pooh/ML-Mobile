@@ -447,7 +447,7 @@ class MainScreenTest {
                 initializer {
                     ResultsViewModel {
                         loads.incrementAndGet()
-                        ApiResult.Ok(listOf(InferenceResult(id = "r1", bundle = "解約の予測")))
+                        ApiResult.Ok(listOf(InferenceResult(id = "r1", bundle = "解約の予測", createdAt = "2026-12-01T09:30:00")))
                     }
                 }
             }
@@ -470,7 +470,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("結果").performClick()
         // 負荷のある環境では, タブを開いてから読むまでに 5 秒を超えることがあるので, 30 秒まで待つ
         composeRule.waitUntilOrReport("結果のタブを開いても、1 回目の読み込みが行われませんでした (読み込みの回数 ${loads.get()})") { loads.get() == 1 }
-        composeRule.onNodeWithText("解約の予測").assertIsDisplayed()
+        composeRule.onNodeWithText("12/1 09:30 の結果").assertIsDisplayed()
 
         // 他のタブへ移って戻ると, 再読み込みする
         composeRule.onNodeWithText("問題").performClick()
@@ -576,7 +576,7 @@ class MainScreenTest {
                     ApiResult.Ok(
                         listOf(
                             InferenceResult(
-                                id = "r1", bundle = "解約の予測",
+                                id = "r1", bundle = "解約の予測", createdAt = "2026-12-01T09:30:00",
                                 brief = Brief(decided = "解約を見分けます"),
                                 experimentVerdictJson = buildJsonObject {
                                     put("level", "bad")
@@ -629,7 +629,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("結果").performClick()
 
         // カードの「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail("12/1 09:30 の結果")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
@@ -643,7 +643,7 @@ class MainScreenTest {
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
 
         // 他のタブへ移ると隠し直す
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail("12/1 09:30 の結果")
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
@@ -656,7 +656,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity { showWithRedResults(it, mainViewModel) }
         clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail("12/1 09:30 の結果")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         // 詳細を開いたまま他のタブで問題を選び替え, 結果のタブへ戻ると, 古い問題の詳細でなく一覧から始まる
@@ -691,7 +691,7 @@ class MainScreenTest {
         composeRule.activityRule.scenario.onActivity(::showWithRedResults)
         clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.clickDetail("解約の予測")
+        composeRule.clickDetail("12/1 09:30 の結果")
         composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
 
         composeRule.onNodeWithText("結果").performClick()
