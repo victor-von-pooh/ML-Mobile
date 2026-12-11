@@ -101,7 +101,6 @@ import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.rememberedProblemOf
 import io.github.victor_von_pooh.mlmobile.ui.common.RefreshableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
-import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterState
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoScreen
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
@@ -373,10 +372,9 @@ fun MainScreen(
                         mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
                     }
                     val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
-                    // 学習のタブの上に通知の許可の部品を置く. 許可されていれば何も表示されない
+                    // 通知の許可は, 実行中の学習の欄で動いている学習の下に 1 度だけ求める (RunningJobsSection). 一番上には置かない
                     Column {
-                        NotificationPermissionGate()
-                        // weight(1f) は, 上の部品が使った残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
+                        // weight(1f) は, 残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
                         Box(modifier = Modifier.weight(1f)) {
                             val problem = selected
                             if (problem == null) {

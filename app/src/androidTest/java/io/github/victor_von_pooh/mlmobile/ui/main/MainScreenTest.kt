@@ -33,7 +33,6 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.navigation.ProblemsRoute
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutRequests
 import io.github.victor_von_pooh.mlmobile.shortcut.ShortcutTarget
 import io.github.victor_von_pooh.mlmobile.ui.connect.ForgetNotice
@@ -52,21 +51,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 接続した後の画面 (上の帯と下のタブ) のテスト. */
 @RunWith(AndroidJUnit4::class)
 class MainScreenTest {
-    /**
-     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 確認したい表示が画面の外に押し出されることがある
-     * (API 33 以降のエミュレータは既定で未許可).
-     */
-    @get:Rule(order = 0)
-    val permission: TestRule = notificationPermissionRule()
-
-    @get:Rule(order = 1)
+    @get:Rule
     // createAndroidComposeRule は, 画面を載せる Activity をテストから扱える形 (作り直しを起こすため)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 

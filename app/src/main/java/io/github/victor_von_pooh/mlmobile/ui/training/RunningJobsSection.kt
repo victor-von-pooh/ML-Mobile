@@ -35,6 +35,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
+import io.github.victor_von_pooh.mlmobile.ui.notification.TrainingNotificationPrompt
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import androidx.compose.ui.tooling.preview.Preview
 
@@ -47,6 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
  * @param viewModel 実行中の学習を読む ViewModel
  * @param onOpen 1 件をタップしたとき
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
+ * @param notificationPrompt 動いている学習の下に出す通知の案内. 既定は [TrainingNotificationPrompt]
  */
 @Composable
 fun RunningJobsSection(
@@ -54,6 +56,7 @@ fun RunningJobsSection(
     onOpen: (RunningJob) -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    notificationPrompt: @Composable () -> Unit = { TrainingNotificationPrompt() },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
@@ -68,6 +71,7 @@ fun RunningJobsSection(
         onRetry = viewModel::refresh,
         onOpenConnect = onOpenConnect,
         modifier = modifier,
+        notificationPrompt = notificationPrompt,
     )
 }
 
@@ -83,6 +87,8 @@ fun RunningJobsSection(
  * @param nowMs 今の時刻 (端末が起きてからのミリ秒). 動いているジョブの経過時間を [Loadable.loadedAtMs] から数える
  * @param onOpen カードをタップしたとき
  * @param onRetry 再読み込みするとき
+ * @param notificationPrompt 通知の案内. 動いている学習のカードがあるときだけ, カードの下に置く
+ *   (通知が役に立つ場面で求め, 学習が無いときや最後に読めた一覧を表示している間は出さないため)
  */
 @Composable
 fun RunningJobsContent(
@@ -94,6 +100,7 @@ fun RunningJobsContent(
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
     truncated: Boolean = false,
+    notificationPrompt: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -114,6 +121,7 @@ fun RunningJobsContent(
                     )
                 }
                 RunningJobCards(value, state.loadedAtMs, nowMs, onOpen)
+                if (value.isNotEmpty()) notificationPrompt()
                 if (truncated) {
                     Text(
                         text = stringResource(R.string.running_truncated),

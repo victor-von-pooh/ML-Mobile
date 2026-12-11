@@ -34,7 +34,6 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
-import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
@@ -44,7 +43,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 
 /**
@@ -55,14 +53,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ResultsFilterNavigationTest {
-    /**
-     * 通知を許可しておく. 未許可だと学習のタブの先頭に権限の案内が出て, 学習のカードが画面の外に押し出される
-     * (API 33 以降のエミュレータは既定で未許可. CI では先に走る別のテストが許可した状態が残るため, 案内が出ずに通っていた).
-     */
-    @get:Rule(order = 0)
-    val permission: TestRule = notificationPermissionRule()
-
-    @get:Rule(order = 1)
+    @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
