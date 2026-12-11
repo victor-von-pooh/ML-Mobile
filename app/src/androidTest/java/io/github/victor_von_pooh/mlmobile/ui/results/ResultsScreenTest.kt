@@ -30,6 +30,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
@@ -263,8 +264,8 @@ class ResultsScreenTest {
     fun omitsVerdictLineWhenAbsent() {
         showContent(Loadable(value = listOf(withBrief)))
 
-        // 判定が無い結果のカードは, 学習の評価の見出しを表示しない (残る 1 つは絞り込みの組の名前)
-        composeRule.onAllNodes(hasText("学習の評価")).assertCountEquals(1)
+        // 判定が無い結果のカードは, 学習の評価の見出しを表示しない (1 件だけなので絞り込みの組も出ない)
+        composeRule.onAllNodes(hasText("学習の評価")).assertCountEquals(0)
     }
 
     @Test
@@ -495,6 +496,27 @@ class ResultsScreenTest {
     }
 
     @Test
+    fun showsOnlyLevelChipsPresentInList() {
+        // 緑と赤の画像だけの一覧では, 判定のチップは「上回る」と「下回る」だけ (押しても 0 件になるチップは出さない)
+        showFilterable(filterTargets.filter { it.kind == "image" })
+
+        chip("上回る").assertIsDisplayed()
+        chip("下回る").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("差なし") and hasClickAction()).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("判定できない") and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun hidesAllChipsForSingleResult() {
+        // 結果が 1 件だけなら, 判定の組も種類の組も表示しない (絞る意味が無く, 結論が下に押し出されるため)
+        showFilterable(filterTargets.filter { it.id == "g" })
+
+        composeRule.onAllNodes(hasText("上回る") and hasClickAction()).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("画像") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("決めた g").assertIsDisplayed()
+    }
+
+    @Test
     fun hidesKindChipsWhenOnlyOneKind() {
         showFilterable(filterTargets.filter { it.kind == "image" })
 
@@ -585,13 +607,15 @@ class ResultsScreenTest {
 
     @Test
     fun showsNoMatchMessageAndClearsFilter() {
-        showFilterable(filterTargets.filter { it.id != "r" })
+        // 「下回る」を選んだ後に, 再読み込みで赤の結果が消えた一覧. 選んでいる段階のチップは残る
+        showFilterable(filterTargets.filter { it.id != "r" }, ResultsFilter(levels = setOf(VerdictLevel.Bad)))
 
-        chip("下回る").performClick()
+        chip("下回る").assertIsSelected()
         composeRule.onNodeWithText("条件に合う結果はありません。").assertIsDisplayed()
         composeRule.onNodeWithText("絞り込みを外す").assertHasClickAction().performClick()
         composeRule.onNodeWithText(greenImage).assertIsDisplayed()
-        chip("下回る").assertIsNotSelected()
+        // 外した後は一覧に赤が無いので, 「下回る」のチップも消える
+        composeRule.onAllNodes(hasText("下回る") and hasClickAction()).assertCountEquals(0)
         composeRule.onAllNodesWithText("条件に合う結果はありません。").assertCountEquals(0)
     }
 

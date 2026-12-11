@@ -30,7 +30,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 
 /**
  * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
- * 種類のチップは, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ表示する.
+ * 判定のチップは一覧にある段階だけを出し, 段階が 2 つ以上あるとき (か, 段階を選んでいるとき) だけ組を表示する.
+ * 種類のチップも, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ表示する.
+ * 結果が 1 件だけのときや, 全てが同じ判定と種類のときは, 絞る意味が無いのでどちらの組も表示しない (一覧の上を空ける).
  * 絞り込んでいる間は「N 件のうち M 件を表示しています」を表示し, 0 件のときは案内と「絞り込みを外す」を表示する.
  *
  * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として表示する. チップをタップして件数が変わったことを読み上げで伝えるため
@@ -51,33 +53,16 @@ internal fun ResultsFilterBar(
     filter: ResultsFilter,
     onFilterChange: (ResultsFilter) -> Unit,
 ) {
+    val levels = filterLevels(results, filter)
+    val showsLevels = levels.size >= 2 || filter.levels.isNotEmpty()
+    val kinds = filterKinds(results, filter)
+    val showsKinds = kinds.size >= 2 || filter.kinds.isNotEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterGroupLabel(R.string.results_training)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FILTER_LEVELS.forEach { level ->
-                FilterChip(
-                    selected = level in filter.levels,
-                    onClick = { onFilterChange(filter.toggleLevel(level)) },
-                    label = { Text(stringResource(filterLevelLabel(level))) },
-                    leadingIcon = {
-                        // マークは文字の補い. 読み上げは文字で行うので読ませない
-                        Icon(
-                            painter = painterResource(filterLevelIcon(level)),
-                            contentDescription = null,
-                            tint = filterLevelColor(level),
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
-                        )
-                    },
-                    // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを表示する
-                    trailingIcon = if (level in filter.levels) { { SelectedChipIcon() } } else null,
-                )
-            }
+        if (showsLevels) {
+            FilterGroupLabel(R.string.results_training)
+            LevelChips(levels, filter, onFilterChange)
         }
-        val kinds = filterKinds(results, filter)
-        if (kinds.size >= 2 || filter.kinds.isNotEmpty()) {
+        if (showsKinds) {
             FilterGroupLabel(R.string.results_kind)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -115,6 +100,35 @@ internal fun ResultsFilterBar(
             OutlinedButton(onClick = { onFilterChange(ResultsFilter()) }) {
                 Text(stringResource(R.string.results_filter_clear))
             }
+        }
+    }
+}
+
+/** 判定のチップの並び ([levels] は表示する段階). 色のマークに加えて文字を表示する. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LevelChips(levels: List<VerdictLevel>, filter: ResultsFilter, onFilterChange: (ResultsFilter) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        levels.forEach { level ->
+            FilterChip(
+                selected = level in filter.levels,
+                onClick = { onFilterChange(filter.toggleLevel(level)) },
+                label = { Text(stringResource(filterLevelLabel(level))) },
+                leadingIcon = {
+                    // マークは文字の補い. 読み上げは文字で行うので読ませない
+                    Icon(
+                        painter = painterResource(filterLevelIcon(level)),
+                        contentDescription = null,
+                        tint = filterLevelColor(level),
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                },
+                // 先頭のアイコンが判定を表すので, そのまま残し, 選択中のときだけ末尾にチェックを表示する
+                trailingIcon = if (level in filter.levels) { { SelectedChipIcon() } } else null,
+            )
         }
     }
 }

@@ -67,6 +67,20 @@ class ResultsFilterTest {
     }
 
     @Test
+    fun levelChipsListOnlyPresentLevelsAndKeepSelectedOnes() {
+        // 一覧にある段階だけを, 上回る, 差なし, 下回る, 判定できないの順に並べる
+        assertEquals(listOf(VerdictLevel.Good, VerdictLevel.Bad), filterLevels(listOf(badImage, goodImage), ResultsFilter()))
+        // 判定の無い結果と灰の結果は「判定できない」の 1 つ
+        assertEquals(listOf(VerdictLevel.None), filterLevels(listOf(grayReady, oldReady), ResultsFilter()))
+        // 一覧から消えた段階でも, 選んでいる間は残す
+        assertEquals(
+            listOf(VerdictLevel.Good, VerdictLevel.Bad),
+            filterLevels(listOf(goodImage), ResultsFilter(levels = setOf(VerdictLevel.Bad))),
+        )
+        assertEquals(FILTER_LEVELS, filterLevels(all, ResultsFilter()))
+    }
+
+    @Test
     fun kindChipsListOnlyPresentKindsAndKeepSelectedOnes() {
         val images = listOf(goodImage, badImage)
         assertEquals(listOf(BundleKind.Image), filterKinds(images, ResultsFilter()))
