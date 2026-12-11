@@ -23,6 +23,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
+import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 4 つを撮る.
  *
- * - 実行中, 後の処理中, 完了のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
+ * - 実行中, 後の処理中, 完了 (早期終了) のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
  * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
  * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
  * - 接続できないときの帯 (同じく外した, 帯の暗い表示の確認)
@@ -57,9 +58,13 @@ class TrainingScreenshotTest {
             job = "j3", state = "finishing", startedAt = "2026-11-30T20:40:00",
             epoch = EpochProgress(20.0, 20.0), elapsedSec = 1500.0,
         ),
+        // 早期終了で止まった学習. 状態の横の「早期終了」と短い文の見え方を撮る
         TrainingJob(
             job = "j2", state = "completed", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
-            epoch = EpochProgress(10.0, 10.0), elapsedSec = 2100.0,
+            epoch = EpochProgress(25.0, 50.0), elapsedSec = 2100.0,
+            earlyStopJson = Json.parseToJsonElement(
+                """{"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}""",
+            ),
         ),
     )
 

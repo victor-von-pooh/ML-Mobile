@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
@@ -240,3 +241,22 @@ fun curveSeriesLabelRes(name: String): Int? =
 /** 系列の名前 [name] を画面に表示する名前にする. 未知の名前は値のまま返す. */
 fun curveSeriesLabel(resources: Resources, name: String): String =
     curveSeriesLabelRes(name)?.let { resources.getString(it) } ?: name
+
+/**
+ * 早期終了 [stop] を伝える文. 3 通りに分ける (ML-Studio の docs/DESIGN.md の「学習の早期終了」と同じ).
+ *
+ * - 最良のエポックと指標があるとき: 「「検証の損失」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。」
+ * - 指標だけがあるとき: 「「検証の損失」が良くならなかったので、25 エポックで止めました。」
+ * - 指標が無いとき: 「指標が良くならなかったので、25 エポックで止めました。」
+ *
+ * 指標の良い向き ([EarlyStop.mode]) は添えない. 「」の中に「(小さいほど良い)」を入れると括弧が重なり, 電車の中などで読みにくいため.
+ *
+ * @param monitorLabel 指標を画面に表示する名前 ([curveSeriesLabel]). 指標が無ければ null
+ */
+fun earlyStopMessage(stop: EarlyStop, monitorLabel: String?): Message =
+    when {
+        monitorLabel != null && stop.bestEpoch != null ->
+            Message(R.string.training_early_stop_best, listOf(monitorLabel, stop.bestEpoch, stop.epoch))
+        monitorLabel != null -> Message(R.string.training_early_stop_monitor, listOf(monitorLabel, stop.epoch))
+        else -> Message(R.string.training_early_stop_plain, listOf(stop.epoch))
+    }

@@ -102,6 +102,10 @@
     <string name="training_warning_not_finite">損失が NaN になりました。</string>
     <string name="training_warning_stalled">損失が下がっていません。</string>
     <string name="training_warning_spoken">警告: %1$s</string>
+    <string name="training_early_stop">早期終了</string>
+    <string name="training_early_stop_best">「%1$s」の最良は %2$d エポック目でした。その後良くならなかったので、%3$d エポックで止めました。</string>
+    <string name="training_early_stop_monitor">「%1$s」が良くならなかったので、%2$d エポックで止めました。</string>
+    <string name="training_early_stop_plain">指標が良くならなかったので、%1$d エポックで止めました。</string>
     <string name="training_selected">選択中</string>
     <string name="training_epoch">エポック</string>
     <string name="training_part">段</string>

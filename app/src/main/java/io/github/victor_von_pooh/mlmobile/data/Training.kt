@@ -2,6 +2,10 @@ package io.github.victor_von_pooh.mlmobile.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * 学習のジョブの状態. 値は ML-Studio の学習・評価の段階のジョブの状態 (`state`) と同じ 6 つと,
@@ -68,6 +72,61 @@ data class EpochProgress(
     val total: Double? = null,
 )
 
+/** 指標の良い向き (早期終了の `mode`). */
+enum class MonitorMode {
+    /** 小さいほど良い (`min`). */
+    Min,
+
+    /** 大きいほど良い (`max`). */
+    Max,
+}
+
+/**
+ * 学習が早期終了で止まったこと (`early_stop`). 指標が良くならなくなったので, 予定のエポックより前に止めた.
+ * 状態は「完了」のままなので, これが無いと, 途中で落ちたのか止めたのかが画面から分からない.
+ *
+ * @property epoch 止めたエポック (1 から数える)
+ * @property bestEpoch 指標が最も良かったエポック. 分からなければ null
+ * @property monitor 見ていた指標の名前 (`valid/loss` など). 分からなければ null
+ * @property mode 指標の良い向き. 分からなければ null. 読むが, 画面の文には使わない ([io.github.victor_von_pooh.mlmobile.ui.training.earlyStopMessage])
+ */
+data class EarlyStop(
+    val epoch: Int,
+    val bestEpoch: Int? = null,
+    val monitor: String? = null,
+    val mode: MonitorMode? = null,
+)
+
+/**
+ * 早期終了の JSON [element] を [EarlyStop] にする. 崩れた値でも例外にしない.
+ *
+ * - 項目が無い, `null`, オブジェクトでない, `epoch` が 1 以上の整数でないときは null (早期終了を表示しない)
+ * - `best_epoch` は 1 以上の整数だけを読み, 他は null
+ * - `monitor` は文字だけを読み, 前後の空白を取る. 空になれば null
+ * - `mode` は `min` と `max` だけを読み, 他は null
+ *
+ * 型の合わない値で例外にすると学習の一覧の全体が読めなくなるので, JSON の木のまま受けてここで取り出す.
+ */
+fun parseEarlyStop(element: JsonElement?): EarlyStop? {
+    val obj = element as? JsonObject ?: return null
+    val epoch = obj.positiveInt("epoch") ?: return null
+    val monitor = (obj["monitor"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeUnless { it.isEmpty() }
+    val mode = when ((obj["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content) {
+        "min" -> MonitorMode.Min
+        "max" -> MonitorMode.Max
+        else -> null
+    }
+    return EarlyStop(epoch = epoch, bestEpoch = obj.positiveInt("best_epoch"), monitor = monitor, mode = mode)
+}
+
+/** [name] の項目が 1 以上の整数 (`25` や `25.0`) ならその値, 他 (文字, 真偽, 小数, 0 以下など) なら null. */
+private fun JsonObject.positiveInt(name: String): Int? {
+    val primitive = (get(name) as? JsonPrimitive)?.takeUnless { it.isString } ?: return null
+    val value = primitive.doubleOrNull ?: return null
+    if (value != Math.rint(value) || value < 1 || value > Int.MAX_VALUE) return null
+    return value.toInt()
+}
+
 /**
  * 学習のジョブ 1 つ (`GET /problems/{problem}/training` の 1 件).
  *
@@ -82,6 +141,8 @@ data class EpochProgress(
  * @property elapsedSec 経過の秒. 無ければ null
  * @property remainingSec 残りの秒の目安. 求められなければ null
  * @property warning 警告の値 (`none`, `loss_not_finite`, `loss_stalled`). 無ければ null (警告が無い古い ML-Studio. `none` と同じに扱う)
+ * @property part 段に分けた問題の段の名前. 段が 1 つの問題では null
+ * @property earlyStopJson 早期終了の JSON のまま. 読むときに [earlyStop] で型にする (崩れた値で一覧の全体を読めなくしないため)
  */
 @Serializable
 data class TrainingJob(
@@ -94,7 +155,11 @@ data class TrainingJob(
     @SerialName("remaining_sec") val remainingSec: Double? = null,
     val warning: String? = null,
     val part: String? = null,
+    @SerialName("early_stop") val earlyStopJson: JsonElement? = null,
 ) {
+    /** 早期終了で止まったこと. 止まっていない学習と, 項目を返さない古い ML-Studio では null. */
+    val earlyStop: EarlyStop? get() = parseEarlyStop(earlyStopJson)
+
     /** 状態を型にしたもの. */
     val jobState: JobState get() = JobState.of(state)
 
