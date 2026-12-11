@@ -87,7 +87,7 @@ class NotificationPromptScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("学習が終わったときに通知します。").assertIsDisplayed()
+        composeRule.onNodeWithText("許可すると、学習が終わったときに通知します。").assertIsDisplayed()
         composeRule.onNode(hasText("通知を許可する") and hasClickAction()).performClick()
         composeRule.onNode(hasText("今はしない") and hasClickAction()).performClick()
         assertEquals(1, allowed)
@@ -103,7 +103,7 @@ class NotificationPromptScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("「学習の終わりの通知」から許可してください。", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("右上の歯車のボタンで設定を開き、「通知を許可する」を押してください。", substring = true).assertIsDisplayed()
         composeRule.onNode(hasText("通知を許可する")).assertDoesNotExist()
         composeRule.onNode(hasText("閉じる") and hasClickAction()).performClick()
         assertEquals(1, closed)
@@ -117,7 +117,7 @@ class NotificationPromptScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("学習が終わったときに通知します。").assertDoesNotExist()
+        composeRule.onNodeWithText("許可すると、学習が終わったときに通知します。").assertDoesNotExist()
         composeRule.onNodeWithText("閉じる").assertDoesNotExist()
     }
 }

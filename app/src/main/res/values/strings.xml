@@ -426,9 +426,9 @@
     <string name="notification_permission_denied">通知が許可されていないので、学習が終わっても通知できません。許可するまでに終わった学習は、後から通知できません。端末の設定で通知を許可してください。</string>
     <string name="notification_permission_channel_off">「学習の終わり」の通知がオフになっているので、学習が終わっても通知できません。オンにするまでに終わった学習は、後から通知できません。端末の設定で通知をオンにしてください。</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
-    <string name="notification_prompt_ask">学習が終わったときに通知します。</string>
+    <string name="notification_prompt_ask">許可すると、学習が終わったときに通知します。</string>
     <string name="notification_prompt_later">今はしない</string>
-    <string name="notification_prompt_declined">通知は許可されていません。後から許可するときは、上の歯車のボタンで設定を開き、「学習の終わりの通知」から許可してください。</string>
+    <string name="notification_prompt_declined">通知は許可されていません。後から許可するときは、右上の歯車のボタンで設定を開き、「通知を許可する」を押してください。</string>
     <string name="notification_prompt_close">閉じる</string>
 
     <!-- ホーム画面のウィジェット (widget/) -->
