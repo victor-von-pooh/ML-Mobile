@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.photo
 
+import io.github.victor_von_pooh.mlmobile.ui.common.DANGER_BUTTON_TAG
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.semantics.Role
@@ -212,9 +213,11 @@ class PhotoHistoryTest {
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(1, composeRule.onAllNodesWithTextCount("丸 87.3%"))
 
-        composeRule.onNodeWithText("この問題の履歴を全て消す").performScrollTo().performClick()
+        // 全て消すのは取り消せないので, 画面のボタンもダイアログの実行のボタンも赤のボタン
+        composeRule.onNode(hasText("この問題の履歴を全て消す") and hasTestTag(DANGER_BUTTON_TAG)).performScrollTo().performClick()
         // 確認のダイアログが表示されるのを待つ
         composeRule.waitUntilCount(hasText("全て消す"))
+        composeRule.onNode(hasText("全て消す") and hasTestTag(DANGER_BUTTON_TAG)).assertIsDisplayed()
         composeRule.onNodeWithText("全て消す").performClick()
 
         composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodesWithTextCount("丸 87.3%") == 0 }

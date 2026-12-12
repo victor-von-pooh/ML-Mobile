@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.ui.common.DANGER_BUTTON_TAG
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -348,8 +350,11 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("やめる").performClick()
         assertEquals(emptyList<String>(), stopped)
 
-        composeRule.onNodeWithText("学習を止める").performClick()
-        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
+        // 止めるのは取り消せないので, 画面のボタンもダイアログの実行のボタンも赤のボタン
+        composeRule.onNode(hasText("学習を止める") and hasTestTag(DANGER_BUTTON_TAG)).performClick()
+        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog()))
+            .assert(hasTestTag(DANGER_BUTTON_TAG))
+            .performClick()
         assertEquals(listOf("j2"), stopped)
     }
 
