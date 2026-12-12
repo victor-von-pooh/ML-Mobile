@@ -318,7 +318,7 @@ internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
 
 /**
  * 1 つの段階の行. 左に状態の印, 段階の名前, 右に状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ表示する.
- * 印と状態の名前は状態の色にする (手を入れる「古い」と, 問題の無い「済み」を見分けるため. 色だけに頼らず印の形も変える).
+ * 印と状態の名前は状態の色にする (手を入れる「古い」と, 手を入れなくてよい「済み」を見分けるため. 色だけに頼らず印の形も変える).
  * [highlighted] の行は, 薄い黄 (前提が不足なら薄い赤) の背景にする.
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する.
  * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
@@ -352,7 +352,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
         ) {
             // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
             val stacked = LocalDensity.current.fontScale > STAGE_ROW_STACK_MIN_FONT_SCALE
-            // 印は読み上げない (状態の名前を文字で読むため). 文字が大きいときは, 段階名の幅を空けるため状態の名前の左に置く
+            // 印は読み上げない (状態の名前を文字で読むため). 文字が大きいときは, 段階名の幅を残すため状態の名前の左に置く
             if (!stacked) StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 val name: @Composable (Modifier) -> Unit = { modifier ->
@@ -399,7 +399,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                     )
                 }
             }
-            // 開き閉じのアイコン. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
+            // 開閉の印. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
             Text(
                 text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
                 style = MaterialTheme.typography.labelSmall,
