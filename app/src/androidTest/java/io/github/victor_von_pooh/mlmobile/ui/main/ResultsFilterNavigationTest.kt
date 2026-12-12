@@ -131,7 +131,7 @@ class ResultsFilterNavigationTest {
     /** 絞り込みのチップ. カードの中の同じ文字列と区別するため, クリックできる要素に絞る. */
     private fun chip(text: String) = hasText(text) and hasClickAction()
 
-    /** 帯に並んだ選んだ判定の条件 (読み上げの文で探す). */
+    /** 帯に並ぶ, 選んだ判定の条件を読み上げの文で探す. */
     private fun selectedLevel(text: String) = hasContentDescription("絞り込み中: 学習の評価 $text")
 
     /** 帯の「絞り込み」でシートを開き, チップをタップしてシートを閉じる (ユーザーの操作と同じ順). */

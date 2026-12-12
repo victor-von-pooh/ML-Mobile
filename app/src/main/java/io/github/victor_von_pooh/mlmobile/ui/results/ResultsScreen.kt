@@ -225,7 +225,7 @@ private fun ResultCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    // 見出しにして, 読み上げの見出しの移動で結果のカードの間を飛べるようにする.
+                    // 見出しにして, TalkBack の見出しの移動で結果のカードの間を行き来できるようにする.
                     // weight(1f) で残りの幅を取り, 長い題は種類のカードを押し出さずに折り返す
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )

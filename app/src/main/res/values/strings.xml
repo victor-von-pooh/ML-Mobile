@@ -262,7 +262,7 @@
     <string name="results_filter_open">絞り込み</string>
     <string name="results_filter_close">閉じる</string>
     <string name="results_filter_active_level">絞り込み中: 学習の評価 %1$s</string>
-    <string name="results_filter_active_kind">絞り込み中: 種類 %1$s</string>
+    <string name="results_filter_active_kind">絞り込み中: 推論パッケージの種類 %1$s</string>
     <string name="results_selected">選択中</string>
     <string name="training_pick_curve">ジョブのカードを選ぶと、右の欄に loss の曲線を表示します。</string>
     <string name="results_pick_detail">一覧から結果を選ぶと、右の欄に詳細を表示します。</string>

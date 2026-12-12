@@ -17,6 +17,7 @@ import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -57,7 +58,9 @@ class ResultsScreenshotTest {
         InferenceResult(id = "d", bundle = "既製の分類", kind = "ready", createdAt = null),
     )
 
-    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<InferenceResult>>, filter: ResultsFilter = ResultsFilter()) =
+    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<InferenceResult>>, filter: ResultsFilter = ResultsFilter()) {
+        // 色のリソース (状態の色, 行の背景) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
+        if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(composeRule, name, darkTheme) {
             ResultsContent(
                 state = state, problemName = "解約の引き止め",
@@ -65,6 +68,7 @@ class ResultsScreenshotTest {
                 filter = filter,
             )
         }
+    }
 
     private val live = Loadable(value = results)
     private val snapshot = Loadable(
