@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.settings
 
+import io.github.victor_von_pooh.mlmobile.ui.common.DANGER_BUTTON_TAG
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -211,10 +213,13 @@ class SettingsScreenTest {
     fun removeAsksFirstThenRemoves() {
         show(two)
 
-        composeRule.onNode(hasContentDescription("研究室の Mac を削除")).performScrollTo().performClick()
+        // 削除は取り消せないので, 画面のボタンもダイアログの実行のボタンも赤のボタン
+        composeRule.onNode(hasContentDescription("研究室の Mac を削除") and hasTestTag(DANGER_BUTTON_TAG)).performScrollTo().performClick()
         // 確認のダイアログが先に表示され, まだ消していない
         composeRule.onNodeWithText("この ML-Studio を削除しますか").assertIsDisplayed()
         assertEquals(emptyList<String>(), removed)
+        composeRule.onNode(hasText("削除する") and hasTestTag(DANGER_BUTTON_TAG)).assertIsDisplayed()
+        composeRule.onNode(hasText("やめる") and hasTestTag(DANGER_BUTTON_TAG)).assertDoesNotExist()
 
         composeRule.onNode(hasText("削除する") and hasClickAction()).performClick()
 

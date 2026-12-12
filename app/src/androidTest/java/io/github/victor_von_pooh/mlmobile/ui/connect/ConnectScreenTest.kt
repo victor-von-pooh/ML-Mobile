@@ -6,6 +6,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import io.github.victor_von_pooh.mlmobile.ui.common.DANGER_BUTTON_TAG
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -192,5 +197,49 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("やめる").performClick()
 
         assertEquals(listOf("settings", "cancel"), calls)
+    }
+
+    /** 塗りのボタンが 1 つだけで, その文字が [label] であることを確認する. */
+    private fun assertOnlyPrimary(label: String) {
+        composeRule.onAllNodesWithTag(PRIMARY_BUTTON_TAG).assertCountEquals(1)
+        composeRule.onNodeWithTag(PRIMARY_BUTTON_TAG).assert(hasText(label))
+    }
+
+    @Test
+    fun primaryIsOpenMainWhenConnected() {
+        show(
+            ConnectUiState(
+                status = ConnectStatus.Connected(StudioInfo(name = "ML-Studio", version = "0.4.0", machine = null)),
+                url = "https://mac.example.ts.net:8765",
+                hasSaved = true,
+            ),
+        )
+
+        assertOnlyPrimary("問題を見る")
+        // 読み取り直しは枠のボタン, 接続先の削除は赤の枠のボタン
+        composeRule.onNode(hasText("QR コードをもう一度読み取る") and hasTestTag(PRIMARY_BUTTON_TAG)).assertDoesNotExist()
+        composeRule.onNode(hasText("接続先を削除") and hasTestTag(DANGER_BUTTON_TAG)).assertExists()
+    }
+
+    @Test
+    fun primaryIsRetryWhenRetryHelps() {
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unreachable), hasSaved = true))
+
+        assertOnlyPrimary("もう一度接続する")
+    }
+
+    @Test
+    fun primaryIsScanWhenRetryDoesNotHelp() {
+        // 401 は待っても同じなので「もう一度接続する」を出さず, 読み取り直しが次に押すボタンになる
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unauthorized), hasSaved = true))
+
+        assertOnlyPrimary("QR コードをもう一度読み取る")
+    }
+
+    @Test
+    fun primaryIsScanWhenNoConnection() {
+        show(ConnectUiState(status = ConnectStatus.NoConnection))
+
+        assertOnlyPrimary("QR コードを読み取る")
     }
 }

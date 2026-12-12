@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
 import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.results.FilterGroupLabel
@@ -145,9 +146,12 @@ fun ColumnScope.PhotoHistorySection(
                 Text(stringResource(R.string.photo_history_more, matched.size - shown))
             }
         }
-        TextButton(onClick = { confirmingClear = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.photo_history_clear))
-        }
+        // 全て消すのは取り消せないので, 赤の枠のボタンにする
+        DangerOutlinedButton(
+            text = stringResource(R.string.photo_history_clear),
+            onClick = { confirmingClear = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     // 消した履歴を開いていたら, 詳細は自然に閉じる (一覧に無いので null になる)
@@ -173,12 +177,15 @@ fun ColumnScope.PhotoHistorySection(
                 Text(stringResource(message, history.size))
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmingClear = false
-                    // 全て消したら, 履歴の無い絞り込みを残さない
-                    changeFilter(PhotoHistoryFilter())
-                    onClear()
-                }) { Text(stringResource(R.string.photo_history_clear_confirm)) }
+                DangerTextButton(
+                    text = stringResource(R.string.photo_history_clear_confirm),
+                    onClick = {
+                        confirmingClear = false
+                        // 全て消したら, 履歴の無い絞り込みを残さない
+                        changeFilter(PhotoHistoryFilter())
+                        onClear()
+                    },
+                )
             },
             dismissButton = {
                 TextButton(onClick = { confirmingClear = false }) {
@@ -349,11 +356,7 @@ private fun HistoryDetailDialog(
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.photo_history_close)) } },
         // 消す操作は赤い文字にして, 閉じる操作と見分ける
-        dismissButton = {
-            TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text(stringResource(R.string.photo_history_delete))
-            }
-        },
+        dismissButton = { DangerTextButton(text = stringResource(R.string.photo_history_delete), onClick = onDelete) },
     )
 }
 

@@ -4,12 +4,13 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
 import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
@@ -451,12 +452,13 @@ fun TrainingContent(
                 )
             },
             confirmButton = {
-                TextButton(
+                DangerTextButton(
+                    text = stringResource(R.string.training_stop_confirm),
                     onClick = {
                         confirmJob = null
                         onStop(job)
                     },
-                ) { Text(stringResource(R.string.training_stop_confirm)) }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { confirmJob = null }) { Text(stringResource(R.string.common_dismiss)) }
@@ -691,16 +693,12 @@ private fun JobCard(
                     ) {
                         if (job.canStop) {
                             // 取り消せない操作なので, 赤の枠のボタンにして他の操作と区別する
-                            val danger = MaterialTheme.colorScheme.error
-                            OutlinedButton(
+                            DangerOutlinedButton(
+                                text = stringResource(if (stopping) R.string.training_stopping else R.string.training_stop),
                                 onClick = onStop,
                                 // 要求を送っている間と, 要求が成功した後はタップできなくする (重ねて送らないため)
                                 enabled = !stopping && !stopRequested,
-                                border = BorderStroke(1.dp, if (!stopping && !stopRequested) danger else danger.copy(alpha = 0.38f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
-                            ) {
-                                Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
-                            }
+                            )
                         }
                         if (job.canRerun) {
                             OutlinedButton(

@@ -107,4 +107,22 @@ class ThemeColorContrastTest {
         assertTrue(colorOf(R.color.verdict_unclear, night = true) != colorOf(R.color.verdict_unclear, night = false))
         assertTrue(colorOf(R.color.status_row_alert, night = true) != colorOf(R.color.status_row_alert, night = false))
     }
+
+    /**
+     * 取り消せない操作のボタン (`DangerOutlinedButton`) の赤 (`colorScheme.error`) が, 置く場所の背景で見えるか.
+     * 枠は 3 対 1 以上, 文字は 4.5 対 1 以上. 背景は画面 (`surface`) とカード (`surfaceContainerHighest`. 学習のジョブのカード) の 2 つ.
+     */
+    private fun checkDangerColors(scheme: ColorScheme, mode: String) {
+        listOf("画面" to scheme.surface, "カード" to scheme.surfaceContainerHighest).forEach { (place, background) ->
+            assertAtLeast3("$mode の$place の赤の枠", scheme.error, background)
+            val ratio = contrast(scheme.error, background)
+            assertTrue("$mode の$place の赤の文字のコントラストが 4.5 未満です: $ratio", ratio >= 4.5)
+        }
+    }
+
+    @Test
+    fun lightDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = false, dynamicColor = false), "明るい表示")
+
+    @Test
+    fun darkDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = true, dynamicColor = false), "暗い表示")
 }

@@ -57,6 +57,8 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
 import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPermissionGate
@@ -418,12 +420,13 @@ fun SettingsContent(
                 )
             },
             confirmButton = {
-                TextButton(
+                DangerTextButton(
+                    text = stringResource(R.string.settings_remove_confirm),
                     onClick = {
                         confirmingRemove = null
                         onRemove(removing.url)
                     },
-                ) { Text(stringResource(R.string.settings_remove_confirm)) }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { confirmingRemove = null }) { Text(stringResource(R.string.common_dismiss)) }
@@ -465,11 +468,13 @@ private fun StudioItem(studio: SavedStudio, enabled: Boolean, onSwitch: () -> Un
                 ) { Text(stringResource(R.string.settings_switch)) }
             }
             val removeName = stringResource(R.string.settings_remove_named, label)
-            TextButton(
+            // 削除は取り消せないので, 赤の枠のボタンにして「切り替える」と区別する
+            DangerOutlinedButton(
+                text = stringResource(R.string.settings_remove),
                 onClick = onRemove,
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeName },
-            ) { Text(stringResource(R.string.settings_remove)) }
+            )
         }
     }
 }
