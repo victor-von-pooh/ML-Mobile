@@ -2,9 +2,12 @@
 <resources>
     <!-- アプリのアイコンの色. 次の 3 か所で同じ色を使う: ランチャーのアイコンの背景, ショートカットのアイコンの丸, その穴 -->
     <color name="brand_indigo">#3F51B5</color>
-    <!-- 結果の元の実験の判定アイコンの色 (緑, 黄, 赤). 灰はテーマの色を使う. 暗い表示は values-night/colors.xml.
-         赤は端末の壁紙から作る色 (dynamic color) に任せず固定する (黄と見分けられる色にするため) -->
+    <!-- 状態の印と文字の色 (緑, 黄, 赤). 状態のチップ (StatusChip) と判定のアイコンで使う. 主色と灰はテーマの色を使う.
+         暗い表示は values-night/colors.xml. 赤は端末の壁紙から作る色 (dynamic color) に任せず固定する (黄と見分けられる色にするため) -->
     <color name="verdict_good">#1B6E2D</color>
     <color name="verdict_unclear">#8A5A00</color>
     <color name="verdict_bad">#B3261E</color>
+    <!-- 手を入れる行の背景 (薄い黄と薄い赤). 上の文字はテーマの文字の色のまま読めて, 印の黄と赤が見える薄さにする -->
+    <color name="status_row_caution">#FFF3D6</color>
+    <color name="status_row_alert">#FDE7E5</color>
 </resources>

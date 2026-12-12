@@ -1,18 +1,28 @@
 package io.github.victor_von_pooh.mlmobile.ui.theme
 
+import android.app.Application
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.victor_von_pooh.mlmobile.R
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * 設定のスイッチと絞り込みのチップの色のコントラストのテスト. 明るい表示と暗い表示のそれぞれで確認する.
  * スイッチは, オンとオフの部品どうしの比が 3 対 1 以上 (文字でない部品の基準). 無効のスイッチは WCAG の対象外.
  * チップは, 選んだチップと選ばないチップのどちらも, 文字と背景の比が 4.5 対 1 以上 (文字の基準).
  * 選んだチップと選ばないチップの背景の差は確認しない. 選んだチップはチェックのアイコンでも見分ける.
+ * 状態の印と文字の緑, 黄, 赤 (`colors.xml` と `values-night/colors.xml`) は, 背景と行の背景 (薄い黄と薄い赤) の上で確認する.
  * 配色は `appColorScheme` に `dynamicColor = false` を渡して取る. 端末の壁紙から作る色 (Android 12 以上の実機) は, このテストの対象外.
+ * 色のリソースを明るい表示と暗い表示で読み分けるため, Robolectric で動かす.
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "notnight")
 class ThemeColorContrastTest {
     private fun contrast(a: Color, b: Color): Double {
         val hi = maxOf(a.luminance(), b.luminance()).toDouble()
@@ -55,5 +65,46 @@ class ThemeColorContrastTest {
             assertTrue("$mode の選んだチップの文字が 4.5 未満です: $selected", selected >= 4.5)
             assertTrue("$mode の選ばないチップの文字が 4.5 未満です: $unselected", unselected >= 4.5)
         }
+    }
+
+    /** 色のリソース [id] を, 明るい表示か暗い表示 ([night]) の値で読む. */
+    private fun colorOf(id: Int, night: Boolean): Color {
+        RuntimeEnvironment.setQualifiers(if (night) "+night" else "+notnight")
+        return Color(RuntimeEnvironment.getApplication().getColor(id))
+    }
+
+    private fun checkStatusColors(night: Boolean) {
+        val mode = if (night) "暗い表示" else "明るい表示"
+        val scheme = appColorScheme(darkTheme = night, dynamicColor = false)
+        val good = colorOf(R.color.verdict_good, night)
+        val caution = colorOf(R.color.verdict_unclear, night)
+        val alert = colorOf(R.color.verdict_bad, night)
+        val cautionRow = colorOf(R.color.status_row_caution, night)
+        val alertRow = colorOf(R.color.status_row_alert, night)
+        // 状態のチップは文字も状態の色にするので, 背景に対して文字の基準 (4.5 対 1) を満たす
+        listOf("緑" to good, "黄" to caution, "赤" to alert, "主色" to scheme.primary, "灰" to scheme.onSurfaceVariant).forEach { (name, color) ->
+            val ratio = contrast(color, scheme.surface)
+            assertTrue("$mode の $name の文字と背景のコントラストが 4.5 未満です: $ratio", ratio >= 4.5)
+        }
+        // 行の背景の上でも, 印 (文字でない部品の基準 3 対 1) と文字 (4.5 対 1) が見える
+        assertAtLeast3("$mode の黄の印と薄い黄の行", caution, cautionRow)
+        assertAtLeast3("$mode の赤の印と薄い赤の行", alert, alertRow)
+        listOf("薄い黄" to cautionRow, "薄い赤" to alertRow).forEach { (name, row) ->
+            val ratio = contrast(scheme.onSurface, row)
+            assertTrue("$mode の $name の行の文字のコントラストが 4.5 未満です: $ratio", ratio >= 4.5)
+        }
+    }
+
+    @Test
+    fun lightStatusColorsAreReadable() = checkStatusColors(night = false)
+
+    @Test
+    fun darkStatusColorsAreReadable() = checkStatusColors(night = true)
+
+    @Test
+    fun readsNightValuesInDarkTheme() {
+        // 暗い表示のテストが values-night の値を読めていることを確かめる (読めないと明るい表示の値を 2 度確認してしまうため)
+        assertTrue(colorOf(R.color.verdict_unclear, night = true) != colorOf(R.color.verdict_unclear, night = false))
+        assertTrue(colorOf(R.color.status_row_alert, night = true) != colorOf(R.color.status_row_alert, night = false))
     }
 }
