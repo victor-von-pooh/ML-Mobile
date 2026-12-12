@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -292,11 +294,26 @@ fun PhotoContent(
             BundleChoice(list, chosen, enabled = !busy, onSelect = onSelectBundle)
             // 縮小している間と送っている間はボタンをタップできなくし, 二重に送らない
             val canStart = chosen != null && !busy
-            Button(onClick = onTakePhoto, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.photo_take))
+            // 2 つのボタンは横に半分ずつ並べる (縦に積むと, 撮った後も選ぶ部分が結果の上に大きく残るため).
+            // 文字が大きいときは半分の幅に収まらないので, 全幅にして縦に積む
+            val take: @Composable (Modifier) -> Unit = { m ->
+                Button(onClick = onTakePhoto, enabled = canStart, modifier = m.heightIn(min = 48.dp).testTag(PHOTO_TAKE_TAG)) {
+                    Text(stringResource(R.string.photo_take))
+                }
             }
-            OutlinedButton(onClick = onPickPhoto, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.photo_pick))
+            val pick: @Composable (Modifier) -> Unit = { m ->
+                OutlinedButton(onClick = onPickPhoto, enabled = canStart, modifier = m.heightIn(min = 48.dp).testTag(PHOTO_PICK_TAG)) {
+                    Text(stringResource(R.string.photo_pick))
+                }
+            }
+            if (LocalDensity.current.fontScale > PHOTO_BUTTONS_STACK_MIN_FONT_SCALE) {
+                take(Modifier.fillMaxWidth())
+                pick(Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    take(Modifier.weight(1f))
+                    pick(Modifier.weight(1f))
+                }
             }
             cameraGate()
             // 常にあるコンテナに liveRegion を付ける (後から表示されるコンポーネントに付けると読まれないことがあるため)
@@ -409,8 +426,10 @@ private fun Progress(messageId: Int) {
 }
 
 /**
- * 推論の結果のカード. パッケージの名前, 確からしさの高い種類 (百分率), 結論の文を表示する.
- * 結論が空なら結論の行は表示しない.
+ * 推論の結果のカード. 1 行目に結論を大きく出し, その下にパッケージの名前, 確からしさの高い種類 (百分率) を並べる.
+ * 赤の判定のときは, 結論の代わりに結果の数の 1 文 (「20 枚中 3 枚だけ当たりました」) を 1 行目に出し, その後に判定の理由を続ける.
+ * 1 行目に出す文が無いときは「推論の結果」を見出しにする.
+ * 撮った人が最初に知りたいのは結論なので, 一番上に一番大きく置く.
  */
 @Composable
 private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?, problemName: String, problemId: String?) {
@@ -419,18 +438,20 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val held = prediction.heldVerdict
+            val conclusion = prediction.conclusion?.takeUnless { it.isBlank() }
+            val headline = if (held != null) held.text else conclusion
             Text(
-                text = stringResource(R.string.photo_result_heading),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                text = headline ?: stringResource(R.string.photo_result_heading),
+                style = if (headline != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(PHOTO_HEADLINE_TAG).semantics { heading() },
             )
             prediction.bundle?.takeUnless { it.isBlank() }?.let {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium)
+                Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val held = prediction.heldVerdict
             if (held != null) {
-                // 赤の判定のときは, 種類の確からしさと結論の代わりに判定を表示する
-                HeldVerdictLines(held)
+                // 赤の判定のときは, 種類の確からしさの代わりに判定を表示する. 結果の数の 1 文は 1 行目に出したので繰り返さない
+                HeldVerdictLines(held, showText = false)
             } else {
                 Text(
                     text = stringResource(R.string.photo_result_classes),
@@ -438,10 +459,6 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 prediction.classes.forEach { ClassRow(it) }
-                val conclusion = prediction.conclusion?.takeUnless { it.isBlank() }
-                if (conclusion != null) {
-                    ConclusionLines(conclusion)
-                }
             }
             val context = LocalContext.current
             ShareButton(
@@ -463,15 +480,33 @@ private fun PredictionCard(prediction: PhotoPrediction, finishedAtMillis: Long?,
     }
 }
 
+/** 結果のカードの 1 行目 (結論か, 赤の判定の結果の数の 1 文か, 「推論の結果」) の testTag. */
+internal const val PHOTO_HEADLINE_TAG = "photo_headline"
+
 /**
- * 赤の判定 (結論を出していない結果) の表示. 結果のタブと同じ「学習の評価」の行, 「結論はまだ出していません」の見出しと理由, 結果の数を入れた 1 文を並べる.
+ * 文字の倍率がこの値より大きいとき, 「写真を撮る」と「ギャラリーから選ぶ」を縦に積む.
+ * 倍率 1.3 までは, 幅 360dp の端末でも半分の幅に 2 つの文が収まる.
+ */
+internal const val PHOTO_BUTTONS_STACK_MIN_FONT_SCALE = 1.3f
+
+/** 「写真を撮る」の testTag. 横に並ぶことを画面のテストで確認するため. */
+internal const val PHOTO_TAKE_TAG = "photo_take"
+
+/** 「ギャラリーから選ぶ」の testTag. */
+internal const val PHOTO_PICK_TAG = "photo_pick"
+
+/**
+ * 赤の判定 (結論を出していない結果) の表示. 結果の数を入れた 1 文, 結果のタブと同じ「学習の評価」の行と理由, 「結論はまだ出していません」の見出しと本文の順に並べる.
+ * 1 文を理由より先に置くのは, どれだけ外れたかが一番知りたいことのため.
  * 結論そのものは応答に無いので, 結果のタブの「承知の上で結論を見る」は表示しない. 1 文 ([PhotoHeldVerdict.text]) が無ければ表示しない.
+ *
+ * @param showText 1 文を表示するか. 推論の結果のカードは 1 文を 1 行目に大きく出すので, 重ねて出さない
  */
 @Composable
-internal fun HeldVerdictLines(verdict: PhotoHeldVerdict) {
+internal fun HeldVerdictLines(verdict: PhotoHeldVerdict, showText: Boolean = true) {
+    if (showText) verdict.text?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge) }
     ExperimentVerdictLine(ExperimentVerdict(level = "bad", reason = verdict.reason))
     HeldNotice()
-    verdict.text?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 /** 結論の文. 見出しの文字と本文を 1 つに連結せずに並べる. */
