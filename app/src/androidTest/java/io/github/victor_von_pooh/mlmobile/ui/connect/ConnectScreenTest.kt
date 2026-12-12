@@ -7,6 +7,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -109,8 +111,51 @@ class ConnectScreenTest {
         composeRule.onNodeWithText("もう一度接続する").assertDoesNotExist()
 
         composeRule.onNodeWithText("問題を見る").performScrollTo().performClick()
+        assertEquals(listOf("main"), calls)
+    }
+
+    private val connected = ConnectUiState(
+        status = ConnectStatus.Connected(StudioInfo(name = "家の Mac", version = "0.4.0", machine = null)),
+        url = "http://mac.example.ts.net:8000",
+        hasSaved = true,
+    )
+
+    @Test
+    fun forgetAsksBeforeRemoving() {
+        show(connected)
+
+        // 「接続先を削除」だけでは消さず, 確認のダイアログを出す. ダイアログには消す ML-Studio の名前が出る
         composeRule.onNodeWithText("接続先を削除").performScrollTo().performClick()
-        assertEquals(listOf("main", "forget"), calls)
+        composeRule.onNode(hasText("この ML-Studio を削除しますか") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onNode(hasText("「家の Mac」の接続情報を", substring = true) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        assertEquals(emptyList<String>(), calls)
+
+        // 確認のボタンは赤の文字のボタン. タップすると消す
+        composeRule.onNode(hasText("削除する") and hasTestTag(DANGER_BUTTON_TAG) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("forget"), calls)
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun forgetCanBeCancelled() {
+        show(connected)
+
+        composeRule.onNodeWithText("接続先を削除").performScrollTo().performClick()
+        composeRule.onNode(hasText("やめる") and hasAnyAncestor(isDialog())).performClick()
+
+        // 「やめる」では消さない
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun forgetDialogUsesUrlWhenNotConnected() {
+        // 接続できず名前が分からないときは, 宛先で消す相手を示す
+        show(ConnectUiState(status = ConnectStatus.Failed(ConnectProblem.Unreachable), url = "http://mac.example.ts.net:8000", hasSaved = true))
+
+        composeRule.onNodeWithText("接続先を削除").performScrollTo().performClick()
+        composeRule.onNode(hasText("「http://mac.example.ts.net:8000」の接続情報を", substring = true) and hasAnyAncestor(isDialog()))
+            .assertIsDisplayed()
     }
 
     @Test
