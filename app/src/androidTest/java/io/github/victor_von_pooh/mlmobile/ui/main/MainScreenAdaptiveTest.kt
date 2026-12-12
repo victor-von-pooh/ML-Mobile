@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -178,10 +179,14 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果").assertIsSelected()
 
         // 一覧が左, 詳細が右に並ぶ (読み上げもこの順)
+        // 詳細の題は戻る矢印や共有のボタンと縦の中央でそろうので, 上端ではなく, 2 つの題が同じ行に重なるかを見る
         val list = composeRule.onNodeWithText("結果の要約").getUnclippedBoundsInRoot()
-        val detail = composeRule.onNodeWithTag(RESULT_DETAIL_TAG).getUnclippedBoundsInRoot()
+        val detail = composeRule.onAllNodes(
+            hasAnyAncestor(hasTestTag(RESULT_DETAIL_TAG)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading),
+        ).onFirst().getUnclippedBoundsInRoot()
         assertTrue("詳細が一覧の右にあること", detail.left > list.left)
-        assertTrue("同じ高さから始まること", detail.top == list.top)
+        assertTrue("同じ高さから始まること", detail.top < list.bottom && detail.bottom > list.top)
     }
 
     @Test
