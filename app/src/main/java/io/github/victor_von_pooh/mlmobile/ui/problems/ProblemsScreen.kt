@@ -380,11 +380,20 @@ private fun PartProgressSection(
  */
 internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
 
+/** 段階の行の開閉の印 (▼ と ▲) の testTag. 文字が大きいときに段階名の行の右端にあることを画面のテストで確認するため. */
+internal const val STAGE_TOGGLE_MARK_TAG = "stage_toggle_mark"
+
+/** 段階の行の, 状態の短い文の testTag. */
+internal const val STAGE_SUMMARY_TAG = "stage_summary"
+
 /**
  * 1 つの段階の行. 左に状態の印, 段階の名前, 右に状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ表示する.
+ * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の短い文を 1 行に切らず全文で折り返す
+ * (大きい文字では 1 行に数文字しか入らず, 切ると何の理由か読めないため).
  * 印と状態の名前は状態の色にする (手を入れる「古い」と, 手を入れなくてよい「済み」を見分けるため. 色だけに頼らず印の形も変える).
  * [highlighted] の行は, 薄い黄 (前提が不足なら薄い赤) の背景にする.
- * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する.
+ * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する. 開閉の印は段階名の行の右端に置く
+ * (行の縦の真ん中に置くと, 行が高くなったときに理由の文の横に来て, どの行の印か分かりにくいため).
  * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
  *
  * 行全体をタップできる範囲にし, 高さは 48dp 以上にする (タップし損ねないため).
@@ -417,6 +426,15 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
         ) {
             // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
             val stacked = LocalDensity.current.fontScale > STAGE_ROW_STACK_MIN_FONT_SCALE
+            // 開閉の印. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
+            val toggleMark: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics { testTag = STAGE_TOGGLE_MARK_TAG },
+                )
+            }
             // 印は読み上げない (状態の名前を文字で読むため). 文字が大きいときは, 段階名の幅を残すため状態の名前の左に置く
             if (!stacked) StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -441,7 +459,10 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                     )
                 }
                 if (stacked) {
-                    name(Modifier)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        name(Modifier.weight(1f))
+                        toggleMark()
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
                         value()
@@ -453,24 +474,19 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                     }
                 }
                 val summary = progress?.summary.orEmpty()
-                // 開いていない間は 1 行に切る. 全文は開いた詳細に表示する
+                // 開いていない間は 1 行に切る. 全文は開いた詳細に表示する. 文字が大きいときは切らずに全文を折り返す
                 if (summary.isNotBlank() && !open) {
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = if (stacked) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag(STAGE_SUMMARY_TAG),
                     )
                 }
             }
-            // 開閉の印. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
-            Text(
-                text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics {},
-            )
+            if (!stacked) toggleMark()
         }
         if (open) {
             StageDetailView(stageDetail(progress))

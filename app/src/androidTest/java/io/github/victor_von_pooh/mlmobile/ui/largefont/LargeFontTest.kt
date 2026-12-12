@@ -7,17 +7,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +57,9 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilter
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoHistoryFilterState
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsContent
+import io.github.victor_von_pooh.mlmobile.ui.problems.STAGE_ROW_TAG
+import io.github.victor_von_pooh.mlmobile.ui.problems.STAGE_TOGGLE_MARK_TAG
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailContent
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsContent
@@ -64,9 +71,8 @@ import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import androidx.compose.ui.test.hasContentDescription
-import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,6 +165,23 @@ class LargeFontTest {
         val shortName = composeRule.onNodeWithText("推論", useUnmergedTree = true).getUnclippedBoundsInRoot()
         // 0.5dp 以内の誤差は許す. 折り返せば 1 行分 (20dp 以上) 変わる
         assertEquals(shortName.height.value, longName.height.value, 0.5f)
+
+        // 段階の理由は 1 行に切らず, 全文を折り返して表示する
+        val summary = composeRule.onNodeWithText("問題の答えが変わりました。データの分析をやり直してください", useUnmergedTree = true)
+            .fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.runOnUiThread { summary.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
+        val layout = layouts.single()
+        assertTrue("理由が 1 行に切られている", layout.lineCount > 1)
+        assertFalse("理由が切られている", (0 until layout.lineCount).any { layout.isLineEllipsized(it) })
+
+        // 開閉の印 (▼) は段階名の行の右端にある. 縦の位置は段階名の文字の範囲に入る
+        val dataName = composeRule.onNodeWithText("データの分析", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val row = composeRule.onAllNodesWithTag(STAGE_ROW_TAG, useUnmergedTree = true)[1].getUnclippedBoundsInRoot()
+        val mark = composeRule.onAllNodesWithTag(STAGE_TOGGLE_MARK_TAG, useUnmergedTree = true)[1].getUnclippedBoundsInRoot()
+        val markCenter = (mark.top + mark.bottom) / 2
+        assertTrue("▼ が段階名の行に無い: $mark, $dataName", markCenter >= dataName.top && markCenter <= dataName.bottom)
+        assertEquals("▼ が右端に無い", row.right.value, mark.right.value, 1f)
 
         // 段階の行を開いた詳細も調べる
         composeRule.onNode(hasText("データの分析") and hasClickAction()).performScrollTo().performClick()
