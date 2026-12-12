@@ -103,7 +103,7 @@ class ThemeColorContrastTest {
 
     @Test
     fun readsNightValuesInDarkTheme() {
-        // 暗い表示のテストが values-night の値を読めていることを確かめる (読めないと明るい表示の値を 2 度確認してしまうため)
+        // 暗い表示のテストが values-night の値を読めていることを確認する (読めないと明るい表示の値を 2 度確認してしまうため)
         assertTrue(colorOf(R.color.verdict_unclear, night = true) != colorOf(R.color.verdict_unclear, night = false))
         assertTrue(colorOf(R.color.status_row_alert, night = true) != colorOf(R.color.status_row_alert, night = false))
     }

@@ -52,7 +52,7 @@ enum class StatusMeaning {
 
 /**
  * 段階の状態の意味. 未着手は灰にする (新しい問題で全ての段階が黄になると, 手を入れる所が分からなくなるため).
- * 知らない値 ([ProgressState.Unknown]) も灰.
+ * 未知の値 ([ProgressState.Unknown]) も灰.
  */
 fun ProgressState.statusMeaning(): StatusMeaning =
     when (this) {
@@ -64,7 +64,7 @@ fun ProgressState.statusMeaning(): StatusMeaning =
     }
 
 /**
- * 学習のジョブの状態の意味. 未完了 ([JobState.Unknown]) は, 動いているか分からないので灰にする.
+ * 学習ジョブの状態の意味. 未完了 ([JobState.Unknown]) は, 動いているか分からないので灰にする.
  */
 fun JobState.statusMeaning(): StatusMeaning =
     when (this) {
@@ -75,7 +75,7 @@ fun JobState.statusMeaning(): StatusMeaning =
         JobState.Unknown -> StatusMeaning.Neutral
     }
 
-/** 学習の評価 (比べる相手との差) の意味. 判定が無いか判定できないときは灰. */
+/** 「学習の評価」の判定 (比べる相手との差) の意味. 判定が無いときと判定できないときは灰. */
 fun VerdictLevel.statusMeaning(): StatusMeaning =
     when (this) {
         VerdictLevel.Good -> StatusMeaning.Good
@@ -86,7 +86,7 @@ fun VerdictLevel.statusMeaning(): StatusMeaning =
 
 /**
  * 「この結果」の判定の意味. 画面の語 (「この結果: 良い」「注意」「失敗」) と同じ分け方にする.
- * 確認できない ([Verdict.Unknown]) と知らない値は「注意」なので黄.
+ * 確認できない ([Verdict.Unknown]) と未知の値は「注意」なので黄.
  */
 fun Verdict.statusMeaning(): StatusMeaning =
     when (this) {
@@ -115,7 +115,7 @@ internal fun statusMarkIcon(meaning: StatusMeaning): Int =
 
 /**
  * 緑, 黄, 赤の色のリソース. 主色と灰はテーマの色を使うので null.
- * リソースの値は明るい表示と暗い表示で別 (`values-night/colors.xml`).
+ * リソースの値は, 明るい表示と暗い表示で別の値にする (`values-night/colors.xml`).
  */
 @ColorRes
 internal fun statusColorRes(meaning: StatusMeaning): Int? =
@@ -126,7 +126,7 @@ internal fun statusColorRes(meaning: StatusMeaning): Int? =
         StatusMeaning.Active, StatusMeaning.Neutral -> null
     }
 
-/** 印と文字の色. 主色は `primary`, 灰は `onSurfaceVariant` (どちらも暗い表示と端末の壁紙の色に合う). */
+/** 印と文字の色. 主色は `primary`, 灰は `onSurfaceVariant` (テーマの色なので, 暗い表示と端末の壁紙の色に合わせて変わる). */
 @Composable
 fun statusColor(meaning: StatusMeaning): Color =
     statusColorRes(meaning)?.let { colorResource(it) }
@@ -154,7 +154,7 @@ fun statusRowBackground(meaning: StatusMeaning): Color? = statusRowBackgroundRes
 internal fun statusMarkTag(meaning: StatusMeaning): String = "status_mark_${meaning.name}"
 
 /**
- * 状態の印. 色を付けた形だけで, 読み上げない (隣に状態の語を必ず置き, その文字で伝えるため).
+ * 色を付けた形だけの印. 読み上げない (隣に状態の語を必ず置き, 文字で伝えるため).
  * 段階の行のように印と文字を離して置く所で使う. 印と文字を並べるだけなら [StatusChip] を使う.
  */
 @Composable
@@ -169,7 +169,7 @@ fun StatusMark(meaning: StatusMeaning, modifier: Modifier = Modifier) {
 }
 
 /**
- * 状態のチップ. 状態を, 印, 色, 文字の 3 つを組にして表す (色だけ, 印だけでは伝えないため).
+ * 状態のチップ. 状態を印, 色, 文字の 3 つを組にして表す (色だけ, 印だけでは伝えないため).
  *
  * 枠と文字は状態の色にする. 読み上げは [text] だけを 1 つの単位で読む
  * (`mergeDescendants` で印と文字を 1 つにまとめ, 印は読ませない).

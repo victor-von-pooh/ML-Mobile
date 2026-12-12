@@ -7,7 +7,7 @@
     <color name="verdict_good">#1B6E2D</color>
     <color name="verdict_unclear">#8A5A00</color>
     <color name="verdict_bad">#B3261E</color>
-    <!-- 手を入れる行の背景 (薄い黄と薄い赤). 上の文字はテーマの文字の色のまま読めて, 印の黄と赤が見える薄さにする -->
+    <!-- 手を入れる行の背景 (薄い黄と薄い赤). 行の文字はテーマの文字の色のままで読めて, 黄と赤の印が見える薄さにする -->
     <color name="status_row_caution">#FFF3D6</color>
     <color name="status_row_alert">#FDE7E5</color>
 </resources>
