@@ -1,38 +1,62 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 
 /**
- * 結果の一覧の上に置く絞り込み. 判定のチップと種類のチップを並べる.
+ * 結果の一覧の上に置く絞り込み. 1 行の帯に「絞り込み」のボタンと, 選んだ条件を並べる.
+ * 「絞り込み」をタップすると, 下から出るシート (`ModalBottomSheet`) に判定のチップと種類のチップの 2 組を出す.
+ * チップを帯に直接並べると約 3 行を取り, 最初の結果が画面の下の方に押し出されるため.
+ *
  * 判定のチップは一覧にある判定だけを出し, 判定が 2 種類以上あるとき (か, 判定を選んでいるとき) だけ組を表示する.
  * 種類のチップも, 一覧に種類が 2 つ以上あるとき (か, 種類を選んでいるとき) だけ表示する.
- * 結果が 1 件だけのときは, 判定と種類の両方を出さない. 全ての結果が同じ判定のときは判定を, 同じ種類のときは種類を出さない.
+ * どちらの組も出さないとき (結果が 1 件だけのときなど) は, 帯も出さない.
  * 絞り込んでいる間は「N 件のうち M 件を表示しています」を表示し, 0 件のときは案内と「絞り込みを外す」を表示する.
  *
  * 件数の文は常にある入れ物 (liveRegion) の中に, 1 まとまりの文として表示する. チップをタップして件数が変わったことを読み上げで伝えるため
@@ -45,7 +69,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
  * @param results 絞り込む前の一覧
  * @param shownCount 絞り込みに当たる結果の数
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun ResultsFilterBar(
     results: List<InferenceResult>,
@@ -57,29 +81,32 @@ internal fun ResultsFilterBar(
     val showsLevels = levels.size >= 2 || filter.levels.isNotEmpty()
     val kinds = filterKinds(results, filter)
     val showsKinds = kinds.size >= 2 || filter.kinds.isNotEmpty()
+    // シートを開いているか. rememberSaveable は画面の回転でも値を保つ (回転でシートが閉じないように)
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (showsLevels) {
-            FilterGroupLabel(R.string.results_training)
-            LevelChips(levels, filter, onFilterChange)
-        }
-        if (showsKinds) {
-            FilterGroupLabel(R.string.results_kind)
+        if (showsLevels || showsKinds) {
+            // 帯は 1 行. 選んだ条件が多くて幅に収まらないときだけ次の行へ回す (文字を大きくしても横にはみ出さないため)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                kinds.forEach { kind ->
-                    val name = bundleKindMessage(kind)
-                    val kindName = stringResource(name.id, *name.args.toTypedArray())
-                    // 読み上げでは「種類: 画像」とし, 何の絞り込みか分かるようにする (見た目は変えない)
-                    val spoken = stringResource(R.string.photo_bundle_kind, kindName)
-                    FilterChip(
-                        selected = kind in filter.kinds,
-                        onClick = { onFilterChange(filter.toggleKind(kind)) },
-                        label = { Text(kindName) },
-                        leadingIcon = if (kind in filter.kinds) { { SelectedChipIcon() } } else null,
-                        modifier = Modifier.semantics { contentDescription = spoken },
+                OutlinedButton(onClick = { sheetOpen = true }) {
+                    Text(stringResource(R.string.results_filter_open))
+                }
+                FILTER_LEVELS.filter { it in filter.levels }.forEach { level ->
+                    val label = stringResource(filterLevelLabel(level))
+                    val spoken = stringResource(R.string.results_filter_active_level, label)
+                    // 選んだ判定は状態のチップで出す. 読み上げは「絞り込み中」を添えた文にし, カードのバッジと区別する
+                    StatusChip(
+                        meaning = level.statusMeaning(),
+                        text = label,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
                     )
+                }
+                BundleKind.entries.filter { it in filter.kinds }.forEach { kind ->
+                    val kindName = bundleKindMessage(kind).let { stringResource(it.id, *it.args.toTypedArray()) }
+                    KindTag(text = kindName, spoken = stringResource(R.string.results_filter_active_kind, kindName))
                 }
             }
         }
@@ -102,6 +129,94 @@ internal fun ResultsFilterBar(
             }
         }
     }
+    if (sheetOpen) {
+        // skipPartiallyExpanded は, シートを半分の高さで止めずに中身の高さまで開く指定 (チップが下に隠れないように)
+        ModalBottomSheet(
+            onDismissRequest = { sheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            FilterSheetContent(
+                levels = if (showsLevels) levels else emptyList(),
+                kinds = if (showsKinds) kinds else emptyList(),
+                filter = filter,
+                onFilterChange = onFilterChange,
+                onClose = { sheetOpen = false },
+            )
+        }
+    }
+}
+
+/** シートの中身. 判定の組, 種類の組, 「閉じる」の順に並べる. 空の組は出さない. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSheetContent(
+    levels: List<VerdictLevel>,
+    kinds: List<BundleKind>,
+    filter: ResultsFilter,
+    onFilterChange: (ResultsFilter) -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 文字を大きくしたときや横向きでも, 最後の「閉じる」まで届くようにスクロールさせる
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            .testTag(FILTER_SHEET_TAG),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (levels.isNotEmpty()) {
+            FilterGroupLabel(R.string.results_training)
+            LevelChips(levels, filter, onFilterChange)
+        }
+        if (kinds.isNotEmpty()) {
+            FilterGroupLabel(R.string.results_kind)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                kinds.forEach { kind ->
+                    val name = bundleKindMessage(kind)
+                    val kindName = stringResource(name.id, *name.args.toTypedArray())
+                    // 読み上げでは「種類: 画像」とし, 何の絞り込みか分かるようにする (見た目は変えない)
+                    val spoken = stringResource(R.string.photo_bundle_kind, kindName)
+                    FilterChip(
+                        selected = kind in filter.kinds,
+                        onClick = { onFilterChange(filter.toggleKind(kind)) },
+                        label = { Text(kindName) },
+                        leadingIcon = if (kind in filter.kinds) { { SelectedChipIcon() } } else null,
+                        modifier = Modifier.semantics { contentDescription = spoken },
+                    )
+                }
+            }
+        }
+        TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.results_filter_close))
+        }
+    }
+}
+
+/** 画面のテストがシートの中身を見つけるための目印. */
+internal const val FILTER_SHEET_TAG = "results_filter_sheet"
+
+/**
+ * 推論パッケージの種類を表す小さなカード. 結果のカードの 1 行目と, 絞り込みの帯の選んだ条件に使う.
+ * 状態ではないので, 状態の色は付けず灰の枠にする. 読み上げは [spoken] だけにする (何の種類かを添えるため).
+ */
+@Composable
+internal fun KindTag(text: String, spoken: String, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = color,
+        modifier = modifier
+            .clearAndSetSemantics { contentDescription = spoken }
+            .border(width = 1.dp, color = MaterialTheme.colorScheme.outline, shape = RoundedCornerShape(8.dp))
+            // 文字を大きくしても切れないよう, 高さは固定せず最小だけ決める (状態のチップと同じ)
+            .heightIn(min = 28.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }
 
 /** 判定のチップの並び ([levels] は表示する判定). 色のマークに加えて文字を表示する. */

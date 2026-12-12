@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -71,7 +72,11 @@ class FilterChipsReadAloudTest {
         }
     }
 
-    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+    /** 絞り込みのチップ. 帯の「絞り込み」でシートを開いてから探す. */
+    private fun chip(text: String): SemanticsNodeInteraction {
+        composeRule.openResultsFilter()
+        return composeRule.onNode(hasText(text) and hasClickAction())
+    }
 
     /** 件数の文を読み上げる部品の, 文の一覧. 絞り込んでいないときは空. */
     private fun countSentences(): List<String> =
@@ -83,6 +88,7 @@ class FilterChipsReadAloudTest {
     @Test
     fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
         show()
+        composeRule.openResultsFilter()
 
         listOf("学習の評価", "推論パッケージの種類").forEach { group ->
             composeRule.onAllNodes(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).onFirst().assertExists()
@@ -132,6 +138,7 @@ class FilterChipsReadAloudTest {
     @Test
     fun selectedChipsShowCheckIconAndUnselectedChipsDoNot() {
         show()
+        composeRule.openResultsFilter()
         assertEquals(0, selectedIconCount())
         assertChipHasCheck("上回る", false)
         assertChipHasCheck("画像", false)
