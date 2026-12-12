@@ -39,8 +39,17 @@ class ResultsLabelsTest {
         assertEquals(R.string.verdict_reliable, verdictName(Verdict.Reliable))
         assertEquals(R.string.verdict_unreliable, verdictName(Verdict.Unreliable))
         assertEquals(R.string.verdict_unknown, verdictName(Verdict.Unknown))
-        // 未知の値も「確認できません」と表示する
-        assertEquals(R.string.verdict_unknown, verdictName(Verdict.Unrecognized))
+        // 判定の値が無いときと未知の値は「判定できません」と表示する
+        assertEquals(R.string.verdict_unrecognized, verdictName(Verdict.Unrecognized))
+    }
+
+    @Test
+    fun labelsVerdictBadges() {
+        assertEquals(R.string.results_label_reliable, verdictLabel(Verdict.Reliable))
+        assertEquals(R.string.results_label_unknown, verdictLabel(Verdict.Unknown))
+        assertEquals(R.string.results_label_unreliable, verdictLabel(Verdict.Unreliable))
+        // 判定の値が無いときと未知の値は「この結果: 判定できない」(注意とは分ける)
+        assertEquals(R.string.results_label_unrecognized, verdictLabel(Verdict.Unrecognized))
     }
 
     @Test

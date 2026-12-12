@@ -93,6 +93,19 @@ class ResultDetailScreenTest {
     }
 
     @Test
+    fun showsGrayBadgeForMissingOrUnknownVerdict() {
+        // 判定の値が無いときと知らない値は, 「注意」でなく灰の「判定できない」のバッジにする
+        val odd = InferenceResult(
+            id = "r4", bundle = "新しいパッケージ", kind = "image", createdAt = "2026-12-03T10:00:00",
+            brief = Brief(decided = "決めたこと", verdict = "maybe", reason = null, next = "次へ"),
+        )
+        show(odd)
+
+        composeRule.onNodeWithText("この結果: 判定できない").assertIsDisplayed()
+        composeRule.onNodeWithText("この結果: 注意").assertDoesNotExist()
+    }
+
+    @Test
     fun titlesSameAsListForResultInList() {
         // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
         val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")

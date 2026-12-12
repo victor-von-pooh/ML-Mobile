@@ -261,6 +261,7 @@
     <string name="results_label_reliable">この結果: 良い</string>
     <string name="results_label_unknown">この結果: 注意</string>
     <string name="results_label_unreliable">この結果: 失敗</string>
+    <string name="results_label_unrecognized">この結果: 判定できない</string>
     <string name="results_conclusion">結論</string>
     <string name="results_reasons_reliable">当てにできる理由</string>
     <string name="results_reasons_unreliable">なぜ当てにできないか</string>
@@ -303,6 +304,7 @@
     <string name="verdict_reliable">当てになります</string>
     <string name="verdict_unreliable">当てになりません</string>
     <string name="verdict_unknown">確認できません</string>
+    <string name="verdict_unrecognized">判定できません</string>
 
     <!-- 写真で推論の画面 (ui/photo/). 誤りの文は ML-Studio の文の意味に合わせ, 番号は表示しない -->
     <string name="photo_bundles_heading">推論パッケージ</string>

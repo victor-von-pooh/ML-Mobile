@@ -47,7 +47,8 @@ class StatusMeaningTest {
     fun resultVerdicts() {
         assertEquals(StatusMeaning.Good, Verdict.Reliable.statusMeaning())
         assertEquals(StatusMeaning.Caution, Verdict.Unknown.statusMeaning())
-        assertEquals(StatusMeaning.Caution, Verdict.Unrecognized.statusMeaning())
+        // 判定の値が無いときと未知の値は「判定できない」なので灰
+        assertEquals(StatusMeaning.Neutral, Verdict.Unrecognized.statusMeaning())
         assertEquals(StatusMeaning.Alert, Verdict.Unreliable.statusMeaning())
     }
 

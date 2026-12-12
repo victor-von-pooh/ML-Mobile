@@ -85,14 +85,16 @@ fun VerdictLevel.statusMeaning(): StatusMeaning =
     }
 
 /**
- * 「この結果」の判定の意味. 画面の語 (「この結果: 良い」「注意」「失敗」) と同じ分け方にする.
- * 確認できない ([Verdict.Unknown]) と未知の値は「注意」なので黄.
+ * 「この結果」の判定の意味. 画面の語 (「この結果: 良い」「注意」「失敗」「判定できない」) と同じ分け方にする.
+ * 確認できない ([Verdict.Unknown]) は「注意」なので黄. 判定の値が無いときと未知の値 ([Verdict.Unrecognized]) は
+ * 「判定できない」なので灰 (ML-Studio の判定のバッジと同じ扱い).
  */
 fun Verdict.statusMeaning(): StatusMeaning =
     when (this) {
         Verdict.Reliable -> StatusMeaning.Good
-        Verdict.Unknown, Verdict.Unrecognized -> StatusMeaning.Caution
+        Verdict.Unknown -> StatusMeaning.Caution
         Verdict.Unreliable -> StatusMeaning.Alert
+        Verdict.Unrecognized -> StatusMeaning.Neutral
     }
 
 /** 学習中の警告の意味. 警告があれば黄. 警告が無ければ印を出さないので null. */
