@@ -355,7 +355,10 @@ class StudioMultiE2ETest {
         assertTrue("接続の画面なのに別の画面に移っています", !moved)
 
         // 6. 「接続先を削除」で B が消え, もう一方の A に接続する. 「何も無い」状態にならず, 案内が表示され, 問題のタブが開く
+        // 確認のダイアログで「削除する」をタップしてから消える
         composeRule.onNodeWithText("接続先を削除").performClick()
+        waitUntilDisplayed("この ML-Studio を削除しますか")
+        composeRule.onNode(hasText("削除する") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         // 保存済みの接続先に接続できたので, 問題を見る操作なしで, 問題のタブがそのまま開く
         waitForText("問題の一覧と進捗", timeoutMillis = LONG_WAIT)
         // 案内は 1 つの文 (「…」を削除して, 「…」に接続しました). 接続の画面から引き継いで, 問題のタブに残る

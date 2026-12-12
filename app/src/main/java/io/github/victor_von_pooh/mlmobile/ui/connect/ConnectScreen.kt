@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,7 @@ import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
 import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -200,6 +203,8 @@ private fun ConnectBody(
     onRetry: () -> Unit,
     onForget: () -> Unit,
 ) {
+    // 確認のダイアログを開いているか. 画面を回しても開いたままにする
+    var confirmingForget by rememberSaveable { mutableStateOf(false) }
     // 文字を大きくする設定でも全てを読めるように, 縦に流せるようにする
     Column(
         modifier = Modifier
@@ -265,14 +270,51 @@ private fun ConnectBody(
                 }
             }
             if (state.hasSaved) {
-                // 接続先の削除は取り消せないので, 赤の枠のボタンにする
+                // 接続先の削除は取り消せないので, 赤の枠のボタンにする. タップしたら確認のダイアログを出す
                 DangerOutlinedButton(
                     text = stringResource(R.string.connect_forget),
-                    onClick = onForget,
+                    onClick = { confirmingForget = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
+    }
+
+    // 保存した接続先が無くなったり問い合わせが始まったりしたら, ダイアログを閉じる (消す相手が変わるかもしれないため).
+    // 開いたままの印を残すと, 問い合わせが済んだときにダイアログがひとりでに出直すので, 印も下ろす
+    val canForget = state.hasSaved && state.status != ConnectStatus.Loading && state.status != ConnectStatus.Checking
+    LaunchedEffect(canForget) {
+        if (!canForget) confirmingForget = false
+    }
+    if (confirmingForget && canForget) {
+        val name = (state.status as? ConnectStatus.Connected)?.info?.name ?: state.url
+        // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」をタップしたりしたら onDismissRequest が呼ばれる
+        AlertDialog(
+            onDismissRequest = { confirmingForget = false },
+            title = { Text(stringResource(R.string.connect_forget_title)) },
+            text = {
+                Text(
+                    if (name != null) {
+                        stringResource(R.string.connect_forget_message, name)
+                    } else {
+                        stringResource(R.string.connect_forget_message_unnamed)
+                    },
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                DangerTextButton(
+                    text = stringResource(R.string.connect_forget_confirm),
+                    onClick = {
+                        confirmingForget = false
+                        onForget()
+                    },
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingForget = false }) { Text(stringResource(R.string.common_dismiss)) }
+            },
+        )
     }
 }
 
