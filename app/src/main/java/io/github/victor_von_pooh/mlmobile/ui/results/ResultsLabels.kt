@@ -154,9 +154,9 @@ private val PLAIN_HEADS =
     )
 
 /**
- * 判定の既定の見出しの文の番号. ML-Provide の画面と同じ文. 灰 (判定が無いか判定できない) は, 段階の理由の有無によらず
- * 見出しを「判定できません」にする (段階の文は [experimentGrayReason] で次の行に表示する).
- * 緑, 黄, 赤は段階の見出し ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
+ * 判定のバッジの次の行に出す, 既定の理由の文の番号. ML-Provide の画面と同じ文.
+ * 緑, 黄, 赤は段階の理由 ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
+ * 灰 (判定が無いか判定できない) では使わない. 判定できないことはバッジで伝え, 理由があれば [experimentGrayReason] で次の行に出す.
  */
 @StringRes
 fun experimentHeadlineId(level: VerdictLevel): Int =
@@ -167,11 +167,11 @@ fun experimentHeadlineId(level: VerdictLevel): Int =
         VerdictLevel.None -> R.string.experiment_headline_none
     }
 
-/** 判定の見出しに段階の見出し ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で見出しがあれば使う. 灰は使わない. */
+/** 理由の文に段階の理由 ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で理由があれば使う. 灰は使わない. */
 fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
     verdict.levelType != VerdictLevel.None && verdict.reason != null
 
-/** 灰のとき, 見出しの次の行に別の文で表示する理由. 灰以外と, 理由が無い灰は null. */
+/** 灰のとき, バッジの次の行に表示する理由. 灰以外と, 理由が無い灰は null. */
 fun experimentGrayReason(verdict: ExperimentVerdict): String? =
     if (verdict.levelType == VerdictLevel.None) verdict.reason else null
 

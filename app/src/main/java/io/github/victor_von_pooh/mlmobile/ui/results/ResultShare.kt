@@ -1,7 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import android.content.Context
+import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.share.resultShareText
 import io.github.victor_von_pooh.mlmobile.ui.share.shareProblemName
@@ -25,8 +27,15 @@ fun resultShareTextOf(
     fun Message.resolve(): String = context.getString(id, *args.toTypedArray())
     val brief = result.brief
     val verdict = result.experimentVerdict
+    // 画面のバッジと同じ語 (「下回る」) の後に, 画面でバッジの次の行に出す理由の文を続ける
     val headline = verdict?.let {
-        if (usesReasonAsHeadline(it)) it.reason.orEmpty() else context.getString(experimentHeadlineId(it.levelType))
+        val word = context.getString(filterLevelLabel(it.levelType))
+        val reason = when {
+            usesReasonAsHeadline(it) -> it.reason
+            it.levelType == VerdictLevel.None -> experimentGrayReason(it)
+            else -> context.getString(experimentHeadlineId(it.levelType))
+        }
+        if (reason.isNullOrBlank()) word else context.getString(R.string.share_experiment_with_reason, word, reason)
     }
     val verdictText = brief?.takeIf { it.verdict != null || it.reason != null }?.let {
         val head = context.getString(verdictName(it.verdictType))
