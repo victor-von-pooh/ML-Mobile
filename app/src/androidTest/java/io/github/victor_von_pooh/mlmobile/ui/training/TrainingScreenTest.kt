@@ -818,7 +818,7 @@ class TrainingScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません。11/30 21:05 の時点の一覧です。").assertIsDisplayed()
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
@@ -858,7 +858,7 @@ class TrainingScreenTest {
         }
 
         // 2 列でも, 帯と案内が表示され, 止める操作と曲線は表示されない
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません。11/30 21:05 の時点の一覧です。").assertIsDisplayed()
         composeRule.onNodeWithText("接続するまで「学習を止める」は使えません。").assertIsDisplayed()
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(0)

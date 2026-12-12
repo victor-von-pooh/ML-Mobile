@@ -285,7 +285,7 @@ class ResultsFilterNavigationTest {
 
     @Test
     fun trainingSnapshotAndBannerStayAfterRecreate() {
-        val banner = "11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。"
+        val banner = "ML-Studio に接続できません。11/30 21:05 の時点の一覧です。"
         composeRule.activityRule.scenario.onActivity(::showSnapshotTraining)
         composeRule.waitUntilCount(problemCard)
         composeRule.onNode(problemCard).clickCardHeader()

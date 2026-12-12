@@ -410,7 +410,7 @@ class ProblemsScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません。11/30 21:05 の時点の一覧です。").assertIsDisplayed()
         composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
