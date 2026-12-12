@@ -208,8 +208,8 @@
     <string name="curve_series_hidden">非表示</string>
     <string name="curve_readout_epoch">エポック %1$s</string>
     <string name="curve_readout_value">%1$s: %2$s</string>
-    <string name="curve_hint_touch">ピンチアウトで拡大できます。横にドラッグすると移動でき、ダブルタップで全体に戻ります。曲線に指を置くと、近くのエポックの値を表示します。</string>
-    <string name="curve_hint_talkback">拡大と移動は、上のボタンでできます。前後のエポックの値は、曲線の操作から読めます。</string>
+    <string name="curve_hint_touch">ピンチで拡大、ドラッグで移動、タップで値を表示します。</string>
+    <string name="curve_hint_talkback">拡大と移動は上のボタンで、値は曲線の操作で読めます。</string>
     <string name="curve_series_last">表示中。最後の 1 つは非表示にできません。</string>
     <string name="curve_read_previous">前のエポックの値を読む</string>
     <string name="curve_read_next">次のエポックの値を読む</string>

@@ -103,6 +103,19 @@ class TrainingLabelsTest {
     }
 
     @Test
+    fun alignsTickDigitsToLargestValue() {
+        // 一番大きい 1.0 に合わせ, 全て小数 2 桁にする (formatValue だけでは「0.300」「0.650」「1.00」になる)
+        assertEquals(listOf("0.30", "0.65", "1.00"), formatTicks(listOf(0.3, 0.65, 1.0)))
+        assertEquals(listOf("0.005", "0.028", "0.050"), formatTicks(listOf(0.005, 0.0275, 0.05)))
+        assertEquals(listOf("80", "100", "120"), formatTicks(listOf(80.4, 100.0, 120.0)))
+        assertEquals(listOf("1.00e-04", "1.50e-04", "2.00e-04"), formatTicks(listOf(0.0001, 0.00015, 0.0002)))
+        // 0 に丸まる負の値に「-」を付けない
+        assertEquals(listOf("0.000", "0.250", "0.500"), formatTicks(listOf(-0.0001, 0.25, 0.5)))
+        assertEquals(listOf("-1.00", "0.00", "1.00"), formatTicks(listOf(-1.0, 0.0, 1.0)))
+        assertEquals(listOf("0", "0", "0"), formatTicks(listOf(0.0, 0.0, 0.0)))
+    }
+
+    @Test
     fun describesSeries() {
         val series = CurveSeries("train/loss", listOf(listOf(3.0, 0.31), listOf(1.0, 0.9)))
 

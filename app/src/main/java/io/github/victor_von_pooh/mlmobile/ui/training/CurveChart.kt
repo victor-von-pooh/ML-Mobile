@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -61,13 +62,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlin.math.abs
@@ -79,7 +80,7 @@ import kotlinx.coroutines.delay
  * 見え方 ([CurveView]) は呼ぶ側が持つ. 画面を回して曲線の置き場所が変わっても見え方が消えないようにするため.
  *
  * - 系列ごとに色と線の形 (実線, 破線, 点線) を変える. 系列のボタン (`FilterChip`) が凡例を兼ね, タップすると表示と非表示を切り替える.
- *   最後の 1 つは隠せない. 隠した系列は名前に取り消し線を付ける (色だけに頼らないため)
+ *   ボタンは曲線の上に置く. 最後の 1 つは隠せない. 表示中のボタンは塗りとチェックの印, 隠したボタンは枠だけにする (色だけに頼らないため)
  * - ピンチ操作で横 (エポック) を拡大・縮小し, 横にドラッグすると動かし, ダブルタップで全体に戻る. 縦は見えている範囲の値に合わせる.
  *   同じ操作をボタンでもできる (TalkBack の操作をジェスチャーだけにしないため)
  * - 指を置くか長押しすると, 一番近いエポックの値を表示する. TalkBack では曲線の操作から前後のエポックの値を読める
@@ -193,6 +194,27 @@ fun CurveChart(
 
     val readoutBelow = labelScale() > READOUT_OVERLAY_MAX_FONT_SCALE
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 系列のボタン. 凡例 (線の見本と名前) を兼ね, タップすると表示と非表示を切り替える.
+        // 曲線の上に置く. どの線が何かを, 曲線を見る前に読めるようにするため
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val shownCount = names.count { it !in current.hidden }
+            drawn.forEach { series ->
+                val style = styles.getValue(series.name)
+                val isShown = series.name !in current.hidden
+                SeriesButton(
+                    name = labels.getValue(series.name),
+                    color = colors[style.color % colors.size],
+                    index = style.dash,
+                    shown = isShown,
+                    // 最後の 1 つはタップできない (何も無い絵では何を見ているのか分からないため)
+                    last = isShown && shownCount == 1,
+                    onClick = { update { it.toggled(series.name, names) } },
+                )
+            }
+        }
         Box {
             LineChart(
                 series = shown,
@@ -289,26 +311,6 @@ fun CurveChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // 系列のボタン. 凡例 (線の見本と名前) を兼ね, タップすると表示と非表示を切り替える
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val shownCount = names.count { it !in current.hidden }
-            drawn.forEach { series ->
-                val style = styles.getValue(series.name)
-                val isShown = series.name !in current.hidden
-                SeriesButton(
-                    name = labels.getValue(series.name),
-                    color = colors[style.color % colors.size],
-                    index = style.dash,
-                    shown = isShown,
-                    // 最後の 1 つはタップできない (何も無い絵では何を見ているのか分からないため)
-                    last = isShown && shownCount == 1,
-                    onClick = { update { it.toggled(series.name, names) } },
-                )
-            }
-        }
     }
 }
 
@@ -345,7 +347,8 @@ private fun rememberTouchExploration(): Boolean {
 }
 
 /**
- * 系列のボタン 1 つ. 線の見本 (グラフと同じ色と線の形), 名前, 表示中かどうか (選んだ状態と, 隠したら取り消し線) を持つ.
+ * 系列のボタン 1 つ. 表示中は塗りと先頭のチェックの印, 隠したものは枠だけにする (Material 3 の `FilterChip` の選んだ状態と同じ見た目).
+ * 末尾に線の見本 (グラフと同じ色と線の形) を置き, 凡例を兼ねる. 隠した系列の見本は薄くする.
  * [last] のときはタップできず, 読み上げで理由を伝える.
  */
 @Composable
@@ -361,17 +364,12 @@ private fun SeriesButton(name: String, color: Color, index: Int, shown: Boolean,
         selected = shown,
         onClick = onClick,
         enabled = !last,
-        label = {
-            Text(
-                name,
-                textDecoration = if (shown) TextDecoration.None else TextDecoration.LineThrough,
-            )
-        },
-        leadingIcon = {
+        label = { Text(name) },
+        leadingIcon = if (shown) { { SelectedChipIcon() } } else null,
+        trailingIcon = {
             Canvas(modifier = Modifier.size(width = 28.dp, height = 12.dp)) {
                 val y = size.height / 2
                 drawLine(
-                    // 隠した系列の見本は薄くする (名前の取り消し線と合わせて隠していると分かるように)
                     color = if (shown) color else color.copy(alpha = 0.38f),
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
@@ -381,6 +379,13 @@ private fun SeriesButton(name: String, color: Color, index: Int, shown: Boolean,
                 )
             }
         },
+        // 最後の 1 つは押せないが, 表示中であることは変わらないので, 押せないときも表示中の色で描く
+        // (標準の押せない色は薄い灰で, 隠したボタンより弱く見えるため)
+        colors = FilterChipDefaults.filterChipColors(
+            disabledSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            disabledLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            disabledLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
         // 高さは 32dp でも, タップできる範囲は 48dp になる (Material 3 の最小のタップできる大きさ)
         modifier = Modifier.semantics { stateDescription = state },
     )
@@ -600,12 +605,12 @@ private fun LineChart(
         fun x(epoch: Double) = left + ((epoch - window.first) / (window.second - window.first)).toFloat() * plotWidth
         fun y(value: Double) = top + (1f - ((value - yRange.first) / (yRange.second - yRange.first)).toFloat()) * plotHeight
 
-        // 横線 3 本 (最小, 真ん中, 最大) と縦の目盛りの文字
-        for (step in 0..2) {
-            val value = yRange.first + (yRange.second - yRange.first) * step / 2
+        // 横線 3 本 (最小, 真ん中, 最大) と縦の目盛りの文字. 目盛りの文字は桁をそろえる
+        val ticks = (0..2).map { step -> yRange.first + (yRange.second - yRange.first) * step / 2 }
+        ticks.zip(formatTicks(ticks)).forEach { (value, text) ->
             val lineY = y(value)
             drawLine(gridColor, Offset(left, lineY), Offset(left + plotWidth, lineY), strokeWidth = 1.dp.toPx())
-            drawLabel(measurer, formatValue(value), labelStyle, right = left - TICK_LABEL_GAP.toPx(), centerY = lineY)
+            drawLabel(measurer, text, labelStyle, right = left - TICK_LABEL_GAP.toPx(), centerY = lineY)
         }
         // 横の目盛りの文字 (見えている範囲の最初と最後のエポック)
         drawLabel(measurer, formatEpoch(window.first), labelStyle, left = left, top = top + plotHeight + TICK_LABEL_GAP.toPx())
