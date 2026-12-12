@@ -11,7 +11,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -87,24 +90,51 @@ class PhotoScreenTest {
         show()
 
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
+        // 帯には選んでいるパッケージだけを出す. 選んでいなければ先頭のパッケージ. 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
-        composeRule.onNodeWithText("既製の分類").assertIsDisplayed()
-        // 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
-        composeRule.onNodeWithText("種類: 既製のモデル").assertIsDisplayed()
-        // 選んでいなければ先頭のパッケージに選択のマークが付く
-        composeRule.onNodeWithText("図形の分類").assertIsSelected()
-        composeRule.onNodeWithText("既製の分類").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        composeRule.onNodeWithText("既製の分類").assertDoesNotExist()
+        // 帯の説明は, まだ何も送っていないので表示する
+        composeRule.onNodeWithText("推論パッケージを選び", substring = true).assertIsDisplayed()
+
+        // 「変更」でシートを開くと, 全てのパッケージが種類と並び, 先頭に選択のマークが付く
+        composeRule.onNodeWithText("変更").performClick()
+        val inSheet = hasAnyAncestor(hasTestTag(PHOTO_BUNDLE_SHEET_TAG))
+        composeRule.onNode(hasText("図形の分類") and inSheet).assertIsSelected()
+        composeRule.onNode(hasText("既製の分類") and inSheet)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        composeRule.onNode(hasText("種類: 既製のモデル") and inSheet).assertIsDisplayed()
     }
 
     @Test
-    fun choosesBundleByTapping() {
+    fun choosesBundleInSheetAndClosesIt() {
         show(selected = "b2")
 
-        composeRule.onNodeWithText("既製の分類").assertIsSelected()
-        composeRule.onNodeWithText("図形の分類").performClick()
+        composeRule.onNodeWithText("変更").performClick()
+        val inSheet = hasAnyAncestor(hasTestTag(PHOTO_BUNDLE_SHEET_TAG))
+        composeRule.onNode(hasText("既製の分類") and inSheet).assertIsSelected()
+        composeRule.onNode(hasText("図形の分類") and inSheet).performClick()
 
         assertEquals(listOf("b1"), selectedIds)
+        // 選ぶとシートは閉じる
+        composeRule.onNodeWithTag(PHOTO_BUNDLE_SHEET_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesChangeWhenOnlyOneBundle() {
+        show(bundles = Loadable(value = bundles.take(1)))
+
+        // 選択肢が 1 つなら, 選び直す「変更」は出さない
+        composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
+        composeRule.onNodeWithText("変更").assertDoesNotExist()
+    }
+
+    @Test
+    fun hidesHintAfterSending() {
+        show(send = PhotoSend.Done(prediction))
+
+        // 結果が出たら説明は出さず, 結果を上に寄せる
+        composeRule.onNodeWithText("推論パッケージを選び", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -127,8 +157,7 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
         composeRule.onNodeWithText("推論しています。数十秒かかることがあります…").assertIsDisplayed()
         // パッケージの選び直しもタップできない
-        composeRule.onNodeWithText("既製の分類").performClick()
-        assertEquals(emptyList<String>(), selectedIds)
+        composeRule.onNodeWithText("変更").assertIsNotEnabled()
     }
 
     @Test

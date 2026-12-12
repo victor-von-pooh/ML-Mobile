@@ -9,10 +9,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
@@ -32,6 +38,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.largefont.talkBackOrderOfAll
 import io.github.victor_von_pooh.mlmobile.ui.photo.BatchItem
 import io.github.victor_von_pooh.mlmobile.ui.photo.BatchOutcome
+import io.github.victor_von_pooh.mlmobile.ui.photo.PHOTO_BUNDLE_SHEET_TAG
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoBatch
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
@@ -237,9 +244,7 @@ class ReadingOrderTest {
         assertReadingOrder(
             listOf(
                 "問題: 図形の仕分け",
-                "推論パッケージを選び、写真を撮るか、ギャラリーから選んでください (まとめて 10 枚まで)。",
-                "推論パッケージ",
-                "図形の分類、種類: 画像、推論パッケージ",
+                "推論パッケージ | 図形の分類 | 種類: 画像",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "丸の可能性が高いです",
@@ -358,7 +363,18 @@ class ReadingOrderTest {
             )
         }
 
-        assertChoicesNameTheirGroup("推論パッケージ", choiceCount = 2)
+        // 選択肢は「変更」で開くシートに並ぶ. シートは別のウィンドウなので, 読み上げの順番を集める処理 (ルートが 1 つの画面だけを読む) は使わず,
+        // 選択肢の読み上げに何の選択肢かが入っていることと, シートの見出しが 1 つだけであることを直接確認する
+        composeRule.onNodeWithText("変更").performClick()
+        val radios = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .fetchSemanticsNodes()
+        assertEquals(2, radios.size)
+        radios.forEach { node ->
+            val spoken = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
+            assertTrue("選択肢の読み上げ「$spoken」に「推論パッケージ」が無い", spoken.endsWith("、推論パッケージ"))
+        }
+        composeRule.onAllNodes(hasText("推論パッケージ") and hasAnyAncestor(hasTestTag(PHOTO_BUNDLE_SHEET_TAG)))
+            .assertCountEquals(1)
         // 名前と種類の後に, 何の選択肢かが続く
         // 選択状態も伝わり続ける. 選んでいる b1 だけが選択済みになる
         composeRule.onNode(hasContentDescription("図形の分類、種類: 画像、推論パッケージ")).assertIsSelected()
@@ -428,9 +444,7 @@ class ReadingOrderTest {
         assertReadingOrder(
             listOf(
                 "問題: 図形の仕分け",
-                "推論パッケージを選び、写真を撮るか、ギャラリーから選んでください (まとめて 10 枚まで)。",
-                "推論パッケージ",
-                "図形の分類、種類: 画像、推論パッケージ",
+                "推論パッケージ | 図形の分類 | 種類: 画像",
                 "写真を撮る",
                 "ギャラリーから選ぶ",
                 "3 枚のうち 1 枚の推論が成功しました。推論できなかったのは 2 枚です。",
