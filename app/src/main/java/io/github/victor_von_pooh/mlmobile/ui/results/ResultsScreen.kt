@@ -276,21 +276,34 @@ private fun ResultCard(
  */
 @Composable
 internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExperimentBadge(verdict)
+        experimentReasonText(verdict)?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+/** 「学習の評価: 下回る」のバッジ (状態のチップ). 見出し (heading) にし, TalkBack の見出しの移動で止まれるようにする. */
+@Composable
+internal fun ExperimentBadge(verdict: ExperimentVerdict) {
     val level = verdict.levelType
-    val badge = stringResource(R.string.results_training_badge, stringResource(filterLevelLabel(level)))
-    // 緑, 黄, 赤は段階の理由 (無ければ既定の文) を, 灰は段階の理由があるときだけ表示する (判定できないことはバッジで伝わるため)
-    val reason = when {
+    StatusChip(
+        meaning = level.statusMeaning(),
+        text = stringResource(R.string.results_training_badge, stringResource(filterLevelLabel(level))),
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+/**
+ * 学習の評価の理由の文. 緑, 黄, 赤は段階の理由 (無ければ既定の文) を, 灰は段階の理由があるときだけ返す
+ * (判定できないことはバッジで伝わるため). 出さないときは null.
+ */
+@Composable
+internal fun experimentReasonText(verdict: ExperimentVerdict): String? {
+    val level = verdict.levelType
+    return when {
         usesReasonAsHeadline(verdict) -> verdict.reason
         level == VerdictLevel.None -> experimentGrayReason(verdict)
         else -> stringResource(experimentHeadlineId(level))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        StatusChip(
-            meaning = level.statusMeaning(),
-            text = badge,
-            modifier = Modifier.semantics { heading() },
-        )
-        reason?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

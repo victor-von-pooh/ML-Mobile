@@ -16,6 +16,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -139,8 +141,6 @@ class ResultDetailScreenTest {
     fun showsEveryItemWithHeadings() {
         show(green)
 
-        composeRule.onNodeWithText("結果の詳細")
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         // 題は一覧と同じ作成日時で, パッケージの名前は出さない
         composeRule.onNodeWithText("12/1 09:30 の結果")
@@ -153,7 +153,7 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("当てにできる理由")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("当てになります。accuracy は 91% です").assertIsDisplayed()
-        // 種類, 識別子, 要約の 4 行は「詳しく」を開くと出る
+        // 種類, 識別子, 要約の 3 行は「詳しく」を開くと出る
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().assertHasClickAction().performClick()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).performScrollTo().assertIsDisplayed()
@@ -162,6 +162,7 @@ class ResultDetailScreenTest {
         composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).performScrollTo().assertIsDisplayed()
         // 2 つの判定は見出し (heading) を付けて分けて表示する
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        // 学習の評価は頭のバッジだけに出し, 「詳しく」には重ねない
         composeRule.onNode(hasText("学習の評価: 上回る") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasText("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).performScrollTo().assertIsDisplayed()
@@ -240,7 +241,7 @@ class ResultDetailScreenTest {
     fun backButtonHas48dpTouchTargetAndCallsBack() {
         show(green)
 
-        composeRule.onNodeWithText("結果の一覧へ戻る")
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る")
             // 見た目の高さは 40dp でも, タップできる範囲 (touch) は Material 3 が 48dp にそろえる
             .assertTouchHeightIsEqualTo(48.dp)
             .performClick()
@@ -253,7 +254,7 @@ class ResultDetailScreenTest {
         show(null)
 
         composeRule.onNodeWithText("この結果は一覧に見つかりません", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").assertIsDisplayed()
     }
 
     @Test
@@ -282,11 +283,28 @@ class ResultDetailScreenTest {
     }
 
     @Test
-    fun putsHeadingBeforeBackButton() {
+    fun topBarHasBackTitleAndShareInOneRow() {
         show(green)
 
-        val heading = composeRule.onNodeWithText("結果の詳細").fetchSemanticsNode().positionInRoot.y
-        val back = composeRule.onNodeWithText("結果の一覧へ戻る").fetchSemanticsNode().positionInRoot.y
-        assertTrue(heading < back)
+        // 上の帯は, 左から戻る矢印, 題 (見出し), 共有のボタン
+        val back = composeRule.onNodeWithContentDescription("結果の一覧へ戻る").fetchSemanticsNode().boundsInRoot
+        val title = composeRule.onNode(hasText("12/1 09:30 の結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .fetchSemanticsNode().boundsInRoot
+        val share = composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する").fetchSemanticsNode().boundsInRoot
+        assertTrue(back.right <= title.left && title.right <= share.left)
+        assertTrue(back.top < title.bottom && title.top < back.bottom)
+        // 共有は「詳しく」を開かなくても使える
+        composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する").assertIsDisplayed().assertHasClickAction()
+    }
+
+    @Test
+    fun showsBothBadgesAndConclusionOnFirstScreen() {
+        show(green)
+
+        // 結論, この結果, 学習の評価, 共有のボタンが, スクロールしなくても 1 画面に見える
+        composeRule.onNodeWithText("この結果: 良い").assertIsDisplayed()
+        composeRule.onNodeWithText("学習の評価: 上回る").assertIsDisplayed()
+        composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する").assertIsDisplayed()
     }
 }

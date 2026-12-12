@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -45,7 +46,9 @@ class ResultDetailScreenshotTest {
         jobJson = JsonPrimitive("a1b2c3d4e5f6"),
     )
 
-    private fun capture(name: String, darkTheme: Boolean) =
+    private fun capture(name: String, darkTheme: Boolean) {
+        // 色のリソース (状態の色) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
+        if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(composeRule, name, darkTheme) {
             ResultDetailContent(
                 state = Loadable(value = listOf(result)),
@@ -56,6 +59,7 @@ class ResultDetailScreenshotTest {
                 onBack = {},
             )
         }
+    }
 
     @Test
     fun light() = capture("result_detail_light", darkTheme = false)

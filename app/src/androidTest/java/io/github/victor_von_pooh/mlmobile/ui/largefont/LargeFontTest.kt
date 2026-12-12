@@ -13,6 +13,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -64,6 +66,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.hasContentDescription
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -351,7 +354,7 @@ class LargeFontTest {
     fun resultDetailGreen() {
         showResultDetail(withBrief)
 
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

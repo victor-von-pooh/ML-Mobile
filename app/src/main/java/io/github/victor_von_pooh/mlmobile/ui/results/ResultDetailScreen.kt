@@ -1,6 +1,15 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,9 +122,8 @@ fun ResultDetailScreen(
 }
 
 /**
- * 詳細の画面の中身. 見出し, 戻るボタン, 問題の名前, 結果のカードの順に並べる (読み上げが見出しから始まるように,
- * 見出しを最初に置く).
- * カードにはパッケージの名前と種類, 作成日時 (年つき), 結果の識別子, 学習の評価, 要約の全ての行を表示する.
+ * 詳細の画面の中身. 上の帯 (戻る矢印, 題, 共有), 問題の名前, 結果の中身の順に並べる.
+ * 題は一覧のカードと同じ「12/5 12:51 の結果」. 結果がまだ無いときは「結果の詳細」.
  * 判定が赤で要約を隠しているときは, 一覧と同じく「承知の上で結論を見る」を表示する.
  *
  * 一覧がまだ無いときは, 読んでいる間は「ML-Studio から読み込んでいます…」, 読めなかったときは理由と「再読み込み」を表示する.
@@ -149,31 +157,48 @@ fun ResultDetailContent(
     detail: InferenceResult? = null,
 ) {
     val result = detail?.takeIf { it.id == resultId } ?: findResult(state.value, resultId)
+    // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧に無い結果も, 足してから同じ数え方で決める
+    val title = result?.let { found ->
+        remember(state.value, found) { resultTitleMessage(found, state.value.orEmpty()) }.resolve(LocalContext.current)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            .testTag(RESULT_DETAIL_TAG),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeading(stringResource(R.string.results_detail_title))
-        // システムの戻る操作と同じ. TextButton は 48dp 以上のタップできる大きさを保つ
-        if (showBack) TextButton(onClick = onBack) { Text(stringResource(R.string.results_back)) }
+        DetailTopBar(
+            title = title ?: stringResource(R.string.results_detail_title),
+            showBack = showBack,
+            onBack = onBack,
+            // 一覧と並べているとき, 結果を選び替えたことを読み上げで伝える (右の欄の題が替わるため)
+            announce = !showBack,
+            share = if (result != null && title != null) {
+                {
+                    val context = LocalContext.current
+                    // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf).
+                    // 読み上げは「12/10 22:53 の結果を共有する」(題をそのまま渡すと「の結果」が重なるため, 時刻だけを渡す)
+                    ShareButton(
+                        bundleName = formatTime(result.createdAt),
+                        textProvider = { resultShareTextOf(context, result, title, problemName, problemId, acknowledged) },
+                    )
+                }
+            } else {
+                null
+            },
+        )
         Text(
             text = stringResource(R.string.main_selected_problem, problemName),
             style = MaterialTheme.typography.bodyLarge,
         )
         when {
-            result != null -> ResultDetailCard(
+            result != null && title != null -> ResultDetailCard(
                 result = result,
-                // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧に無い結果も, 足してから同じ数え方で決める
-                title = remember(state.value, result) { resultTitleMessage(result, state.value.orEmpty()) }
-                    .resolve(LocalContext.current),
-                problemName = problemName,
-                problemId = problemId,
+                title = title,
                 acknowledged = acknowledged,
                 onAcknowledge = onAcknowledge,
-                announce = !showBack,
                 onOpenCurve = onOpenCurve,
             )
             // 一覧が読めていない: 読み込み中か読めなかったか. 結果が無いと言い切らない
@@ -195,52 +220,102 @@ fun ResultDetailContent(
     }
 }
 
+/** 画面のテストが詳細の画面を見つけるための目印. 題が結果ごとに変わるため. */
+internal const val RESULT_DETAIL_TAG = "result_detail"
+
 /**
- * 詳細の中身. ML-Provide の分類の結果の画面と同じ並び (ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく) で表示する.
- * 赤の学習の評価で要約を隠している間と, 要約が無い結果は, 結論と理由のカードの代わりに一覧と同じ判定の行を出す.
- * 題 [title] は一覧のカードと同じ (作成日時から作る. 作り方は [resultTitleMessage] を見る). [announce] は一覧と並べているか.
+ * 詳細の上の帯. 左に戻る矢印 ([showBack] のときだけ), 題, 右に共有のボタンを並べる.
+ * 題は見出し (heading) にする. [announce] が真 (一覧と並べている) なら, 題が替わったことを読み上げで伝える.
+ * 戻る矢印は読み上げでは「結果の一覧へ戻る」. IconButton は 48dp のタップできる大きさを保つ.
  */
+@Composable
+private fun DetailTopBar(
+    title: String,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    announce: Boolean,
+    share: (@Composable () -> Unit)?,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showBack) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.results_back),
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier
+                .weight(1f)
+                .semantics {
+                    heading()
+                    if (announce) liveRegion = LiveRegionMode.Polite
+                },
+        )
+        share?.invoke()
+    }
+}
+
+/**
+ * 詳細の中身. 結論と当てにできる理由を先に読めるよう, 次の順に並べる.
+ * 1. 「この結果」と「学習の評価」のバッジ (状態のチップ) と, 学習の評価の理由の文
+ * 2. 「結論」の大きな 1 文と補足. 箱で囲まずに大きく出す
+ * 3. 区切り線と見出しで分けた, 当てにできる理由 (当てにならないときは見出しに黄の印)
+ * 4. 「元の学習の loss 曲線」と「詳しく」の 48dp の行
+ * 赤の学習の評価で要約を隠している間と, 要約が無い結果は, 2 と 3 の代わりに一覧と同じ判定の行を出す.
+ * 題 [title] は一覧のカードと同じ (作成日時から作る. 作り方は [resultTitleMessage] を見る).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultDetailCard(
     result: InferenceResult,
     title: String,
-    problemName: String,
-    problemId: String?,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
-    announce: Boolean,
     onOpenCurve: (String) -> Unit,
 ) {
-    val name = title
     val brief = result.brief
     val showsConclusion = brief != null && !(holdsBrief(result) && !acknowledged)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics {
-                        heading()
-                        // 一覧と並べているとき, 結果を選び替えたことを読み上げで伝える (右の欄の題が替わるため)
-                        if (announce) liveRegion = LiveRegionMode.Polite
-                    },
-                )
-                if (showsConclusion && brief != null) {
-                    ConclusionBlock(brief)
-                } else {
-                    // 要約が無いか, 赤で隠している間は一覧と同じ判定の行 (隠している間は「承知の上で結論を見る」)
-                    ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
-                }
+        val training = result.experimentVerdict
+        // FlowRow は, 横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (showsConclusion && brief != null) {
+                StatusChip(meaning = brief.verdictType.statusMeaning(), text = stringResource(verdictLabel(brief.verdictType)))
             }
+            training?.let { ExperimentBadge(it) }
         }
-        if (showsConclusion && brief != null) ReasonsCard(brief)
-        // ジョブの識別子が無い結果 (古い推論パッケージなど) では表示しない
-        result.job?.let { job -> LinkRow(stringResource(R.string.results_curve_row)) { onOpenCurve(job) } }
-        MoreSection(result, name, problemName, problemId, acknowledged, onAcknowledge, showsConclusion)
+        training?.let { experimentReasonText(it) }?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+        if (showsConclusion && brief != null) {
+            ConclusionBlock(brief)
+            ReasonsSection(brief)
+        } else {
+            // 要約が無いか, 赤で隠している間は一覧と同じ判定の行 (隠している間は「承知の上で結論を見る」).
+            // 学習の評価は上のバッジで出したので重ねない
+            ResultJudgements(
+                result,
+                bundleName = title,
+                acknowledged = acknowledged,
+                onAcknowledge = onAcknowledge,
+                showsTraining = false,
+            )
+        }
+        Column {
+            HorizontalDivider()
+            // ジョブの識別子が無い結果 (古い推論パッケージなど) では表示しない
+            result.job?.let { job ->
+                LinkRow(stringResource(R.string.results_curve_row)) { onOpenCurve(job) }
+                HorizontalDivider()
+            }
+            MoreSection(result, title, acknowledged, onAcknowledge, showsConclusion)
+            HorizontalDivider()
+        }
     }
 }
 
@@ -252,10 +327,9 @@ private fun verdictLabel(verdict: Verdict): Int =
         Verdict.Unknown, Verdict.Unrecognized -> R.string.results_label_unknown
     }
 
-/** 結論のカードの中身. 判定のバッジ (状態のチップ), 「結論」, 大きな 1 文, 補足の 1 文. */
+/** 結論. 「結論」, 大きな 1 文, 補足の 1 文. 判定のバッジは上のバッジの行で出す. */
 @Composable
 private fun ConclusionBlock(brief: Brief) {
-    StatusChip(meaning = brief.verdictType.statusMeaning(), text = stringResource(verdictLabel(brief.verdictType)))
     Text(
         text = stringResource(R.string.results_conclusion),
         style = MaterialTheme.typography.labelMedium,
@@ -273,50 +347,54 @@ private fun ConclusionBlock(brief: Brief) {
     }
 }
 
-/** 理由のカード. 見出しは判定で変え, 中身は理由の箇条. 箇条が無ければ (古い ML-Studio) 理由の文を 1 つの箇条にする. */
+/**
+ * 理由. 区切り線の下に見出しと箇条を置く. 見出しは判定で変える (当てにならないときは, 見出しの前に黄の印を付ける).
+ * 箇条が無ければ (古い ML-Studio) 理由の文を 1 つの箇条にする.
+ */
 @Composable
-private fun ReasonsCard(brief: Brief) {
+private fun ReasonsSection(brief: Brief) {
     val points = brief.points.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(brief.reason?.takeUnless { it.isBlank() }) }
     if (points.isEmpty()) return
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+    val reliable = brief.verdictType == Verdict.Reliable
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalDivider()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 印は読み上げない (見出しの文で伝わるため)
+            if (!reliable) StatusMark(StatusMeaning.Caution)
             Text(
-                text = stringResource(
-                    if (brief.verdictType == Verdict.Reliable) R.string.results_reasons_reliable else R.string.results_reasons_unreliable,
-                ),
+                text = stringResource(if (reliable) R.string.results_reasons_reliable else R.string.results_reasons_unreliable),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
-            points.forEach { point ->
-                Row {
-                    // 箇条の印は飾りなので読み上げない
-                    Text(text = "・", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics {})
-                    Text(text = point, style = MaterialTheme.typography.bodyMedium)
-                }
+        }
+        points.forEach { point ->
+            Row {
+                // 箇条の印は飾りなので読み上げない
+                Text(text = "・", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics {})
+                Text(text = point, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
 
-/** タップして別の画面を開く 1 行のカード. 行の全体をタップでき, 高さは 48dp 以上. */
+/** タップして別の画面を開く 1 行. 行の全体をタップでき, 高さは 48dp 以上. */
 @Composable
 private fun LinkRow(text: String, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
-        ) {
-            Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(text = "›", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
-        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 4.dp),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(text = "›", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
 /**
- * 「詳しく」. 既定で閉じ, 開くと種類, 段, 作成日時, 識別子, 要約の 4 行, 学習の評価の数字, 共有を出す.
+ * 「詳しく」の 48dp の行. 既定で閉じ, 開くと種類, 段, 作成日時, 識別子, 要約の 3 行 (学習の評価は頭のバッジで出す), 学習の評価の数字を出す. 共有は上の帯に置く.
  * 開いた状態は画面の回転で残す (rememberSaveable). 結果ごとに閉じた状態から始める.
  * [showsConclusion] が偽 (要約を上の判定の行で出している) のときは, 要約の行を重ねて出さない.
  */
@@ -324,15 +402,13 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
 private fun MoreSection(
     result: InferenceResult,
     name: String,
-    problemName: String,
-    problemId: String?,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
     showsConclusion: Boolean,
 ) {
     var open by rememberSaveable(result.id) { mutableStateOf(false) }
     val openState = stringResource(if (open) R.string.stage_detail_opened else R.string.stage_detail_closed)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Column {
         Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -341,7 +417,7 @@ private fun MoreSection(
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { open = !open }
                     .semantics { stateDescription = openState }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.results_more),
@@ -357,7 +433,7 @@ private fun MoreSection(
             }
             if (open) {
                 Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
@@ -366,7 +442,14 @@ private fun MoreSection(
                     InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
                     InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
                     if (showsConclusion) {
-                        ResultJudgements(result, bundleName = name, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
+                        // 学習の評価は頭のバッジで出したので, ここでは重ねない (見出しが 2 つあると読み上げで同じ判定を 2 度聞くため)
+                        ResultJudgements(
+                            result,
+                            bundleName = name,
+                            acknowledged = acknowledged,
+                            onAcknowledge = onAcknowledge,
+                            showsTraining = false,
+                        )
                     }
                     result.experimentVerdict?.text?.let { text ->
                         Column {
@@ -378,10 +461,6 @@ private fun MoreSection(
                             Text(text = text, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf)
-                    val context = LocalContext.current
-                    // 読み上げは「12/10 22:53 の結果を共有する」(題をそのまま渡すと「の結果」が重なるため, 時刻だけを渡す)
-                    ShareButton(bundleName = formatTime(result.createdAt), textProvider = { resultShareTextOf(context, result, name, problemName, problemId, acknowledged) })
                 }
             }
         }
