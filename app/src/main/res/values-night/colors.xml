@@ -4,4 +4,7 @@
     <color name="verdict_good">#7FD48A</color>
     <color name="verdict_unclear">#F2C14E</color>
     <color name="verdict_bad">#FF8A80</color>
+    <!-- 行の背景は, 暗い背景に少しだけ色を混ぜる. 明るくすると, 行の明るい文字と印が読めなくなるため -->
+    <color name="status_row_caution">#3A3020</color>
+    <color name="status_row_alert">#43211F</color>
 </resources>
