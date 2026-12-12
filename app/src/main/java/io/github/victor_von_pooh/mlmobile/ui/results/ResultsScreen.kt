@@ -5,13 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -22,10 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,7 +45,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -247,61 +243,29 @@ private fun ResultCard(
 }
 
 /**
- * 元の実験の判定 (画面では「学習の評価」). 項目名, 色のマーク, 見出しの文を並べる.
- * 灰で理由があれば, 次の行に別の文で表示する.
- * 色だけに頼らないため, マークの形を色ごとに変え (赤は丸の x, 黄は三角, 緑は丸のチェック, 灰は丸の横線),
- * 見出しの文でも示す. 項目名「学習の評価」は見出し (heading) にし, TalkBack の見出し移動で止まれるようにする.
- * 色の名前は画面の文に含めない (ML-Provide と同じ).
+ * 元の実験の判定 (画面では「学習の評価」). 「学習の評価: 下回る」のバッジ (状態のチップ) と, 理由の文を並べる.
+ * バッジは印, 色, 文字の組. 色と印で良し悪しが分かり, 何の判定かは「学習の評価」の文字で分かる. 理由の文はバッジの外に置く.
+ * バッジは見出し (heading) にし, TalkBack の見出し移動で止まれるようにする. 色の名前は画面の文に含めない (ML-Provide と同じ).
  */
 @Composable
 internal fun ExperimentVerdictLine(verdict: ExperimentVerdict) {
     val level = verdict.levelType
-    // 緑, 黄, 赤は段階の見出しを, 灰は常に「判定できません」を見出しにする
-    val headline = if (usesReasonAsHeadline(verdict)) {
-        verdict.reason.orEmpty()
-    } else {
-        stringResource(experimentHeadlineId(level))
+    val badge = stringResource(R.string.results_training_badge, stringResource(filterLevelLabel(level)))
+    // 緑, 黄, 赤は段階の理由 (無ければ既定の文) を, 灰は段階の理由があるときだけ表示する (判定できないことはバッジで伝わるため)
+    val reason = when {
+        usesReasonAsHeadline(verdict) -> verdict.reason
+        level == VerdictLevel.None -> experimentGrayReason(verdict)
+        else -> stringResource(experimentHeadlineId(level))
     }
-    Column {
-        JudgementHeading(R.string.results_training)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = headline },
-        ) {
-            // マークは読み上げない (見出しの文で読むため). contentDescription を null にする
-            Icon(
-                painter = painterResource(experimentIcon(level)),
-                contentDescription = null,
-                tint = experimentColor(level),
-                modifier = Modifier.size(20.dp),
-            )
-            Text(text = headline, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-        }
-        // 灰の理由は見出しとは別の文として次の行に表示する
-        experimentGrayReason(verdict)?.let {
-            Text(text = it, style = MaterialTheme.typography.bodyMedium)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        StatusChip(
+            meaning = level.statusMeaning(),
+            text = badge,
+            modifier = Modifier.semantics { heading() },
+        )
+        reason?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
-
-/** 判定の段階ごとのマークの画像. */
-private fun experimentIcon(level: VerdictLevel): Int =
-    when (level) {
-        VerdictLevel.Good -> R.drawable.ic_verdict_good
-        VerdictLevel.Unclear -> R.drawable.ic_verdict_unclear
-        VerdictLevel.Bad -> R.drawable.ic_verdict_bad
-        VerdictLevel.None -> R.drawable.ic_verdict_none
-    }
-
-/** 判定の段階ごとのマークの色. 緑, 黄, 赤は色のリソース (明るい表示と暗い表示で別の値), 灰はテーマの色. */
-@Composable
-private fun experimentColor(level: VerdictLevel): Color =
-    when (level) {
-        VerdictLevel.Good -> colorResource(R.color.verdict_good)
-        VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
-        VerdictLevel.Bad -> colorResource(R.color.verdict_bad)
-        VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
 
 /**
  * 結論を出していない理由の見出しと本文. 結果のタブの隠した要約と, 写真の赤の結果で同じ文を使う.

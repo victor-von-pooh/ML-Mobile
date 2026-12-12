@@ -225,6 +225,8 @@
     <string name="results_verdict">この結果</string>
     <string name="results_next">次にすること</string>
     <string name="results_training">学習の評価</string>
+    <!-- 判定のバッジ. 「何の: 語」の形. 語は絞り込みのチップと同じ (上回る, 差なし, 下回る, 判定できない) -->
+    <string name="results_training_badge">学習の評価: %1$s</string>
     <string name="experiment_headline_good">比べる相手を上回りました。</string>
     <string name="experiment_headline_unclear">比べる相手と差があるとは言えません。</string>
     <string name="experiment_headline_bad">比べる相手を明らかに下回りました。</string>
@@ -374,6 +376,8 @@
     <string name="share_problem">問題: %1$s</string>
     <string name="share_failed">共有できませんでした。共有先のアプリが無いか、文が長すぎます。</string>
     <string name="share_experiment">学習の評価: %1$s</string>
+    <!-- 共有の学習の評価の値. 画面のバッジの語 (下回る など) の後に理由の文を続ける -->
+    <string name="share_experiment_with_reason">%1$s。%2$s</string>
     <string name="share_decided">決めたこと: %1$s</string>
     <string name="share_verdict">この結果: %1$s</string>
     <string name="share_next">次にすること: %1$s</string>
