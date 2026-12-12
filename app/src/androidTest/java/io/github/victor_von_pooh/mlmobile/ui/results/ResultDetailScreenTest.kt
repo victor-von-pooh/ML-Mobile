@@ -162,8 +162,8 @@ class ResultDetailScreenTest {
         composeRule.onNode(hasContentDescription("作成日時 2026/12/1 09:30")).performScrollTo().assertIsDisplayed()
         // 2 つの判定は見出し (heading) を付けて分けて表示する
         composeRule.onNode(hasText("この結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
-        composeRule.onNode(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
-        composeRule.onNode(hasContentDescription("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasText("学習の評価: 上回る") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        composeRule.onNode(hasText("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("当てになります。accuracy は 91% です")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
@@ -220,7 +220,7 @@ class ResultDetailScreenTest {
     fun hidesBriefForRedUntilAcknowledged() {
         show(red)
 
-        composeRule.onNode(hasContentDescription("比べる相手を明らかに下回りました。")).assertIsDisplayed()
+        composeRule.onNode(hasText("比べる相手を明らかに下回りました。")).assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません。")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()

@@ -1,7 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -52,8 +48,10 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ScreenHeading
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 import io.github.victor_von_pooh.mlmobile.ui.share.ShareButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.buildJsonObject
@@ -246,29 +244,18 @@ private fun ResultDetailCard(
     }
 }
 
-/** 判定のラベルの文と色. ML-Provide の結論のカードと同じく, この結果の判定から決める. */
-private fun verdictLabel(verdict: Verdict): Pair<Int, Int> =
+/** 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める. */
+private fun verdictLabel(verdict: Verdict): Int =
     when (verdict) {
-        Verdict.Reliable -> R.string.results_label_reliable to R.color.verdict_good
-        Verdict.Unreliable -> R.string.results_label_unreliable to R.color.verdict_bad
-        Verdict.Unknown, Verdict.Unrecognized -> R.string.results_label_unknown to R.color.verdict_unclear
+        Verdict.Reliable -> R.string.results_label_reliable
+        Verdict.Unreliable -> R.string.results_label_unreliable
+        Verdict.Unknown, Verdict.Unrecognized -> R.string.results_label_unknown
     }
 
-/** 結論のカードの中身. 判定のラベル (色と文字), 「結論」, 大きな 1 文, 補足の 1 文. */
+/** 結論のカードの中身. 判定のバッジ (状態のチップ), 「結論」, 大きな 1 文, 補足の 1 文. */
 @Composable
 private fun ConclusionBlock(brief: Brief) {
-    val (label, color) = verdictLabel(brief.verdictType)
-    val tint = colorResource(color)
-    Text(
-        text = stringResource(label),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = tint,
-        modifier = Modifier
-            .border(1.dp, tint, RoundedCornerShape(50))
-            .background(tint.copy(alpha = 0.08f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 2.dp),
-    )
+    StatusChip(meaning = brief.verdictType.statusMeaning(), text = stringResource(verdictLabel(brief.verdictType)))
     Text(
         text = stringResource(R.string.results_conclusion),
         style = MaterialTheme.typography.labelMedium,

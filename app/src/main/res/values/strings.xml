@@ -225,6 +225,8 @@
     <string name="results_verdict">この結果</string>
     <string name="results_next">次にすること</string>
     <string name="results_training">学習の評価</string>
+    <!-- 判定のバッジ. 「何の: 語」の形. 語は絞り込みのチップと同じ (上回る, 差なし, 下回る, 判定できない) -->
+    <string name="results_training_badge">学習の評価: %1$s</string>
     <string name="experiment_headline_good">比べる相手を上回りました。</string>
     <string name="experiment_headline_unclear">比べる相手と差があるとは言えません。</string>
     <string name="experiment_headline_bad">比べる相手を明らかに下回りました。</string>
