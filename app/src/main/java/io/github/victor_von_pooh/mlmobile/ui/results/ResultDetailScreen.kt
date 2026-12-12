@@ -287,7 +287,12 @@ private fun ResultDetailCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (showsConclusion && brief != null) {
-                StatusChip(meaning = brief.verdictType.statusMeaning(), text = stringResource(verdictLabel(brief.verdictType)))
+                // 学習の評価のバッジと同じく見出しにする (読み上げの見出しの移動で止まれるように)
+                StatusChip(
+                    meaning = brief.verdictType.statusMeaning(),
+                    text = stringResource(verdictLabel(brief.verdictType)),
+                    modifier = Modifier.semantics { heading() },
+                )
             }
             training?.let { ExperimentBadge(it) }
         }
