@@ -101,7 +101,8 @@ class MainScreenTest {
     fun startsAtProblemsTab() {
         show()
 
-        composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
+        // 上の帯の題は, アプリの名前でなく今のタブの画面の名前
+        composeRule.onNodeWithText("ML-Mobile").assertDoesNotExist()
         composeRule.onNodeWithText("問題の一覧と進捗")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))

@@ -105,7 +105,7 @@ fun RefreshableColumn(
  *   時刻と [snapshotNote] を入れる. 5xx のときはカードの下に「<時刻> の時点の一覧です」の帯 ([SnapshotBanner]) を置く.
  *   キャッシュを描く間は [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
- * @param title 画面の見出し
+ * @param title 画面の見出し. null なら見出しを置かない (接続した後の画面のタブは, 上の帯に画面の名前を出すため)
  * @param titleStyle 見出しの文字の形. 既定は [ScreenHeading] の大きな見出し
  * @param state ML-Studio から読む状態 (ViewModel の [Loader] の state)
  * @param onRefresh 再読み込みするとき (スワイプしたときと「再読み込み」)
@@ -118,7 +118,7 @@ fun RefreshableColumn(
  */
 @Composable
 fun <T> LoadableColumn(
-    title: String,
+    title: String?,
     state: Loadable<T>,
     titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     onRefresh: () -> Unit,
@@ -136,7 +136,7 @@ fun <T> LoadableColumn(
         modifier = modifier,
         scrollState = scrollState,
     ) {
-        ScreenHeading(title, style = titleStyle)
+        if (title != null) ScreenHeading(title, style = titleStyle)
         header()
         val value = state.value
         val snapshot = state.snapshot

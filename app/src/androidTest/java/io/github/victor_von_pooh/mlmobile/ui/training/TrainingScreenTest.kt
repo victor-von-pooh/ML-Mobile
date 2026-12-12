@@ -236,8 +236,6 @@ class TrainingScreenTest {
     fun showsJobsWithStateEpochAndTimes() {
         showContent()
 
-        composeRule.onNodeWithText("学習の進捗")
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()

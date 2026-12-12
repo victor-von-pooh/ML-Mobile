@@ -104,7 +104,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * @param curveViewModelFactory ジョブ (識別子) の曲線の ViewModel の作り方. 画面のテストでは決まった曲線を返すものを渡す
  * @param onOpenConnect ML-Studio との接続の画面を開くとき
  * @param sideBySide ジョブの一覧と曲線を左右に並べるか (広い画面)
- * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, 見出しの下に「実行中の学習」の欄を表示し,
+ * @param runningJobs 全ての問題の実行中の学習を読む ViewModel. あれば, タブの頭に「実行中の学習」の欄を表示し,
  *   一覧と一緒に再読み込みする. 無ければ欄を表示しない
  * @param onOpenRunning 「実行中の学習」の 1 件をタップしたとき
  * @param clock 経過時間を進める時計 (ミリ秒). [TrainingViewModel] と同じ時計を渡す. 画面のテストでは, 時刻を自由に進められる時計を渡す
@@ -308,7 +308,8 @@ fun TrainingContent(
     // カードの欄 (見出しからカードまで). 並べないときは, 選んだジョブの曲線もカードの下に続ける
     val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
         LoadableColumn(
-            title = stringResource(R.string.training_title),
+            // 題は上の帯に出す (MainTopBar). タブの頭に題の行を置かず, 中身を上に寄せるため
+            title = null,
             state = state,
             onRefresh = onRefresh,
             onOpenConnect = onOpenConnect,

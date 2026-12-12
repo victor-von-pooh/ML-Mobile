@@ -47,6 +47,12 @@
     <string name="problems_hint">問題をタップして選ぶと、学習、結果、写真のタブでその問題を使います。</string>
     <string name="problems_empty">問題がありません。Mac の ML-Studio を開き、問題の設定の段階で問題を作ってください。</string>
     <string name="problems_selected">選択中</string>
+    <!-- 選んでいない問題のカードの右に置く. カードをタップすると選べることを示す -->
+    <string name="problems_select">選ぶ</string>
+    <!-- カードの頭の 5 つの段階の帯の読み上げ. %1$s は「問題の設定 済み、データの分析 古い、…」 -->
+    <string name="problems_strip_spoken">段階の進み: %1$s</string>
+    <!-- 帯の読み上げの 1 段階分. %1$s は段階の名前, %2$s は状態の名前 -->
+    <string name="problems_strip_item">%1$s %2$s</string>
     <!-- 段に分けた問題. 段の名前を「、」でつないで出す. 段ごとの進捗は開き閉じできる欄に出す -->
     <string name="problems_parts">段: %1$s</string>
     <string name="problems_parts_separator">、</string>

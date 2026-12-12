@@ -84,8 +84,6 @@ class ResultsScreenTest {
     fun showsResultsWithKindTimeAndBrief() {
         showContent(Loadable(value = listOf(withBrief, withoutBrief)))
 
-        composeRule.onNodeWithText("結果の要約")
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 解約の引き止め").assertIsDisplayed()
         // 題は作成日時の「12/1 09:30 の結果」で, パッケージの名前 (内部の名前を含む) は出さない
         composeRule.onNodeWithText("12/1 09:30 の結果").assertIsDisplayed()

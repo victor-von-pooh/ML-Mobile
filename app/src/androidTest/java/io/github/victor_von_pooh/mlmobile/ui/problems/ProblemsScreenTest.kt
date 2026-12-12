@@ -15,7 +15,10 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -333,10 +336,19 @@ class ProblemsScreenTest {
     fun marksEachStageByState() {
         show(Loadable(value = listOf(churn)))
 
-        // 済みは緑の印, 古いは黄の印, 未着手と不明と「-」は灰の印
-        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Good), useUnmergedTree = true).assertCountEquals(1)
-        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Caution), useUnmergedTree = true).assertCountEquals(1)
-        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Neutral), useUnmergedTree = true).assertCountEquals(3)
+        val inStrip = hasAnyAncestor(hasTestTag(STAGE_STRIP_TAG))
+        fun marks(meaning: StatusMeaning, strip: Boolean) = composeRule.onAllNodes(
+            hasTestTag(statusMarkTag(meaning)) and if (strip) inStrip else !inStrip,
+            useUnmergedTree = true,
+        )
+        // 段階の行: 済みは緑の印, 古いは黄の印, 未着手と不明と「-」は灰の印
+        marks(StatusMeaning.Good, strip = false).assertCountEquals(1)
+        marks(StatusMeaning.Caution, strip = false).assertCountEquals(1)
+        marks(StatusMeaning.Neutral, strip = false).assertCountEquals(3)
+        // 段階の帯: 同じ印を出すが, 未着手と読めない段階 (「-」) は印を出さず灰の番号だけにする. 灰の印は不明の 1 つだけ
+        marks(StatusMeaning.Good, strip = true).assertCountEquals(1)
+        marks(StatusMeaning.Caution, strip = true).assertCountEquals(1)
+        marks(StatusMeaning.Neutral, strip = true).assertCountEquals(1)
     }
 
     @Test
@@ -414,4 +426,36 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("解約の引き止め").assertIsDisplayed()
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
     }
+
+    @Test
+    fun stripReadsStageNamesAndStates() {
+        show(Loadable(value = listOf(churn)), selectedId = churn.id)
+
+        val strip = composeRule.onNode(hasTestTag(STAGE_STRIP_TAG), useUnmergedTree = true).assertIsDisplayed()
+        // 読み上げは段階の名前と状態. 読めない段階は「なし」. 印と番号は読ませない
+        strip.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.Text,
+                listOf(AnnotatedString("段階の進み: 問題の設定 済み、データの分析 古い、モデルの作成・選定 未着手、学習・評価 なし、推論 不明")),
+            ),
+        )
+        // 番号は読ませない (帯の文が段階の名前で読む). 印は読み上げの文を持たない
+        composeRule.onAllNodes(hasAnyAncestor(hasTestTag(STAGE_STRIP_TAG)) and hasText("1"), useUnmergedTree = true).assertCountEquals(0)
+        // 帯はカードの読み上げに含まれ, カードの名前と一緒に読む
+        card("解約の引き止め").assert(hasText("段階の進み: ", substring = true))
+    }
+
+    @Test
+    fun unselectedCardShowsSelectAndSelectedCardShowsSelected() {
+        show(Loadable(value = listOf(churn, shapes)), selectedId = churn.id)
+
+        // 選んだカードは「選択中」, 選んでいないカードは「選ぶ」
+        card("解約の引き止め").assert(hasText("選択中", substring = true))
+        card("図形の写真の仕分け").assert(hasText("選ぶ", substring = true))
+        composeRule.onAllNodesWithText("選ぶ", useUnmergedTree = true).assertCountEquals(1)
+
+        card("図形の写真の仕分け").clickCardHeader()
+        assertEquals(listOf(shapes.id), selected)
+    }
 }
+
