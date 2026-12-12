@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -37,6 +36,8 @@ import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
+import io.github.victor_von_pooh.mlmobile.ui.results.closeResultsFilter
+import io.github.victor_von_pooh.mlmobile.ui.results.openResultsFilter
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
@@ -130,9 +131,15 @@ class ResultsFilterNavigationTest {
     /** 絞り込みのチップ. カードの中の同じ文字列と区別するため, クリックできる要素に絞る. */
     private fun chip(text: String) = hasText(text) and hasClickAction()
 
+    /** 帯に並ぶ, 選んだ判定の条件を読み上げの文で探す. */
+    private fun selectedLevel(text: String) = hasContentDescription("絞り込み中: 学習の評価 $text")
+
+    /** 帯の「絞り込み」でシートを開き, チップをタップしてシートを閉じる (ユーザーの操作と同じ順). */
     private fun clickChip(text: String) {
-        composeRule.waitUntilCount(chip(text))
+        composeRule.waitUntilCount(hasText("絞り込み") and hasClickAction())
+        composeRule.openResultsFilter()
         composeRule.onNode(chip(text)).performClick()
+        composeRule.closeResultsFilter()
     }
 
     private fun pressBack() {
@@ -170,8 +177,7 @@ class ResultsFilterNavigationTest {
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
 
-        composeRule.waitUntilCount(chip("下回る"))
-        composeRule.onNode(chip("下回る")).assertIsSelected()
+        composeRule.waitUntilCount(selectedLevel("下回る"))
         composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
         composeRule.onNodeWithText("3 件のうち 1 件を表示しています。").assertIsDisplayed()
@@ -188,8 +194,7 @@ class ResultsFilterNavigationTest {
         show()
         composeRule.onNodeWithText("結果").performClick()
 
-        composeRule.waitUntilCount(chip("下回る"))
-        composeRule.onNode(chip("下回る")).assertIsSelected()
+        composeRule.waitUntilCount(selectedLevel("下回る"))
         composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
     }
@@ -200,15 +205,15 @@ class ResultsFilterNavigationTest {
         show(mainViewModel = mainViewModel)
         openResultsTab()
         clickChip("下回る")
-        composeRule.onNode(chip("下回る")).assertIsSelected()
+        composeRule.onNode(selectedLevel("下回る")).assertExists()
 
         composeRule.onNodeWithText("問題").performClick()
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
         composeRule.onNodeWithText("結果").performClick()
 
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
-        composeRule.waitUntilCount(chip("下回る"))
-        composeRule.onNode(chip("下回る")).assertIsNotSelected()
+        composeRule.waitUntilCount(hasText("絞り込み") and hasClickAction())
+        composeRule.onAllNodes(selectedLevel("下回る")).assertCountEquals(0)
         composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
     }

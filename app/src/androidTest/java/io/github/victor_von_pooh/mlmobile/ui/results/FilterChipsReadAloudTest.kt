@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -71,7 +72,11 @@ class FilterChipsReadAloudTest {
         }
     }
 
-    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+    /** 絞り込みのチップ. 帯の「絞り込み」でシートを開いてから探す. */
+    private fun chip(text: String): SemanticsNodeInteraction {
+        composeRule.openResultsFilter()
+        return composeRule.onNode(hasText(text) and hasClickAction())
+    }
 
     /** 件数の文を読み上げる部品の, 文の一覧. 絞り込んでいないときは空. */
     private fun countSentences(): List<String> =
@@ -83,6 +88,7 @@ class FilterChipsReadAloudTest {
     @Test
     fun groupNamesAreHeadingsAndChipsReadTheirSelectedState() {
         show()
+        composeRule.openResultsFilter()
 
         listOf("学習の評価", "推論パッケージの種類").forEach { group ->
             composeRule.onAllNodes(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).onFirst().assertExists()
@@ -90,10 +96,10 @@ class FilterChipsReadAloudTest {
         // チップは, 名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()
         chip("上回る").assertIsSelected()
-        // 種類のチップは, カードの「推論パッケージの種類 画像」と区別するため「種類: 画像」と読み上げる
+        // 種類のチップは, 項目の名前を添えて「推論パッケージの種類 画像」と読み上げる (カードの種類と同じ読み方)
         chip("画像").assertIsNotSelected()
         assertEquals(
-            listOf("種類: 画像"),
+            listOf("推論パッケージの種類 画像"),
             chip("画像").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription),
         )
     }
@@ -132,6 +138,7 @@ class FilterChipsReadAloudTest {
     @Test
     fun selectedChipsShowCheckIconAndUnselectedChipsDoNot() {
         show()
+        composeRule.openResultsFilter()
         assertEquals(0, selectedIconCount())
         assertChipHasCheck("上回る", false)
         assertChipHasCheck("画像", false)

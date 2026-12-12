@@ -63,6 +63,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.hasContentDescription
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -324,6 +325,25 @@ class LargeFontTest {
 
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30 の結果").performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun resultCardTitleAndKindTagAtLargeFont() {
+        // 段の名前が入った長い題と, 長い種類 (既製のモデル) を同じ 1 行目に置く
+        val long = red.copy(id = "r9", createdAt = "2026-12-01T09:30:00", partJson = kotlinx.serialization.json.JsonPrimitive("明日の天気"))
+        showLarge {
+            ResultsContent(
+                state = Loadable(value = listOf(long)),
+                problemName = "解約の引き止め",
+                onRefresh = {}, onOpenConnect = {},
+            )
+        }
+
+        val title = composeRule.onNodeWithText("12/1 09:30 の結果 (「明日の天気」の段)").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val kind = composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).fetchSemanticsNode().boundsInRoot
+        // 種類のカードは折り返し, 題に 1 行目の幅の半分以上を残す
+        assertTrue("題の幅 ${title.width} と種類の幅 ${kind.width}", title.width >= kind.width)
         composeRule.assertFitsLargeFont()
     }
 

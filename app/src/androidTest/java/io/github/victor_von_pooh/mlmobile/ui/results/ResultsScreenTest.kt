@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -15,13 +16,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -506,8 +511,14 @@ class ResultsScreenTest {
         }
     }
 
-    /** 絞り込みのチップ. カードの中の同じ文字 (種類など) と区別するため, タップできる部品に絞る. */
-    private fun chip(text: String) = composeRule.onNode(hasText(text) and hasClickAction())
+    /**
+     * 絞り込みのチップ. 帯の「絞り込み」でシートを開いてから探す.
+     * カードの中の同じ文字 (種類など) と区別するため, タップできる部品に絞る.
+     */
+    private fun chip(text: String): SemanticsNodeInteraction {
+        composeRule.openResultsFilter()
+        return composeRule.onNode(hasText(text) and hasClickAction())
+    }
 
     private val filterTargets = listOf(
         levelResult("g", "image", "good", "01:00"),
@@ -532,11 +543,12 @@ class ResultsScreenTest {
         chip("判定できない").assertIsDisplayed()
         chip("画像").assertIsDisplayed()
         chip("既製のモデル").assertIsDisplayed()
-        // TalkBack では「種類: 画像」と読み上げられる. 選んだ状態は contentDescription を付けても変わらない
-        composeRule.onNode(hasContentDescription("種類: 画像") and hasClickAction()).assertIsDisplayed().assertIsNotSelected().performClick()
-        composeRule.onNode(hasContentDescription("種類: 画像") and hasClickAction()).assertIsSelected()
-        composeRule.onNode(hasContentDescription("種類: 既製のモデル") and hasClickAction()).assertIsDisplayed()
+        // TalkBack では「推論パッケージの種類 画像」と読み上げられる. 選んだ状態は contentDescription を付けても変わらない
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 画像") and hasClickAction()).assertIsDisplayed().assertIsNotSelected().performClick()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 画像") and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル") and hasClickAction()).assertIsDisplayed()
         // 組の名前は見出しとして読ませる
+        composeRule.openResultsFilter()
         composeRule.onAllNodes(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .onFirst().assertExists()
     }
@@ -663,6 +675,116 @@ class ResultsScreenTest {
         // 外した後は一覧に赤が無いので, 「下回る」のチップも消える
         composeRule.onAllNodes(hasText("下回る") and hasClickAction()).assertCountEquals(0)
         composeRule.onAllNodesWithText("条件に合う結果はありません。").assertCountEquals(0)
+    }
+
+    @Test
+    fun filterBandIsOneLineAndFirstCardStartsInTopQuarter() {
+        showFilterable(filterTargets)
+
+        // シートを開くまで, チップは画面に出さない. 帯は「絞り込み」のボタンだけ
+        composeRule.onAllNodes(hasText("上回る") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNode(hasText("絞り込み") and hasClickAction()).assertIsDisplayed()
+        // 最初の結果のカードは, 画面の上から 4 分の 1 までに始まる
+        val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
+        val firstTop = composeRule.onNodeWithText(greenImage).fetchSemanticsNode().positionInRoot.y
+        assertTrue("最初のカードの位置 $firstTop / $rootHeight", firstTop < rootHeight / 4f)
+    }
+
+    @Test
+    fun selectedConditionsAreShownInBandAfterClosingSheet() {
+        showFilterable(filterTargets)
+
+        chip("下回る").performClick()
+        chip("画像").performScrollTo().performClick()
+        composeRule.closeResultsFilter()
+
+        // 選んだ条件は帯に並び, 読み上げでは何の絞り込みかを添える. 帯の条件はタップできる部品ではない
+        composeRule.onNode(hasContentDescription("絞り込み中: 学習の評価 下回る")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("絞り込み中: 推論パッケージの種類 画像")).assertIsDisplayed()
+        composeRule.onAllNodes(hasText("下回る") and hasClickAction()).assertCountEquals(0)
+        composeRule.onNodeWithText("4 件のうち 1 件を表示しています。").assertIsDisplayed()
+    }
+
+    @Test
+    fun cardShowsKindTagNextToTitleAndTrainingBadgeOnSecondLine() {
+        showFilterable(filterTargets.filter { it.id == "g" })
+
+        val title = composeRule.onNodeWithText(greenImage).fetchSemanticsNode()
+        val kind = composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).fetchSemanticsNode()
+        val badge = composeRule.onNodeWithText("学習の評価: 上回る").fetchSemanticsNode()
+        // 種類の小さなカードは題と同じ 1 行目, 学習の評価のバッジはその下
+        assertTrue(kind.boundsInRoot.top < title.boundsInRoot.bottom && kind.boundsInRoot.bottom > title.boundsInRoot.top)
+        assertTrue(badge.boundsInRoot.top >= title.boundsInRoot.bottom)
+        // 学習の評価のバッジは, 要約 (決めたこと) より上
+        val decided = composeRule.onNode(hasContentDescription("決めたこと 決めた g")).fetchSemanticsNode()
+        assertTrue(badge.boundsInRoot.bottom <= decided.boundsInRoot.top)
+    }
+
+    @Test
+    fun heldCardPutsDetailButtonOnTheAcknowledgeRow() {
+        showFilterable(filterTargets.filter { it.id == "r" })
+
+        val show = composeRule.onNodeWithText("承知の上で結論を見る").fetchSemanticsNode().boundsInRoot
+        val detail = composeRule.onNode(hasContentDescription("詳細を見る: $redImage")).fetchSemanticsNode().boundsInRoot
+        // 2 つのボタンは同じ行に並ぶ (縦の範囲が重なり, 「詳細を見る」が右)
+        assertTrue(detail.top < show.bottom && detail.bottom > show.top)
+        assertTrue(detail.left >= show.right)
+    }
+
+    @Test
+    fun countIsReadInsideSheetWhileOpen() {
+        showFilterable(filterTargets)
+
+        chip("下回る").performClick()
+        // シートを開いている間は, 件数の文はシートの中の読み上げの入れ物にだけある (後ろの画面はモーダルの間読まれないため)
+        val inSheet = hasAnyAncestor(hasTestTag(FILTER_SHEET_TAG))
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        composeRule.onNode(hasText("4 件のうち 1 件を表示しています。") and live and inSheet).assertExists()
+        composeRule.onAllNodesWithText("4 件のうち 1 件を表示しています。").assertCountEquals(1)
+        // 閉じると, 帯の下に戻る
+        composeRule.closeResultsFilter()
+        composeRule.onNodeWithText("4 件のうち 1 件を表示しています。").assertIsDisplayed()
+    }
+
+    @Test
+    fun sheetStaysOpenAfterRecreate() {
+        // 画面を回したときと同じく, 保存した状態から作り直しても, シートは開いたまま
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            MLMobileTheme {
+                var filter by remember { mutableStateOf(ResultsFilter()) }
+                ResultsContent(
+                    state = Loadable(value = filterTargets),
+                    problemName = "解約の引き止め",
+                    onRefresh = {},
+                    onOpenConnect = {},
+                    filter = filter,
+                    onFilterChange = { filter = it },
+                )
+            }
+        }
+        composeRule.openResultsFilter()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag(FILTER_SHEET_TAG)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun sheetClosesWhenChoicesDisappear() {
+        // 再読み込みで結果が 1 件に減り, 選べるチップが無くなったら, シートは閉じる
+        val shown = mutableStateOf(filterTargets)
+        composeRule.setContent {
+            MLMobileTheme {
+                ResultsContent(state = Loadable(value = shown.value), problemName = "解約の引き止め", onRefresh = {}, onOpenConnect = {})
+            }
+        }
+        composeRule.openResultsFilter()
+
+        shown.value = filterTargets.take(1)
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag(FILTER_SHEET_TAG)).fetchSemanticsNodes().isEmpty() }
+        composeRule.onAllNodes(hasText("絞り込み") and hasClickAction()).assertCountEquals(0)
     }
 
     @Test

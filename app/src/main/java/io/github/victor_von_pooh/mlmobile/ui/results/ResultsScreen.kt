@@ -5,6 +5,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -187,9 +191,12 @@ fun ResultsContent(
 }
 
 /**
- * 結果 1 件のカード. 題 [title] (作成日時から作る. 作り方は [resultTitles] を見る), パッケージの種類, 学習の評価 (元の実験の判定), 要約を表示する.
+ * 結果 1 件のカード. 上から次の順に並べる.
+ * 1 行目は題 [title] (作成日時から作る. 作り方は [resultTitles] を見る) と種類の小さなカード, 2 行目は学習の評価 (元の実験の判定) のバッジ.
+ * その下に要約を表示する. 要約の「この結果」は一番強く出す (一覧で一番知りたい答えのため).
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
  * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
+ * 隠している間は「承知の上で結論を見る」と「詳細を見る」を同じ行に並べ, カードの高さを詰める.
  * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
  * (詳細は一覧を読めたときのデータから表示するので, 一覧のキャッシュからは開けないため. 共有も詳細から行うので表示されない).
  */
@@ -211,12 +218,21 @@ private fun ResultCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                // 見出しにして, 読み上げの見出しの移動で結果のカードの間を飛べるようにする
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    // 見出しにして, TalkBack の見出しの移動で結果のカードの間を行き来できるようにする.
+                    // weight(1f) で残りの幅を取り, 長い題は種類のカードを押し出さずに折り返す
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                val kindName = bundleKindMessage(result.bundleKind).resolve(LocalContext.current)
+                // 読み上げは「推論パッケージの種類 画像」とし, 項目の名前を添える (見た目は種類の語だけ)
+                KindTag(text = kindName, spoken = stringResource(R.string.value_spoken, stringResource(R.string.results_kind), kindName))
+            }
             if (selected) {
                 Text(
                     text = stringResource(R.string.results_selected),
@@ -224,20 +240,31 @@ private fun ResultCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
+            result.experimentVerdict?.let { ExperimentVerdictLine(it) }
             // 段に分けた問題の結果だけ, どの段の結果かを出す
             resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
-            ResultJudgements(result, bundleName = title, acknowledged = acknowledged, onAcknowledge = onAcknowledge)
             // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上のタップできる大きさを保つ).
             // 読み上げには題を添え, カードが複数あっても何の詳細か分かるようにする (同じ分の結果は題に段か種類が入る)
             val showingSnapshot = LocalShowingSnapshot.current
             val openSpoken = stringResource(R.string.results_open_detail_spoken, title)
-            if (!showingSnapshot) {
+            val openButton: @Composable () -> Unit = {
                 TextButton(onClick = onOpenDetail, modifier = Modifier.semantics { contentDescription = openSpoken }) {
                     Text(stringResource(R.string.results_open_detail))
                 }
             }
+            // 結論を隠しているか (ResultJudgements が隠した欄を出す条件と同じ)
+            val held = holdsBrief(result) && !acknowledged
+            ResultJudgements(
+                result,
+                bundleName = title,
+                acknowledged = acknowledged,
+                onAcknowledge = onAcknowledge,
+                showsTraining = false,
+                heldTrailing = if (showingSnapshot) null else openButton,
+            )
+            // 結論を隠している間は「詳細を見る」を「承知の上で結論を見る」の行に置いたので, ここには出さない
+            if (!showingSnapshot && !held) openButton()
         }
     }
 }
@@ -286,26 +313,41 @@ internal fun HeldNotice() {
     }
 }
 
-/** 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] は結果の題 (無ければ null), [onShow] はタップしたとき. */
+/**
+ * 隠した要約の代わりに表示する欄. 隠した理由と「承知の上で結論を見る」を表示する. [bundleName] は結果の題 (無ければ null), [onShow] はタップしたとき.
+ * [trailing] は「承知の上で結論を見る」と同じ行の右に並べるボタン (結果のカードの「詳細を見る」). 狭い幅では次の行へ回す.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HeldBrief(bundleName: String?, onShow: () -> Unit) {
+internal fun HeldBrief(bundleName: String?, onShow: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         HeldNotice()
         // カードが複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
         val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
         val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)
-        OutlinedButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showSpoken }) {
-            Text(stringResource(R.string.results_held_show))
+        // FlowRow は, 横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = onShow, modifier = Modifier.semantics { contentDescription = showSpoken }) {
+                Text(stringResource(R.string.results_held_show))
+            }
+            trailing?.invoke()
         }
     }
 }
 
 /**
- * 結果 1 件の要約と 2 つの判定を表示する. 順は ML-Provide の結果の画面と同じで, 決めたこと, この結果, 学習の評価, 次にすることの順.
- * 「この結果」は, 推論した結果が当てになるか (`brief`) の判定.
+ * 結果 1 件の要約と 2 つの判定を表示する. 順は ML-Provide の結果の画面と同じで, 決めたこと, この結果, 学習の評価, 次にすること の順.
+ * 「この結果」は, 推論した結果が当てになるか (`brief`) の判定. 一番強く出す (判定の言葉を太字にし, 文字を他の行より大きくする).
  * 「学習の評価」は, 元の実験が比べる相手を上回ったか (`experiment_verdict`) の判定.
  * どちらにも見出し (heading) を付けて分ける.
  * 判定が赤で結論を隠している間は, 学習の評価の次に隠した理由を表示する.
+ *
+ * @param showsTraining 学習の評価をここに出すか. 結果のカードは 2 行目に自分で出すので false を渡す
+ * @param heldTrailing 結論を隠している間に「承知の上で結論を見る」の右に並べるボタン
  */
 @Composable
 internal fun ResultJudgements(
@@ -313,9 +355,11 @@ internal fun ResultJudgements(
     bundleName: String?,
     acknowledged: Boolean,
     onAcknowledge: () -> Unit,
+    showsTraining: Boolean = true,
+    heldTrailing: (@Composable () -> Unit)? = null,
 ) {
     val brief = result.brief
-    val training = result.experimentVerdict
+    val training = result.experimentVerdict?.takeIf { showsTraining }
     when {
         brief == null -> {
             InfoRow(R.string.results_brief, Message(R.string.value_none))
@@ -323,7 +367,7 @@ internal fun ResultJudgements(
         }
         holdsBrief(result) && !acknowledged -> {
             training?.let { ExperimentVerdictLine(it) }
-            HeldBrief(bundleName = bundleName, onShow = onAcknowledge)
+            HeldBrief(bundleName = bundleName, onShow = onAcknowledge, trailing = heldTrailing)
         }
         else -> {
             BriefLine(R.string.results_decided, brief.decided?.let { AnnotatedString(it) })
@@ -389,7 +433,8 @@ private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading:
         }
         Text(
             text = value ?: AnnotatedString(stringResource(R.string.value_none)),
-            style = MaterialTheme.typography.bodyMedium,
+            // 見出しにした「この結果」は, 一覧で一番知りたい答えなので他の行より大きくする
+            style = if (isHeading) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { contentDescription = spoken },
         )
     }
