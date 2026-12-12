@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.problems
 
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
@@ -68,5 +69,17 @@ class ProblemLabelsTest {
     fun detailIgnoresUnknownBackKey() {
         assertNull(stageDetail(StageProgress("blocked", "x", "unknown_stage")).back)
         assertEquals(R.string.state_unknown, stageDetail(StageProgress("paused", "x")).state)
+    }
+
+    @Test
+    fun picksFirstStaleOrBlockedStage() {
+        fun problem(vararg states: Pair<String, String?>) =
+            Problem(id = "a", name = "a", progress = states.associate { (k, v) -> k to v?.let { StageProgress(it) } })
+
+        // 古いと前提が不足のうち, 段階の順で先頭のもの
+        assertEquals(Stage.Data, firstActionStage(problem("problem" to "done", "data" to "stale", "model" to "blocked")))
+        assertEquals(Stage.Problem, firstActionStage(problem("problem" to "blocked", "data" to "stale")))
+        // 未着手, 実行中, 読めない段階には付けない
+        assertNull(firstActionStage(problem("problem" to "none", "data" to "running", "model" to null, "train" to "skip")))
     }
 }

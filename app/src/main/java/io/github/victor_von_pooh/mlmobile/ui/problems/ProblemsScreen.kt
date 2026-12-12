@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.problems
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,11 +40,17 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.PART_STAGES
+import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
+import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
+import io.github.victor_von_pooh.mlmobile.ui.common.statusRowBackground
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
@@ -117,6 +125,8 @@ fun ProblemsContent(
     var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     LoadableColumn(
         title = stringResource(R.string.problems_title),
+        // 題は 1 行の小さな見出しにする (大きな題が画面の頭を取り, 段階の行が下に押し出されるため)
+        titleStyle = MaterialTheme.typography.titleLarge,
         state = state,
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
@@ -124,12 +134,15 @@ fun ProblemsContent(
     ) { problems ->
         if (problems.isEmpty()) {
             Text(stringResource(R.string.problems_empty))
-        } else {
+        } else if (problems.none { it.id == selectedId }) {
+            // 説明は一覧の問題を選んでいないときだけ出す (選んだ後は読み終えているので, 段階の行に場所を譲る)
             Text(
                 text = stringResource(R.string.problems_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (problems.isNotEmpty()) {
             // 問題の数は多くないので, LazyColumn でなく Column のまま全てを描画する
             // (外側のコンテナがスワイプして再読み込みするために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
             problems.forEach { problem ->
@@ -203,11 +216,14 @@ private fun ProblemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // 背景を付ける行. 「古い」か「前提が不足」の段階のうち, 先頭の 1 つだけ (次に手を入れる所を 1 つに絞るため)
+            val actionStage = firstActionStage(problem)
             // Stage.entries は enum の値を書いた順に並べたリスト
             Stage.entries.forEach { stage ->
                 StageRow(
                     stage = stage,
                     progress = problem.progressOf(stage),
+                    highlighted = stage == actionStage,
                     open = isOpen(stage.key),
                     onToggle = { onToggle(stage.key) },
                 )
@@ -224,6 +240,15 @@ private fun ProblemCard(
         }
     }
 }
+
+/**
+ * 手を入れる段階. 状態が「古い」か「前提が不足」の段階のうち, 段階の順で先頭のもの. 無ければ null.
+ * 未着手と実行中は含めない (新しい問題で全ての行に背景が付き, 手を入れる所が分からなくなるため).
+ */
+internal fun firstActionStage(problem: Problem): Stage? =
+    Stage.entries.firstOrNull { stage ->
+        problem.progressOf(stage)?.progressState.let { it == ProgressState.Stale || it == ProgressState.Blocked }
+    }
 
 /** 段ごとの進捗の欄を開く行の鍵. */
 private const val PARTS_ROW = "#parts"
@@ -277,6 +302,7 @@ private fun PartProgressSection(
             StageRow(
                 stage = stage,
                 progress = part.progressOf(stage),
+                highlighted = false,
                 open = isOpen(row),
                 onToggle = { onToggleRow(row) },
             )
@@ -291,7 +317,9 @@ private fun PartProgressSection(
 internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
 
 /**
- * 1 つの段階の行. 段階の名前と状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ表示する.
+ * 1 つの段階の行. 左に状態の印, 段階の名前, 右に状態の名前を 1 行に並べ, 状態の短い文があればその下に 1 行だけ表示する.
+ * 印と状態の名前は状態の色にする (手を入れる「古い」と, 手を入れなくてよい「済み」を見分けるため. 色だけに頼らず印の形も変える).
+ * [highlighted] の行は, 薄い黄 (前提が不足なら薄い赤) の背景にする.
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する.
  * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
  *
@@ -300,10 +328,20 @@ internal const val STAGE_ROW_STACK_MIN_FONT_SCALE = 1.15f
  * 段階の名前の直後に値を置く. 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
  */
 @Composable
-private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onToggle: () -> Unit) {
+private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolean, open: Boolean, onToggle: () -> Unit) {
     val onClickLabel = stringResource(if (open) R.string.stage_detail_close else R.string.stage_detail_open)
     val openState = stringResource(if (open) R.string.stage_detail_opened else R.string.stage_detail_closed)
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // 読めない段階 (「-」) は灰
+    val meaning = progress?.progressState?.statusMeaning() ?: StatusMeaning.Neutral
+    val background = if (highlighted) statusRowBackground(meaning) else null
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (background != null) Modifier.background(background, shape) else Modifier)
+            // 背景の端と文字の間を空ける. 背景の無い行も同じ余白にして, 印と文字の位置をそろえる
+            .padding(horizontal = 4.dp),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -312,6 +350,10 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                 .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = openState },
         ) {
+            // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
+            val stacked = LocalDensity.current.fontScale > STAGE_ROW_STACK_MIN_FONT_SCALE
+            // 印は読み上げない (状態の名前を文字で読むため). 文字が大きいときは, 段階名の幅を残すため状態の名前の左に置く
+            if (!stacked) StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 val name: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
@@ -329,13 +371,16 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                         text = stringResource(progressValue(progress)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
+                        color = statusColor(meaning),
                         modifier = Modifier.semantics { if (progress == null) contentDescription = noneSpoken },
                     )
                 }
-                // 文字が大きいときは状態を段階名の下に表示する (横に並べると段階名が途中で折り返されるため)
-                if (LocalDensity.current.fontScale > STAGE_ROW_STACK_MIN_FONT_SCALE) {
+                if (stacked) {
                     name(Modifier)
-                    value()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
+                        value()
+                    }
                 } else {
                     Row {
                         name(Modifier.weight(1f))
@@ -354,7 +399,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, open: Boolean, onTo
                     )
                 }
             }
-            // 開き閉じのアイコン. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
+            // 開閉の印. 装飾なので読み上げからは外す (開き閉じは stateDescription が伝える)
             Text(
                 text = stringResource(if (open) R.string.stage_detail_mark_open else R.string.stage_detail_mark_closed),
                 style = MaterialTheme.typography.labelSmall,
