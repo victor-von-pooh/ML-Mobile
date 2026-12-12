@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +33,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,9 +130,8 @@ fun ProblemsContent(
     // 組が増えるのは利用者が行をタップした数だけ)
     var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     LoadableColumn(
-        title = stringResource(R.string.problems_title),
-        // 題は 1 行の小さな見出しにする (大きな題が画面の頭を取り, 段階の行が下に押し出されるため)
-        titleStyle = MaterialTheme.typography.titleLarge,
+        // 題は上の帯に出す (MainTopBar). タブの頭に題の行を置かず, 中身を上に寄せるため
+        title = null,
         state = state,
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,
@@ -197,14 +202,14 @@ private fun ProblemCard(
                     // weight(1f) は, Row の残りの幅を全てこのコンポーネントに渡す (「選択中」を右の端に寄せるため)
                     modifier = Modifier.weight(1f),
                 )
-                if (selected) {
-                    Text(
-                        text = stringResource(R.string.problems_selected),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                // 選んだカードは「選択中」, 選んでいないカードは「選ぶ」を右に置く (カードをタップすると選べることを示すため)
+                Text(
+                    text = stringResource(if (selected) R.string.problems_selected else R.string.problems_select),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
+            StageStrip(problem)
             if (problem.hasParts) {
                 // 段に分けた問題. 段の名前を並べる (段階の行は段を選ばない進捗で, 文の頭に段の名前が付く)
                 Text(
@@ -218,15 +223,18 @@ private fun ProblemCard(
             }
             // 背景を付ける行. 「古い」か「前提が不足」の段階のうち, 先頭の 1 つだけ (次に手を入れる所を 1 つに絞るため)
             val actionStage = firstActionStage(problem)
-            // Stage.entries は enum の値を書いた順に並べたリスト
-            Stage.entries.forEach { stage ->
-                StageRow(
-                    stage = stage,
-                    progress = problem.progressOf(stage),
-                    highlighted = stage == actionStage,
-                    open = isOpen(stage.key),
-                    onToggle = { onToggle(stage.key) },
-                )
+            // 段階の行は間を空けずに並べる (行の高さは 48dp 以上あり, 2 件の問題を 1 画面に収めるため)
+            Column {
+                // Stage.entries は enum の値を書いた順に並べたリスト
+                Stage.entries.forEach { stage ->
+                    StageRow(
+                        stage = stage,
+                        progress = problem.progressOf(stage),
+                        highlighted = stage == actionStage,
+                        open = isOpen(stage.key),
+                        onToggle = { onToggle(stage.key) },
+                    )
+                }
             }
             if (problem.partProgress.isNotEmpty()) {
                 PartProgressSection(
@@ -240,6 +248,62 @@ private fun ProblemCard(
         }
     }
 }
+
+/**
+ * カードの頭に置く, 5 つの段階を並べた細い帯. 段階ごとに状態の印と灰の番号を出し, 間を短い線でつなぐ.
+ * 1 枚のカードの進みを 1 行で読めるようにするため. 未着手と読めない段階は印を出さず灰の番号だけにする
+ * (新しい問題で印が並ぶと, 手を入れる所が分からなくなるため).
+ *
+ * 番号は段階の名前の代わりで, 画面では略した名前を作らない (ML-Studio と同じ語を使う決まりのため).
+ * 読み上げは, カードの名前の次に, 段階の名前と状態を順に読む (印と番号は読ませない).
+ */
+@Composable
+private fun StageStrip(problem: Problem) {
+    val items = Stage.entries.map { stage ->
+        val progress = problem.progressOf(stage)
+        val state = if (progress == null) stringResource(R.string.value_none_spoken) else stringResource(progressValue(progress))
+        stringResource(R.string.problems_strip_item, stringResource(stageName(stage)), state)
+    }
+    val spoken = stringResource(R.string.problems_strip_spoken, items.joinToString(stringResource(R.string.problems_parts_separator)))
+    val gray = MaterialTheme.colorScheme.onSurfaceVariant
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            // 段階の名前と状態の文を, 読み上げの文 (text) として付ける. 帯は単独でなく, カードの読み上げに含め, 名前の次に読む.
+            // contentDescription にしないのは, まとめたカードに contentDescription があると, TalkBack がカードの名前の文を読まなくなるため
+            .semantics {
+                text = AnnotatedString(spoken)
+                testTag = STAGE_STRIP_TAG
+            },
+    ) {
+        Stage.entries.forEachIndexed { index, stage ->
+            if (index > 0) {
+                // 段階の間をつなぐ短い線. 飾りなので色は薄くする
+                Box(Modifier.padding(horizontal = 4.dp).size(width = 12.dp, height = 1.dp).background(line))
+            }
+            val progress = problem.progressOf(stage)
+            // 未着手と読めない段階 (「-」) は印を出さず, 灰の番号だけにする
+            if (progress != null && progress.progressState != ProgressState.None) {
+                val meaning = progress.progressState.statusMeaning()
+                StatusMark(meaning, modifier = Modifier.padding(end = 2.dp))
+            }
+            Text(
+                text = (index + 1).toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = gray,
+                // 番号は読ませない (帯の文が段階の名前で読むため)
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+    }
+}
+
+/** 画面のテストが段階の帯を探すためのタグ. */
+internal const val STAGE_STRIP_TAG = "stage_strip"
+
+/** 画面のテストが段階の行を探すためのタグ. 段ごとの進捗の欄を開いたときは, 段ごとの行にも付く. */
+internal const val STAGE_ROW_TAG = "stage_row"
 
 /**
  * 手を入れる段階. 状態が「古い」か「前提が不足」の段階のうち, 段階の順で先頭のもの. 無ければ null.
@@ -347,6 +411,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .testTag(STAGE_ROW_TAG)
                 .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = openState },
         ) {

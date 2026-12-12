@@ -82,8 +82,6 @@ class PhotoScreenTest {
     fun showsBundlesWithKindsAndSelectsFirstByDefault() {
         show()
 
-        composeRule.onNodeWithText("写真で推論")
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
         composeRule.onNodeWithText("既製の分類").assertIsDisplayed()

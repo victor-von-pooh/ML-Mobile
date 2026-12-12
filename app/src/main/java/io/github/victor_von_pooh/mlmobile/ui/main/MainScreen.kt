@@ -146,7 +146,7 @@ enum class MainTab(
 }
 
 /**
- * 接続した後の画面. 上の帯 (アプリの名前と「ML-Studio との接続」) と下のタブを持ち, 間にタブの画面を表示する.
+ * 接続した後の画面. 上の帯 (今のタブの画面の名前と「ML-Studio との接続」) と下のタブを持ち, 間にタブの画面を表示する.
  *
  * タブの間の移り変わりは, この画面の中の NavHost (中の行き先) で行う. 外の NavHost
  * (ML-Studio との接続とこの画面) と分けるのは, 上と下の帯をタブを移っても描き直さずに置いたままにするため.
@@ -330,7 +330,10 @@ fun MainScreen(
                 ScaffoldDefaults.contentWindowInsets
             },
             topBar = {
+                // 上の帯の題は今のタブの画面の名前. 行き先がまだ無い間 (作った直後) は最初のタブ「問題」
+                val tab = MainTab.entries.firstOrNull { currentEntry?.destination.isInTab(it) } ?: MainTab.Problems
                 MainTopBar(
+                    title = stringResource(tab.title),
                     useRail = useRail,
                     onOpenConnect = openConnectAndClear,
                     onOpenSettings = openSettingsAndClear,
@@ -415,7 +418,7 @@ fun MainScreen(
                     val skipInitialRefresh = remember { selectionSwitch.take() }
                     val problem = selected
                     if (problem == null) {
-                        TabPlaceholder(MainTab.Results, null)
+                        TabPlaceholder(null)
                     } else {
                         // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
                         key(problem.id) {
@@ -477,7 +480,7 @@ fun MainScreen(
                     val route: ResultDetailRoute = entry.toRoute()
                     val problem = selected
                     if (problem == null) {
-                        TabPlaceholder(MainTab.Results, null)
+                        TabPlaceholder(null)
                     } else {
                         key(problem.id) {
                             // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
@@ -538,7 +541,7 @@ fun MainScreen(
                 composable<PhotoRoute> {
                     val problem = selected
                     if (problem == null) {
-                        TabPlaceholder(MainTab.Photo, null)
+                        TabPlaceholder(null)
                     } else {
                         // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME でパッケージを読むため, 同じ構成のまま
                         // ViewModel だけ替えても (すでに RESUMED なので) 再読み込みの合図が来ず, 新しい問題のパッケージを読まない
@@ -587,7 +590,8 @@ private const val NAV_FADE_MILLIS = 700
 
 
 /**
- * 上の帯. 名前, 「ML-Studio との接続」のボタン, 設定のアイコンを並べる.
+ * 上の帯. 今のタブの画面の名前 ([title]), 「ML-Studio との接続」のボタン, 設定のアイコンを並べる.
+ * 画面の名前をタブの頭でなくこの帯の 1 行に置くのは, 縦向きで上の帯が画面の頭を取りすぎないため (題の行を 1 つ減らす).
  *
  * 3 つが 1 行に収まらない幅 (文字を大きくした端末や狭い画面) では, ボタンを名前の下の行へ回す.
  * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定のアイコン (48dp) を加えて決める
@@ -597,8 +601,7 @@ private const val NAV_FADE_MILLIS = 700
  * `TopAppBar` は中身を自分の group に入れるので, 下の行へ回したボタンが group の外になり, 順を保てないため).
  */
 @Composable
-internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
-    val appName = stringResource(R.string.app_name)
+internal fun MainTopBar(title: String, useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
     val connectLabel = stringResource(R.string.main_open_connect)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -606,7 +609,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
     val buttonStyle = MaterialTheme.typography.labelLarge
     // 横の余白. 名前の左 16dp, ボタンの内側の左右 12dp ずつ, 設定のアイコン 48dp, 右の余白 4dp
     val needed = with(density) {
-        measurer.measure(appName, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
+        measurer.measure(title, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
     } + 16.dp + 24.dp + 48.dp + 4.dp
     val horizontal = if (useRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
     // 上の帯の中身は, 切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
@@ -643,7 +646,7 @@ internal fun MainTopBar(useRail: Boolean, onOpenConnect: () -> Unit, onOpenSetti
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = appName,
+                    text = title,
                     style = titleStyle,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -856,7 +859,7 @@ internal fun NavHostController.openTab(tab: MainTab) {
 }
 
 /**
- * 学習のタブで問題を選んでいないときの画面. 見出し, 全ての問題の実行中の学習, 問題を選ぶ案内の順に表示する.
+ * 学習のタブで問題を選んでいないときの画面. 全ての問題の実行中の学習, 問題を選ぶ案内の順に表示する.
  * 実行中の学習は問題を選ばなくても見られるので, 選んでいなくても表示する. 見えるたびとスワイプしたときに再読み込みする.
  * 実行中の学習がある間は, 見えている間だけ決まった間隔でも再読み込みする ([AutoRefreshEffect]).
  */
@@ -875,19 +878,20 @@ private fun TrainingPlaceholder(
         refreshing = state.loading && (state.value != null || state.snapshot != null),
         onRefresh = runningJobs::refresh,
     ) {
-        ScreenHeading(stringResource(MainTab.Training.title))
+        // 画面の名前は上の帯に出すので, ここには置かない
         RunningJobsSection(viewModel = runningJobs, onOpen = onOpen, onOpenConnect = onOpenConnect)
         Text(text = stringResource(R.string.main_no_problem), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
 /**
- * 選んだ問題が必要なタブで, 問題を選んでいないときの画面. 見出しと, 選んだ問題の名前 (選んでいなければ選ぶ案内) を表示する.
+ * 選んだ問題が必要なタブで, 問題を選んでいないときの画面. 選んだ問題の名前 (選んでいなければ選ぶ案内) を表示する.
+ * 画面の名前は上の帯 ([MainTopBar]) が出す.
  *
  * @param selected 問題のタブで選んだ問題
  */
 @Composable
-private fun TabPlaceholder(tab: MainTab, selected: SelectedProblem?) {
+private fun TabPlaceholder(selected: SelectedProblem?) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -895,7 +899,7 @@ private fun TabPlaceholder(tab: MainTab, selected: SelectedProblem?) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeading(stringResource(tab.title))
+        // 画面の名前は上の帯に出すので, ここには置かない
         Text(
             text = if (selected != null) {
                 stringResource(R.string.main_selected_problem, selected.name)
@@ -915,7 +919,7 @@ private fun TabPlaceholder(tab: MainTab, selected: SelectedProblem?) {
 @Composable
 private fun TabPlaceholderPreview() {
     MLMobileTheme {
-        TabPlaceholder(MainTab.Training, SelectedProblem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
+        TabPlaceholder(SelectedProblem(id = "a1b2c3d4e5f6", name = "解約の引き止め"))
     }
 }
 

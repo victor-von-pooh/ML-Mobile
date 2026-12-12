@@ -147,7 +147,8 @@ fun ResultsContent(
     selectedId: String? = null,
 ) {
     LoadableColumn(
-        title = stringResource(R.string.results_title),
+        // 題は上の帯に出す (MainTopBar). タブの頭に題の行を置かず, 中身を上に寄せるため
+        title = null,
         state = state,
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,

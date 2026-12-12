@@ -258,7 +258,8 @@ fun PhotoContent(
     historyFilter: PhotoHistoryFilterState = PhotoHistoryFilterState(),
 ) {
     LoadableColumn(
-        title = stringResource(R.string.photo_title),
+        // 題は上の帯に出す (MainTopBar). タブの頭に題の行を置かず, 中身を上に寄せるため
+        title = null,
         state = bundles,
         onRefresh = onRefresh,
         onOpenConnect = onOpenConnect,

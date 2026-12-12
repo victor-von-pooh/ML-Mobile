@@ -152,7 +152,6 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("問題の一覧と進捗").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
 
         // 長い段階名が 1 行に収まる (高さが短い段階名と同じ)
@@ -162,7 +161,7 @@ class LargeFontTest {
         assertEquals(shortName.height.value, longName.height.value, 0.5f)
 
         // 段階の行を開いた詳細も調べる
-        composeRule.onNode(hasText("データの分析", substring = true) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText("データの分析") and hasClickAction()).performScrollTo().performClick()
         composeRule.onNodeWithText("理由:", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
@@ -199,7 +198,6 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("学習の進捗").assertIsDisplayed()
         composeRule.onNodeWithText("loss の曲線").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
@@ -326,7 +324,6 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("12/1 09:30 の結果").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
@@ -411,7 +408,6 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("写真で推論").assertIsDisplayed()
         composeRule.onNodeWithText("写真を撮る").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
@@ -482,13 +478,13 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
+        composeRule.onNodeWithText("問題の一覧と進捗").assertIsDisplayed()
         composeRule.onNodeWithText("問題").assertIsDisplayed()
         composeRule.onNodeWithText("写真").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
-    private val TOP_BAR_ORDER = listOf("ML-Mobile", "ML-Studio との接続", "設定を開く")
+    private val TOP_BAR_ORDER = listOf("問題の一覧と進捗", "ML-Studio との接続", "設定を開く")
 
     /** 上の帯の 3 つの部品を読み上げる順 (traversalIndex の小さい順) の名前. 3 つが同じ group の直下にあることも確認する. */
     private fun topBarReadingOrder(): List<String> {
@@ -521,11 +517,11 @@ class LargeFontTest {
      */
     @Test
     fun topBarReadsNameConnectSettingsWhenStacked() {
-        showLarge { io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(useRail = false, onOpenConnect = {}, onOpenSettings = {}) }
+        showLarge { io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(title = "問題の一覧と進捗", useRail = false, onOpenConnect = {}, onOpenSettings = {}) }
 
         // 文字が大きいので, ボタンは下の行に回る
         val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
-        val name = composeRule.onNodeWithText("ML-Mobile").fetchSemanticsNode().positionInRoot.y
+        val name = composeRule.onNodeWithText("問題の一覧と進捗").fetchSemanticsNode().positionInRoot.y
         assertTrue("ボタンが名前の下の行にある", connect > name)
         assertEquals(TOP_BAR_ORDER, topBarReadingOrder())
         assertEquals(TOP_BAR_ORDER, composeRule.talkBackOrder(TOP_BAR_ORDER.reversed()))
@@ -544,7 +540,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("ML-Mobile").assertIsDisplayed()
+        composeRule.onNodeWithText("問題の一覧と進捗").assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 }
