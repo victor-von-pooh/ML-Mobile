@@ -37,6 +37,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.OfflineBanner
 import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
+import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotSubject
 import io.github.victor_von_pooh.mlmobile.ui.notification.TrainingNotificationPrompt
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import androidx.compose.ui.tooling.preview.Preview
@@ -121,6 +122,8 @@ fun RunningJobsContent(
                 onRetry = onRetry,
                 savedAt = snapshot?.savedAt?.takeIf { showingSnapshot },
                 note = snapshotNote.takeIf { showingSnapshot },
+                // 実行中の学習の欄は学習のタブにあるので, 帯の文を「進捗」にそろえる
+                subject = SnapshotSubject.Progress,
             )
         } else {
             state.problem?.let { ProblemPanel(problem = it, onRetry = onRetry, onOpenConnect = onOpenConnect) }
@@ -145,7 +148,7 @@ fun RunningJobsContent(
                 }
             }
             snapshot != null -> {
-                if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote)
+                if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote, subject = SnapshotSubject.Progress)
                 CompositionLocalProvider(LocalShowingSnapshot provides true) {
                     RunningJobCards(snapshot.value, null, nowMs, onOpen)
                 }

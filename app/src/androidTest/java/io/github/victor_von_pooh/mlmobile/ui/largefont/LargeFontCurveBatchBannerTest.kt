@@ -333,7 +333,7 @@ class LargeFontCurveBatchBannerTest {
         composeRule.onNodeWithText("接続するまで曲線は開けません。").performScrollTo().assertIsDisplayed()
         // 時刻は端末の時差で変わる (保存した時刻に +09:00 が付いている) ので, 時刻を除いた部分で探す
         composeRule.onNodeWithText("ML-Studio に接続できません。", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("の時点の一覧です。", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("の時点の進捗です。", substring = true).assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 }

@@ -114,6 +114,7 @@ fun RefreshableColumn(
  * @param scrollState 縦のスクロール位置 ([RefreshableColumn] と同じ)
  * @param footer 読めたかどうかに関わらず, 一番下に表示するもの (端末の中にあるデータなど. 読み込み中や未接続でも見せる). 既定は何も表示しない
  * @param snapshotNote 最後に読めた一覧の帯に添える 1 文. 一覧のキャッシュの表示中に使えない操作を案内する. 既定は添えない
+ * @param snapshotSubject 帯の文で, 最後に読めたものを何と呼ぶか. 学習のタブは [SnapshotSubject.Progress]
  * @param content 読めたデータ [T] を描く部品
  */
 @Composable
@@ -128,6 +129,7 @@ fun <T> LoadableColumn(
     header: @Composable ColumnScope.() -> Unit = {},
     footer: @Composable ColumnScope.() -> Unit = {},
     snapshotNote: String? = null,
+    snapshotSubject: SnapshotSubject = SnapshotSubject.List,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     RefreshableColumn(
@@ -149,6 +151,7 @@ fun <T> LoadableColumn(
                 onRetry = onRefresh,
                 savedAt = snapshot?.savedAt?.takeIf { showingSnapshot },
                 note = snapshotNote?.takeIf { showingSnapshot },
+                subject = snapshotSubject,
             )
         } else {
             state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
@@ -156,7 +159,7 @@ fun <T> LoadableColumn(
         if (value != null) {
             content(value)
         } else if (snapshot != null) {
-            if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote)
+            if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote, subject = snapshotSubject)
             CompositionLocalProvider(LocalShowingSnapshot provides true) { content(snapshot.value) }
         } else {
             // 読み込み中を読み上げで伝える. 後から表示される行でなく, 常に在る入れ物に liveRegion を付ける

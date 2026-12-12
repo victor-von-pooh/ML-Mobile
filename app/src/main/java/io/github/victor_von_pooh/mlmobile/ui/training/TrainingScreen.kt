@@ -86,6 +86,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotSubject
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -315,6 +316,8 @@ fun TrainingContent(
             onOpenConnect = onOpenConnect,
             modifier = columnModifier,
             snapshotNote = stringResource(R.string.training_snapshot_note),
+            // 学習のタブで見ているのはジョブの進捗なので, 帯の文は「…の時点の進捗です」にする
+            snapshotSubject = SnapshotSubject.Progress,
             header = {
                 runningSection?.invoke()
                 Text(

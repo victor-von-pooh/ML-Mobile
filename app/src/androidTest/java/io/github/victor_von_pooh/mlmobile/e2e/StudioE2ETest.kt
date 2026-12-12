@@ -767,8 +767,9 @@ class StudioE2ETest {
         // 25. 学習のタブを初めて開くと, エラーの下に帯と案内, 保存した実行中のジョブのカードが表示される
         // 「学習を止める」と loss の曲線は表示されず, カードをタップしても何も起きない
         openTab("学習", "学習の進捗")
+        // 学習のタブの帯は「…の時点の進捗です」
         waitOrReport("学習のタブにエラーと帯が表示されませんでした", 60_000) {
-            exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER, substring = true)
+            exists(UNREACHABLE_MESSAGE, substring = true) && exists(SNAPSHOT_BANNER_PROGRESS, substring = true)
         }
         waitForText("接続するまで「学習を止める」は使えません。")
         // 実行中の学習の欄にも, 保存したカードと「接続するまで曲線は開けません」の案内が表示される
@@ -811,7 +812,7 @@ class StudioE2ETest {
         waitWithRefresh(60_000) { exists("詳細を見る") && !exists(SNAPSHOT_BANNER, substring = true) }
         selectProblem(otherProblem)
         openTab("学習", "学習の進捗")
-        waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER, substring = true) }
+        waitWithRefresh(60_000) { exists("学習を止める") && !exists(SNAPSHOT_BANNER_PROGRESS, substring = true) }
         // 実行中の学習の欄も, 帯が消えてカードをタップできる
         composeRule.waitUntil(30_000) { hasRunningCard(otherProblem) }
         // 欄のエラーが表示されなくなるのを待つ (次の手順の「エラーが表示される」が, ここで残った古いエラーで先に成功しないように)
@@ -992,7 +993,9 @@ class StudioE2ETest {
 
     /** 最後に読めた一覧の帯が表示されていないことを確認する. */
     private fun assertNoSnapshotBanner() {
-        check(!exists(SNAPSHOT_BANNER, substring = true)) { "最後に読めた一覧の帯が表示されています" }
+        check(!exists(SNAPSHOT_BANNER, substring = true) && !exists(SNAPSHOT_BANNER_PROGRESS, substring = true)) {
+            "最後に読めた一覧の帯が表示されています"
+        }
     }
 
     /** [texts] のどれも, 3 秒の間表示されないことを確認する (タップした直後に何も起きないことの確認). */
@@ -1579,6 +1582,9 @@ class StudioE2ETest {
 
         /** 帯に表示される文の一部 (「<時刻> の時点の一覧です. …」). */
         const val SNAPSHOT_BANNER = "の時点の一覧です"
+
+        /** 学習のタブの帯に表示される文の一部 (「<時刻> の時点の進捗です. …」). 学習のタブだけ「一覧」でなく「進捗」と書く. */
+        const val SNAPSHOT_BANNER_PROGRESS = "の時点の進捗です"
 
         /** トークンが使えないときのエラー (メッセージの先頭). */
         const val UNAUTHORIZED_MESSAGE = "ML-Studio との接続が切れました"
