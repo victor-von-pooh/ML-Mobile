@@ -154,7 +154,8 @@ class LargeFontTest {
         // 長い段階名が 1 行に収まる (高さが短い段階名と同じ)
         val longName = composeRule.onNodeWithText("モデルの作成・選定", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val shortName = composeRule.onNodeWithText("推論", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(shortName.height, longName.height)
+        // dp の誤差 (0.0001 ほど) を吸収する. 折り返せば 1 行分 (20dp 以上) 変わる
+        assertEquals(shortName.height.value, longName.height.value, 0.5f)
 
         // 段階の行を開いた詳細も調べる
         composeRule.onNode(hasText("データの分析", substring = true) and hasClickAction()).performScrollTo().performClick()

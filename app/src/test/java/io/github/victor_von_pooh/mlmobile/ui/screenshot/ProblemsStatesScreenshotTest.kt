@@ -15,6 +15,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsContent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -50,7 +51,9 @@ class ProblemsStatesScreenshotTest {
         progress = mapOf("problem" to StageProgress("blocked"), "data" to StageProgress("skip")),
     )
 
-    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<Problem>>, openStage: String? = null) =
+    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<Problem>>, openStage: String? = null) {
+        // 色のリソース (状態の色, 行の背景) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
+        if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(
             composeRule, name, darkTheme,
             beforeCapture = {
@@ -62,6 +65,7 @@ class ProblemsStatesScreenshotTest {
         ) {
             ProblemsContent(state = state, selectedId = churn.id, onRefresh = {}, onSelect = {}, onOpenConnect = {})
         }
+    }
 
     private val live = Loadable(value = listOf(churn, shapes))
     private val snapshot = Loadable(

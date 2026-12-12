@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +38,8 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMarkTag
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -312,6 +315,28 @@ class ProblemsScreenTest {
 
         composeRule.onNodeWithText("問題がありません", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("問題をタップして選ぶと", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsHintOnlyBeforeSelecting() {
+        show(Loadable(value = listOf(churn, shapes)))
+        composeRule.onNodeWithText("問題をタップして選ぶと", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesHintAfterSelecting() {
+        show(Loadable(value = listOf(churn, shapes)), selectedId = churn.id)
+        composeRule.onNodeWithText("問題をタップして選ぶと", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun marksEachStageByState() {
+        show(Loadable(value = listOf(churn)))
+
+        // 済みは緑の印, 古いは黄の印, 未着手と不明と「-」は灰の印
+        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Good), useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Caution), useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(statusMarkTag(StatusMeaning.Neutral), useUnmergedTree = true).assertCountEquals(3)
     }
 
     @Test

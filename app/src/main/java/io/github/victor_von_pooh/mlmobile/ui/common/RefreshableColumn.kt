@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 
@@ -33,10 +34,10 @@ import io.github.victor_von_pooh.mlmobile.R
  * 画面の見出し. 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにするため).
  */
 @Composable
-fun ScreenHeading(text: String, modifier: Modifier = Modifier) {
+fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.headlineMedium) {
     Text(
         text = text,
-        style = MaterialTheme.typography.headlineMedium,
+        style = style,
         modifier = modifier.semantics { heading() },
     )
 }
@@ -103,6 +104,7 @@ fun RefreshableColumn(
  *   [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
  * @param title 画面の見出し
+ * @param titleStyle 見出しの文字の形. 既定は [ScreenHeading] の大きな見出し
  * @param state ML-Studio から読む状態 (ViewModel の [Loader] の state)
  * @param onRefresh 再読み込みするとき (スワイプしたときと「再読み込み」)
  * @param onOpenConnect ML-Studio との接続の画面を開くとき (トークンが合わないときなど)
@@ -116,6 +118,7 @@ fun RefreshableColumn(
 fun <T> LoadableColumn(
     title: String,
     state: Loadable<T>,
+    titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     onRefresh: () -> Unit,
     onOpenConnect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -131,7 +134,7 @@ fun <T> LoadableColumn(
         modifier = modifier,
         scrollState = scrollState,
     ) {
-        ScreenHeading(title)
+        ScreenHeading(title, style = titleStyle)
         header()
         state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val value = state.value
