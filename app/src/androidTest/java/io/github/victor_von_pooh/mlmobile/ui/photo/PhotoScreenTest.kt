@@ -10,9 +10,12 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +28,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,6 +132,18 @@ class PhotoScreenTest {
     }
 
     @Test
+    fun photoButtonsSitSideBySideInHalves() {
+        show(send = PhotoSend.Idle)
+
+        // 「写真を撮る」と「ギャラリーから選ぶ」は同じ行に, 同じ幅で並ぶ
+        val take = composeRule.onNodeWithTag(PHOTO_TAKE_TAG).getBoundsInRoot()
+        val pick = composeRule.onNodeWithTag(PHOTO_PICK_TAG).getBoundsInRoot()
+        assertEquals(take.top, pick.top)
+        assertTrue("横に並んでいない: $take, $pick", take.right <= pick.left)
+        assertEquals((take.right - take.left).value, (pick.right - pick.left).value, 1f)
+    }
+
+    @Test
     fun disablesButtonsWhilePreparing() {
         show(send = PhotoSend.Preparing)
 
@@ -139,8 +155,14 @@ class PhotoScreenTest {
     fun showsTopClassesInPercentAndConclusion() {
         show(send = PhotoSend.Done(prediction))
 
-        composeRule.onNodeWithText("推論の結果")
+        // 1 行目は結論で, 見出しにする. 「推論の結果」と「結論」のラベルは出さない
+        val headline = composeRule.onNodeWithTag(PHOTO_HEADLINE_TAG)
+        headline.performScrollTo().assertTextEquals("丸の可能性が高いです")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("推論の結果").assertDoesNotExist()
+        composeRule.onNodeWithText("結論").assertDoesNotExist()
+        // 結論は種類の確からしさより上にある
+        assertTrue(headline.getBoundsInRoot().bottom <= composeRule.onNodeWithText("確からしさの高い種類").getBoundsInRoot().top)
         // 種類と確からしさは割合でなく百分率. 読み上げは名前と値を連結して読む
         // 百分率の文字は読み上げから外してあり, testTag で探す. 画面の高さに収まらない端末があるので, 下へ送ってから確認する
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true)[0].performScrollTo().assertIsDisplayed().assertTextEquals("87.3%")
@@ -148,7 +170,6 @@ class PhotoScreenTest {
         // 読み上げは名前と値を連結して読む
         composeRule.onNode(hasContentDescription("丸 87.3%")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("四角 12.7%")).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("丸の可能性が高いです").performScrollTo().assertIsDisplayed()
         // 結果が表示された後は次の写真を選べる
         composeRule.onNodeWithText("写真を撮る").assertIsEnabled()
     }
@@ -194,9 +215,14 @@ class PhotoScreenTest {
         )
         show(send = PhotoSend.Done(red))
 
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        // 結果の数の 1 文を 1 行目に大きく出し, 理由より先に置く. 1 文は 1 度だけ出す
+        val headline = composeRule.onNodeWithTag(PHOTO_HEADLINE_TAG)
+        headline.performScrollTo().assertTextEquals("20 枚中 3 枚だけ当たりました")
+        composeRule.onAllNodesWithText("20 枚中 3 枚だけ当たりました").assertCountEquals(1)
+        val reason = composeRule.onNodeWithText("比べる相手を明らかに下回りました。")
+        reason.performScrollTo().assertIsDisplayed()
+        assertTrue(headline.getBoundsInRoot().bottom <= reason.getBoundsInRoot().top)
         composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("20 枚中 3 枚だけ当たりました").performScrollTo().assertIsDisplayed()
         // 種類の確からしさと結論は出さない. 結論そのものが応答に無いので「承知の上で結論を見る」も出さない
         composeRule.onNodeWithText("確からしさの高い種類").assertDoesNotExist()
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true).assertCountEquals(0)
@@ -222,6 +248,9 @@ class PhotoScreenTest {
         )
         show(send = PhotoSend.Done(red))
 
+        // 1 文が無いときは「推論の結果」を 1 行目の見出しにする
+        composeRule.onNodeWithTag(PHOTO_HEADLINE_TAG).performScrollTo().assertTextEquals("推論の結果")
+
         composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
     }
@@ -229,6 +258,9 @@ class PhotoScreenTest {
     @Test
     fun hidesConclusionWhenEmpty() {
         show(send = PhotoSend.Done(prediction.copy(conclusion = "")))
+
+        // 結論が空のときは「推論の結果」を 1 行目の見出しにする
+        composeRule.onNodeWithTag(PHOTO_HEADLINE_TAG).performScrollTo().assertTextEquals("推論の結果")
 
         composeRule.onAllNodesWithTag("photo_percent", useUnmergedTree = true)[0].performScrollTo().assertIsDisplayed().assertTextEquals("87.3%")
         composeRule.onNodeWithText("結論").assertDoesNotExist()

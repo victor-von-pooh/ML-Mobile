@@ -59,6 +59,7 @@ import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectStatus
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectViewModel
+import io.github.victor_von_pooh.mlmobile.ui.photo.PHOTO_HEADLINE_TAG
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -374,7 +375,7 @@ class StudioE2ETest {
         check(elapsedMillis <= PHOTO_LIMIT_MILLIS) { "写真の推論に ${elapsedMillis / 1000} 秒かかりました (上限は 150 秒)" }
         composeRule.onNodeWithText("確からしさの高い種類").assertExists()
         assertTrue(photoClassNames().isNotEmpty())
-        waitForText("結論")
+        assertConclusionHeadline()
         // 5 章の手順 6. 同じ写真を ML-Studio の API (推論の段階) で推論した結果と, 種類とパーセントが同じ
         assertSameAsStudio(brightPhoto)
         // 結果が表示されると履歴に 1 件残る
@@ -496,7 +497,7 @@ class StudioE2ETest {
         Log.i("StudioE2ETest", "既製のモデルの推論: 再開してから結果が表示されるまで ${readyMillis / 1000} 秒")
         check(readyMillis <= PHOTO_LIMIT_MILLIS) { "既製のモデルの推論に ${readyMillis / 1000} 秒かかりました (上限は 150 秒)" }
         composeRule.onNodeWithText("確からしさの高い種類").assertExists()
-        waitForText("結論")
+        assertConclusionHeadline()
         // 種類は上位 5 つまで表示される (1000 種類のうち). ML-Studio の API (推論の段階) の結果と, 種類とパーセントが同じ
         val readyRows = readyCardClassRows()
         assertEquals("既製のモデルの結果の種類の数 (画面: $readyRows)", 5, readyRows.size)
@@ -1160,9 +1161,13 @@ class StudioE2ETest {
     )
 
     /** [text] か, 失敗のメッセージのどちらかが表示されるのを待つ. 失敗のメッセージが表示されたら, その文を出力してテストを失敗させる. */
-    private fun waitForPhotoOrFailure(text: String, substring: Boolean = false, timeoutMillis: Long = 180_000) {
+    private fun waitForPhotoOrFailure(text: String, substring: Boolean = false, timeoutMillis: Long = 180_000) =
+        waitForPhotoOrFailure(timeoutMillis) { exists(text, substring) }
+
+    /** [shown] が成り立つか, 失敗のメッセージが表示されるのを待つ. 失敗のメッセージが表示されたら, その文を出力してテストを失敗させる. */
+    private fun waitForPhotoOrFailure(timeoutMillis: Long = 180_000, shown: () -> Boolean) {
         composeRule.waitUntil(timeoutMillis) {
-            exists(text, substring) || photoFailureTexts.any { exists(it, substring = true) }
+            shown() || photoFailureTexts.any { exists(it, substring = true) }
         }
         val failure = photoFailureTexts.firstOrNull { exists(it, substring = true) }
         check(failure == null) { "写真の推論が失敗しました: 画面に「$failure」が表示されています" }
@@ -1172,7 +1177,17 @@ class StudioE2ETest {
      * 1 枚の写真について, 推論結果のカードが表示されるのを待つ.
      * アプリは 150 秒まで待つので, テストはそれより長く待つ.
      */
-    private fun waitForPhotoResult() = waitForPhotoOrFailure("推論の結果")
+    private fun waitForPhotoResult() = waitForPhotoOrFailure {
+        // 結果のカードの 1 行目 (結論か「推論の結果」) で待つ. 1 行目の文は結果ごとに変わるので, testTag で探す
+        composeRule.onAllNodes(hasTestTag(PHOTO_HEADLINE_TAG)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** 結果のカードの 1 行目に結論が出ている (結論が無いときの「推論の結果」でない) ことを確認する. */
+    private fun assertConclusionHeadline() {
+        val node = composeRule.onNode(hasTestTag(PHOTO_HEADLINE_TAG)).fetchSemanticsNode()
+        val headline = node.config[SemanticsProperties.Text].joinToString("") { it.text }
+        check(headline.isNotBlank() && headline != "推論の結果") { "結果のカードの 1 行目に結論がありません: 「$headline」" }
+    }
 
     /** 履歴の 1 件の行 (タップすると結果を開く行). */
     private val historyRow = SemanticsMatcher("履歴の行") {
