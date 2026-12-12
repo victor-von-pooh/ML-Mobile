@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,6 +48,8 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMarkIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 
 /**
@@ -261,9 +262,9 @@ private fun LevelChips(levels: List<VerdictLevel>, filter: ResultsFilter, onFilt
                 leadingIcon = {
                     // マークは文字の補い. 読み上げは文字で行うので読ませない
                     Icon(
-                        painter = painterResource(filterLevelIcon(level)),
+                        painter = painterResource(statusMarkIcon(level.statusMeaning())),
                         contentDescription = null,
-                        tint = filterLevelColor(level),
+                        tint = statusColor(level.statusMeaning()),
                         modifier = Modifier.size(FilterChipDefaults.IconSize),
                     )
                 },
@@ -293,21 +294,4 @@ fun filterLevelLabel(level: VerdictLevel): Int =
         VerdictLevel.Unclear -> R.string.results_filter_level_unclear
         VerdictLevel.Bad -> R.string.results_filter_level_bad
         VerdictLevel.None -> R.string.results_filter_level_none
-    }
-
-private fun filterLevelIcon(level: VerdictLevel): Int =
-    when (level) {
-        VerdictLevel.Good -> R.drawable.ic_verdict_good
-        VerdictLevel.Unclear -> R.drawable.ic_verdict_unclear
-        VerdictLevel.Bad -> R.drawable.ic_verdict_bad
-        VerdictLevel.None -> R.drawable.ic_verdict_none
-    }
-
-@Composable
-private fun filterLevelColor(level: VerdictLevel) =
-    when (level) {
-        VerdictLevel.Good -> colorResource(R.color.verdict_good)
-        VerdictLevel.Unclear -> colorResource(R.color.verdict_unclear)
-        VerdictLevel.Bad -> colorResource(R.color.verdict_bad)
-        VerdictLevel.None -> MaterialTheme.colorScheme.onSurfaceVariant
     }

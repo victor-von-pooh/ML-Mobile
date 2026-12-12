@@ -324,12 +324,16 @@ private fun ResultDetailCard(
     }
 }
 
-/** 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める. */
-private fun verdictLabel(verdict: Verdict): Int =
+/**
+ * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める.
+ * 判定の値が無いときと未知の値は「この結果: 判定できない」(灰) にする.
+ */
+internal fun verdictLabel(verdict: Verdict): Int =
     when (verdict) {
         Verdict.Reliable -> R.string.results_label_reliable
         Verdict.Unreliable -> R.string.results_label_unreliable
-        Verdict.Unknown, Verdict.Unrecognized -> R.string.results_label_unknown
+        Verdict.Unknown -> R.string.results_label_unknown
+        Verdict.Unrecognized -> R.string.results_label_unrecognized
     }
 
 /** 結論. 「結論」, 大きな 1 文, 補足の 1 文. 判定のバッジは上のバッジの行で出す. */

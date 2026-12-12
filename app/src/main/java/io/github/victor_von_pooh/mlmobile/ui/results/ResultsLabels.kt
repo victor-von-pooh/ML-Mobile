@@ -37,15 +37,16 @@ fun bundleKindMessage(kind: BundleKind): Message =
     }
 
 /**
- * 判定の言葉. ML-Provide の結果の画面と同じ語. 未知の値は [Verdict.Unknown] と同じ「確認できません」にする
- * (当てになるかを確認できない, という意味が同じため).
+ * 判定の言葉. ML-Provide の結果の画面と同じ語. 判定の値が無いときと未知の値は「判定できません」にする
+ * (判定のバッジの「この結果: 判定できない」と同じ意味にするため).
  */
 @StringRes
 fun verdictName(verdict: Verdict): Int =
     when (verdict) {
         Verdict.Reliable -> R.string.verdict_reliable
         Verdict.Unreliable -> R.string.verdict_unreliable
-        Verdict.Unknown, Verdict.Unrecognized -> R.string.verdict_unknown
+        Verdict.Unknown -> R.string.verdict_unknown
+        Verdict.Unrecognized -> R.string.verdict_unrecognized
     }
 
 /**

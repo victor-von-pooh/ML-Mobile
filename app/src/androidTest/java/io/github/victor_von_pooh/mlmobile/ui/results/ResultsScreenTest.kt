@@ -124,8 +124,8 @@ class ResultsScreenTest {
 
         composeRule.onNode(hasContentDescription("推論パッケージの種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
-        // 知らない判定は「確認できません」と表示する
-        composeRule.onNodeWithText("確認できません").assertIsDisplayed()
+        // 知らない判定は「判定できません」と表示する
+        composeRule.onNodeWithText("判定できません").assertIsDisplayed()
         composeRule.onNodeWithText("次へ").assertIsDisplayed()
     }
 
