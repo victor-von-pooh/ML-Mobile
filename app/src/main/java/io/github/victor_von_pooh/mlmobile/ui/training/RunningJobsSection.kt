@@ -28,12 +28,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
+import io.github.victor_von_pooh.mlmobile.data.isNetworkError
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.OfflineBanner
 import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
 import io.github.victor_von_pooh.mlmobile.ui.notification.TrainingNotificationPrompt
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -108,9 +110,21 @@ fun RunningJobsContent(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() },
         )
-        state.problem?.let { ProblemPanel(problem = it, onRetry = onRetry, onOpenConnect = onOpenConnect) }
         val value = state.value
         val snapshot = state.snapshot
+        val showingSnapshot = value == null && snapshot != null
+        // ML-Studio に接続できないときは, エラーのカードと帯を 1 つの帯にまとめる (LoadableColumn と同じ)
+        val offline = state.problem?.isNetworkError == true
+        val snapshotNote = stringResource(R.string.running_snapshot_note)
+        if (offline) {
+            OfflineBanner(
+                onRetry = onRetry,
+                savedAt = snapshot?.savedAt?.takeIf { showingSnapshot },
+                note = snapshotNote.takeIf { showingSnapshot },
+            )
+        } else {
+            state.problem?.let { ProblemPanel(problem = it, onRetry = onRetry, onOpenConnect = onOpenConnect) }
+        }
         when {
             value != null -> {
                 if (failed > 0) {
@@ -131,7 +145,7 @@ fun RunningJobsContent(
                 }
             }
             snapshot != null -> {
-                SnapshotBanner(snapshot.savedAt, note = stringResource(R.string.running_snapshot_note))
+                if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote)
                 CompositionLocalProvider(LocalShowingSnapshot provides true) {
                     RunningJobCards(snapshot.value, null, nowMs, onOpen)
                 }

@@ -86,6 +86,14 @@
     <!-- ML-Studio に接続できないときに表示する, 最後に読めた一覧の帯. %1$s は読めた時刻 (例: 11/30 21:05) -->
     <string name="snapshot_banner">%1$s の時点の一覧です。ML-Studio に接続すると更新されます。</string>
     <string name="snapshot_banner_no_time">前に読めた一覧です。ML-Studio に接続すると更新されます。</string>
+    <!-- ML-Studio に接続できないときの帯. エラーのカードと最後に読めた一覧の帯を 1 つにまとめたもの. %1$s は読めた時刻 (例: 11/30 21:05) -->
+    <string name="offline_banner">ML-Studio に接続できません。</string>
+    <string name="offline_banner_snapshot">ML-Studio に接続できません。%1$s の時点の一覧です。</string>
+    <string name="offline_banner_snapshot_no_time">ML-Studio に接続できません。前に読めた一覧です。</string>
+    <string name="offline_banner_check">Mac の ML-Studio が動いていることと、この端末と Mac が Tailscale で接続されていることを確認してください。</string>
+    <string name="offline_banner_check_label">確認すること</string>
+    <string name="offline_banner_open">確認することを開く</string>
+    <string name="offline_banner_close">確認することを閉じる</string>
     <string name="training_snapshot_note">接続するまで「学習を止める」は使えません。</string>
     <string name="results_snapshot_note">接続するまで結果の詳細は開けません。</string>
 

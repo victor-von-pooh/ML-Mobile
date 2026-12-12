@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
+import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,7 +32,7 @@ class CommonPartsTest {
     /** タップされた操作の記録. */
     private val calls = mutableListOf<String>()
 
-    private fun show(state: Loadable<String>) {
+    private fun show(state: Loadable<String>, snapshotNote: String? = null) {
         composeRule.setContent {
             MLMobileTheme {
                 LoadableColumn(
@@ -37,6 +40,7 @@ class CommonPartsTest {
                     state = state,
                     onRefresh = { calls += "refresh" },
                     onOpenConnect = { calls += "connect" },
+                    snapshotNote = snapshotNote,
                 ) { value ->
                     Text(value)
                 }
@@ -122,5 +126,65 @@ class CommonPartsTest {
         composeRule.runOnIdle { actions.first { it.label == "再読み込み" }.action() }
 
         assertEquals(listOf("refresh"), calls)
+    }
+
+    // ---- 届かないときの帯 ----
+
+    private val checkText = "Mac の ML-Studio が動いていることと、この端末と Mac が Tailscale で接続されていることを確認してください。"
+
+    @Test
+    fun unreachableWithSnapshotShowsOneBannerThatOpensTheCheck() {
+        show(
+            Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot("保存した一覧", "2026-11-30T21:05:00")),
+            snapshotNote = "接続するまで結果の詳細は開けません。",
+        )
+
+        // 赤のカードと別の帯は出さず, 1 つの帯の 2 行と一覧のキャッシュだけを表示する
+        composeRule.onNodeWithText("ML-Studio に接続できません。11/30 21:05 の時点の一覧です。").assertIsDisplayed()
+        composeRule.onNodeWithText("接続するまで結果の詳細は開けません。").assertIsDisplayed()
+        composeRule.onNodeWithText("保存した一覧").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続すると更新されます", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(checkText).assertDoesNotExist()
+
+        // 帯の文をタップすると確認することが開き, もう一度タップすると閉じる
+        val banner = composeRule.onNode(hasContentDescription("確認すること") and hasClickAction())
+        banner.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "閉じています"))
+        // 帯の文は 1 つの読み上げの単位で, 表示されたときに 1 度読む. 開閉の状態を持つボタンには liveRegion を付けない
+        val spoken = listOf("ML-Studio に接続できません。11/30 21:05 の時点の一覧です。 接続するまで結果の詳細は開けません。")
+        assertEquals(spoken, composeRule.liveRegionAnnouncements())
+        banner.assert(!SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        banner.performClick()
+        composeRule.onNodeWithText(checkText).assertIsDisplayed()
+        banner.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "開いています"))
+        // 開いても, liveRegion の文は変わらない (開いた文は liveRegion の外にある)
+        assertEquals(spoken, composeRule.liveRegionAnnouncements())
+        banner.performClick()
+        composeRule.onNodeWithText(checkText).assertDoesNotExist()
+
+        // 右の「再読み込み」は帯を開かずに読み直す
+        composeRule.onNodeWithText("再読み込み").performClick()
+        assertEquals(listOf("refresh"), calls)
+        composeRule.onNodeWithText(checkText).assertDoesNotExist()
+    }
+
+    @Test
+    fun unreachableWithDataOnScreenShowsBannerWithoutTime() {
+        show(Loadable(value = "前の一覧", problem = ApiProblem.TimedOut), snapshotNote = "接続するまで結果の詳細は開けません。")
+
+        // 読めたデータが残っているときは, 時刻と案内を付けない (今表示しているのは最後に読めた一覧ではないため)
+        composeRule.onNodeWithText("ML-Studio に接続できません。").assertIsDisplayed()
+        composeRule.onNodeWithText("の時点の一覧です", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("接続するまで結果の詳細は開けません。").assertDoesNotExist()
+        composeRule.onNodeWithText("前の一覧").assertIsDisplayed()
+    }
+
+    @Test
+    fun serverErrorWithSnapshotKeepsTheCardAndTheSnapshotBanner() {
+        show(Loadable(problem = ApiProblem.ServerError(502), snapshot = Snapshot("保存した一覧", "2026-11-30T21:05:00")))
+
+        // ML-Studio が返したエラーは, 赤のカードと「<時刻> の時点の一覧です」の帯のまま
+        composeRule.onNodeWithText("ML-Studio が応答を返せませんでした", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertDoesNotExist()
     }
 }

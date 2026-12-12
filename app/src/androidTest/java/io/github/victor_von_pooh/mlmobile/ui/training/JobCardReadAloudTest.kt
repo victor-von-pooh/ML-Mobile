@@ -252,17 +252,17 @@ class JobCardReadAloudTest {
             ),
         )
 
-        // 誤りの文に続けて, 帯の文と, 使えない操作の案内を, 1 回ずつ読み上げる
+        // 届かないときの 1 つの帯の 1 行目と, 使えない操作の案内を, 1 回ずつ読み上げる.
+        // 確認することの長い文は, 帯を開くまで読み上げない
         assertEquals(
             listOf(
-                "ML-Studio に接続できません。Mac の ML-Studio が動いていることと、この端末と Mac が Tailscale で接続されていることを確認してください。",
-                "11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。",
+                "ML-Studio に接続できません。11/30 21:05 の時点の一覧です。",
                 "接続するまで「学習を止める」は使えません。",
             ),
             liveRegionSentences(),
         )
         val banner = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-            .fetchSemanticsNodes().first { node -> node.texts().any { it.startsWith("11/30 21:05") } }
+            .fetchSemanticsNodes().first { node -> node.texts().any { it.startsWith("ML-Studio に接続できません") } }
         assertEquals(LiveRegionMode.Polite, banner.config.getOrNull(SemanticsProperties.LiveRegion))
     }
 }

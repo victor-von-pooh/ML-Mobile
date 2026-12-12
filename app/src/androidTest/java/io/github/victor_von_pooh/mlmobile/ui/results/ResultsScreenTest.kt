@@ -421,7 +421,7 @@ class ResultsScreenTest {
         assertEquals(listOf("r2", "r1"), opened)
     }
 
-    private val bannerText = "11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。"
+    private val bannerText = "ML-Studio に接続できません。11/30 21:05 の時点の一覧です。"
 
     @Test
     fun showsSnapshotWithBannerAndProblemAndNoDetailButton() {

@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.isNetworkError
 
 /**
  * 画面の見出し. 読み上げで見出しとして扱う (見出しの間を飛んで読めるようにするため).
@@ -97,11 +98,12 @@ fun RefreshableColumn(
  * ML-Studio から読む画面の共通の形. 見出し, 読めなかったときのカード, 読めたデータの順に並べ, スワイプして再読み込みできる.
  *
  * - 初めて読んでいる間は「ML-Studio から読み込んでいます…」を表示する
- * - 読めなかったら [ProblemPanel] を表示する. 前に読めたデータがあれば, その下に残す
+ * - ML-Studio に接続できずに読めなかったら, 1 つの帯 ([OfflineBanner]) を表示する. 前に読めたデータがあれば, その下に残す
+ * - ほかの理由 (401, 404, 5xx など) で読めなかったら [ProblemPanel] を表示する. 前に読めたデータがあれば, その下に残す
  * - 前に読めたデータがあるときの再読み込みは, 上の回転するインジケーターだけで伝える
- * - 読めたデータが無くても, ML-Studio に届かないなどで読めず, 最後に読めた一覧を保存してあれば, カードの下に
- *   「<時刻> の時点の一覧です」の帯 ([SnapshotBanner]) と一覧のキャッシュを表示する. キャッシュを描く間は
- *   [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
+ * - 読めたデータが無くても, 最後に読めた一覧を保存してあれば, その一覧のキャッシュを表示する. 接続できないときは帯の文に
+ *   時刻と [snapshotNote] を入れる. 5xx のときはカードの下に「<時刻> の時点の一覧です」の帯 ([SnapshotBanner]) を置く.
+ *   キャッシュを描く間は [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
  * @param title 画面の見出し
  * @param titleStyle 見出しの文字の形. 既定は [ScreenHeading] の大きな見出し
@@ -136,13 +138,25 @@ fun <T> LoadableColumn(
     ) {
         ScreenHeading(title, style = titleStyle)
         header()
-        state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
         val value = state.value
         val snapshot = state.snapshot
+        // 最後に読めた一覧を表示するか. 読めたデータがあればそれを優先する
+        val showingSnapshot = value == null && snapshot != null
+        // ML-Studio に接続できないときは, エラーのカードと帯を 1 つの帯にまとめる
+        val offline = state.problem?.isNetworkError == true
+        if (offline) {
+            OfflineBanner(
+                onRetry = onRefresh,
+                savedAt = snapshot?.savedAt?.takeIf { showingSnapshot },
+                note = snapshotNote?.takeIf { showingSnapshot },
+            )
+        } else {
+            state.problem?.let { ProblemPanel(problem = it, onRetry = onRefresh, onOpenConnect = onOpenConnect) }
+        }
         if (value != null) {
             content(value)
         } else if (snapshot != null) {
-            SnapshotBanner(snapshot.savedAt, note = snapshotNote)
+            if (!offline) SnapshotBanner(snapshot.savedAt, note = snapshotNote)
             CompositionLocalProvider(LocalShowingSnapshot provides true) { content(snapshot.value) }
         } else {
             // 読み込み中を読み上げで伝える. 後から表示される行でなく, 常に在る入れ物に liveRegion を付ける
