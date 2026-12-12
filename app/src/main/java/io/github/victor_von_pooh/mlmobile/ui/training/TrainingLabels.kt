@@ -230,6 +230,26 @@ fun formatValue(value: Double): String {
     }
 }
 
+/**
+ * 縦の目盛りの値 [values] の文字. 全ての目盛りを, 絶対値が一番大きい値に [formatValue] が選ぶ桁でそろえる
+ * (「0.300」「0.650」「1.00」のように桁がばらばらだと, 目盛りを比べにくいため).
+ * 0 に丸まった負の値 (「-0.000」) は「0.000」にする.
+ */
+fun formatTicks(values: List<Double>): List<String> {
+    val size = values.maxOfOrNull { kotlin.math.abs(it) } ?: return emptyList()
+    val pattern = when {
+        size == 0.0 -> return values.map { "0" }
+        size >= 100 -> "%.0f"
+        size >= 1 -> "%.2f"
+        size >= 0.01 -> "%.3f"
+        else -> "%.2e"
+    }
+    return values.map { value ->
+        val text = String.format(Locale.ROOT, pattern, value)
+        if (text.startsWith("-") && text.drop(1).all { it == '0' || it == '.' }) text.drop(1) else text
+    }
+}
+
 /** グラフの横のエポック [epoch] の文字. 整数なら整数で, 小数なら小数 1 桁にする. */
 fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)

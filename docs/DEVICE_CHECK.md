@@ -248,7 +248,8 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 - タップしてもボタンの位置が動かないこと: `CurveGestureTest` の `zoomButtonsKeepTheirPositionWhileTheRangeChanges`
 - 曲線をタップするとそのエポックの系列ごとの値が右上に表示され, 同じ位置をもう一度タップするか「閉じる」をタップすると消えること: `CurveGestureTest` の `tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem`
 - 長押しでも値が表示されること: `TrainingScreenTest` の `longPressShowsValuesAndCanBeClosed`
-- 系列のボタンで隠すと名前に取り消し線が付き, 値の表示からも消えること: `CurveGestureTest` の `hiddenSeriesGetStrikethroughAndDisappearFromValueReadout`
+- 系列のボタンは曲線の上にあること: `CurveGestureTest` の `seriesButtonsSitAboveChart`
+- 系列のボタンで隠すとチェックの印が消えて枠だけになり (取り消し線は付かない), 値の表示からも消えること: `CurveGestureTest` の `hiddenSeriesLoseCheckWithoutStrikethroughAndDisappearFromValueReadout`
 - 最後の 1 つは隠せないこと: `TrainingScreenTest` の `togglesSeriesButLastOneCannotBeHidden`
 - 縦向きと横向きを切り替えても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomWhenLayoutChangesBetweenPortraitAndLandscape`
 - 画面を作り直しても, 拡大した範囲と隠した系列が残ること: `TrainingScreenTest` の `keepsZoomAndHiddenSeriesAcrossRestoration`
@@ -566,7 +567,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 つのまとまりで表示されること. 両端で「最初のエポックです。」「最後のエポックです。」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
 - 問題, 学習, 結果, 写真の 4 つのタブの中身が, 暗い表示でも文字と背景の差が十分で, 白い背景のままの部品が無いこと: `ProblemsScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest`, `PhotoScreenshotTest` の `dark` (明るい表示は `light`). 画面の下のタブの並びは撮っていない
 - ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 後の処理中, 完了) と `endedDark` (中断, 失敗)
-- 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンの取り消し線と, 薄くなった線の見本が見えること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
+- 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンが枠だけになり, 線の見本が薄くなること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
 - 設定のスイッチ 7 つ (「学習の終わりを通知する」, 終わり方ごとの 5 つ, 時間帯の 1 つ) が, 全てスイッチとして読まれ, オンかオフの状態が付くこと: `SettingsReadAloudTest` の `everySwitchRowIsReadAsSwitchWithItsState`, `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`
 - 「学習の終わりを通知する」をオフにすると, 終わり方ごとのスイッチが操作できなくなること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
 - スイッチの行の高さが 48dp 以上で, 行のどこをタップしても切り替わること: `SettingsScreenTest` の `switchRowIsAtLeast48dpTall`, `switchTogglesFromWholeRowAndReadsState`

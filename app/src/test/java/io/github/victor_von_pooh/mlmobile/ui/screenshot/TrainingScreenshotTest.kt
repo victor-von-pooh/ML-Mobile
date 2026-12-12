@@ -116,7 +116,7 @@ class TrainingScreenshotTest {
         snapshot = Snapshot(jobs, "2026-11-30T21:05:00"),
     )
 
-    /** 曲線の真ん中あたりをタップして値の表示を開き, 検証の系列を隠す (値の表示と取り消し線を撮る). */
+    /** 曲線の真ん中あたりをタップして値の表示を開き, 検証の系列を隠す (値の表示と, 枠だけになった隠したボタンを撮る). */
     private fun captureCurveReadout(name: String, darkTheme: Boolean) {
         // 色のリソース (状態の色) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
         if (darkTheme) RuntimeEnvironment.setQualifiers("+night")

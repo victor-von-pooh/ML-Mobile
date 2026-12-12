@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -272,7 +275,7 @@ class CurveGestureTest {
     }
 
     @Test
-    fun hiddenSeriesGetStrikethroughAndDisappearFromValueReadout() {
+    fun hiddenSeriesLoseCheckWithoutStrikethroughAndDisappearFromValueReadout() {
         showChart()
         fun struck(name: String): Boolean {
             // 凡例のボタンの文字の見た目 (取り消し線) は, 文字の描き方の情報から読む
@@ -284,16 +287,41 @@ class CurveGestureTest {
             composeRule.runOnUiThread { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
             return results.single().layoutInput.style.textDecoration == TextDecoration.LineThrough
         }
-        assertEquals(false, struck("検証の loss"))
+        fun checks() = composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true)
+        // 表示中の 2 つのボタンは, どちらもチェックの印を持つ
+        checks().assertCountEquals(2)
 
+        // 隠したボタンはチェックの印が消えて枠だけになる. 名前に取り消し線は付けない
         composeRule.onNodeWithText("検証の loss").performClick()
-        assertEquals(true, struck("検証の loss"))
+        checks().assertCountEquals(1)
+        assertEquals(false, struck("検証の loss"))
         assertEquals(false, struck("学習の loss"))
 
         // 隠した系列は, 値の表示にも含まれない
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
         composeRule.onAllNodesWithText("検証の loss: ", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun seriesButtonsSitAboveChart() {
+        showChart()
+        val chartTop = chart().getBoundsInRoot().top
+        for (name in listOf("学習の loss", "検証の loss")) {
+            val button = composeRule.onNodeWithText(name).getBoundsInRoot()
+            assertTrue("$name のボタンが曲線の上に無い: ${button.bottom} > $chartTop", button.bottom <= chartTop)
+        }
+    }
+
+    @Test
+    fun touchHintFitsOneLineOnPhoneWidth() {
+        // Pixel 8 の縦向き (幅 411dp) から, 学習のタブの左右の余白 16dp ずつを引いた幅
+        composeRule.setContent { MLMobileTheme { CurveChart(curve, modifier = Modifier.width(379.dp)) } }
+        val hint = "ピンチで拡大、ドラッグで移動、タップで値を表示します。"
+        val node = composeRule.onNode(hasTextExactlyForLegend(hint), useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.runOnUiThread { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
+        assertEquals(1, results.single().lineCount)
     }
 
     @Test
