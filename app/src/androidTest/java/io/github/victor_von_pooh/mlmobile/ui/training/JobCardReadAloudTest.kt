@@ -256,7 +256,7 @@ class JobCardReadAloudTest {
         // 確認することの長い文は, 帯を開くまで読み上げない
         assertEquals(
             listOf(
-                "ML-Studio に接続できません。11/30 21:05 の時点の一覧です。",
+                "ML-Studio に接続できません。11/30 21:05 の時点の進捗です。",
                 "接続するまで「学習を止める」は使えません。",
             ),
             liveRegionSentences(),

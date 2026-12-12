@@ -53,6 +53,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  * @param savedAt 表示している最後に読めた一覧の時刻 (時差付きの ISO 8601). その一覧を表示しないときは null.
  *   時刻が読めなければ「前に読めた一覧です」の文にする
  * @param note 2 行目の 1 文. 無ければ表示しない
+ * @param subject 最後に読めたものの呼び方. 学習のタブは [SnapshotSubject.Progress] にし, 1 行目を「…の時点の進捗です。」にする
  */
 @Composable
 fun OfflineBanner(
@@ -60,6 +61,7 @@ fun OfflineBanner(
     modifier: Modifier = Modifier,
     savedAt: String? = null,
     note: String? = null,
+    subject: SnapshotSubject = SnapshotSubject.List,
 ) {
     // 開いているかは, 画面を回転しても残す
     var open by rememberSaveable { mutableStateOf(false) }
@@ -69,6 +71,8 @@ fun OfflineBanner(
     val time = savedAt?.let { formatTime(it) }
     val headline = when {
         savedAt == null -> stringResource(R.string.offline_banner)
+        subject == SnapshotSubject.Progress && time != null -> stringResource(R.string.offline_banner_snapshot_progress, time)
+        subject == SnapshotSubject.Progress -> stringResource(R.string.offline_banner_snapshot_progress_no_time)
         time != null -> stringResource(R.string.offline_banner_snapshot, time)
         else -> stringResource(R.string.offline_banner_snapshot_no_time)
     }

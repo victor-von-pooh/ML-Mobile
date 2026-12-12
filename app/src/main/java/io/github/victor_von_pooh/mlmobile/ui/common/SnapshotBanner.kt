@@ -30,6 +30,12 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 val LocalShowingSnapshot = compositionLocalOf { false }
 
 /**
+ * 最後に読めた何を表示しているか. 帯の文で「…の時点の一覧です」と「…の時点の進捗です」のどちらを使うかを決める.
+ * 学習のタブで見ているのはジョブの進捗なので, 「一覧」では何が古いのかが分かりにくい. そのため学習のタブだけ [Progress] にする.
+ */
+enum class SnapshotSubject { List, Progress }
+
+/**
  * 一覧のキャッシュを表示していることを伝える帯. 「11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます」.
  *
  * 読み上げでは, 帯が表示されたときに 1 度だけ読み上げる (一覧を読み込めなかったときのエラーのカードと同じ).
@@ -38,9 +44,10 @@ val LocalShowingSnapshot = compositionLocalOf { false }
  *
  * @param savedAt 一覧を保存した時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする
  * @param note 帯に添える 1 文 (一覧のキャッシュの表示中に使えない操作の案内など). 無ければ表示しない
+ * @param subject 表示しているものの呼び方. 学習のタブは [SnapshotSubject.Progress]
  */
 @Composable
-fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String? = null) {
+fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String? = null, subject: SnapshotSubject = SnapshotSubject.List) {
     val time = formatTime(savedAt)
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -57,10 +64,11 @@ fun SnapshotBanner(savedAt: String, modifier: Modifier = Modifier, note: String?
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = if (time != null) {
-                    stringResource(R.string.snapshot_banner, time)
-                } else {
-                    stringResource(R.string.snapshot_banner_no_time)
+                text = when {
+                    time == null && subject == SnapshotSubject.Progress -> stringResource(R.string.snapshot_banner_progress_no_time)
+                    time == null -> stringResource(R.string.snapshot_banner_no_time)
+                    subject == SnapshotSubject.Progress -> stringResource(R.string.snapshot_banner_progress, time)
+                    else -> stringResource(R.string.snapshot_banner, time)
                 },
             )
             if (note != null) Text(note)

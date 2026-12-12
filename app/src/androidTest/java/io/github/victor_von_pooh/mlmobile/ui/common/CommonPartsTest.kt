@@ -32,7 +32,7 @@ class CommonPartsTest {
     /** タップされた操作の記録. */
     private val calls = mutableListOf<String>()
 
-    private fun show(state: Loadable<String>, snapshotNote: String? = null) {
+    private fun show(state: Loadable<String>, snapshotNote: String? = null, snapshotSubject: SnapshotSubject = SnapshotSubject.List) {
         composeRule.setContent {
             MLMobileTheme {
                 LoadableColumn(
@@ -41,6 +41,7 @@ class CommonPartsTest {
                     onRefresh = { calls += "refresh" },
                     onOpenConnect = { calls += "connect" },
                     snapshotNote = snapshotNote,
+                    snapshotSubject = snapshotSubject,
                 ) { value ->
                     Text(value)
                 }
@@ -186,5 +187,33 @@ class CommonPartsTest {
         composeRule.onNodeWithText("ML-Studio が応答を返せませんでした", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun progressSubjectSaysProgressInBothBanners() {
+        // 学習のタブ (SnapshotSubject.Progress) では, 届かないときの帯を「…の時点の進捗です。」にする
+        show(
+            Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot("保存した進捗", "2026-11-30T21:05:00")),
+            snapshotSubject = SnapshotSubject.Progress,
+        )
+        composeRule.onNodeWithText("ML-Studio に接続できません。11/30 21:05 の時点の進捗です。").assertIsDisplayed()
+        composeRule.onNodeWithText("の時点の一覧です", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun progressSubjectSaysProgressInSnapshotBannerAndWithoutTime() {
+        composeRule.setContent {
+            MLMobileTheme {
+                androidx.compose.foundation.layout.Column {
+                    // ML-Studio が返したエラーのときの帯と, 時刻が読めないときの帯
+                    SnapshotBanner(savedAt = "2026-11-30T21:05:00", subject = SnapshotSubject.Progress)
+                    SnapshotBanner(savedAt = "", subject = SnapshotSubject.Progress)
+                    OfflineBanner(onRetry = {}, savedAt = "", subject = SnapshotSubject.Progress)
+                }
+            }
+        }
+        composeRule.onNodeWithText("11/30 21:05 の時点の進捗です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("前に読めた進捗です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
+        composeRule.onNodeWithText("ML-Studio に接続できません。前に読めた進捗です。").assertIsDisplayed()
     }
 }
