@@ -4,6 +4,14 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -290,8 +298,8 @@ fun PhotoContent(
         } else {
             val chosen = effectiveBundle(list, selectedBundle)
             val busy = send.busy
-            Text(stringResource(R.string.photo_hint, PhotoViewModel.MAX_PHOTOS))
-            BundleChoice(list, chosen, enabled = !busy, onSelect = onSelectBundle)
+            // 選ぶ部分は 1 行の帯にまとめ, 選び直すときだけシートを開く (縦向きで上の帯が画面の 4 分の 1 を超えないようにするため)
+            BundleBar(list, chosen, enabled = !busy, onSelect = onSelectBundle)
             // 縮小している間と送っている間はボタンをタップできなくし, 二重に送らない
             val canStart = chosen != null && !busy
             // 2 つのボタンは横に半分ずつ並べる (縦に積むと, 撮った後も選ぶ部分が結果の上に大きく残るため).
@@ -315,6 +323,10 @@ fun PhotoContent(
                     pick(Modifier.weight(1f))
                 }
             }
+            // 使い方の説明は, まだ何も送っていないときだけ出す (結果が出たら, 結果を上に寄せるため)
+            if (send == PhotoSend.Idle) {
+                Text(stringResource(R.string.photo_hint, PhotoViewModel.MAX_PHOTOS))
+            }
             cameraGate()
             // 常にあるコンテナに liveRegion を付ける (後から表示されるコンポーネントに付けると読まれないことがあるため)
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -326,6 +338,106 @@ fun PhotoContent(
             }
         }
     }
+}
+
+/**
+ * 選んでいる推論パッケージの 1 行の帯. 「推論パッケージ」の小さな見出しの下に, 名前と種類を表示する.
+ * パッケージが 2 つ以上あるときだけ「変更」を表示し, タップするとシートに選択肢 ([BundleChoice]) を出す.
+ * 選ぶとシートを閉じる. 結果のタブの絞り込みと同じく, 選択肢が多くても上の帯の高さが変わらないようにするため.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun BundleBar(
+    bundles: List<PhotoBundle>,
+    chosen: String?,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    // シートを開いているか. rememberSaveable は画面を回しても値を保つ (回転でシートが閉じないように)
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    val canChange = bundles.size >= 2
+    // 送り始めたときと, 再読み込みで選択肢が 1 つになったときはシートを閉じる (選べないシートを残さないため)
+    LaunchedEffect(enabled, canChange) {
+        if (!enabled || !canChange) sheetOpen = false
+    }
+    val bundle = bundles.firstOrNull { it.id == chosen }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(PHOTO_BUNDLE_BAR_TAG),
+    ) {
+        // 見出しと名前と種類は, 読み上げで 1 つにまとめて読む
+        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(
+                text = stringResource(R.string.photo_bundles_heading),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (bundle != null) {
+                // FlowRow は, 名前と種類が横に収まらないときだけ種類を次の行へ回す (文字を大きくしても横にはみ出さないため)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = bundleName(bundle), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = bundleDetail(bundle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (canChange) {
+            TextButton(onClick = { sheetOpen = true }, enabled = enabled) {
+                Text(stringResource(R.string.photo_bundle_change))
+            }
+        }
+    }
+    if (sheetOpen) {
+        // skipPartiallyExpanded は, シートを半分の高さで止めずに中身の高さまで開く指定 (選択肢が下に隠れないように)
+        ModalBottomSheet(
+            onDismissRequest = { sheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 文字を大きくしたときや横向きでも, 最後の「閉じる」まで届くようにスクロールさせる
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                    .testTag(PHOTO_BUNDLE_SHEET_TAG),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BundleChoice(
+                    bundles = bundles,
+                    chosen = chosen,
+                    enabled = enabled,
+                    onSelect = {
+                        sheetOpen = false
+                        onSelect(it)
+                    },
+                )
+                TextButton(onClick = { sheetOpen = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.photo_bundles_close))
+                }
+            }
+        }
+    }
+}
+
+/** パッケージの名前. 名前が無いときは識別子を出す. */
+private fun bundleName(bundle: PhotoBundle): String = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
+
+/** パッケージの種類 (「種類: 画像」). 段に分けた問題の推論パッケージだけ, 作った段を続ける. */
+@Composable
+private fun bundleDetail(bundle: PhotoBundle): String {
+    val kind = bundleKindMessage(bundle.bundleKind)
+    val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
+    val partText = bundle.part?.let { stringResource(R.string.photo_bundle_part, it) }
+    return listOfNotNull(kindText, partText).joinToString("、")
 }
 
 /** パッケージを 1 つ選ぶリスト. 名前と種類を表示し, 選んだ項目にマークを付ける. */
@@ -494,6 +606,12 @@ internal const val PHOTO_TAKE_TAG = "photo_take"
 
 /** 「ギャラリーから選ぶ」の testTag. */
 internal const val PHOTO_PICK_TAG = "photo_pick"
+
+/** 選んでいる推論パッケージの帯の testTag. 上の帯の高さを画面のテストで測るため. */
+internal const val PHOTO_BUNDLE_BAR_TAG = "photo_bundle_bar"
+
+/** 推論パッケージを選ぶシートの中身の testTag. */
+internal const val PHOTO_BUNDLE_SHEET_TAG = "photo_bundle_sheet"
 
 /**
  * 赤の判定 (結論を出していない結果) の表示. 結果の数を入れた 1 文, 結果のタブと同じ「学習の評価」の行と理由, 「結論はまだ出していません」の見出しと本文の順に並べる.

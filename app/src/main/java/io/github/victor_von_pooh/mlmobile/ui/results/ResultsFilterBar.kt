@@ -92,7 +92,7 @@ internal fun ResultsFilterBar(
     if (sheetOpen && !hasChoices) {
         LaunchedEffect(Unit) { sheetOpen = false }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag(FILTER_BAR_TAG)) {
         if (hasChoices) {
             // 帯は 1 行. 選んだ条件が多くて幅に収まらないときだけ次の行へ回す (文字を大きくしても横にはみ出さないため)
             FlowRow(
@@ -217,6 +217,9 @@ private fun FilterCount(filter: ResultsFilter, shownCount: Int, total: Int, show
         }
     }
 }
+
+/** 絞り込みの帯 (件数の文と「絞り込みを外す」を含む) の目印. 上の帯の高さを画面のテストで測るため. */
+internal const val FILTER_BAR_TAG = "results_filter_bar"
 
 /** 画面のテストがシートの中身を見つけるための目印. */
 internal const val FILTER_SHEET_TAG = "results_filter_sheet"
