@@ -175,13 +175,15 @@ fun StatusMark(meaning: StatusMeaning, modifier: Modifier = Modifier) {
  * (`mergeDescendants` で印と文字を 1 つにまとめ, 印は読ませない).
  *
  * @param text 状態の語 (「失敗」など). 判定のバッジでは「学習の評価: 下回る」の形
+ * @param mergeSemantics 印と文字を 1 つの単位にまとめるか. タップできる欄 (学習のジョブのカード) の中に置くときは false にし,
+ *   状態の語を欄の読み上げに含める (まとめると, 欄とは別の項目として読まれ, 欄の文から状態の語が抜けるため)
  */
 @Composable
-fun StatusChip(meaning: StatusMeaning, text: String, modifier: Modifier = Modifier) {
+fun StatusChip(meaning: StatusMeaning, text: String, modifier: Modifier = Modifier, mergeSemantics: Boolean = true) {
     val color = statusColor(meaning)
     Row(
         modifier = modifier
-            .semantics(mergeDescendants = true) {}
+            .then(if (mergeSemantics) Modifier.semantics(mergeDescendants = true) {} else Modifier)
             .border(width = 1.dp, color = color, shape = RoundedCornerShape(8.dp))
             // 文字を大きくしても切れないよう, 高さは固定せず最小だけ決める
             .heightIn(min = 28.dp)

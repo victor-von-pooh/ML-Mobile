@@ -104,7 +104,6 @@
     <string name="job_state_stopped">中断</string>
     <string name="job_state_failed">失敗</string>
     <string name="job_state_unknown">未完了</string>
-    <string name="training_hint">ジョブをタップすると、loss の曲線を表示します。</string>
     <string name="training_result_job_missing">この結果の元になった学習は、この問題の学習の一覧にありません。ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。</string>
     <string name="training_empty">この問題の学習はまだありません。Mac の ML-Studio を開き、学習・評価の段階で学習を始めてください。</string>
     <string name="training_warning_not_finite">loss が NaN になりました。</string>
@@ -124,6 +123,10 @@
     <string name="training_remaining_after_first_valid">最初の検証が終わると出ます</string>
     <string name="training_started">開始時刻</string>
     <string name="training_finished">終了時刻</string>
+    <string name="training_started_short">開始 %1$s</string>
+    <string name="training_curve_link">loss の曲線 ›</string>
+    <string name="training_curve_open">loss の曲線を見る</string>
+    <string name="training_curve_close">loss の曲線を閉じる</string>
     <string name="training_taken">所要時間</string>
     <string name="training_epoch_progress_description">%1$d%%</string>
     <string name="duration_under_minute">1 分未満</string>

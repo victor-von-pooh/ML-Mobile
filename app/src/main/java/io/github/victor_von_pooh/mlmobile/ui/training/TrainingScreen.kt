@@ -1,6 +1,18 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
 import android.os.SystemClock
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import io.github.victor_von_pooh.mlmobile.data.JobState
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
+import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -343,13 +356,6 @@ fun TrainingContent(
             if (jobs.isEmpty()) {
                 Text(stringResource(R.string.training_empty))
             } else {
-                if (!showingSnapshot) {
-                    Text(
-                        text = stringResource(R.string.training_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
                     // key は, 新しいジョブが上に増えてもカードごとの状態 (確認のダイアログなど) を取り違えないため
@@ -484,12 +490,14 @@ fun TrainingContent(
 }
 
 /**
- * ジョブ 1 つのカード. 状態, エポックと進捗バー, 開始時刻を表示し, 動いているジョブには経過時間と残り時間を,
- * 終わったジョブには終了時刻と所要時間を表示する. カードの上の部分をタップすると曲線を見せる.
- * 実行中のジョブには「学習を止める」を表示する.
+ * ジョブ 1 つのカード. 順調か, いつ終わるかが一目で分かるよう, 次の順に並べる.
+ * 1. 頭の行: 状態のチップ (印, 色, 文字) と, 右に小さく開始時刻
+ * 2. エポックの大きな数字と, 同じ行の右に残り時間 (終わったジョブは所要時間)
+ * 3. 進捗バー (失敗と中断は状態の色) と, 補足の小さな 1 行 (動いているジョブは経過時間, 終わったジョブは終了時刻)
+ * 4. 左下に「学習を止める」(小さな赤の枠のボタン), 右下に「loss の曲線 ›」
  *
- * カード全体をタップできるようにすると, 中の止めるボタンとタップする所が重なるので, 上の部分 (状態からエポック, 開始時刻まで) だけをタップできる欄 (`selectable`) にする.
- * `selectable` は選んだ状態 (読み上げの「選択済み」) も付ける.
+ * カード全体をタップできるようにすると, 中の止めるボタンとタップする所が重なるので, 上の部分 (状態から補足の行まで) だけをタップできる欄 (`selectable`) にする.
+ * `selectable` は選んだ状態 (読み上げの「選択済み」) も付ける. 右下の「loss の曲線 ›」も同じ操作で, 押せることを目で示す.
  *
  * @param stopping このジョブに止める要求を送っている途中か
  * @param stopRequested このジョブに止める要求が成功したか
@@ -499,6 +507,7 @@ fun TrainingContent(
  * @param loadedAtMs 一覧を読み込んだ時刻 ([nowMs] と同じ時計). 最後に読めた一覧を表示している間は null
  * @param nowMs 今の時刻
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JobCard(
     job: TrainingJob,
@@ -516,6 +525,7 @@ private fun JobCard(
 ) {
     // 一覧のキャッシュを表示している間は, カードをタップできず, 止める操作も表示しない
     val showingSnapshot = LocalShowingSnapshot.current
+    val meaning = job.jobState.statusMeaning()
     Card(
         modifier = Modifier.fillMaxWidth(),
         // 選んだカードは枠を太くして見て分かるようにする (色だけに頼らず「選択中」の文も表示する)
@@ -534,36 +544,51 @@ private fun JobCard(
             ) {
                 val earlyStop = job.earlyStop
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stateName,
-                        style = MaterialTheme.typography.titleMedium,
+                    // 状態のチップと「早期終了」「選択中」. 文字を大きくして幅に収まらないときは次の行へ回す
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         // 同じ欄 (まとめた部品) に contentDescription が 1 つでもあると, TalkBack は Text を読み上げない.
-                        // そのため, 状態名にも contentDescription を付けて読み上げる.
+                        // そのため, 状態のチップにも contentDescription を付けて読み上げる. チップは欄の読み上げに含めるので, まとめない.
                         // 「選択中」の Text は付けない. selectable が「選択済み」を伝えるので, 読み上げなくてよい
-                        modifier = Modifier.semantics { contentDescription = stateName },
+                        StatusChip(
+                            meaning = meaning,
+                            text = stateName,
+                            mergeSemantics = false,
+                            modifier = Modifier.semantics { contentDescription = stateName },
+                        )
+                        // 早期終了で止まった学習は, 状態 (「完了」) の横に「早期終了」と出す. 途中で落ちたのではないと一目で分かるようにするため
+                        if (earlyStop != null) {
+                            val earlyLabel = stringResource(R.string.training_early_stop)
+                            Text(
+                                text = earlyLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .semantics { contentDescription = earlyLabel },
+                            )
+                        }
+                        if (selected && !showingSnapshot) {
+                            Text(
+                                text = stringResource(R.string.training_selected),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    // 開始時刻は右に小さく出す (知りたいのは残り時間なので, 強さを下げる)
+                    val started = formatTime(job.startedAt)
+                    SmallValue(
+                        label = R.string.training_started,
+                        shown = stringResource(R.string.training_started_short, started ?: stringResource(R.string.value_none)),
+                        value = started,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
-                    // 早期終了で止まった学習は, 状態 (「完了」) の横に「早期終了」と出す. 途中で落ちたのではないと一目で分かるようにするため
-                    if (earlyStop != null) {
-                        val earlyLabel = stringResource(R.string.training_early_stop)
-                        Text(
-                            text = earlyLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                .semantics { contentDescription = earlyLabel },
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (selected && !showingSnapshot) {
-                        Text(
-                            text = stringResource(R.string.training_selected),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
                 }
                 if (earlyStop != null) {
                     val context = LocalContext.current
@@ -578,48 +603,71 @@ private fun JobCard(
                 TrainingWarningRow(job.trainingWarning)
                 // 段に分けた問題の段の学習だけ, どの段の学習かを出す
                 job.part?.let { InfoRow(R.string.training_part, Message(R.string.training_part_value, listOf(it))) }
-                InfoRow(R.string.training_epoch, epochMessage(job.epoch))
-                // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む
+                // 右の値: 終わったジョブは所要時間, 動いているジョブは残り時間. 後の処理中は残り時間の欄を出さない
+                // (残り時間を見積もれないため. 状態の名前で後の処理中と分かる)
+                val secondLabel = if (job.isFinished) R.string.training_taken else R.string.training_remaining
+                val secondValue = if (job.isFinished) elapsedMessage(takenSec(job)) else remainingMessage(job)
+                // 残り時間は毎分変わるので, タップできる欄のまとめから外す (mergeDescendants の区切りにする).
+                // まとめに入れると, 変わるたびにカード全体が再読み上げされるため. 欄と別に読まれ, liveRegion は付けない
+                val secondModifier = if (job.isFinished) Modifier else Modifier.semantics(mergeDescendants = true) {}
+                // 普段は左にエポック, 右に残り時間を同じ行に並べる. 文字を大きくしたときと, 残り時間が文
+                // (「最初の検証が終わると出ます」) のときは, 横に収まらないので縦に並べ, どちらも左に寄せる
+                val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE || secondValue?.id in SENTENCE_VALUES
+                if (stacked) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigValue(label = R.string.training_epoch, value = epochMessage(job.epoch))
+                        secondValue?.let { BigValue(label = secondLabel, value = it, modifier = secondModifier.fillMaxWidth()) }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        BigValue(label = R.string.training_epoch, value = epochMessage(job.epoch))
+                        secondValue?.let {
+                            BigValue(label = secondLabel, value = it, modifier = secondModifier.weight(1f), alignEnd = true)
+                        }
+                    }
+                }
+                // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む.
+                // 失敗と中断のジョブは, バーも状態の色にする (止まったことが文字を読まなくても目に入るように)
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)
                 if (fraction != null && progressText != null) {
                     val described = stringResource(progressText.id, *progressText.args.toTypedArray())
+                    val barColor = when (job.jobState) {
+                        JobState.Failed, JobState.Stopped -> statusColor(meaning)
+                        else -> ProgressIndicatorDefaults.linearColor
+                    }
                     LinearProgressIndicator(
                         progress = { fraction },
+                        color = barColor,
                         modifier = Modifier.fillMaxWidth().semantics { stateDescription = described },
                     )
                 }
-                val started = formatTime(job.startedAt)
-                InfoRow(
-                    R.string.training_started,
-                    if (started != null) Message(R.string.training_time, listOf(started)) else Message(R.string.value_none),
-                )
                 if (job.isFinished) {
                     val finished = formatTime(job.finishedAt)
-                    InfoRow(
-                        R.string.training_finished,
-                        if (finished != null) Message(R.string.training_time, listOf(finished)) else Message(R.string.value_none),
+                    SmallValue(
+                        label = R.string.training_finished,
+                        shown = stringResource(
+                            R.string.value_spoken,
+                            stringResource(R.string.training_finished),
+                            finished ?: stringResource(R.string.value_none),
+                        ),
+                        value = finished,
                     )
-                    InfoRow(R.string.training_taken, elapsedMessage(takenSec(job)))
-                }
-            }
-            if (!job.isFinished) {
-                // 経過時間と残り時間は毎分変わるので, タップできる欄のまとめの外に置く (まとめに入れると, 変わるたびにカード全体が再読み上げされるため).
-                // 欄と別に 1 行ずつ読まれ, liveRegion は付けないので変わっても伝えない
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                } else {
                     // 経過時間は, 読み込んだ時刻から今までを加えて表示する. 最後に読めた一覧を表示している間は
-                    // (読み込んだ時刻が無いので) 読めた時点の値のままにする
+                    // (読み込んだ時刻が無いので) 読めた時点の値のままにする. 残り時間と同じく, 欄のまとめから外す
                     val elapsed = if (showingSnapshot || loadedAtMs == null) {
                         job.elapsedSec
                     } else {
                         liveElapsedSec(job.elapsedSec, loadedAtMs, nowMs)
                     }
-                    InfoRow(R.string.training_elapsed, elapsedMessage(elapsed))
-                    // 後の処理中は残り時間の欄を出さない (見積もれないため. 状態の名前で後の処理中と分かる)
-                    remainingMessage(job)?.let { InfoRow(R.string.training_remaining, it) }
+                    val elapsedText = elapsedMessage(elapsed).resolve(LocalContext.current)
+                    SmallValue(
+                        label = R.string.training_elapsed,
+                        shown = stringResource(R.string.value_spoken, stringResource(R.string.training_elapsed), elapsedText),
+                        value = elapsedText.takeIf { elapsed != null && elapsed.isFinite() },
+                        modifier = Modifier.semantics(mergeDescendants = true) {},
+                    )
                 }
             }
             // 状態の名前が変わったときだけ伝える, 小さな見えないノード. 欄の外に置き, 状態の名前だけを入れる.
@@ -631,46 +679,59 @@ private fun JobCard(
                     contentDescription = if (job.jobState != firstState) stateName else ""
                 },
             )
-            if (job.canStop && !showingSnapshot) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onStop,
-                        // 要求を送っている間と, 要求が成功した後はタップできなくする (重ねて送らないため)
-                        enabled = !stopping && !stopRequested,
+            if (!showingSnapshot) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    // 左下に「学習を止める」(終わったジョブは「同じ設定でやり直す」), 右下に「loss の曲線 ›」.
+                    // 狭い幅と文字の大きいときは次の行へ回す
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
+                        if (job.canStop) {
+                            // 取り消せない操作なので, 赤の枠のボタンにして他の操作と区別する
+                            val danger = MaterialTheme.colorScheme.error
+                            OutlinedButton(
+                                onClick = onStop,
+                                // 要求を送っている間と, 要求が成功した後はタップできなくする (重ねて送らないため)
+                                enabled = !stopping && !stopRequested,
+                                border = BorderStroke(1.dp, if (!stopping && !stopRequested) danger else danger.copy(alpha = 0.38f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
+                            ) {
+                                Text(stringResource(if (stopping) R.string.training_stopping else R.string.training_stop))
+                            }
+                        }
+                        if (job.canRerun) {
+                            OutlinedButton(
+                                onClick = onRerun,
+                                // 「同じ設定でやり直す」は, 送っている間だけタップできなくする. 開始できた後は, 同じジョブから続けて開始できる (前の学習を残したまま比べるため)
+                                enabled = !rerunBusy,
+                            ) {
+                                Text(stringResource(if (rerunning) R.string.training_rerunning else R.string.training_rerun))
+                            }
+                        }
+                        if (!job.canStop && !job.canRerun) {
+                            // 左の操作が無くても, 「loss の曲線 ›」を右下に置くための空き
+                            Spacer(Modifier.size(0.dp))
+                        }
+                        val curveSpoken = stringResource(if (selected) R.string.training_curve_close else R.string.training_curve_open)
+                        TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = curveSpoken }) {
+                            Text(if (selected) curveSpoken else stringResource(R.string.training_curve_link))
+                        }
                     }
                     // 要求が成功したことを読み上げで伝える. 後から表示される文でなく, 常に在る入れ物に liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        if (stopRequested) {
+                        if (job.canStop && stopRequested) {
                             Text(
                                 text = stringResource(R.string.training_stop_requested),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
-                }
-            }
-            if (job.canRerun && !showingSnapshot) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onRerun,
-                        // 送っている間はタップできなくする. 開始できた後も, 同じジョブから続けて開始できる (前の学習を残したまま比べるため)
-                        enabled = !rerunBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(if (rerunning) R.string.training_rerunning else R.string.training_rerun))
-                    }
-                    // 開始できたことを 1 回だけ読み上げる. 止める操作と同じく, 常に表示しているコンテナに liveRegion を付ける
+                    // やり直しを開始できたことを 1 回だけ読み上げる. 止める操作と同じく, 常に表示しているコンテナに liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        if (rerunStarted) {
+                        if (job.canRerun && rerunStarted) {
                             Text(
                                 text = stringResource(R.string.training_rerun_started),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -681,6 +742,78 @@ private fun JobCard(
             }
         }
     }
+}
+
+/**
+ * カードの大きな値. 項目の名前を上に小さく, 値を下に大きく出す (エポック, 残り時間, 所要時間).
+ * 読み上げは値の側で「エポック 3 / 20」のように名前と値をつなげて読む (InfoRow と同じ読み方). 値が無いときの「-」は「なし」と読む.
+ *
+ * @param alignEnd 右の端にそろえるか (残り時間と所要時間)
+ */
+@Composable
+private fun BigValue(@StringRes label: Int, value: Message, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
+    val labelText = stringResource(label)
+    val valueText = stringResource(value.id, *value.args.toTypedArray())
+    val spoken = if (value.id == R.string.value_none) {
+        stringResource(R.string.value_spoken_none, labelText)
+    } else {
+        stringResource(R.string.value_spoken, labelText, valueText)
+    }
+    // 右に寄せる欄は, 見出しと値の両方を欄の幅いっぱいにして右に寄せる (見出しと値が左右に離れて見えないため)
+    val align = if (alignEnd) TextAlign.End else TextAlign.Start
+    Column(modifier = modifier) {
+        Text(
+            text = labelText,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = align,
+            // clearAndSetSemantics {} は, この文字の読み上げを空にする (値の側がまとめて読むため)
+            modifier = Modifier
+                .then(if (alignEnd) Modifier.fillMaxWidth() else Modifier)
+                .clearAndSetSemantics {},
+        )
+        Text(
+            text = valueText,
+            // 「最初の検証が終わると出ます」のような文は, 数字と同じ大きさにすると行を取りすぎるので一回り小さくする
+            style = if (value.id in SENTENCE_VALUES) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = align,
+            // 右に寄せる値は, 幅を欄いっぱいにして, その中で右に寄せる. 文の幅に縮めたまま右寄せにすると,
+            // 折り返したときに行が文の枠の外 (右) に配置され, 大きな文字で切れて見えるため
+            modifier = Modifier
+                .then(if (alignEnd) Modifier.fillMaxWidth() else Modifier)
+                .semantics { contentDescription = spoken },
+        )
+    }
+}
+
+/** この文字の大きさ (端末の設定の倍率) 以上では, 大きな値を横に並べず縦に並べる. */
+private const val STACK_FONT_SCALE = 1.3f
+
+/** 数でなく文の値 (残り時間がまだ出ない理由). [BigValue] で一回り小さく出す. */
+private val SENTENCE_VALUES = setOf(
+    R.string.training_remaining_after_first_epoch,
+    R.string.training_remaining_after_first_valid,
+)
+
+/**
+ * カードの小さな補足 (開始時刻, 終了時刻, 経過時間). 見た目は [shown] (「開始 11/30 21:05」など) で,
+ * 読み上げは「開始時刻 11/30 21:05」のように項目の名前と値をつなげる. 値 [value] が無ければ「開始時刻 なし」と読む.
+ */
+@Composable
+private fun SmallValue(@StringRes label: Int, shown: String, value: String?, modifier: Modifier = Modifier) {
+    val labelText = stringResource(label)
+    val spoken = if (value == null) {
+        stringResource(R.string.value_spoken_none, labelText)
+    } else {
+        stringResource(R.string.value_spoken, labelText, value)
+    }
+    Text(
+        text = shown,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.semantics { contentDescription = spoken },
+    )
 }
 
 /**
