@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -45,6 +48,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,8 +135,8 @@ class MainScreenAdaptiveTest {
         // 詳細を開くと一覧と入れ替わり, 「結果の一覧へ戻る」が表示される
         openResultsTab()
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
     }
 
@@ -148,7 +152,7 @@ class MainScreenAdaptiveTest {
         openResultsTab()
         composeRule.onNodeWithText("結果").assertIsSelected()
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
     }
@@ -167,20 +171,23 @@ class MainScreenAdaptiveTest {
 
         // 選ぶと, 一覧を残したまま右に詳細が表示される. 赤の判定の結論は隠れたまま
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細")
-            .assertIsDisplayed()
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の一覧へ戻る").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").assertDoesNotExist()
         composeRule.onAllNodesWithText("承知の上で結論を見る").assertCountEquals(2)
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
 
         // 一覧が左, 詳細が右に並ぶ (読み上げもこの順)
+        // 詳細の題は戻る矢印や共有のボタンと縦の中央にそろえるので, 上端は一覧の題と同じにならない.
+        // そこで, 2 つの題が同じ行に重なるかを見る
         val list = composeRule.onNodeWithText("結果の要約").getUnclippedBoundsInRoot()
-        val detail = composeRule.onNodeWithText("結果の詳細").getUnclippedBoundsInRoot()
+        val detail = composeRule.onAllNodes(
+            hasAnyAncestor(hasTestTag(RESULT_DETAIL_TAG)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading),
+        ).onFirst().getUnclippedBoundsInRoot()
         assertTrue("詳細が一覧の右にあること", detail.left > list.left)
-        assertTrue("同じ高さから始まること", detail.top == list.top)
+        assertTrue("一覧と同じ行に並ぶこと", detail.top < list.bottom && detail.bottom > list.top)
     }
 
     @Test
@@ -196,7 +203,7 @@ class MainScreenAdaptiveTest {
         // 画面の回転と同じに作り直しても, 選んだ結果と承知は残る
         composeRule.activityRule.scenario.recreate()
         show(WidthClass.Expanded)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         // 作り直した後は一覧を再読み込みするので, 結論が 2 か所に表示されるのを待つ
         composeRule.waitUntilCount(hasText("解約を見分けます"), 2)
         composeRule.onAllNodesWithText("解約を見分けます").assertCountEquals(2)
@@ -215,7 +222,7 @@ class MainScreenAdaptiveTest {
         show(WidthClass.Expanded, mainViewModel)
         openResultsTab()
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
 
         composeRule.onNodeWithText("問題").performClick()
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("p2", "図形の仕分け")) }
@@ -248,13 +255,13 @@ class MainScreenAdaptiveTest {
         }
         openResultsTab()
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の一覧へ戻る").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").assertIsDisplayed()
 
         composeRule.runOnIdle { widthClass.value = WidthClass.Expanded }
 
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の一覧へ戻る").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").assertDoesNotExist()
     }
 
     /** 読み込みの回数を数える, 結果 2 件の一覧を返す結果のタブの ViewModel の作り方. */
@@ -302,7 +309,7 @@ class MainScreenAdaptiveTest {
 
         // 2 件続けて選んでも再読み込みしない. 選んだカードには「選択中」が付く
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.clickDetail(LETTERS)
         composeRule.onNodeWithText("選択中").assertIsDisplayed()
         composeRule.waitForIdle()
@@ -345,7 +352,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNodeWithText("結果").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntilCount(hasContentDescription("詳細を見る: $CHURN"))
         composeRule.onNode(hasContentDescription("詳細を見る: $CHURN")).performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         // 一覧はカードまでスクロールしてあるので, 見出しは画面の外にある (一覧が左に残っていることだけ見る)
         composeRule.onNodeWithText("結果の要約").assertExists()
         // 縦の帯がスクロールできるので, 一番下のタブにも届く
@@ -373,14 +380,14 @@ class MainScreenAdaptiveTest {
         }
         openResultsTab()
         composeRule.clickDetail(CHURN)
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.waitForIdle()
         val beforeLeaving = loads.get()
 
         // 詳細を選んだまま他のタブへ移って戻ると, 詳細が戻り, 一覧を再読み込みする
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.waitForIdle()
         assertTrue("戻ったときに読み直すこと", loads.get() > beforeLeaving)
     }

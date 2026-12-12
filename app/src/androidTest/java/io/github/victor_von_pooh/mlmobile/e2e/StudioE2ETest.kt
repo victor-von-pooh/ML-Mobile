@@ -33,6 +33,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
@@ -59,6 +60,7 @@ import io.github.victor_von_pooh.mlmobile.screenTexts
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectStatus
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.waitUntilOrReport
 import io.ktor.client.engine.HttpClientEngine
@@ -550,7 +552,8 @@ class StudioE2ETest {
         composeRule.onNode(
             hasContentDescription("詳細を見る: ", substring = true) and hasClickAction() and hasAnyAncestor(badCard),
         ).performScrollTo().performClick()
-        waitForText("結果の詳細")
+        // 詳細の題は結果ごとに変わる (「12/10 22:53 の結果」) ので, 詳細の画面の目印で待つ
+        composeRule.waitUntil(30_000) { detailShown() }
         waitForText("結論はまだ出していません。")
         assertDecidedHidden()
         composeRule.onAllNodes(hasText("承知の上で結論を見る") and hasClickAction())[0].performScrollTo().performClick()
@@ -566,8 +569,8 @@ class StudioE2ETest {
         waitForText("この結果の元になった学習は、この問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細が開いたままなら一覧へ戻し, 次の手順のために 1 つ目の問題を選び直す
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.waitUntil(10_000) { exists("結果の要約") || exists("結果の詳細") }
-        if (exists("結果の詳細")) {
+        composeRule.waitUntil(10_000) { exists("結果の要約") || detailShown() }
+        if (detailShown()) {
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         }
         waitForText("結果の要約")
@@ -887,6 +890,9 @@ class StudioE2ETest {
     private val resultTitle = SemanticsMatcher("結果のカードの題") { node ->
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { RESULT_TITLE.matches(it.text) }
     }
+
+    /** 結果の詳細の画面が表示されているか. */
+    private fun detailShown(): Boolean = composeRule.onAllNodes(hasTestTag(RESULT_DETAIL_TAG)).fetchSemanticsNodes().isNotEmpty()
 
     /** 結果のカードの題があるか. */
     private fun existsResultTitle(): Boolean = composeRule.onAllNodes(resultTitle).fetchSemanticsNodes().isNotEmpty()

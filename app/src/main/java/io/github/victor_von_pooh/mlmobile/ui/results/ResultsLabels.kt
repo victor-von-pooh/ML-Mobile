@@ -155,7 +155,7 @@ private val PLAIN_HEADS =
 
 /**
  * 判定のバッジの次の行に出す, 既定の理由の文の番号. ML-Provide の画面と同じ文.
- * 緑, 黄, 赤は段階の理由 ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
+ * 緑, 黄, 赤は判定の理由 ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
  * 灰 (判定が無いか判定できない) では使わない. 判定できないことはバッジで伝え, 理由があれば [experimentGrayReason] で次の行に出す.
  */
 @StringRes
@@ -167,7 +167,7 @@ fun experimentHeadlineId(level: VerdictLevel): Int =
         VerdictLevel.None -> R.string.experiment_headline_none
     }
 
-/** 理由の文に段階の理由 ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で理由があれば使う. 灰は使わない. */
+/** 理由の文に判定の理由 ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で理由があれば使う. 灰は使わない. */
 fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
     verdict.levelType != VerdictLevel.None && verdict.reason != null
 

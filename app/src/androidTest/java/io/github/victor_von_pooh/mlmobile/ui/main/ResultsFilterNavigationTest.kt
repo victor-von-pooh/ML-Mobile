@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -42,6 +44,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,11 +161,11 @@ class ResultsFilterNavigationTest {
         composeRule.onNode(lastButton).assertIsNotDisplayed()
 
         composeRule.onNode(lastButton).performScrollTo().performClick()
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         pressBack()
 
         // 一覧に戻り, スクロール位置が保たれている (先頭に戻らず, 一番下のカードが見える)
-        composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertDoesNotExist()
         composeRule.onNode(lastButton).assertIsDisplayed()
         composeRule.onNodeWithText("12/1 01:00 の結果").assertIsNotDisplayed()
     }

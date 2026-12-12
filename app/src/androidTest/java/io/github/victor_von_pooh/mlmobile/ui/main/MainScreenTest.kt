@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
@@ -49,6 +50,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -621,7 +623,7 @@ class MainScreenTest {
 
         // カードの「詳細を見る」で詳細が開き, 赤の結論は隠れたまま. 下の帯は「結果」のまま
         composeRule.clickDetail("12/1 09:30 の結果")
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("結論はまだ出していません。").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
         composeRule.onNodeWithText("結果").assertIsSelected()
@@ -629,7 +631,7 @@ class MainScreenTest {
         // 詳細で結論を見ると, 戻った一覧でも表示されている
         clickAcknowledge()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の一覧へ戻る").performClick()
+        composeRule.onNodeWithContentDescription("結果の一覧へ戻る").performClick()
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertIsDisplayed()
 
@@ -637,7 +639,7 @@ class MainScreenTest {
         composeRule.clickDetail("12/1 09:30 の結果")
         composeRule.onNodeWithText("問題").performClick()
         composeRule.onNodeWithText("結果").performClick()
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("解約を見分けます").assertDoesNotExist()
     }
 
@@ -648,7 +650,7 @@ class MainScreenTest {
         clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("12/1 09:30 の結果")
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
 
         // 詳細を開いたまま他のタブで問題を選び替え, 結果のタブへ戻ると, 古い問題の詳細でなく一覧から始まる
         composeRule.onNodeWithText("問題").performClick()
@@ -657,7 +659,7 @@ class MainScreenTest {
 
         composeRule.onNodeWithText("結果の要約").assertIsDisplayed()
         composeRule.onNodeWithText("問題: 図形の仕分け").assertIsDisplayed()
-        composeRule.onNodeWithText("結果の詳細").assertDoesNotExist()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -683,7 +685,7 @@ class MainScreenTest {
         clickProblemCard()
         composeRule.onNodeWithText("結果").performClick()
         composeRule.clickDetail("12/1 09:30 の結果")
-        composeRule.onNodeWithText("結果の詳細").assertIsDisplayed()
+        composeRule.onNodeWithTag(RESULT_DETAIL_TAG).assertIsDisplayed()
 
         composeRule.onNodeWithText("結果").performClick()
 
