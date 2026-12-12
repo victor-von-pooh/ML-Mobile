@@ -240,12 +240,12 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("完了").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        // 経過時間も所要時間も分の単位
-        composeRule.onNodeWithText("2 分").assertIsDisplayed()
+        // 経過時間も所要時間も分の単位. 経過時間と開始時刻は小さな補足の文で出す
+        composeRule.onNodeWithText("経過時間 2 分").assertIsDisplayed()
         composeRule.onNodeWithText("10 分").assertIsDisplayed()
-        composeRule.onNodeWithText("11/30 21:05").assertIsDisplayed()
+        composeRule.onNodeWithText("開始 11/30 21:05").assertIsDisplayed()
         // 値の無い欄 (完了の開始) は「-」
-        assertTrue(composeRule.onAllNodesWithText("-").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithText("開始 -").assertIsDisplayed()
         // 最初のエポックの間の残り時間は, 「-」でなく, いつ出るかを書く
         composeRule.onNodeWithText("最初のエポックが終わると出ます").assertIsDisplayed()
     }
@@ -255,7 +255,7 @@ class TrainingScreenTest {
         showContent()
 
         // 終わったジョブは終わった時刻と所要時間を表示し, 動いているジョブは経過時間を表示する
-        composeRule.onNodeWithText("11/30 21:35").assertIsDisplayed()
+        composeRule.onNodeWithText("終了時刻 11/30 21:35").assertIsDisplayed()
         // 項目の名前は値と 1 つに連結して読むので, 読み上げの文で確認する
         composeRule.onAllNodes(hasContentDescription("所要時間 10 分")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間 2 分")).assertCountEquals(1)
@@ -822,7 +822,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("再読み込み").assertIsDisplayed()
         composeRule.onNodeWithText("実行中").assertIsDisplayed()
         composeRule.onNodeWithText("3 / 20").assertIsDisplayed()
-        composeRule.onNodeWithText("2 分").assertIsDisplayed()
+        composeRule.onNodeWithText("経過時間 2 分").assertIsDisplayed()
         // 実行中のジョブでも, 一覧のキャッシュの中では止める操作と曲線を表示しない
         composeRule.onAllNodesWithText("学習を止める").assertCountEquals(0)
         composeRule.onAllNodesWithText("同じ設定でやり直す").assertCountEquals(0)

@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -94,7 +95,9 @@ class TrainingScreenshotTest {
         ),
     )
 
-    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<TrainingJob>>) =
+    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<TrainingJob>>) {
+        // 色のリソース (状態の色) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
+        if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(composeRule, name, darkTheme) {
             TrainingContent(
                 state = state, problemName = "解約の引き止め", selectedJob = null,
@@ -104,6 +107,7 @@ class TrainingScreenshotTest {
                 nowMs = 0L,
             )
         }
+    }
 
     private val live = Loadable(value = jobs, loadedAtMs = 0L)
     private val liveEnded = Loadable(value = ended, loadedAtMs = 0L)
@@ -113,7 +117,9 @@ class TrainingScreenshotTest {
     )
 
     /** 曲線の真ん中あたりをタップして値の表示を開き, 検証の系列を隠す (値の表示と取り消し線を撮る). */
-    private fun captureCurveReadout(name: String, darkTheme: Boolean) =
+    private fun captureCurveReadout(name: String, darkTheme: Boolean) {
+        // 色のリソース (状態の色) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
+        if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(
             composeRule, name, darkTheme,
             beforeCapture = {
@@ -126,6 +132,7 @@ class TrainingScreenshotTest {
         ) {
             Column(modifier = Modifier.padding(16.dp)) { CurveChart(curve) }
         }
+    }
 
     @Test
     fun light() = capture("training_light", darkTheme = false, state = live)

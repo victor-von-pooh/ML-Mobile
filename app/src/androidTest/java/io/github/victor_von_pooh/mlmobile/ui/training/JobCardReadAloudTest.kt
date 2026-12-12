@@ -79,7 +79,7 @@ class JobCardReadAloudTest {
     private val card = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
     @Test
-    fun cardIsOneButtonThatReadsStateEpochAndStartTime() {
+    fun cardIsOneButtonThatReadsStateStartTimeAndEpoch() {
         show(Loadable(value = listOf(running)))
 
         val node = composeRule.onNode(card)
@@ -87,8 +87,8 @@ class JobCardReadAloudTest {
         val config = node.fetchSemanticsNode().config
         assertEquals(Role.Button, config.getOrNull(SemanticsProperties.Role))
         assertEquals(false, config.getOrNull(SemanticsProperties.Selected))
-        // 状態の名前, エポック, 開始時刻を 1 まとまりで読み上げる. 経過時間と残り時間は含まない
-        assertEquals(listOf("実行中", "エポック 12 / 20", "開始時刻 11/30 21:05"), node.fetchSemanticsNode().descriptions())
+        // 画面の並び (頭の行の状態の名前と開始時刻, 大きな値のエポック) の順に 1 まとまりで読み上げる. 経過時間と残り時間は含まない
+        assertEquals(listOf("実行中", "開始時刻 11/30 21:05", "エポック 12 / 20"), node.fetchSemanticsNode().descriptions())
     }
 
     /**
@@ -98,13 +98,13 @@ class JobCardReadAloudTest {
     private fun spokenCountContaining(text: String): Int = composeRule.talkBackOrderOfAll().count { it.contains(text) }
 
     @Test
-    fun warningIsReadOnceRightAfterTheStateName() {
+    fun warningIsReadOnceRightAfterTheHeader() {
         show(Loadable(value = listOf(running.copy(warning = "loss_not_finite"))))
 
         val node = composeRule.onNode(card).fetchSemanticsNode()
-        // 状態名の次に「警告: …」を読み上げ, その後にエポックと開始時刻を読み上げる
+        // 頭の行 (状態の名前と開始時刻) の次に「警告: …」を読み上げ, その後にエポックを読み上げる
         assertEquals(
-            listOf("実行中", "警告: loss が NaN になりました。", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN になりました。", "エポック 12 / 20"),
             node.descriptions(),
         )
         // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
@@ -114,21 +114,21 @@ class JobCardReadAloudTest {
     }
 
     @Test
-    fun warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead() {
+    fun warningOfSelectedCardIsReadAfterTheHeaderAndSelectedIsNotRead() {
         show(Loadable(value = listOf(running.copy(warning = "loss_stalled"))), selectedJob = "j2")
 
         val node = composeRule.onNode(card).fetchSemanticsNode()
         assertEquals(true, node.config.getOrNull(SemanticsProperties.Selected))
-        // 「選択中」のテキストは読み上げず (選択状態で伝わる), 状態名の次に警告を読み上げる
+        // 「選択中」のテキストは読み上げず (選択状態で伝わる), 頭の行の次に警告を読み上げる
         assertEquals(
-            listOf("実行中", "警告: loss が下がっていません。", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が下がっていません。", "エポック 12 / 20"),
             node.descriptions(),
         )
         assertEquals(1, spokenCountContaining("loss が下がっていません。"))
     }
 
     @Test
-    fun warningIsReadAfterTheStateNameInSnapshotCard() {
+    fun warningIsReadAfterTheHeaderInSnapshotCard() {
         show(
             Loadable(
                 problem = ApiProblem.Unreachable,
@@ -137,7 +137,7 @@ class JobCardReadAloudTest {
         )
 
         assertEquals(
-            listOf("実行中", "警告: loss が NaN になりました。", "エポック 12 / 20", "開始時刻 11/30 21:05"),
+            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN になりました。", "エポック 12 / 20"),
             composeRule.onNode(card).fetchSemanticsNode().descriptions(),
         )
         assertEquals(1, spokenCountContaining("loss が NaN になりました。"))
@@ -161,7 +161,7 @@ class JobCardReadAloudTest {
         show(Loadable(value = listOf(TrainingJob(job = "j3", state = "failed"))))
 
         assertEquals(
-            listOf("失敗", "エポック なし", "開始時刻 なし", "終了時刻 なし", "所要時間 なし"),
+            listOf("失敗", "開始時刻 なし", "エポック なし", "所要時間 なし", "終了時刻 なし"),
             composeRule.onNode(card).fetchSemanticsNode().descriptions(),
         )
     }
