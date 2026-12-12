@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -237,13 +238,13 @@ private fun ConnectBody(
         val busy = state.status == ConnectStatus.Loading || state.status == ConnectStatus.Checking
         if (!busy) {
             if (state.status is ConnectStatus.Connected) {
-                Button(onClick = onOpenMain, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onOpenMain, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(R.string.connect_open_main))
                 }
             }
             val failed = state.status as? ConnectStatus.Failed
             if (failed != null && canRetry(failed.problem)) {
-                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(R.string.connect_retry))
                 }
             }
@@ -255,7 +256,7 @@ private fun ConnectBody(
             // 塗りのボタンは次に押す 1 つだけにする. 上の「問題を見る」か「もう一度接続する」が無いときは, 読み取りが次に押すボタン
             val scanIsNext = state.status !is ConnectStatus.Connected && !(failed != null && canRetry(failed.problem))
             if (scanIsNext) {
-                Button(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onStartScan, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(scanLabel))
                 }
             } else {
@@ -360,3 +361,6 @@ private fun ConnectContentPreview() {
         )
     }
 }
+
+/** 画面のテストが, 塗りのボタン (次に押す 1 つ) を見分けるためのタグ. */
+internal const val PRIMARY_BUTTON_TAG = "primary_button"
