@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +42,7 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
+import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -252,13 +252,24 @@ private fun ConnectBody(
             } else {
                 R.string.connect_rescan
             }
-            OutlinedButton(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(scanLabel))
+            // 塗りのボタンは次に押す 1 つだけにする. 上の「問題を見る」か「もう一度接続する」が無いときは, 読み取りが次に押すボタン
+            val scanIsNext = state.status !is ConnectStatus.Connected && !(failed != null && canRetry(failed.problem))
+            if (scanIsNext) {
+                Button(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(scanLabel))
+                }
+            } else {
+                OutlinedButton(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(scanLabel))
+                }
             }
             if (state.hasSaved) {
-                TextButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.connect_forget))
-                }
+                // 接続先の削除は取り消せないので, 赤の枠のボタンにする
+                DangerOutlinedButton(
+                    text = stringResource(R.string.connect_forget),
+                    onClick = onForget,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
