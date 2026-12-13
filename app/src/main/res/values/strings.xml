@@ -281,6 +281,7 @@
     <string name="results_conclusion">結論</string>
     <string name="results_reasons_reliable">当てにできる理由</string>
     <string name="results_reasons_unreliable">なぜ当てにできないか</string>
+    <string name="results_reasons_unknown">なぜ確認できないか</string>
     <string name="results_curve_row">元の学習の loss 曲線</string>
     <string name="results_more">詳しく</string>
     <string name="results_experiment_text">学習の評価の数字</string>
