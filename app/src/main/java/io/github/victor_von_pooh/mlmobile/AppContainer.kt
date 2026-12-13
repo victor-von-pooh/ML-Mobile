@@ -69,6 +69,12 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     val snapshotStore = SnapshotStore(File(context.filesDir, "snapshots"))
 
     /**
+     * ML-Studio の今の様子 (接続の状態). 接続した後の画面の上の帯が全てのタブで読む.
+     * 接続先を消したとき, 替えたとき, 保存し直したときに [connectionStore] が戻すので, それより前に作る.
+     */
+    val studioStatus = StudioStatus()
+
+    /**
      * 接続先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
      * 接続先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴と一覧のキャッシュも消す.
      */
@@ -96,13 +102,12 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
                 // キャッシュを消せなくても, 接続先を消す流れは止めない (キャッシュは接続先ごとに分けてあるので, 別の ML-Studio には表示されない)
             }
         },
+        // 同じ ML-Studio に QR コードを読み取り直したとき (トークンだけ替わる) も, 前のトークンの接続の状態を表示しない
+        onSaved = { studioStatus.reset() },
     )
 
     /** 接続コードの交換で伝えるスマホの名前を読むもの. */
     val deviceNameReader = DeviceNameReader.create(context.contentResolver)
-
-    /** ML-Studio の今の様子 (接続の状態). 接続した後の画面の上の帯が全てのタブで読む. */
-    val studioStatus = StudioStatus()
 
     /** 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面が使う. 問い合わせの結果は [studioStatus] に記録する. */
     val studioClient = StudioClient(connectionStore, studioApi, studioStatus)

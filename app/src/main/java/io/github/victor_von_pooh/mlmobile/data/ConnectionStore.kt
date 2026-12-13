@@ -53,11 +53,14 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
  * @param cipher トークンの暗号と復号. 本物は [KeystoreTokenCipher], 単体テストでは偽物を渡す
  * @param onForget 接続先を消したとき, 替えたとき, 読めなくて捨てたときに呼ぶ. 別の ML-Studio の問題の履歴 (写真の履歴) が
  *   残らないよう, 端末に残したものを消す側が渡す
+ * @param onSaved [save] で保存できたときに呼ぶ. 宛先が同じでトークンだけ替えたときも呼ぶ ([onForget] は呼ばれない).
+ *   前のトークンで問い合わせた接続の状態 (「再接続が必要」など) を, 保存し直した後に表示しないため
  */
 class ConnectionStore(
     private val dataStore: DataStore<Preferences>,
     private val cipher: TokenCipher,
     private val onForget: suspend () -> Unit = {},
+    private val onSaved: () -> Unit = {},
 ) {
     /**
      * 保存した接続先. 保存していなければ null.
@@ -136,7 +139,7 @@ class ConnectionStore(
      * - 保存してある別の宛先と同じなら, その件を今使う 1 件にして, 今まで使っていた件を保存したままほかの件へ回す
      * - 新しい宛先なら, 今まで使っていた件をほかの件へ回して追加する
      *
-     * 宛先が替わったら `since` を消し (別の ML-Studio の時刻を引き継がないため), [onForget] を呼ぶ.
+     * 宛先が替わったら `since` を消し (別の ML-Studio の時刻を引き継がないため), [onForget] を呼ぶ. 保存できたら [onSaved] を呼ぶ.
      * 新しい宛先で [MAX_STUDIOS] 件を超えるときは何も書かずに投げる (前もって [canSave] で調べる).
      *
      * @throws TokenCipherException トークンを暗号にできなかったとき (何も書かない)
@@ -177,6 +180,7 @@ class ConnectionStore(
             preferences.remove(MIGRATION_FAILURES)
         }
         if (full) throw TooManyStudiosException()
+        onSaved()
     }
 
     /**

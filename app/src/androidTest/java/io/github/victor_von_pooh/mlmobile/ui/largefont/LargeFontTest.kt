@@ -550,6 +550,28 @@ class LargeFontTest {
         assertEquals(TOP_BAR_ORDER, composeRule.talkBackOrder(TOP_BAR_ORDER.reversed()))
     }
 
+    /**
+     * 接続の状態の語で一番長い「再接続が必要」でも, 文字を最大にしたときにボタンが下の行に回り, 画面に収まることを確認する.
+     */
+    @Test
+    fun topBarFitsLongestConnectionStateWhenStacked() {
+        showLarge {
+            io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(
+                title = "問題の一覧と進捗",
+                useRail = false,
+                onOpenConnect = {},
+                onOpenSettings = {},
+                connection = io.github.victor_von_pooh.mlmobile.data.ConnectionState.NeedsConnect,
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("ML-Studio との接続: 再接続が必要").assertIsDisplayed()
+        val connect = composeRule.onNodeWithContentDescription("ML-Studio との接続: 再接続が必要").fetchSemanticsNode().positionInRoot.y
+        val name = composeRule.onNodeWithText("問題の一覧と進捗").fetchSemanticsNode().positionInRoot.y
+        assertTrue("ボタンが名前の下の行にある", connect > name)
+        composeRule.assertFitsLargeFont()
+    }
+
     @Test
     fun mainWithRailInTwoColumns() {
         val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)

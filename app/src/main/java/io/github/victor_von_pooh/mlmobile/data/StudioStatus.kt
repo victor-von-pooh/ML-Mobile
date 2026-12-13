@@ -20,7 +20,7 @@ enum class ConnectionState {
     /** 最後の問い合わせが届かなかった ([isNetworkError]). 待てば戻ることが多い. */
     Unreachable,
 
-    /** 接続先が無い, 形が合わない, トークンが合わない ([needsConnect]). QR コードを読み取り直すまで戻らない. */
+    /** 接続先が無い, 形式が合わない, トークンが合わない ([needsConnect]). QR コードを読み取り直すまで戻らない. */
     NeedsConnect,
     ;
 
@@ -44,6 +44,13 @@ enum class ConnectionState {
  * タブの画面の ViewModel はタブごとに作られるので, タブをまたいで出す値はここに置く.
  * 値は端末に保存しない (アプリを開き直したら問い合わせ直せば分かり, 古い値を表示しないため).
  * [AppContainer][io.github.victor_von_pooh.mlmobile.AppContainer] が 1 つ作り, [StudioClient] が問い合わせのたびに書く.
+ *
+ * 問い合わせは並んで走り, 終わる順は出した順と限らない (写真の推論は長く待つ). そこで, 問い合わせを始めるときに
+ * [begin] で増え続ける番号を取り, 終わったら [record] にその番号を渡す. 今までに反映した番号より新しい結果だけを反映する.
+ * 遅れて返った古い結果 (時間切れや 401) で, 後から始めて成功した結果を上書きしないため.
+ * [reset] は, それまでに配った番号を全て古いものにする (前の接続先への問い合わせの結果を, 後から反映しないため).
+ *
+ * 番号と値は複数のスレッド (コルーチンの Dispatcher) から触るので, `synchronized` で 1 つずつ扱う.
  */
 class StudioStatus {
     private val _connection = MutableStateFlow(ConnectionState.Unknown)
@@ -51,13 +58,31 @@ class StudioStatus {
     /** 今の接続先との接続の状態. */
     val connection: StateFlow<ConnectionState> = _connection.asStateFlow()
 
-    /** 問い合わせの結果 [result] を記録する. */
-    fun record(result: ApiResult<*>) {
+    /** 最後に配った番号. */
+    private var issued = 0L
+
+    /** 最後に反映した番号. [reset] では, その時点で配った番号まで進める. */
+    private var applied = 0L
+
+    /** 問い合わせを始めるときに呼び, その問い合わせの番号を返す. */
+    @Synchronized
+    fun begin(): Long = ++issued
+
+    /** [ticket] の番号の問い合わせの結果 [result] を, 今までに反映したものより新しければ記録する. */
+    @Synchronized
+    fun record(ticket: Long, result: ApiResult<*>) {
+        if (ticket <= applied) return
+        applied = ticket
         _connection.value = ConnectionState.of(result)
     }
 
-    /** 接続先を消したか替えたときに, まだ問い合わせていない状態に戻す (前の ML-Studio の状態を表示しないため). */
+    /**
+     * 接続先を消したか替えたか保存し直したときに, まだ問い合わせていない状態に戻す.
+     * それまでに始めた問い合わせの結果は, 後から返っても反映しない (前の接続先やトークンの状態を表示しないため).
+     */
+    @Synchronized
     fun reset() {
+        applied = issued
         _connection.value = ConnectionState.Unknown
     }
 }
