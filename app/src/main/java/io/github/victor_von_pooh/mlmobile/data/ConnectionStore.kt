@@ -151,7 +151,9 @@ class ConnectionStore(
         // edit の中の書き換えはまとめて 1 度にファイルへ書かれる (途中で止まっても半分だけ書かれない)
         var changed = false
         var full = false
-        editAndForget(forget = { changed }) { preferences ->
+        // onSaved も取り消されない範囲で呼ぶ (書き込みの直後に呼び元が取り消されても, 前のトークンの状態を残さないため).
+        // 件数を超えて何も書かなかったときは呼ばない
+        editAndForget(forget = { changed }, afterForget = { if (!full) onSaved() }) { preferences ->
             val activeUrl = preferences[URL]
             val others = readOthers(preferences)
             val same = others.firstOrNull { it.url == connection.url }
@@ -180,7 +182,6 @@ class ConnectionStore(
             preferences.remove(MIGRATION_FAILURES)
         }
         if (full) throw TooManyStudiosException()
-        onSaved()
     }
 
     /**
@@ -560,13 +561,18 @@ class ConnectionStore(
      *
      * 書き込みの後に呼び元 (ViewModel の `viewModelScope` など) が取り消されても [onForget] が抜けないよう,
      * `NonCancellable` (取り消されない) で包む. 抜けると, 接続先は替わったのに前の ML-Studio の
-     * 写真の履歴と一覧のキャッシュが残る. [forget] は書き込みの後に評価し, 真のときだけ [onForget] を呼ぶ.
+     * 写真の履歴と一覧のキャッシュが残る. [forget] は書き込みの後に評価し, 真のときだけ [onForget] を呼ぶ. [afterForget] はその後に必ず呼ぶ.
      * [onForget] の中の失敗 (ファイルを消せないなど) は, 呼ぶ側で捕まえて続ける決まり ([io.github.victor_von_pooh.mlmobile.AppContainer]).
      */
-    private suspend fun editAndForget(forget: () -> Boolean, transform: (MutablePreferences) -> Unit) {
+    private suspend fun editAndForget(
+        forget: () -> Boolean,
+        afterForget: () -> Unit = {},
+        transform: (MutablePreferences) -> Unit,
+    ) {
         withContext(NonCancellable) {
             dataStore.edit { transform(it) }
             if (forget()) onForget()
+            afterForget()
         }
     }
 

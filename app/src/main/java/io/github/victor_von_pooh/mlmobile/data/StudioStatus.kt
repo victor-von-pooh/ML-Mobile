@@ -46,11 +46,12 @@ enum class ConnectionState {
  * [AppContainer][io.github.victor_von_pooh.mlmobile.AppContainer] が 1 つ作り, [StudioClient] が問い合わせのたびに書く.
  *
  * 問い合わせは並んで走り, 終わる順は出した順と限らない (写真の推論は長く待つ). そこで, 問い合わせを始めるときに
- * [begin] で増え続ける番号を取り, 終わったら [record] にその番号を渡す. 今までに反映した番号より新しい結果だけを反映する.
+ * [begin] で増え続ける番号を取り, 終わったら [record] にその番号を渡す. 今までに反映した番号より新しい結果だけを反映するので,
+ * 最後に始めた問い合わせの結果が残る.
  * 遅れて返った古い結果 (時間切れや 401) で, 後から始めて成功した結果を上書きしないため.
  * [reset] は, それまでに配った番号を全て古いものにする (前の接続先への問い合わせの結果を, 後から反映しないため).
  *
- * 番号と値は複数のスレッド (コルーチンの Dispatcher) から触るので, `synchronized` で 1 つずつ扱う.
+ * 番号と値は複数のスレッド (コルーチンの Dispatcher) から触るので, `@Synchronized` で 1 つずつ扱う.
  */
 class StudioStatus {
     private val _connection = MutableStateFlow(ConnectionState.Unknown)

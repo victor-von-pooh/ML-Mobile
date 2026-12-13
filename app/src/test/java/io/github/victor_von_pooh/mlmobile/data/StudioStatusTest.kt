@@ -95,6 +95,33 @@ class StudioStatusTest {
     }
 
     @Test
+    fun recordsResultStartedAfterReset() {
+        val status = StudioStatus()
+        status.record(status.begin(), ApiResult.Failed(ApiProblem.Unauthorized))
+
+        status.reset()
+        // 戻した後に始めた問い合わせの結果は書ける
+        status.record(status.begin(), ApiResult.Ok(1))
+
+        assertEquals(ConnectionState.Connected, status.connection.value)
+    }
+
+    @Test
+    fun recordsPhotoSentToCurrentConnection() = runTest {
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        val current = Connection("http://mac.example.ts.net:8000", "secret-token")
+        store.save(current)
+        val engine = MockEngine {
+            respond("""{"id": "a"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val studioStatus = StudioStatus()
+
+        StudioClient(store, StudioApi(engine), studioStatus).postForm(current, "/predict", emptyList(), Item.serializer(), 1_000)
+
+        assertEquals(ConnectionState.Connected, studioStatus.connection.value)
+    }
+
+    @Test
     fun doesNotRecordResultOfPreviousConnection() = runTest {
         val studioStatus = StudioStatus()
         // アプリと同じく, 接続先を替えたら接続の状態を戻す
