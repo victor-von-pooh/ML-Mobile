@@ -29,8 +29,13 @@
     <string name="connect_open_main">問題を見る</string>
 
     <!-- 接続した後の画面 (上の帯と下のタブ) -->
-    <string name="main_open_connect">ML-Studio との接続</string>
     <string name="main_open_settings">設定を開く</string>
+    <!-- 上の帯の「ML-Studio との接続」のボタンの中に出す接続の状態. ボタンの幅に収めるため短い語にする -->
+    <string name="main_connection_connected">接続中</string>
+    <string name="main_connection_unreachable">接続できない</string>
+    <string name="main_connection_needs_connect">再接続が必要</string>
+    <string name="main_connection_unknown">確認中</string>
+    <string name="main_connection_spoken">ML-Studio との接続: %1$s</string>
     <string name="tab_problems">問題</string>
     <string name="tab_training">学習</string>
     <string name="tab_results">結果</string>
