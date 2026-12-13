@@ -72,7 +72,7 @@ class ProblemsScreenTest {
         progress = mapOf("problem" to StageProgress("blocked"), "data" to StageProgress("skip")),
     )
 
-    /** 全ての段階が済みか未着手で, 手を入れる段階が無い問題. */
+    /** 段階が済み, 実行中, 未着手のどれかだけで, 手を入れる段階が無い問題. */
     private val calm = Problem(
         id = "fedcba987654",
         name = "売上の予測",
@@ -81,7 +81,8 @@ class ProblemsScreenTest {
 
     @Test
     fun listsProblemsWithActionFirst() {
-        // ML-Studio が返した順は「手を入れる段階が無い, 古い, 前提が不足」. 手を入れる 2 件を上に, 返した順のまま並べる
+        // ML-Studio が返した順は, 売上の予測 (手を入れる段階が無い), 解約の引き止め (古い), 図形の写真の仕分け (前提が不足).
+        // 手を入れる 2 件を上に, 返した順のまま並べる
         show(Loadable(value = listOf(calm, churn, shapes)))
 
         val top = listOf("解約の引き止め", "図形の写真の仕分け", "売上の予測").map { name ->

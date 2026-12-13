@@ -20,7 +20,7 @@ class ActionFirstTest {
 
         val ordered = actionFirst(listOf(done, stale, fresh, blocked, running))
 
-        // 古いと前提が不足が先. それぞれの中は ML-Studio が返した順のまま. 未着手と実行中は手を入れる段階に数えない
+        // 「古い」と「前提が不足」の問題を先に並べる. それぞれの中は入力の順のまま. 未着手と実行中は手を入れる段階に数えない
         assertEquals(listOf("stale", "blocked", "done", "fresh", "running"), ordered.map { it.id })
     }
 
