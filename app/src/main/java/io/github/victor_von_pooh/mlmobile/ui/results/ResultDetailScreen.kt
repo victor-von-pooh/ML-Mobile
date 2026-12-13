@@ -357,7 +357,8 @@ private fun ConclusionBlock(brief: Brief) {
 }
 
 /**
- * 理由. 区切り線の下に見出しと箇条を置く. 見出しは判定で変える (当てにならないときは, 見出しの前に黄の印を付ける).
+ * 理由. 区切り線の下に見出しと箇条を置く. 見出しは判定で変える (ML-Provide の結論の画面の理由のカードと同じ 3 つ.
+ * 当てにならないときと確認できないときは, 見出しの前に黄の印を付ける).
  * 箇条が無ければ (古い ML-Studio) 理由の文を 1 つの箇条にする.
  */
 @Composable
@@ -371,7 +372,7 @@ private fun ReasonsSection(brief: Brief) {
             // 印は読み上げない (見出しの文で伝わるため)
             if (!reliable) StatusMark(StatusMeaning.Caution)
             Text(
-                text = stringResource(if (reliable) R.string.results_reasons_reliable else R.string.results_reasons_unreliable),
+                text = stringResource(reasonsHeading(brief.verdictType)),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
@@ -385,6 +386,17 @@ private fun ReasonsSection(brief: Brief) {
         }
     }
 }
+
+/**
+ * 理由の見出し. 確認できない (`unknown`) のは失敗ではなく, まだ確かめられないということなので,
+ * 「なぜ当てにできないか」と分けて「なぜ確認できないか」にする. 判定の値が無いときと未知の値は「なぜ当てにできないか」.
+ */
+internal fun reasonsHeading(verdict: Verdict): Int =
+    when (verdict) {
+        Verdict.Reliable -> R.string.results_reasons_reliable
+        Verdict.Unknown -> R.string.results_reasons_unknown
+        Verdict.Unreliable, Verdict.Unrecognized -> R.string.results_reasons_unreliable
+    }
 
 /** タップして別の画面を開く 1 行. 行の全体をタップでき, 高さは 48dp 以上. */
 @Composable

@@ -217,13 +217,15 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("この結果: 注意").assertIsDisplayed()
         composeRule.onNodeWithText("12 件のうち 7 件を「解約」と判断した").assertIsDisplayed()
         composeRule.onNodeWithText("保留の 1 件は accuracy に数えない。").assertIsDisplayed()
-        composeRule.onNodeWithText("なぜ当てにできないか").assertIsDisplayed()
+        // 確認できない結果の見出しは, 失敗と読まれないように「なぜ確認できないか」にする
+        composeRule.onNodeWithText("なぜ確認できないか").assertIsDisplayed()
+        composeRule.onNodeWithText("なぜ当てにできないか").assertDoesNotExist()
         composeRule.onNodeWithText("accuracy は 92% (12 件中 11 件)。").assertIsDisplayed()
         composeRule.onNodeWithText("差があるとは言えない。").assertIsDisplayed()
         // 上から, ラベル, 結論, 理由の順
         val y = { text: String -> composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         assertTrue(y("この結果: 注意") < y("12 件のうち 7 件を「解約」と判断した"))
-        assertTrue(y("12 件のうち 7 件を「解約」と判断した") < y("なぜ当てにできないか"))
+        assertTrue(y("12 件のうち 7 件を「解約」と判断した") < y("なぜ確認できないか"))
         // 学習の評価の数字は「詳しく」の中
         composeRule.onNodeWithText("accuracy 0.92 は比べる相手の 0.75 を上回ります").assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().performClick()
@@ -247,6 +249,8 @@ class ResultDetailScreenTest {
             .performClick()
 
         composeRule.onNodeWithText("決めた赤").assertIsDisplayed()
+        // 当てにならない結果の見出しは「なぜ当てにできないか」
+        composeRule.onNodeWithText("なぜ当てにできないか").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
 
