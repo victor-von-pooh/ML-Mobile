@@ -13,6 +13,7 @@ import io.github.victor_von_pooh.mlmobile.data.SnapshotStore
 import io.github.victor_von_pooh.mlmobile.data.onlyWhile
 import io.github.victor_von_pooh.mlmobile.data.StudioApi
 import io.github.victor_von_pooh.mlmobile.data.StudioClient
+import io.github.victor_von_pooh.mlmobile.data.StudioStatus
 import io.github.victor_von_pooh.mlmobile.data.connectionDataStore
 import io.github.victor_von_pooh.mlmobile.data.settingsDataStore
 import io.github.victor_von_pooh.mlmobile.notification.TrainingEventsScheduler
@@ -75,6 +76,8 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
         context.connectionDataStore,
         KeystoreTokenCipher(),
         onForget = {
+            // 前の ML-Studio の接続の状態は, 切り替えた先で表示しない
+            studioStatus.reset()
             // 前の ML-Studio のために保持した要求は, 切り替えた先で効かせない
             trainingOpenRequests.clear()
             shortcutRequests.clear()
@@ -98,8 +101,11 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     /** 接続コードの交換で伝えるスマホの名前を読むもの. */
     val deviceNameReader = DeviceNameReader.create(context.contentResolver)
 
-    /** 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面が使う. */
-    val studioClient = StudioClient(connectionStore, studioApi)
+    /** ML-Studio の今の様子 (接続の状態). 接続した後の画面の上の帯が全てのタブで読む. */
+    val studioStatus = StudioStatus()
+
+    /** 保存した接続先の ML-Studio に問い合わせる層. 接続した後の画面が使う. 問い合わせの結果は [studioStatus] に記録する. */
+    val studioClient = StudioClient(connectionStore, studioApi, studioStatus)
 
     /**
      * 一覧のキャッシュのスロットを作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.

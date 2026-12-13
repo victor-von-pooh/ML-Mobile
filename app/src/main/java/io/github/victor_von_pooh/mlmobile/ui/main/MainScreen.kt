@@ -12,6 +12,16 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
+import io.github.victor_von_pooh.mlmobile.data.ConnectionState
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -122,6 +132,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.needsAutoRefresh
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 下のタブ 1 つ分の決まり.
@@ -170,6 +181,7 @@ enum class MainTab(
  * @param findProblemName 問題の識別子から名前を取得する処理. 通知に名前が無かったときに使う (取得できなければ null).
  *   画面のテストでは決まった名前を返すものを渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
+ * @param connectionState 接続の状態. 既定はアプリ全体で 1 つの [AppContainer.studioStatus] の値. 画面のテストでは決まった値を渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まったものを渡せる
  * @param mainViewModel タブの間で共有する状態. 既定では, この画面を表示している行き先 (`MainRoute`) に結んだものを
  *   Android から受け取る (タブを移っても, 画面を回しても同じもの). 画面のテストでは決まったものを渡せる
@@ -196,6 +208,7 @@ fun MainScreen(
     rememberedProblem: suspend () -> SelectedProblem? = { rememberedProblemOf(container.widgetStore, container.connectionStore) },
     currentConnection: suspend () -> Int? = { container.connectionStore.activeUrl()?.let(::connectionKeyOf) },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
+    connectionState: StateFlow<ConnectionState> = container.studioStatus.connection,
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
@@ -206,6 +219,8 @@ fun MainScreen(
     photoViewModelFactory: (String) -> ViewModelProvider.Factory = { PhotoViewModel.factory(container, it) },
 ) {
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
+    // 接続の状態. どのタブの問い合わせでも新しくなり, 上の帯が全てのタブで表示する
+    val connection by connectionState.collectAsStateWithLifecycle()
 
     // 通知をタップして開いたときは, 通知の問題を選んで学習のタブへ移る.
     // 通知にジョブの識別子があれば, そのジョブの曲線も開く.
@@ -335,6 +350,7 @@ fun MainScreen(
                 MainTopBar(
                     title = stringResource(tab.title),
                     useRail = useRail,
+                    connection = connection,
                     onOpenConnect = openConnectAndClear,
                     onOpenSettings = openSettingsAndClear,
                 )
@@ -581,6 +597,28 @@ private class OneShot {
     }
 }
 
+/** 画面のテストが上の帯の「ML-Studio との接続」のボタンを探すタグ. */
+internal const val CONNECTION_BUTTON_TAG = "connection_button"
+
+/** 接続の状態の意味. 届いていれば緑, 届かなければ黄 (待てば戻ることが多いため), 接続し直すまで戻らなければ赤, 分からなければ灰. */
+internal fun ConnectionState.statusMeaning(): StatusMeaning =
+    when (this) {
+        ConnectionState.Connected -> StatusMeaning.Good
+        ConnectionState.Unreachable -> StatusMeaning.Caution
+        ConnectionState.NeedsConnect -> StatusMeaning.Alert
+        ConnectionState.Unknown -> StatusMeaning.Neutral
+    }
+
+/** 上の帯に表示する接続の状態の語. */
+@StringRes
+internal fun ConnectionState.label(): Int =
+    when (this) {
+        ConnectionState.Connected -> R.string.main_connection_connected
+        ConnectionState.Unreachable -> R.string.main_connection_unreachable
+        ConnectionState.NeedsConnect -> R.string.main_connection_needs_connect
+        ConnectionState.Unknown -> R.string.main_connection_unknown
+    }
+
 /** 画面のテストが下の帯と左端の縦の帯のどちらが表示されているかを見分けるタグ. */
 internal const val TAB_BAR_TAG = "tab_bar"
 internal const val TAB_RAIL_TAG = "tab_rail"
@@ -593,6 +631,10 @@ private const val NAV_FADE_MILLIS = 700
  * 上の帯. 今のタブの画面の名前 ([title]), 「ML-Studio との接続」のボタン, 設定のアイコンを並べる.
  * 画面の名前をタブの頭でなくこの帯の 1 行に置くのは, 縦向きで上の帯が画面の頭を取りすぎないため (題の行を 1 つ減らす).
  *
+ * 「ML-Studio との接続」のボタンは, 中に接続の状態 ([connection]) を状態のチップで表示する. どのタブを開いても,
+ * ML-Studio に届いているかが上の帯で分かるようにするため. 読み上げは「ML-Studio との接続: 接続中」の形で,
+ * 何のボタンかと今の状態を続けて読む.
+ *
  * 3 つが 1 行に収まらない幅 (文字を大きくした端末や狭い画面) では, ボタンを名前の下の行へ回す.
  * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定のアイコン (48dp) を加えて決める
  * (文字の倍率だけで決めると, 幅の広い端末で無駄に回し, 狭い端末で回し損ねるため).
@@ -601,16 +643,25 @@ private const val NAV_FADE_MILLIS = 700
  * `TopAppBar` は中身を自分の group に入れるので, 下の行へ回したボタンが group の外になり, 順を保てないため).
  */
 @Composable
-internal fun MainTopBar(title: String, useRail: Boolean, onOpenConnect: () -> Unit, onOpenSettings: () -> Unit) {
-    val connectLabel = stringResource(R.string.main_open_connect)
+internal fun MainTopBar(
+    title: String,
+    useRail: Boolean,
+    onOpenConnect: () -> Unit,
+    onOpenSettings: () -> Unit,
+    connection: ConnectionState = ConnectionState.Unknown,
+) {
+    val stateWord = stringResource(connection.label())
+    val connectSpoken = stringResource(R.string.main_connection_spoken, stateWord)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val titleStyle = MaterialTheme.typography.titleLarge
-    val buttonStyle = MaterialTheme.typography.labelLarge
-    // 横の余白. 名前の左 16dp, ボタンの内側の左右 12dp ずつ, 設定のアイコン 48dp, 右の余白 4dp
+    // 状態のチップの文字は太字の labelLarge
+    val chipStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+    // 横の余白. 名前の左 16dp, ボタンの内側の左右 4dp ずつ, チップの内側の左右 8dp ずつと印 16dp と間 4dp,
+    // 設定のアイコン 48dp, 右の余白 4dp
     val needed = with(density) {
-        measurer.measure(title, titleStyle).size.width.toDp() + measurer.measure(connectLabel, buttonStyle).size.width.toDp()
-    } + 16.dp + 24.dp + 48.dp + 4.dp
+        measurer.measure(title, titleStyle).size.width.toDp() + measurer.measure(stateWord, chipStyle).size.width.toDp()
+    } + 16.dp + 8.dp + 36.dp + 48.dp + 4.dp
     val horizontal = if (useRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
     // 上の帯の中身は, 切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
     val layoutDirection = LocalLayoutDirection.current
@@ -627,8 +678,21 @@ internal fun MainTopBar(title: String, useRail: Boolean, onOpenConnect: () -> Un
     BoxWithConstraints {
         val stacked = maxWidth - sideInset < needed
         val openConnect = @Composable {
-            TextButton(onClick = onOpenConnect, modifier = Modifier.semantics { traversalIndex = 1f }) {
-                Text(connectLabel)
+            // ボタンの中は状態のチップにする. チップに枠と余白があるので, ボタンの内側の余白は狭くする.
+            // 読み上げは, チップの状態の語だけでなく何のボタンかも伝えるため, 中身の読み上げを消して 1 つの文に置き換える
+            TextButton(
+                onClick = onOpenConnect,
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier
+                    .testTag(CONNECTION_BUTTON_TAG)
+                    .clearAndSetSemantics {
+                        contentDescription = connectSpoken
+                        role = Role.Button
+                        traversalIndex = 1f
+                        onClick { onOpenConnect(); true }
+                    },
+            ) {
+                StatusChip(meaning = connection.statusMeaning(), text = stateWord, mergeSemantics = false)
             }
         }
         // TopAppBar は使わない. TopAppBar は中身を自分の group (isTraversalGroup) に入れるので,
