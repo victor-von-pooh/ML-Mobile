@@ -13,6 +13,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasContentDescription
+import io.github.victor_von_pooh.mlmobile.data.ConnectionState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,6 +81,7 @@ class MainScreenTest {
         findProblemName: suspend (String) -> String? = { null },
         currentConnection: suspend () -> Int? = { CONNECTION_KEY },
         forgetNotices: ForgetNotices = ForgetNotices(),
+        connectionState: StateFlow<ConnectionState> = container.studioStatus.connection,
     ) {
         composeRule.setContent {
             MLMobileTheme {
@@ -91,9 +96,36 @@ class MainScreenTest {
                     rememberedProblem = rememberedProblem,
                     findProblemName = findProblemName,
                     currentConnection = currentConnection,
+                    connectionState = connectionState,
                     mainViewModel = mainViewModel,
                 )
             }
+        }
+    }
+
+    @Test
+    fun showsConnectionStateOnEveryTab() {
+        val state = MutableStateFlow(ConnectionState.Unreachable)
+        show(connectionState = state)
+
+        // 4 つのタブのどれを開いても, 上の帯のボタンが接続の状態を表示する
+        for (tab in listOf("問題", "学習", "結果", "写真")) {
+            composeRule.onNodeWithText(tab).performClick()
+            composeRule.onNodeWithContentDescription("ML-Studio との接続: 接続できない").assertIsDisplayed()
+        }
+
+        // 状態が替わると, 開いているタブのまま表示も替わる
+        state.value = ConnectionState.Connected
+        composeRule.onNodeWithContentDescription("ML-Studio との接続: 接続中").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsConnectionStateFromTabRead() {
+        // 接続先を保存していないので, 問題のタブの読み込みが「接続先が無い」で失敗し, 上の帯は「再接続が必要」になる
+        show()
+
+        composeRule.waitUntilOrReport("上の帯に接続の状態が出ません") {
+            composeRule.onAllNodes(hasContentDescription("ML-Studio との接続: 再接続が必要")).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -725,7 +757,7 @@ class MainScreenTest {
     fun opensConnect() {
         show()
 
-        composeRule.onNodeWithText("ML-Studio との接続").performClick()
+        composeRule.onNodeWithTag(CONNECTION_BUTTON_TAG).performClick()
 
         assertEquals(1, openedConnect)
     }

@@ -507,7 +507,7 @@ class LargeFontTest {
         composeRule.assertFitsLargeFont()
     }
 
-    private val TOP_BAR_ORDER = listOf("問題の一覧と進捗", "ML-Studio との接続", "設定を開く")
+    private val TOP_BAR_ORDER = listOf("問題の一覧と進捗", "ML-Studio との接続: 確認中", "設定を開く")
 
     /** 上の帯の 3 つの部品を読み上げる順 (traversalIndex の小さい順) の名前. 3 つが同じ group の直下にあることも確認する. */
     private fun topBarReadingOrder(): List<String> {
@@ -543,11 +543,33 @@ class LargeFontTest {
         showLarge { io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(title = "問題の一覧と進捗", useRail = false, onOpenConnect = {}, onOpenSettings = {}) }
 
         // 文字が大きいので, ボタンは下の行に回る
-        val connect = composeRule.onNodeWithText("ML-Studio との接続").fetchSemanticsNode().positionInRoot.y
+        val connect = composeRule.onNodeWithContentDescription("ML-Studio との接続: 確認中").fetchSemanticsNode().positionInRoot.y
         val name = composeRule.onNodeWithText("問題の一覧と進捗").fetchSemanticsNode().positionInRoot.y
         assertTrue("ボタンが名前の下の行にある", connect > name)
         assertEquals(TOP_BAR_ORDER, topBarReadingOrder())
         assertEquals(TOP_BAR_ORDER, composeRule.talkBackOrder(TOP_BAR_ORDER.reversed()))
+    }
+
+    /**
+     * 接続の状態の語で一番長い「再接続が必要」でも, 文字を最大にしたときにボタンが下の行に回り, 画面に収まることを確認する.
+     */
+    @Test
+    fun topBarFitsLongestConnectionStateWhenStacked() {
+        showLarge {
+            io.github.victor_von_pooh.mlmobile.ui.main.MainTopBar(
+                title = "問題の一覧と進捗",
+                useRail = false,
+                onOpenConnect = {},
+                onOpenSettings = {},
+                connection = io.github.victor_von_pooh.mlmobile.data.ConnectionState.NeedsConnect,
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("ML-Studio との接続: 再接続が必要").assertIsDisplayed()
+        val connect = composeRule.onNodeWithContentDescription("ML-Studio との接続: 再接続が必要").fetchSemanticsNode().positionInRoot.y
+        val name = composeRule.onNodeWithText("問題の一覧と進捗").fetchSemanticsNode().positionInRoot.y
+        assertTrue("ボタンが名前の下の行にある", connect > name)
+        composeRule.assertFitsLargeFont()
     }
 
     @Test
