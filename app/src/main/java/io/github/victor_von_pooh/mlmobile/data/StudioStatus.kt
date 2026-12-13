@@ -39,6 +39,37 @@ enum class ConnectionState {
 }
 
 /**
+ * 今の接続先の ML-Studio で, 実行中の学習が有るか. タブの帯の「学習」に点を付けるかを決める.
+ *
+ * `GET /training/running` を読んだ結果から決める ([fetchRunningJobs] が書く).
+ */
+enum class RunningState {
+    /** まだ読んでいないか, 読めなかったか, 一部しか読めずに 0 件だった. 点を付けない (動いていない学習を動いていると見せないため). */
+    Unknown,
+
+    /** 実行中の学習が 1 件以上ある. */
+    Running,
+
+    /** 実行中の学習が無い. */
+    Idle,
+    ;
+
+    companion object {
+        /** 読み込みの結果 [result] から決まる状態. */
+        fun of(result: ApiResult<RunningJobs>): RunningState =
+            when (result) {
+                is ApiResult.Ok -> when {
+                    result.value.items.isNotEmpty() -> Running
+                    // 一部の問題を読めなかったときは, 読めなかった問題で動いているかもしれない
+                    result.value.failed > 0 -> Unknown
+                    else -> Idle
+                }
+                is ApiResult.Failed -> Unknown
+            }
+    }
+}
+
+/**
  * アプリ全体で 1 つだけ持つ, ML-Studio の今の様子. 接続した後の画面の全てのタブが同じ値を読む.
  *
  * タブの画面の ViewModel はタブごとに作られるので, タブをまたいで出す値はここに置く.
@@ -59,11 +90,19 @@ class StudioStatus {
     /** 今の接続先との接続の状態. */
     val connection: StateFlow<ConnectionState> = _connection.asStateFlow()
 
+    private val _running = MutableStateFlow(RunningState.Unknown)
+
+    /** 今の接続先で, 実行中の学習が有るか. */
+    val running: StateFlow<RunningState> = _running.asStateFlow()
+
     /** 最後に配った番号. */
     private var issued = 0L
 
     /** 最後に反映した番号. [reset] では, その時点で配った番号まで進める. */
     private var applied = 0L
+
+    /** 実行中の学習の有無を最後に反映した番号. 接続の状態とは別に数える (どの問い合わせでも接続の状態は書くため). */
+    private var runningApplied = 0L
 
     /** 問い合わせを始めるときに呼び, その問い合わせの番号を返す. */
     @Synchronized
@@ -77,6 +116,14 @@ class StudioStatus {
         _connection.value = ConnectionState.of(result)
     }
 
+    /** [ticket] の番号で始めた実行中の学習の読み込みの結果 [result] を, 今までに反映したものより新しければ記録する. */
+    @Synchronized
+    fun recordRunning(ticket: Long, result: ApiResult<RunningJobs>) {
+        if (ticket <= runningApplied) return
+        runningApplied = ticket
+        _running.value = RunningState.of(result)
+    }
+
     /**
      * 接続先を消したか替えたか保存し直したときに, まだ問い合わせていない状態に戻す.
      * それまでに始めた問い合わせの結果は, 後から返っても反映しない (前の接続先やトークンの状態を表示しないため).
@@ -84,6 +131,8 @@ class StudioStatus {
     @Synchronized
     fun reset() {
         applied = issued
+        runningApplied = issued
         _connection.value = ConnectionState.Unknown
+        _running.value = RunningState.Unknown
     }
 }

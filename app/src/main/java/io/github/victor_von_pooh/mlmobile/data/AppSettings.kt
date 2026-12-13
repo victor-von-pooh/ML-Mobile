@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.Flow
@@ -217,6 +218,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[NOTIFICATION_PROMPT_DONE] = true }
     }
 
+    /**
+     * 初めてのときだけ出す説明のうち, もう見たもののキーの集まり (loss の曲線の操作の説明など).
+     * 端末についての記録なので, 複数の ML-Studio で共通にし, 接続先を消しても残す.
+     */
+    val hintsSeen: Flow<Set<String>> = data.map { it[HINTS_SEEN] ?: emptySet() }
+
+    /** 説明 [key] を見たことを保存する. */
+    suspend fun markHintSeen(key: String) {
+        dataStore.edit { it[HINTS_SEEN] = (it[HINTS_SEEN] ?: emptySet()) + key }
+    }
+
     /** 今の設定を 1 度だけ読む (アプリの始まりに仕事を登録するときに使う). */
     suspend fun snapshot(): Snapshot = Snapshot(notificationsEnabled.first(), checkInterval.first())
 
@@ -236,5 +248,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         const val MINUTES_PER_DAY = 24 * 60
         val CHECK_INTERVAL_MINUTES = intPreferencesKey("check_interval_minutes")
         val NOTIFICATION_PROMPT_DONE = booleanPreferencesKey("notification_prompt_done")
+        val HINTS_SEEN = stringSetPreferencesKey("hints_seen")
     }
 }

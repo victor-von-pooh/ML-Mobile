@@ -38,6 +38,8 @@
     <string name="main_connection_spoken">ML-Studio との接続: %1$s</string>
     <string name="tab_problems">問題</string>
     <string name="tab_training">学習</string>
+    <!-- 実行中の学習が有るときの「学習」のタブの読み上げ (%1$s はタブの名前) -->
+    <string name="tab_training_running">%1$s、実行中の学習があります</string>
     <string name="tab_results">結果</string>
     <string name="tab_photo">写真</string>
     <!-- アプリのアイコンを長押しして表示されるショートカット (res/xml/shortcuts.xml). 短い名前は 10 字までに収める -->

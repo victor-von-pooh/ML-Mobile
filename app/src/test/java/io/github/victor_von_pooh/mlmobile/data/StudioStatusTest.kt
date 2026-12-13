@@ -171,4 +171,38 @@ class StudioStatusTest {
 
         assertEquals(ConnectionState.Unknown, studioStatus.connection.value)
     }
+
+    @Test
+    fun decidesRunningStateFromResult() {
+        val job = RunningJob(problem = "p1", problemName = "解約", job = TrainingJob(job = "j1", state = "running"))
+        assertEquals(RunningState.Running, RunningState.of(ApiResult.Ok(RunningJobs(listOf(job)))))
+        assertEquals(RunningState.Idle, RunningState.of(ApiResult.Ok(RunningJobs(emptyList()))))
+        // 一部の問題を読めずに 0 件のときは, 読めなかった問題で動いているかもしれないので分からない
+        assertEquals(RunningState.Unknown, RunningState.of(ApiResult.Ok(RunningJobs(emptyList(), failed = 1))))
+        assertEquals(RunningState.Running, RunningState.of(ApiResult.Ok(RunningJobs(listOf(job), failed = 1))))
+        assertEquals(RunningState.Unknown, RunningState.of(ApiResult.Failed(ApiProblem.Unreachable)))
+    }
+
+    @Test
+    fun keepsRunningStateOfLaterReadAndResetsOnReset() {
+        val status = StudioStatus()
+        val running = ApiResult.Ok(
+            RunningJobs(listOf(RunningJob(problem = "p1", problemName = "解約", job = TrainingJob(job = "j1", state = "running")))),
+        )
+        val first = status.begin()
+        val second = status.begin()
+        // 後から始めた読み込みが先に返り, 先に始めた読み込みが遅れて失敗しても上書きしない
+        status.recordRunning(second, running)
+        status.recordRunning(first, ApiResult.Failed(ApiProblem.TimedOut))
+        assertEquals(RunningState.Running, status.running.value)
+        // 接続の状態の記録は, 実行中の学習の有無の番号を進めない
+        status.record(status.begin(), ApiResult.Ok(1))
+        assertEquals(RunningState.Running, status.running.value)
+
+        // 接続先を替えたら分からないに戻し, 替える前に始めた読み込みの結果は書かない
+        val before = status.begin()
+        status.reset()
+        status.recordRunning(before, running)
+        assertEquals(RunningState.Unknown, status.running.value)
+    }
 }

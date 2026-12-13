@@ -348,4 +348,25 @@ class RunningJobsTest {
 
         assertEquals(listOf("a"), (result as ApiResult.Ok).value.items.map { it.job.job })
     }
+
+    @Test
+    fun recordsRunningStateWhenReading() = runTest {
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to runningJson)))
+        assertEquals(RunningState.Unknown, client.status.running.value)
+
+        client.fetchRunningJobs()
+
+        assertEquals(RunningState.Running, client.status.running.value)
+    }
+
+    @Test
+    fun recordsIdleWhenNothingIsRunningAndUnknownWhenReadingFails() = runTest {
+        val (idle, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to """{"items": [], "truncated": false}""")))
+        idle.fetchRunningJobs()
+        assertEquals(RunningState.Idle, idle.status.running.value)
+
+        val (failing, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.BadGateway to """{"detail": "x"}""")))
+        failing.fetchRunningJobs()
+        assertEquals(RunningState.Unknown, failing.status.running.value)
+    }
 }
