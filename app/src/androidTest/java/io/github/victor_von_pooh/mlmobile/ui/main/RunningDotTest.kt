@@ -5,7 +5,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -16,6 +17,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.RunningState
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.ui.training.AUTO_REFRESH_MS
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -52,6 +54,9 @@ class RunningDotTest {
             }
         }
     }
+
+    /** 下の帯のタブ (画面の他の場所にある同じ文字と取り違えないよう, 帯の中だけを探す). */
+    private fun tab(name: String) = composeRule.onNode(hasText(name) and hasAnyAncestor(hasTestTag(TAB_BAR_TAG)))
 
     private fun dots() = composeRule.onAllNodes(hasTestTag(RUNNING_DOT_TAG), useUnmergedTree = true)
 
@@ -90,15 +95,16 @@ class RunningDotTest {
         composeRule.waitUntil(5_000) { checks.get() >= 1 }
 
         // 学習のタブの中では「実行中の学習」の欄が読むので, ここでは読まない
-        composeRule.onNodeWithText("学習").performClick()
+        tab("学習").performClick()
         composeRule.waitForIdle()
         val onTraining = checks.get()
-        composeRule.mainClock.advanceTimeBy(1_000)
+        // 30 秒の間隔がたっても読まない
+        composeRule.mainClock.advanceTimeBy(AUTO_REFRESH_MS + 1)
         composeRule.waitForIdle()
         assertEquals(onTraining, checks.get())
 
         // 学習のタブから他のタブへ移ると, すぐに読み直す
-        composeRule.onNodeWithText("問題").performClick()
+        tab("問題").performClick()
         composeRule.waitUntil(5_000) { checks.get() > onTraining }
     }
 }
