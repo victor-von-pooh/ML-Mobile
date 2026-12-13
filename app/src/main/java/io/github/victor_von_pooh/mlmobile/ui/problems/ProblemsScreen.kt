@@ -150,7 +150,8 @@ fun ProblemsContent(
         if (problems.isNotEmpty()) {
             // 問題の数は多くないので, LazyColumn でなく Column のまま全てを描画する
             // (外側のコンテナがスワイプして再読み込みするために縦にスクロールするので, 中に別のスクロールを入れ子にしないため)
-            problems.forEach { problem ->
+            // 手を入れる段階がある問題を上に並べる (外出先で開いたとき, 今手を入れる問題を 1 画面目に見せるため)
+            actionFirst(problems).forEach { problem ->
                 ProblemCard(
                     problem = problem,
                     selected = problem.id == selectedId,
@@ -313,6 +314,13 @@ internal fun firstActionStage(problem: Problem): Stage? =
     Stage.entries.firstOrNull { stage ->
         problem.progressOf(stage)?.progressState.let { it == ProgressState.Stale || it == ProgressState.Blocked }
     }
+
+/**
+ * 手を入れる段階 ([firstActionStage]) がある問題を先に, 無い問題を後に並べた一覧.
+ * それぞれの中は ML-Studio が返した順のまま (`sortedBy` は同じ値の並びを保つ). 一覧を読み直しても, 手を入れる問題の
+ * 並びが入れ替わらないようにするため.
+ */
+internal fun actionFirst(problems: List<Problem>): List<Problem> = problems.sortedBy { firstActionStage(it) == null }
 
 /** 段ごとの進捗の欄を開く行の鍵. */
 private const val PARTS_ROW = "#parts"

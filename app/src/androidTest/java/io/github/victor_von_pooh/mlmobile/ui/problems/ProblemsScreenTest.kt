@@ -72,6 +72,24 @@ class ProblemsScreenTest {
         progress = mapOf("problem" to StageProgress("blocked"), "data" to StageProgress("skip")),
     )
 
+    /** 全ての段階が済みか未着手で, 手を入れる段階が無い問題. */
+    private val calm = Problem(
+        id = "fedcba987654",
+        name = "売上の予測",
+        progress = mapOf("problem" to StageProgress("done"), "data" to StageProgress("running"), "model" to StageProgress("none")),
+    )
+
+    @Test
+    fun listsProblemsWithActionFirst() {
+        // ML-Studio が返した順は「手を入れる段階が無い, 古い, 前提が不足」. 手を入れる 2 件を上に, 返した順のまま並べる
+        show(Loadable(value = listOf(calm, churn, shapes)))
+
+        val top = listOf("解約の引き止め", "図形の写真の仕分け", "売上の予測").map { name ->
+            composeRule.onNodeWithText(name).fetchSemanticsNode().positionInRoot.y
+        }
+        assertEquals(top.sorted(), top)
+    }
+
     /** タップされた問題の記録. */
     private val selected = mutableListOf<String>()
     private var refreshed = 0
@@ -162,7 +180,8 @@ class ProblemsScreenTest {
                 PartProgress("傘", mapOf("data" to StageProgress("none"))),
             ),
         )
-        show(Loadable(value = listOf(umbrella, churn)))
+        // 2 件目は手を入れる段階が無い問題にする (手を入れる問題は上に並ぶので, 段の行の位置がずれないため)
+        show(Loadable(value = listOf(umbrella, calm)))
 
         // 段の名前を並べ, 段を選ばない進捗の文は段の名前付きのまま
         composeRule.onNodeWithText("段: 天気、傘").assertIsDisplayed()
