@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import io.github.victor_von_pooh.mlmobile.data.ConnectionState
 import io.github.victor_von_pooh.mlmobile.data.RunningState
+import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
@@ -140,6 +141,10 @@ import io.github.victor_von_pooh.mlmobile.ui.training.needsAutoRefresh
 import io.github.victor_von_pooh.mlmobile.widget.connectionKeyOf
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 
 /**
  * 下のタブ 1 つ分の決まり.
@@ -192,6 +197,8 @@ enum class MainTab(
  * @param runningState 実行中の学習の有無. 有れば, タブの帯の「学習」に点を付ける. 既定は [AppContainer.studioStatus] の値.
  *   画面のテストでは決まった値を渡せる
  * @param onceHints 初めてのときだけ出す説明の記録. 既定は端末の設定の保存. null なら説明を毎回出す
+ * @param checkRunning 実行中の学習の有無を読む処理. 学習のタブの外にいる間, 前にあるときと 30 秒ごとに呼ぶ
+ *   (読んだ結果は [runningState] に入る). 画面のテストでは呼ばれた回数を数えるものを渡せる
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まったものを渡せる
  * @param mainViewModel タブの間で共有する状態. 既定では, この画面を表示している行き先 (`MainRoute`) に結んだものを
  *   Android から受け取る (タブを移っても, 画面を回しても同じもの). 画面のテストでは決まったものを渡せる
@@ -220,7 +227,8 @@ fun MainScreen(
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     connectionState: StateFlow<ConnectionState> = container.studioStatus.connection,
     runningState: StateFlow<RunningState> = container.studioStatus.running,
-    onceHints: OnceHints? = OnceHints.of(container.settingsStore),
+    onceHints: OnceHints? = remember(container) { OnceHints.of(container.settingsStore) },
+    checkRunning: suspend () -> Unit = { container.studioClient.fetchRunningJobs() },
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
@@ -317,6 +325,9 @@ fun MainScreen(
     // 画面の回転では行き先が変わらないので, 回転では空にならない (ON_STOP などで消すと回転でも消える).
     val currentEntry by navController.currentBackStackEntryAsState()
     val onResultsTab = currentEntry?.destination.isResultsArea()
+    // 学習のタブの外にいる間は, ここで実行中の学習の有無を読む (タブの帯の点を, 学習のタブを開かずに新しくするため).
+    // 学習のタブの中では「実行中の学習」の欄が読むので, 二重に読まない
+    RunningCheckEffect(active = currentEntry?.destination.isInTab(MainTab.Training) != true, check = checkRunning)
     // 承知の記憶は MainViewModel が 1 か所に持つので, 問題ごとの結果の ViewModel がどれだけ残っていても全て消える.
     // 問題を替えたときは MainViewModel.select が消す
     val acknowledged by mainViewModel.acknowledged.collectAsStateWithLifecycle()
@@ -803,6 +814,29 @@ private fun MainTabRail(navController: NavHostController, running: RunningState)
                     icon = { TabIcon(tab, running) },
                     label = { TabLabel(tab, running) },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * アプリが前にある間 (`RESUMED`), すぐに 1 回と, その後は [AUTO_REFRESH_MS] (学習のタブの自動の再読み込みと同じ 30 秒) ごとに
+ * [check] を呼ぶ. [active] が偽の間は呼ばない.
+ *
+ * `repeatOnLifecycle` は, 前に来るたびに中を初めから動かし, 後ろへ回ると止める. そのため, 起動したとき, 他のアプリから戻ったとき,
+ * 学習のタブから他のタブへ移ったときに, すぐに読み直す. 見えない間は読まない (通信とバッテリーを使わないため).
+ * 学習が動いていなくても読み続ける (Mac で学習を始めたことを, 学習のタブを開かずに点で知るため).
+ */
+@Composable
+private fun RunningCheckEffect(active: Boolean, check: suspend () -> Unit) {
+    val latest by rememberUpdatedState(check)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, active) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                latest()
+                delay(AUTO_REFRESH_MS)
             }
         }
     }
