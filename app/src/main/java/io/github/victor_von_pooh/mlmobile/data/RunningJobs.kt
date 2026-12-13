@@ -173,8 +173,17 @@ suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): Ap
  * 401 や 502 などほかの失敗は, 戻らずにそのまま返す.
  * 戻っても同じ原因で失敗するか, 呼ぶ数が増えるだけのためである.
  * 古い読み方で問題の一覧を読めなければ, その失敗を返す.
+ *
+ * 読んだ結果から, 実行中の学習の有無を [StudioClient.status] に書く (タブの帯の「学習」の点. 学習のタブの欄と,
+ * 学習の終わりの確認のどちらが読んでも同じ値になるように, ここ 1 か所で書く).
  */
 suspend fun StudioClient.fetchRunningJobs(): ApiResult<RunningJobs> {
+    val ticket = status.begin()
+    return readRunningJobs().also { status.recordRunning(ticket, it) }
+}
+
+/** [fetchRunningJobs] の読み方. 新しい経路を先に呼び, 404 のときだけ古い読み方に戻る. */
+private suspend fun StudioClient.readRunningJobs(): ApiResult<RunningJobs> {
     val direct = fetchRunningList()
     if (direct !is ApiResult.Failed || direct.problem != ApiProblem.NotFound) return direct
     return when (val problems = fetchProblems()) {

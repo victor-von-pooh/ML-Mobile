@@ -20,7 +20,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import io.github.victor_von_pooh.mlmobile.data.ConnectionState
+import io.github.victor_von_pooh.mlmobile.data.RunningState
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
+import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
@@ -40,6 +44,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BadgedBox
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -182,6 +189,9 @@ enum class MainTab(
  *   画面のテストでは決まった名前を返すものを渡せる
  * @param widthClass 画面の幅の区分. 既定は今の画面の幅. 画面のテストでは幅を決めて渡せる
  * @param connectionState 接続の状態. 既定はアプリ全体で 1 つの [AppContainer.studioStatus] の値. 画面のテストでは決まった値を渡せる
+ * @param runningState 実行中の学習の有無. 有れば, タブの帯の「学習」に点を付ける. 既定は [AppContainer.studioStatus] の値.
+ *   画面のテストでは決まった値を渡せる
+ * @param onceHints 初めてのときだけ出す説明の記録. 既定は端末の設定の保存. null なら説明を毎回出す
  * @param navController タブの行き先の履歴. 既定で新しく作る. 画面のテストでは決まったものを渡せる
  * @param mainViewModel タブの間で共有する状態. 既定では, この画面を表示している行き先 (`MainRoute`) に結んだものを
  *   Android から受け取る (タブを移っても, 画面を回しても同じもの). 画面のテストでは決まったものを渡せる
@@ -209,6 +219,8 @@ fun MainScreen(
     currentConnection: suspend () -> Int? = { container.connectionStore.activeUrl()?.let(::connectionKeyOf) },
     findProblemName: suspend (String) -> String? = { id -> container.studioClient.findProblemName(id) },
     connectionState: StateFlow<ConnectionState> = container.studioStatus.connection,
+    runningState: StateFlow<RunningState> = container.studioStatus.running,
+    onceHints: OnceHints? = OnceHints.of(container.settingsStore),
     navController: NavHostController = rememberNavController(),
     mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory),
     problemsViewModelFactory: ViewModelProvider.Factory = ProblemsViewModel.factory(container),
@@ -221,6 +233,8 @@ fun MainScreen(
     val selected by mainViewModel.selected.collectAsStateWithLifecycle()
     // 接続の状態. どのタブの問い合わせでも新しくなり, 上の帯が全てのタブで表示する
     val connection by connectionState.collectAsStateWithLifecycle()
+    // 実行中の学習の有無. 学習のタブの欄か, 学習の終わりの確認が読むたびに新しくなる
+    val running by runningState.collectAsStateWithLifecycle()
 
     // 通知をタップして開いたときは, 通知の問題を選んで学習のタブへ移る.
     // 通知にジョブの識別子があれば, そのジョブの曲線も開く.
@@ -335,7 +349,7 @@ fun MainScreen(
     }
     // 左端の縦の帯と, 上の帯とタブの画面を横に並べる. 狭い幅は帯が無いので Scaffold 1 つだけと同じ
     Row(modifier = modifier.fillMaxSize()) {
-        if (useRail) MainTabRail(navController)
+        if (useRail) MainTabRail(navController, running)
         Scaffold(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             // 縦の帯が左の端 (切り欠きなど) を避けるので, 右の画面は左の余白を追加しない (二重に空けないため)
@@ -357,7 +371,7 @@ fun MainScreen(
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             // 縦の帯を使う幅では下の帯は表示しない
-            bottomBar = { if (!useRail) MainTabBar(navController) },
+            bottomBar = { if (!useRail) MainTabBar(navController, running) },
         ) { innerPadding ->
             NavHost(
                 navController = navController,
@@ -415,15 +429,18 @@ fun MainScreen(
                                             mainViewModel.consumeRequestedJob(job)
                                         }
                                     }
-                                    TrainingScreen(
-                                        viewModel = trainingViewModel,
-                                        runningJobs = runningJobs,
-                                        onOpenRunning = openRunning,
-                                        problemName = problem.name,
-                                        curveViewModelFactory = curveViewModelFactory,
-                                        onOpenConnect = openConnectAndClear,
-                                        sideBySide = widthClass.isExpanded,
-                                    )
+                                    // 初めてのときだけ出す説明 (loss の曲線の操作の説明) に, 見たかの記録を渡す
+                                    CompositionLocalProvider(LocalOnceHints provides onceHints) {
+                                        TrainingScreen(
+                                            viewModel = trainingViewModel,
+                                            runningJobs = runningJobs,
+                                            onOpenRunning = openRunning,
+                                            problemName = problem.name,
+                                            curveViewModelFactory = curveViewModelFactory,
+                                            onOpenConnect = openConnectAndClear,
+                                            sideBySide = widthClass.isExpanded,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -742,9 +759,9 @@ internal fun MainTopBar(
     }
 }
 
-/** 下のタブの帯. 今のタブにマークを付け, タップしたタブへ移る. */
+/** 下のタブの帯. 今のタブにマークを付け, タップしたタブへ移る. 実行中の学習が有れば「学習」に点を付ける ([running]). */
 @Composable
-private fun MainTabBar(navController: NavHostController) {
+private fun MainTabBar(navController: NavHostController, running: RunningState) {
     // 今の行き先. 移るたびに新しい値になり, 帯を描き直す
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -755,8 +772,8 @@ private fun MainTabBar(navController: NavHostController) {
                 selected = selected,
                 onClick = { navController.onTabClick(tab, selected) },
                 // 名前を下に表示するので, アイコンの読み上げの名前は付けない (同じ名前を 2 度読ませないため)
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(stringResource(tab.label)) },
+                icon = { TabIcon(tab, running) },
+                label = { TabLabel(tab, running) },
             )
         }
     }
@@ -768,7 +785,7 @@ private fun MainTabBar(navController: NavHostController) {
  * 中身とタップしたときの動きは [MainTabBar] と同じ.
  */
 @Composable
-private fun MainTabRail(navController: NavHostController) {
+private fun MainTabRail(navController: NavHostController, running: RunningState) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     NavigationRail(modifier = Modifier.testTag(TAB_RAIL_TAG)) {
@@ -783,13 +800,56 @@ private fun MainTabRail(navController: NavHostController) {
                 NavigationRailItem(
                     selected = selected,
                     onClick = { navController.onTabClick(tab, selected) },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(stringResource(tab.label)) },
+                    icon = { TabIcon(tab, running) },
+                    label = { TabLabel(tab, running) },
                 )
             }
         }
     }
 }
+
+/**
+ * タブのアイコン. 実行中の学習が有るときは, 「学習」のアイコンの右上に状態の印の「動いている」(● 主色) を小さく付ける.
+ * 外出先で, 学習のタブを開かずに学習が動いているかを知るため. 有るか分からないときは付けない.
+ *
+ * `BadgedBox` は Material 3 の, アイコンの角に小さな印を重ねる部品. 印は色と形だけなので, 読み上げは [TabLabel] が伝える.
+ */
+@Composable
+private fun TabIcon(tab: MainTab, running: RunningState) {
+    if (tab != MainTab.Training || running != RunningState.Running) {
+        Icon(painterResource(tab.icon), contentDescription = null)
+        return
+    }
+    BadgedBox(
+        badge = { StatusMark(StatusMeaning.Active, modifier = Modifier.size(RUNNING_DOT_SIZE).testTag(RUNNING_DOT_TAG)) },
+    ) {
+        Icon(painterResource(tab.icon), contentDescription = null)
+    }
+}
+
+/**
+ * タブの名前. 実行中の学習が有るときは, 「学習」の読み上げを「学習、実行中の学習があります」にする (点を色と形だけで伝えないため).
+ * 読み上げの文は名前に付ける. タブの帯の項目は, 名前があるとアイコンの読み上げを消すため.
+ */
+@Composable
+private fun TabLabel(tab: MainTab, running: RunningState) {
+    val name = stringResource(tab.label)
+    val spoken = stringResource(R.string.tab_training_running, name)
+    Text(
+        text = name,
+        modifier = if (tab == MainTab.Training && running == RunningState.Running) {
+            Modifier.semantics { contentDescription = spoken }
+        } else {
+            Modifier
+        },
+    )
+}
+
+/** 「学習」のタブの実行中の点の大きさ. アイコン (24dp) の角に重ねても, アイコンの形が読める大きさにする. */
+private val RUNNING_DOT_SIZE = 10.dp
+
+/** 「学習」のタブの実行中の点の testTag. 画面のテストが点の有無を探す. */
+internal const val RUNNING_DOT_TAG = "running_dot"
 
 /** [destination] がタブ [tab] の内か. 結果のタブは詳細も内とし, 詳細でも帯は「結果」を選んだままにする. */
 private fun NavDestination?.isInTab(tab: MainTab): Boolean =

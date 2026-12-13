@@ -16,12 +16,13 @@ import kotlinx.serialization.DeserializationStrategy
  *
  * @param store 接続先の保存
  * @param api ML-Studio のスマホ用の API
- * @param status 接続の状態の記録先. 既定では, 他と共有しない新しい記録先を使う
+ * @param status 接続の状態の記録先. 既定では, 他と共有しない新しい記録先を使う. 実行中の学習の読み込み ([fetchRunningJobs]) も
+ *   ここに実行中の学習の有無を書く
  */
 class StudioClient(
     private val store: ConnectionStore,
     private val api: StudioApi,
-    private val status: StudioStatus = StudioStatus(),
+    internal val status: StudioStatus = StudioStatus(),
 ) {
     /**
      * 保存した接続先の ML-Studio の [path] を GET で読む. 保存していなければ送らずに [ApiProblem.NoConnection] を返す.

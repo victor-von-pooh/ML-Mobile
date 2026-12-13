@@ -28,9 +28,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,11 +70,16 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
+import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.SelectedChipIcon
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /**
  * loss の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを追加しない理由は docs/DESIGN.md).
@@ -85,6 +92,7 @@ import kotlinx.coroutines.delay
  *   同じ操作をボタンでもできる (TalkBack の操作をジェスチャーだけにしないため)
  * - 指を置くか長押しすると, 一番近いエポックの値を表示する. TalkBack では曲線の操作から前後のエポックの値を読める
  * - 絵は読み上げでは見えないので, 表示中の系列ごとの最新の値と最初の値を文にして絵の説明 (`contentDescription`) に入れる
+ * - 操作の説明は, 初めてのときだけ曲線の下に出す ([LocalOnceHints]. 渡されていなければ毎回出す)
  *
  * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線はまだありません」を表示する.
  *
@@ -160,8 +168,13 @@ fun CurveChart(
     val exclusionLimitPx = with(LocalDensity.current) { GESTURE_EXCLUSION_MAX_HEIGHT.toPx() }
     var edge by remember { mutableStateOf<EdgeEvent?>(null) }
     var edgeNotice by remember { mutableStateOf("") }
-    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 再読み込みで系列が替わったときのため, 先に normalized を適用する
-    fun update(change: (CurveView) -> CurveView) = onViewChange { change(it.normalized(names)) }
+    val hint = rememberCurveHint()
+    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 再読み込みで系列が替わったときのため, 先に normalized を適用する.
+    // 見え方を変えるのはユーザーの操作だけなので, 操作の説明を見たことも記録する
+    fun update(change: (CurveView) -> CurveView) {
+        hint.operated()
+        onViewChange { change(it.normalized(names)) }
+    }
     fun moveSelection(step: Int) {
         // 端かどうかは, 動かす時点の最新の見え方で決める (読み上げるアナウンスが実際の動きとずれないように).
         // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, アナウンスもその中で 1 度だけ表示される
@@ -303,13 +316,13 @@ fun CurveChart(
                 onPanLeft = { update { it.panned(-(window.second - window.first) / 2, full) } },
                 onPanRight = { update { it.panned((window.second - window.first) / 2, full) } },
             )
-            Text(
-                text = stringResource(
-                    if (rememberTouchExploration()) R.string.curve_hint_talkback else R.string.curve_hint_touch,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (hint.shown) {
+                Text(
+                    text = stringResource(if (hint.talkback) R.string.curve_hint_talkback else R.string.curve_hint_touch),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -331,6 +344,47 @@ internal const val EDGE_NOTICE_GAP_MS = 150L
 fun CurveChart(curve: Curve, modifier: Modifier = Modifier, totalEpochs: Double? = null, compare: CurveCompare? = null) {
     var view by rememberSaveable(stateSaver = CurveView.Saver) { mutableStateOf(CurveView()) }
     CurveChart(curve, view = view, onViewChange = { change -> view = change(view) }, modifier = modifier, totalEpochs = totalEpochs, compare = compare)
+}
+
+/**
+ * 曲線の操作の説明を出すかと, 見たことの記録.
+ *
+ * @property talkback TalkBack のように触れた所を読み上げる補助機能が使われているか (説明の文を替える)
+ * @property shown 説明を出すか
+ * @property operated ユーザーが曲線を操作したときに呼ぶ. 出している説明を見たことにする
+ */
+private class CurveHint(val talkback: Boolean, val shown: Boolean, val operated: () -> Unit)
+
+/**
+ * 曲線の操作の説明を, 初めてのときだけ出す. [LocalOnceHints] が無ければ毎回出す.
+ *
+ * 出すかは, 記録を読めた最初の値で決め, 曲線を開いている間は変えない (操作した途端に説明が消えて, 下の部品が動かないようにするため).
+ * 記録を読めるまでは出さない (一瞬だけ出て消えないように).
+ */
+@Composable
+private fun rememberCurveHint(): CurveHint {
+    val talkback = rememberTouchExploration()
+    val hints = LocalOnceHints.current
+    val key = if (talkback) OnceHints.CURVE_TALKBACK else OnceHints.CURVE_TOUCH
+    // collectAsState は Flow の値を Compose の状態にする. 読めるまでは null
+    val seen by remember(hints) { hints?.seen ?: emptyFlow() }.collectAsState(initial = null)
+    val loaded = seen != null
+    val shown = remember(key, loaded) { hints == null || seen?.let { key !in it } == true }
+    val scope = rememberCoroutineScope()
+    // 同じ曲線を開いている間に何度操作しても, 記録は 1 回だけ書く
+    var marked by remember(key) { mutableStateOf(false) }
+    return CurveHint(talkback, shown) {
+        if (hints != null && shown && !marked) {
+            marked = true
+            scope.launch {
+                // 書けなくても曲線の操作は続けられるので, 落とさずに次の回も説明を出す
+                try {
+                    hints.markSeen(key)
+                } catch (_: IOException) {
+                }
+            }
+        }
+    }
 }
 
 /** TalkBack のように, 触れた所を読み上げる補助機能が使われているか. 使われているときは操作の案内を替える. */
