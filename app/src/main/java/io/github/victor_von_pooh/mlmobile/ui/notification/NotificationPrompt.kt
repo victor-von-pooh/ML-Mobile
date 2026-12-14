@@ -4,10 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -24,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -33,6 +38,12 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+
+/** 通知の案内に置くエミルの絵の testTag. 画面のテストで, 絵があることと読み上げないことを確認する. */
+const val EMIL_TAG = "notification_prompt_emil"
+
+// エミルの絵の高さ. 横の文 (bodyLarge) の 2 行ほどにし, 文より目立たせない
+private val EMIL_HEIGHT = 48.dp
 
 /** 学習のタブで, 動いている学習の近くに出す通知の案内. */
 enum class NotificationPrompt {
@@ -139,10 +150,21 @@ fun NotificationPromptCard(
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val ask = prompt == NotificationPrompt.Ask
-            Text(
-                text = stringResource(if (ask) R.string.notification_prompt_ask else R.string.notification_prompt_declined),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            val text = stringResource(if (ask) R.string.notification_prompt_ask else R.string.notification_prompt_declined)
+            if (ask) {
+                // 通知することを, 文より先に絵で分かるようにする. エミルは飾りなので読み上げない (意味は横の文が伝える).
+                // 文より目立たない大きさにし, 文が長く折り返しても絵は上にそろえる
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.emil_notify),
+                        contentDescription = null,
+                        modifier = Modifier.height(EMIL_HEIGHT).testTag(EMIL_TAG),
+                    )
+                    Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                }
+            } else {
+                Text(text = text, style = MaterialTheme.typography.bodyLarge)
+            }
             // 文字が大きいときは 2 つのボタンを折り返す (横に並べると画面の外にはみ出すため)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ask) {
