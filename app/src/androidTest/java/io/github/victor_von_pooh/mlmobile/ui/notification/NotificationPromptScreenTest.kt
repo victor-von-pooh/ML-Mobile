@@ -1,10 +1,14 @@
 package io.github.victor_von_pooh.mlmobile.ui.notification
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,6 +92,10 @@ class NotificationPromptScreenTest {
         }
 
         composeRule.onNodeWithText("許可すると、学習が終わったときに通知します。").assertIsDisplayed()
+        // エミルの絵は文の横に出るが, 飾りなので読み上げない (説明の文を持たない)
+        val emil = composeRule.onNodeWithTag(EMIL_TAG, useUnmergedTree = true)
+        emil.assertIsDisplayed()
+        emil.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         composeRule.onNode(hasText("通知を許可する") and hasClickAction()).performClick()
         composeRule.onNode(hasText("今はしない") and hasClickAction()).performClick()
         assertEquals(1, allowed)
@@ -105,6 +113,8 @@ class NotificationPromptScreenTest {
 
         composeRule.onNodeWithText("右上の歯車のボタンで設定を開き、「通知を許可する」を押してください。", substring = true).assertIsDisplayed()
         composeRule.onNode(hasText("通知を許可する")).assertDoesNotExist()
+        // エミルは通知することを知らせる案内にだけ置く (断った後の案内には置かない)
+        composeRule.onNodeWithTag(EMIL_TAG, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNode(hasText("閉じる") and hasClickAction()).performClick()
         assertEquals(1, closed)
     }
