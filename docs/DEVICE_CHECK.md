@@ -528,7 +528,7 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 
 1. すること: 問題のタブで, 状態 (済み, 古い, 実行中など) のラベルを見る
    - [ ] こうなれば良い: 状態ごとの色の違いが分かる
-2. すること: 設定の画面とホーム画面のウィジェットを見る. 上の「学習の終わりを通知する」をオフにした状態でも見る. Android 12 以上の端末なので, 壁紙から作る色 (dynamic color) で見ることになる
+2. すること: 設定の画面とホーム画面のウィジェットを見る. 上の「学習の終わりを通知する」をオフにした状態でも見る
    - [ ] こうなれば良い: 文字と背景の差が十分で, 白い背景のままの部品が無い. 上をオフにすると, 下の 5 つの項目が薄く表示されても文字が読める
 3. すること: 系列の要約の「エポック 12 / 20」の「/」の読みを聞く
    - [ ] こうなれば良い: 「スラッシュ」などと読まれず, 自然に読まれる
@@ -572,7 +572,6 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 「学習の終わりを通知する」をオフにすると, 終わり方ごとのスイッチが操作できなくなること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
 - スイッチの行の高さが 48dp 以上で, 行のどこをタップしても切り替わること: `SettingsScreenTest` の `switchRowIsAtLeast48dpTall`, `switchTogglesFromWholeRowAndReadsState`
 - スイッチのオンとオフの部品どうしのコントラストが, 明るい表示と暗い表示のどちらでも 3 対 1 以上であること. 絞り込みのチップの文字と背景のコントラストが, 選んだチップと選ばないチップのどちらでも 4.5 対 1 以上であること: `ThemeColorContrastTest`
-- Android 12 以上の実機は dynamic color (壁紙から作る色) を使う. その色のコントラストはテストで確認していないので, 手順の目視で確認する
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`

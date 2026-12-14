@@ -32,7 +32,7 @@ class StatusChipTest {
 
     private fun showAll() {
         composeRule.setContent {
-            MLMobileTheme(dynamicColor = false) {
+            MLMobileTheme {
                 Column {
                     samples.forEach { (meaning, text) -> StatusChip(meaning = meaning, text = text) }
                 }

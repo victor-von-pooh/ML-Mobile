@@ -128,7 +128,7 @@ internal fun statusColorRes(meaning: StatusMeaning): Int? =
         StatusMeaning.Active, StatusMeaning.Neutral -> null
     }
 
-/** 印と文字の色. 主色は `primary`, 灰は `onSurfaceVariant` (テーマの色なので, 暗い表示と端末の壁紙の色に合わせて変わる). */
+/** 印と文字の色. 主色は `primary`, 灰は `onSurfaceVariant` (テーマの色なので, 暗い表示に合わせて変わる). */
 @Composable
 fun statusColor(meaning: StatusMeaning): Color =
     statusColorRes(meaning)?.let { colorResource(it) }

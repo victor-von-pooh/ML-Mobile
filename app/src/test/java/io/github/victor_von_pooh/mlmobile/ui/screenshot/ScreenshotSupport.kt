@@ -50,8 +50,7 @@ internal object Screenshots {
     ) {
         RuntimeEnvironment.setFontScale(fontScale)
         rule.setContent {
-            // Robolectric の dynamic color は実機と違う色になる部品があるので, アプリの決まった配色で撮る
-            MLMobileTheme(darkTheme = darkTheme, dynamicColor = false) {
+            MLMobileTheme(darkTheme = darkTheme) {
                 // アプリでは Scaffold がテーマの背景色を描く. テストでは Surface が同じ役を担う (無いと暗い表示でも背景が白のままになる)
                 Surface(color = MaterialTheme.colorScheme.background) { content() }
             }
