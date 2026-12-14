@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +46,7 @@ import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.camera.QrScanner
 import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
 import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
+import io.github.victor_von_pooh.mlmobile.ui.common.PrimaryButton
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -243,13 +243,13 @@ private fun ConnectBody(
         val busy = state.status == ConnectStatus.Loading || state.status == ConnectStatus.Checking
         if (!busy) {
             if (state.status is ConnectStatus.Connected) {
-                Button(onClick = onOpenMain, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
+                PrimaryButton(onClick = onOpenMain, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(R.string.connect_open_main))
                 }
             }
             val failed = state.status as? ConnectStatus.Failed
             if (failed != null && canRetry(failed.problem)) {
-                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
+                PrimaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(R.string.connect_retry))
                 }
             }
@@ -261,7 +261,7 @@ private fun ConnectBody(
             // 塗りのボタンは次に押す 1 つだけにする. 上の「問題を見る」か「もう一度接続する」が無いときは, 読み取りが次に押すボタン
             val scanIsNext = state.status !is ConnectStatus.Connected && !(failed != null && canRetry(failed.problem))
             if (scanIsNext) {
-                Button(onClick = onStartScan, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
+                PrimaryButton(onClick = onStartScan, modifier = Modifier.fillMaxWidth().testTag(PRIMARY_BUTTON_TAG)) {
                     Text(stringResource(scanLabel))
                 }
             } else {

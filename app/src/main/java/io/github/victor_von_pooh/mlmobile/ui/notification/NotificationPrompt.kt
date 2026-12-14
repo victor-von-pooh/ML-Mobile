@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
+import io.github.victor_von_pooh.mlmobile.ui.common.PrimaryButton
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -168,7 +168,7 @@ fun NotificationPromptCard(
             // 文字が大きいときは 2 つのボタンを折り返す (横に並べると画面の外にはみ出すため)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ask) {
-                    Button(onClick = onAllow) { Text(stringResource(R.string.notification_permission_allow)) }
+                    PrimaryButton(onClick = onAllow) { Text(stringResource(R.string.notification_permission_allow)) }
                     TextButton(onClick = onLater) { Text(stringResource(R.string.notification_prompt_later)) }
                 } else {
                     TextButton(onClick = onClose) { Text(stringResource(R.string.notification_prompt_close)) }

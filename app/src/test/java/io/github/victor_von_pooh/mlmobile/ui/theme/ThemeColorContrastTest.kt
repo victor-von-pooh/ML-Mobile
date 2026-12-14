@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
  * チップは, 選んだチップと選ばないチップのどちらも, 文字と背景の比が 4.5 対 1 以上 (文字の基準).
  * 選んだチップと選ばないチップの背景の差は確認しない. 選んだチップはチェックのアイコンでも見分ける.
  * 状態の印と文字の緑, 黄, 赤 (`colors.xml` と `values-night/colors.xml`) は, 背景と行の背景 (薄い黄と薄い赤) の上で確認する.
+ * 次に押すボタンの緑は, 文字と地の比と, 画面の背景との比を確認する.
  * 配色は `appColorScheme` から取る. アプリは端末の壁紙から作る色 (dynamic color) を使わないので, 実機の色もこのテストで確認できる.
  * 色のリソースを明るい表示と暗い表示で読み分けるため, Robolectric で動かす.
  */
@@ -125,4 +126,23 @@ class ThemeColorContrastTest {
 
     @Test
     fun darkDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = true), "暗い表示")
+
+    /**
+     * 次に押すボタン (`PrimaryButton`) の緑と文字 (`nextButtonColors`).
+     * 文字は地に対して 4.5 対 1 以上. 緑の地は画面 (`surface`) に対して 3 対 1 以上 (文字でない部品の基準).
+     */
+    private fun checkNextButtonColors(night: Boolean) {
+        val mode = if (night) "暗い表示" else "明るい表示"
+        val scheme = appColorScheme(darkTheme = night)
+        val colors = nextButtonColors(darkTheme = night)
+        val text = contrast(colors.content, colors.container)
+        assertTrue("$mode の次に押すボタンの文字のコントラストが 4.5 未満です: $text", text >= 4.5)
+        assertAtLeast3("$mode の次に押すボタンの緑と画面", colors.container, scheme.surface)
+    }
+
+    @Test
+    fun lightNextButtonIsReadable() = checkNextButtonColors(night = false)
+
+    @Test
+    fun darkNextButtonIsReadable() = checkNextButtonColors(night = true)
 }

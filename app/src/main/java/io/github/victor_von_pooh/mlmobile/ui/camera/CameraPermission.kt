@@ -113,6 +113,8 @@ fun CameraPermissionDenied(
             text = stringResource(R.string.camera_permission_denied),
             style = MaterialTheme.typography.bodyLarge,
         )
+        // 青 (テーマの primary) の塗りにし, 緑の次に押すボタン (PrimaryButton) にしない.
+        // 写真の画面では「撮る」のボタンの下に出るので, 緑の塗りを 1 つの画面に 1 つに保つため
         Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.camera_open_settings))
         }
