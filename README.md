@@ -1,4 +1,9 @@
-# ML-Mobile
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-mobile-dark.svg">
+    <img src="docs/brand/logo-mobile.svg" alt="ML-Mobile" width="360">
+  </picture>
+</h1>
 
 [ML-Studio](https://github.com/victor-von-pooh/ML-Studio) をスマホから使う Android のアプリ. Mac で動く ML-Studio に家の中や外から接続し, 問題の進捗, 学習の進捗, 結果の要約を見たり, 写真で推論を試したりする. 問題の設定やモデルの作成・選定のような作る作業は Mac の ML-Studio で行う.
 
