@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.material3.ColorProviders
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -48,6 +49,7 @@ import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
 import io.github.victor_von_pooh.mlmobile.ui.common.formatWithNote
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import io.github.victor_von_pooh.mlmobile.ui.common.resolve
+import io.github.victor_von_pooh.mlmobile.ui.theme.appColorScheme
 
 /**
  * 学習の進捗を表示するホーム画面のウィジェット (Jetpack Glance) を描く.
@@ -71,13 +73,15 @@ class TrainingWidget : GlanceAppWidget() {
             LaunchedEffect(Unit) {
                 if (remembered == null) snapshot = container.widgetUpdater.load()
             }
-            // GlanceTheme は端末の色 (Android 12 以降は壁紙の色) と暗い表示に合わせる
-            GlanceTheme {
+            // 色はアプリと同じ決まった配色にし, 暗い表示に合わせて切り替える (壁紙の色に任せると, アプリと違う色になるため)
+            GlanceTheme(colors = WIDGET_COLORS) {
                 WidgetContent(context, widgetText(snapshot), snapshot?.state, connection)
             }
         }
     }
 }
+
+private val WIDGET_COLORS = ColorProviders(light = appColorScheme(darkTheme = false), dark = appColorScheme(darkTheme = true))
 
 private val SMALL_SIZE = DpSize(110.dp, 40.dp)
 private val REGULAR_SIZE = DpSize(180.dp, 100.dp)

@@ -1,18 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- アプリのアイコンの前景 (仮). 108dp の枠の中央 72dp に収める -->
+<!-- アプリのアイコンの前景. ML-Studio の docs/brand/icon-mobile.svg から, 青い地を除いた絵 (枝と葉, 恐竜, 実と通知の弧) を形を変えずに写した.
+     SVG の 120 x 120 の丸を, 108dp の枠の中央の直径 72dp (端末が切り抜いて見せる大きさ) に合わせる (0.6 倍).
+     恐竜は中心から 31dp までに収まり, 切り抜かれても欠けない安全な領域 (直径 66dp) の中に入る. 枝と葉は SVG と同じく枠の外へ伸びる -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3 本の棒 (学習の進捗のグラフに見立てる) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,62h8v12h-8z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,50h8v24h-8z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M64,38h8v36h-8z" />
+    <group
+        android:scaleX="0.6"
+        android:scaleY="0.6"
+        android:translateX="18"
+        android:translateY="18">
+        <!-- 枝と 3 枚の葉 -->
+        <group
+            android:translateX="4"
+            android:translateY="-2">
+            <path
+                android:pathData="M132,-6 C120,8.1 96,32 84,38"
+                android:strokeWidth="4.3"
+                android:strokeColor="#A7E3C4"
+                android:strokeLineCap="round" />
+            <group
+                android:rotation="-30"
+                android:translateX="113.7"
+                android:translateY="16.4">
+                <path
+                    android:fillColor="#3FBF7F"
+                    android:pathData="M0,0 Q10.125,-7.29 20.25,0 Q10.125,7.29 0,0 Z" />
+                <path
+                    android:pathData="M1,0 L17.2125,0"
+                    android:strokeWidth="1.1"
+                    android:strokeAlpha="0.45"
+                    android:strokeColor="#2A78D6"
+                    android:strokeLineCap="round" />
+            </group>
+            <group
+                android:rotation="165"
+                android:translateX="101.55"
+                android:translateY="28.55">
+                <path
+                    android:fillColor="#3FBF7F"
+                    android:pathData="M0,0 Q9.45,-6.804 18.9,0 Q9.45,6.804 0,0 Z" />
+                <path
+                    android:pathData="M1,0 L16.065,0"
+                    android:strokeWidth="1.1"
+                    android:strokeAlpha="0.45"
+                    android:strokeColor="#2A78D6"
+                    android:strokeLineCap="round" />
+            </group>
+            <group
+                android:rotation="20"
+                android:translateX="92.1"
+                android:translateY="33.95">
+                <path
+                    android:fillColor="#3FBF7F"
+                    android:pathData="M0,0 Q8.1,-5.832 16.2,0 Q8.1,5.832 0,0 Z" />
+                <path
+                    android:pathData="M1,0 L13.77,0"
+                    android:strokeWidth="1.1"
+                    android:strokeAlpha="0.45"
+                    android:strokeColor="#2A78D6"
+                    android:strokeLineCap="round" />
+            </group>
+        </group>
+        <!-- 恐竜 (筆記体の ml). 目は SVG と同じく絵に穴を開けて描く.
+             Vector Drawable には mask が無いので, 外の四角を時計回り, 目の丸を反時計回りに描いた clip-path で目の所だけを除く (nonzero の規則で, 向きが逆の丸の中は外になる) -->
+        <group
+            android:scaleX="0.62"
+            android:scaleY="0.62"
+            android:translateX="14"
+            android:translateY="38">
+            <clip-path android:pathData="M-20,-20 h200 v200 h-200 z M95.4,17 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M80,30 C81,15 90,8 97,12 C100,14 107,15 107,21 C107,25 99,26 94,24 C88,23 86,28 86,36 Z" />
+            <path
+                android:pathData="M8,86 C16,88 23,80 27,62 L27,92 L27,72 C28,55 44,53 44,68 L44,92 L44,72 C45,55 60,55 60,70 L60,90 C61,97 70,95 74,80 C78,64 77,42 80,27 C81,15 90,8 97,12 C100,14 107,15 107,21 C107,25 99,26 94,24 C88,23 86,28 86,36 C86,52 87,72 88,92 C89,97 95,97 99,92"
+                android:strokeWidth="9.5"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+        <!-- 実と, 実のまわりの通知の弧 -->
+        <group
+            android:translateX="4"
+            android:translateY="-2">
+            <path
+                android:fillColor="#F59E0B"
+                android:pathData="M74,48 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 z" />
+            <path
+                android:pathData="M76.15,60.35 A13,13 0 0,0 94.35,52.55"
+                android:strokeWidth="2.6"
+                android:strokeAlpha="0.85"
+                android:strokeColor="#F59E0B"
+                android:strokeLineCap="round" />
+            <path
+                android:pathData="M73.9,65.1 A18,18 0 0,0 99.1,54.3"
+                android:strokeWidth="2.6"
+                android:strokeAlpha="0.85"
+                android:strokeColor="#F59E0B"
+                android:strokeLineCap="round" />
+        </group>
+    </group>
 </vector>

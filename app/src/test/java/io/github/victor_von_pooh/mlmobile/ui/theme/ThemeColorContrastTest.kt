@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
  * チップは, 選んだチップと選ばないチップのどちらも, 文字と背景の比が 4.5 対 1 以上 (文字の基準).
  * 選んだチップと選ばないチップの背景の差は確認しない. 選んだチップはチェックのアイコンでも見分ける.
  * 状態の印と文字の緑, 黄, 赤 (`colors.xml` と `values-night/colors.xml`) は, 背景と行の背景 (薄い黄と薄い赤) の上で確認する.
- * 配色は `appColorScheme` に `dynamicColor = false` を渡して取る. 端末の壁紙から作る色 (Android 12 以上の実機) は, このテストの対象外.
+ * 配色は `appColorScheme` から取る. アプリは端末の壁紙から作る色 (dynamic color) を使わないので, 実機の色もこのテストで確認できる.
  * 色のリソースを明るい表示と暗い表示で読み分けるため, Robolectric で動かす.
  */
 @RunWith(AndroidJUnit4::class)
@@ -45,21 +45,21 @@ class ThemeColorContrastTest {
     }
 
     @Test
-    fun lightSwitchColorsAreDistinguishable() = checkSwitchColors(appColorScheme(darkTheme = false, dynamicColor = false), "明るい表示")
+    fun lightSwitchColorsAreDistinguishable() = checkSwitchColors(appColorScheme(darkTheme = false), "明るい表示")
 
     @Test
-    fun darkSwitchColorsAreDistinguishable() = checkSwitchColors(appColorScheme(darkTheme = true, dynamicColor = false), "暗い表示")
+    fun darkSwitchColorsAreDistinguishable() = checkSwitchColors(appColorScheme(darkTheme = true), "暗い表示")
 
     @Test
     fun onAndOffTracksDifferInLightAndDark() {
-        listOf(appColorScheme(darkTheme = false, dynamicColor = false) to "明るい表示", appColorScheme(darkTheme = true, dynamicColor = false) to "暗い表示").forEach { (scheme, mode) ->
+        listOf(appColorScheme(darkTheme = false) to "明るい表示", appColorScheme(darkTheme = true) to "暗い表示").forEach { (scheme, mode) ->
             assertAtLeast3("$mode のオンとオフのトラック", scheme.primary, scheme.surfaceContainerHighest)
         }
     }
 
     @Test
     fun filterChipLabelsAreReadableWhenSelectedAndNot() {
-        listOf(appColorScheme(darkTheme = false, dynamicColor = false) to "明るい表示", appColorScheme(darkTheme = true, dynamicColor = false) to "暗い表示").forEach { (scheme, mode) ->
+        listOf(appColorScheme(darkTheme = false) to "明るい表示", appColorScheme(darkTheme = true) to "暗い表示").forEach { (scheme, mode) ->
             val selected = contrast(scheme.onSecondaryContainer, scheme.secondaryContainer)
             val unselected = contrast(scheme.onSurfaceVariant, scheme.surface)
             assertTrue("$mode の選んだチップの文字が 4.5 未満です: $selected", selected >= 4.5)
@@ -75,7 +75,7 @@ class ThemeColorContrastTest {
 
     private fun checkStatusColors(night: Boolean) {
         val mode = if (night) "暗い表示" else "明るい表示"
-        val scheme = appColorScheme(darkTheme = night, dynamicColor = false)
+        val scheme = appColorScheme(darkTheme = night)
         val good = colorOf(R.color.verdict_good, night)
         val caution = colorOf(R.color.verdict_unclear, night)
         val alert = colorOf(R.color.verdict_bad, night)
@@ -121,8 +121,8 @@ class ThemeColorContrastTest {
     }
 
     @Test
-    fun lightDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = false, dynamicColor = false), "明るい表示")
+    fun lightDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = false), "明るい表示")
 
     @Test
-    fun darkDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = true, dynamicColor = false), "暗い表示")
+    fun darkDangerButtonIsVisible() = checkDangerColors(appColorScheme(darkTheme = true), "暗い表示")
 }
