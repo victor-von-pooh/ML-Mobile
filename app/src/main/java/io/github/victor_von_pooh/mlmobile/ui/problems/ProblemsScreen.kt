@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +60,8 @@ import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 import io.github.victor_von_pooh.mlmobile.ui.common.statusRowBackground
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 
 /**
@@ -367,7 +370,7 @@ private fun PartProgressSection(
     if (!open) return
     problem.partProgress.forEach { part ->
         Text(
-            text = stringResource(R.string.problems_part_heading, part.part),
+            text = partTitleMessage(problem.parts, part.part).resolve(LocalContext.current),
             style = MaterialTheme.typography.titleSmall,
             // 見出しにして, 読み上げの見出しの移動で段の間を飛べるようにする
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },

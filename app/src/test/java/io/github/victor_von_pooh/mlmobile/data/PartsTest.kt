@@ -86,7 +86,9 @@ class PartsTest {
         assertEquals(ResultChain(final = "傘", parts = listOf("天気", "傘")), results[0].chain)
         assertEquals(Message(R.string.results_chain_value), resultPartMessage(results[0]))
         assertNull(results[1].chain)
-        assertEquals(Message(R.string.results_part_value, listOf("天気")), resultPartMessage(results[1]))
+        assertEquals(Message(R.string.part_title_unlisted, listOf("天気")), resultPartMessage(results[1]))
+        // 問題の段の並びがあれば, 題と同じ段の呼び名「1 段目「天気」」
+        assertEquals(Message(R.string.part_title_named, listOf(1, "天気")), resultPartMessage(results[1], listOf("天気", "傘")))
         // 古い ML-Studio の結果と, 崩れた値は段の行を出さない (一覧の全体は読める)
         for (result in results.drop(2)) {
             assertNull(result.part)

@@ -47,6 +47,58 @@ class MainViewModelTest {
     }
 
     @Test
+    fun keepsAndFollowsParts() {
+        // 段の並びも持ち, 開き直しでも戻し, 一覧の段の並びが替われば新しくする (段の呼び名の順に使うため)
+        val savedState = SavedStateHandle()
+        val viewModel = MainViewModel(savedState)
+        viewModel.select(SelectedProblem.of(Problem(id = "p1", name = "傘が要るか", parts = listOf("天気", "傘"))))
+        assertEquals(listOf("天気", "傘"), MainViewModel(savedState).selected.value?.parts)
+
+        viewModel.update(listOf(Problem(id = "p1", name = "傘が要るか", parts = listOf("天気", "傘", "服"))))
+
+        assertEquals(SelectedProblem("p1", "傘が要るか", listOf("天気", "傘", "服")), viewModel.selected.value)
+    }
+
+    @Test
+    fun keepsPartsWhenReselectingWithoutThem() {
+        // ショートカットや実行中の学習の欄から, 段の並びを持たずに同じ問題を選び直しても, 段の並びを残す
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "傘が要るか", listOf("天気", "傘")))
+
+        viewModel.select(SelectedProblem("p1", "傘が要るか"))
+
+        assertEquals(listOf("天気", "傘"), viewModel.selected.value?.parts)
+    }
+
+    @Test
+    fun takesPartsFromLoadedListWhenOpenedFromNotification() {
+        // 一覧を読んだ後に, 通知から段の並びを持たずに別の問題を開いても, 一覧から段の並びを付ける
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.update(
+            listOf(
+                Problem(id = "p1", name = "解約の引き止め"),
+                Problem(id = "p2", name = "傘が要るか", parts = listOf("天気", "傘")),
+            ),
+        )
+        viewModel.select(SelectedProblem("p1", "解約の引き止め"))
+
+        viewModel.openResult(SelectedProblem("p2", "傘が要るか"), "r1")
+
+        assertEquals(SelectedProblem("p2", "傘が要るか", listOf("天気", "傘")), viewModel.selected.value)
+    }
+
+    @Test
+    fun followsPartsRemovedFromList() {
+        // 一覧で段が 1 つに減った問題は, 前の段の並びを残さない
+        val viewModel = MainViewModel(SavedStateHandle())
+        viewModel.select(SelectedProblem("p1", "傘が要るか", listOf("天気", "傘")))
+
+        viewModel.update(listOf(Problem(id = "p1", name = "傘が要るか")))
+
+        assertEquals(emptyList<String>(), viewModel.selected.value?.parts)
+    }
+
+    @Test
     fun keepsSelectionMissingFromList() {
         // 一覧に無い問題を選んでいても, 選んだまま残す
         val viewModel = MainViewModel(SavedStateHandle())

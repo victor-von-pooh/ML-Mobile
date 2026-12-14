@@ -74,8 +74,11 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.results.ExperimentVerdictLine
 import io.github.victor_von_pooh.mlmobile.ui.results.HeldNotice
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage
@@ -436,7 +439,7 @@ private fun bundleName(bundle: PhotoBundle): String = bundle.name?.takeUnless { 
 private fun bundleDetail(bundle: PhotoBundle): String {
     val kind = bundleKindMessage(bundle.bundleKind)
     val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
-    val partText = bundle.part?.let { stringResource(R.string.photo_bundle_part, it) }
+    val partText = bundle.part?.let { partTitleMessage(LocalProblemParts.current, it).resolve(LocalContext.current) }
     return listOfNotNull(kindText, partText).joinToString("、")
 }
 
@@ -462,7 +465,7 @@ private fun BundleChoice(
             val kind = bundleKindMessage(bundle.bundleKind)
             val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
             // 段に分けた問題の推論パッケージだけ, 作った段を種類の後に出す
-            val partText = bundle.part?.let { stringResource(R.string.photo_bundle_part, it) }
+            val partText = bundle.part?.let { partTitleMessage(LocalProblemParts.current, it).resolve(LocalContext.current) }
             // タッチで探索するときは見出しに触れないので, 選択肢の文の後に, 見出しの文を続ける
             val spoken = stringResource(R.string.photo_bundle_spoken, name, listOfNotNull(kindText, partText).joinToString("、"), group)
             Row(

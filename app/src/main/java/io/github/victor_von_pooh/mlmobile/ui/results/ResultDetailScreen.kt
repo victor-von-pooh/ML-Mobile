@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import androidx.compose.foundation.layout.Arrangement
@@ -158,8 +159,9 @@ fun ResultDetailContent(
 ) {
     val result = detail?.takeIf { it.id == resultId } ?: findResult(state.value, resultId)
     // 題は一覧と同じ (同じ分の結果があれば手がかりを添える). 一覧に無い結果も, 足してから同じ数え方で決める
+    val parts = LocalProblemParts.current
     val title = result?.let { found ->
-        remember(state.value, found) { resultTitleMessage(found, state.value.orEmpty()) }.resolve(LocalContext.current)
+        remember(state.value, found, parts) { resultTitleMessage(found, state.value.orEmpty(), parts) }.resolve(LocalContext.current)
     }
     Column(
         modifier = modifier
@@ -458,7 +460,7 @@ private fun MoreSection(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
-                    resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
+                    resultPartMessage(result, LocalProblemParts.current)?.let { InfoRow(R.string.results_part, it) }
                     // 題は月日と時刻だけなので, 年を含む作成日時はここに出す
                     InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
                     InfoRow(R.string.results_id, Message(R.string.value_text, listOf(result.id)), wrapValue = true)
