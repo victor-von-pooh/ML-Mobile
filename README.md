@@ -13,9 +13,9 @@
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/problems.png" alt="問題の一覧と進捗: 選んでいる問題「3 日後に折り畳み傘を持っていくか」の 5 つの段階が全て済みで, 段ごとの状態の理由が出る"></td>
-    <td width="25%"><img src="docs/images/training.png" alt="学習の進捗 (暗い表示): 2 つの段の学習がどちらも 20 エポックで完了し, loss の曲線への入口と同じ設定でやり直すボタンが出る"></td>
-    <td width="25%"><img src="docs/images/results.png" alt="結果の要約: 段をつないだ最終の答えの結果. 決めたこと, 当てになるかと accuracy, 次にすることが出る"></td>
+    <td width="25%"><img src="docs/images/problems.png" alt="問題の一覧と進捗: 選んでいる問題「3 日後に折り畳み傘を持っていくか」は 5 つの段階が全て済みで, 段階ごとの状態と理由が出る"></td>
+    <td width="25%"><img src="docs/images/training.png" alt="学習の進捗 (暗い表示): 2 つの段の学習がどちらも 20 エポックで完了し, loss の曲線を開くリンクと, 同じ設定でやり直すボタンが出る"></td>
+    <td width="25%"><img src="docs/images/results.png" alt="結果の要約: 段をつないで出した最終の答えの推論の結果. 決めたこと, 当てになるかの判定と accuracy, 次にすることが出る"></td>
     <td width="25%"><img src="docs/images/result.png" alt="結果の詳細 (暗い表示): 結論と, 当てにできる理由が出る"></td>
   </tr>
   <tr>
@@ -26,7 +26,7 @@
   </tr>
 </table>
 
-画面の例は, ML-Studio の[チュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md)の傘の課題を, 架空の日ごとの観測の表 (200 行) で 5 つの段階に通した後に, Pixel 8 で開いたもの. 学習と結果の詳細は, スマホを暗い表示にして撮った.
+画面の例は, ML-Studio の[チュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md)の傘の課題を, 架空の日ごとの観測の表 (200 行) で 5 つの段階に通し, その結果を Pixel 8 のアプリで開いたもの. 1 段目「天気」で予測し, 2 段目「傘」で傘が要るかを決める. 学習と結果の詳細は, スマホを暗い表示にして撮った.
 
 ## できること
 
