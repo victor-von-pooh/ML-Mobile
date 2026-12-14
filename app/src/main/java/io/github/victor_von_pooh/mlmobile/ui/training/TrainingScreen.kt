@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -607,8 +609,8 @@ private fun JobCard(
                     )
                 }
                 TrainingWarningRow(job.trainingWarning)
-                // 段に分けた問題の段の学習だけ, どの段の学習かを出す
-                job.part?.let { InfoRow(R.string.training_part, Message(R.string.training_part_value, listOf(it))) }
+                // 段に分けた問題の段の学習だけ, どの段の学習かを段の呼び名 (「2 段目「傘」」) で出す
+                job.part?.let { InfoRow(R.string.training_part, partTitleMessage(LocalProblemParts.current, it)) }
                 // 右の値: 終わったジョブは所要時間, 動いているジョブは残り時間. 後の処理中は残り時間の欄を出さない
                 // (残り時間を見積もれないため. 状態の名前で後の処理中と分かる)
                 val secondLabel = if (job.isFinished) R.string.training_taken else R.string.training_remaining

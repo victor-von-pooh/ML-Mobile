@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -224,7 +225,8 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                     )
                 }
                 TrainingWarningRow(job.trainingWarning)
-                job.part?.let { InfoRow(R.string.training_part, Message(R.string.training_part_value, listOf(it))) }
+                // 全ての問題の学習を並べるので, 段の並びを持たない. 段は順の無い呼び名 (「「傘」の段」) で出す
+                job.part?.let { InfoRow(R.string.training_part, partTitleMessage(emptyList(), it)) }
                 InfoRow(R.string.training_epoch, epochMessage(job.epoch))
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)

@@ -23,11 +23,12 @@ import kotlinx.coroutines.flow.update
  *
  * @property id 問題の識別子
  * @property name 画面に表示する問題の名前
+ * @property parts 段の名前の並び (段の呼び名「2 段目「傘」」の順に使う). 段が 1 つの問題と, 一覧を読まずに選んだとき (通知から開いたときなど) は空
  */
-data class SelectedProblem(val id: String, val name: String) {
+data class SelectedProblem(val id: String, val name: String, val parts: List<String> = emptyList()) {
     companion object {
         /** 一覧の問題 [problem] を選んだ問題にする. */
-        fun of(problem: Problem): SelectedProblem = SelectedProblem(problem.id, problem.displayName)
+        fun of(problem: Problem): SelectedProblem = SelectedProblem(problem.id, problem.displayName, problem.parts)
     }
 }
 
@@ -166,12 +167,13 @@ class MainViewModel(
         // SavedStateHandle は `handle[キー] = 値` で書く
         savedState[KEY_ID] = problem.id
         savedState[KEY_NAME] = problem.name
+        savedState[KEY_PARTS] = ArrayList(problem.parts)
         _selected.value = problem
         onSelected(problem)
     }
 
     /**
-     * 再読み込みた問題の一覧 [problems] に合わせて, 選んだ問題の名前を新しくする.
+     * 再読み込みた問題の一覧 [problems] に合わせて, 選んだ問題の名前と段の並びを新しくする.
      *
      * 一覧に無い問題 (消された, 一覧を読めなかった) を選んでいるときは, 選んだまま残す
      * (再読み込みの失敗で選んだ問題が消えないようにするため. ML-Studio の問題の欄と同じ扱い).
@@ -179,7 +181,7 @@ class MainViewModel(
     fun update(problems: List<Problem>) {
         val current = _selected.value ?: return
         val found = problems.firstOrNull { it.id == current.id } ?: return
-        if (found.displayName != current.name) select(SelectedProblem.of(found))
+        if (found.displayName != current.name || found.parts != current.parts) select(SelectedProblem.of(found))
     }
 
     /** 保存先から選んだ問題を読み戻す. 書いていなければ null. */
@@ -187,12 +189,14 @@ class MainViewModel(
         // get<型>(キー) は保存先の値を読む. 書いていなければ null
         val id = savedState.get<String>(KEY_ID) ?: return null
         val name = savedState.get<String>(KEY_NAME) ?: id
-        return SelectedProblem(id, name)
+        val parts = savedState.get<ArrayList<String>>(KEY_PARTS).orEmpty()
+        return SelectedProblem(id, name, parts)
     }
 
     companion object {
         private const val KEY_ID = "selected_problem_id"
         private const val KEY_NAME = "selected_problem_name"
+        private const val KEY_PARTS = "selected_problem_parts"
 
         /**
          * この ViewModel の作り方.

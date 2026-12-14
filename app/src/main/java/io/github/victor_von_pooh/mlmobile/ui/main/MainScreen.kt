@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import io.github.victor_von_pooh.mlmobile.data.ConnectionState
 import io.github.victor_von_pooh.mlmobile.data.RunningState
 import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
@@ -385,224 +386,227 @@ fun MainScreen(
             // 縦の帯を使う幅では下の帯は表示しない
             bottomBar = { if (!useRail) MainTabBar(navController, running) },
         ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = ProblemsRoute,
-                // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
-                modifier = Modifier.padding(innerPadding),
-                // 広い幅では結果の一覧と詳細を同じ画面に並べるので, この 2 つの間の移り変わりだけアニメーションを付けない
-                // (動かすと, 横に見えている一覧まで入れ替わって見えるため). 他のタブとの出入りは既定のフェードのまま
-                enterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                exitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-                popEnterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
-                popExitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
-            ) {
-                composable<ProblemsRoute> {
-                    // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
-                    // タブを移るときは状態を保存するので, 戻ってきたときは前の一覧を表示したまま再読み込みする
-                    val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
-                    ProblemsScreen(
-                        viewModel = problemsViewModel,
-                        selectedId = selected?.id,
-                        onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
-                        onLoaded = mainViewModel::update,
-                        onOpenConnect = openConnectAndClear,
-                    )
-                }
-                composable<TrainingRoute> {
-                    // 全ての問題の実行中の学習. 問題を選び替えても同じものを使う (タブの行き先に結ぶ)
-                    val runningJobs: RunningJobsViewModel = viewModel(factory = runningJobsViewModelFactory)
-                    // 「実行中の学習」の 1 件をタップしたら, その問題を選び, 学習のタブでそのジョブの曲線を開く
-                    val openRunning: (RunningJob) -> Unit = { running ->
-                        mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
+            // 段の呼び名 (「2 段目「傘」」) の順に使う, 選んだ問題の段の並び. 結果と写真のタブの画面が読む
+            CompositionLocalProvider(LocalProblemParts provides selected?.parts.orEmpty()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = ProblemsRoute,
+                    // innerPadding は上と下の帯の分の余白. タブの画面がその下に隠れないように使う
+                    modifier = Modifier.padding(innerPadding),
+                    // 広い幅では結果の一覧と詳細を同じ画面に並べるので, この 2 つの間の移り変わりだけアニメーションを付けない
+                    // (動かすと, 横に見えている一覧まで入れ替わって見えるため). 他のタブとの出入りは既定のフェードのまま
+                    enterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    exitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                    popEnterTransition = { if (widthClass.isExpanded && withinResults()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+                    popExitTransition = { if (widthClass.isExpanded && withinResults()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
+                ) {
+                    composable<ProblemsRoute> {
+                        // ここで viewModel() を呼ぶと, タブの行き先 (ProblemsRoute) に結んだ ViewModel が返る.
+                        // タブを移るときは状態を保存するので, 戻ってきたときは前の一覧を表示したまま再読み込みする
+                        val problemsViewModel: ProblemsViewModel = viewModel(factory = problemsViewModelFactory)
+                        ProblemsScreen(
+                            viewModel = problemsViewModel,
+                            selectedId = selected?.id,
+                            onSelect = { mainViewModel.select(SelectedProblem.of(it)) },
+                            onLoaded = mainViewModel::update,
+                            onOpenConnect = openConnectAndClear,
+                        )
                     }
-                    val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
-                    // 通知の許可は, 実行中の学習の欄で動いている学習の下に 1 度だけ求める (RunningJobsSection). 一番上には置かない
-                    Column {
-                        // weight(1f) は, 残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
-                        Box(modifier = Modifier.weight(1f)) {
-                            val problem = selected
-                            if (problem == null) {
-                                // 問題を選んでいなければ, 問題のタブで選ぶ案内を表示する
-                                TrainingPlaceholder(runningJobs, openRunning, openConnectAndClear)
-                            } else {
-                                // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
-                                // 替えても (すでに RESUMED なので) 再読み込みの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
-                                key(problem.id) {
-                                    // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
-                                    val trainingViewModel: TrainingViewModel = viewModel(
-                                        key = "training-${problem.id}",
-                                        factory = trainingViewModelFactory(problem.id),
-                                    )
-                                    // 開く要求のジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま要求が来たとき)
-                                    LaunchedEffect(requestedJob) {
-                                        requestedJob?.let { job ->
-                                            trainingViewModel.select(job, fromResult = mainViewModel.requestedFromResult.value)
-                                            mainViewModel.consumeRequestedJob(job)
-                                        }
-                                    }
-                                    // 初めてのときだけ出す説明 (loss の曲線の操作の説明) に, 見たかの記録を渡す
-                                    CompositionLocalProvider(LocalOnceHints provides onceHints) {
-                                        TrainingScreen(
-                                            viewModel = trainingViewModel,
-                                            runningJobs = runningJobs,
-                                            onOpenRunning = openRunning,
-                                            problemName = problem.name,
-                                            curveViewModelFactory = curveViewModelFactory,
-                                            onOpenConnect = openConnectAndClear,
-                                            sideBySide = widthClass.isExpanded,
+                    composable<TrainingRoute> {
+                        // 全ての問題の実行中の学習. 問題を選び替えても同じものを使う (タブの行き先に結ぶ)
+                        val runningJobs: RunningJobsViewModel = viewModel(factory = runningJobsViewModelFactory)
+                        // 「実行中の学習」の 1 件をタップしたら, その問題を選び, 学習のタブでそのジョブの曲線を開く
+                        val openRunning: (RunningJob) -> Unit = { running ->
+                            mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
+                        }
+                        val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
+                        // 通知の許可は, 実行中の学習の欄で動いている学習の下に 1 度だけ求める (RunningJobsSection). 一番上には置かない
+                        Column {
+                            // weight(1f) は, 残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
+                            Box(modifier = Modifier.weight(1f)) {
+                                val problem = selected
+                                if (problem == null) {
+                                    // 問題を選んでいなければ, 問題のタブで選ぶ案内を表示する
+                                    TrainingPlaceholder(runningJobs, openRunning, openConnectAndClear)
+                                } else {
+                                    // 問題を選び替えたら画面ごと作り直す. 画面は ON_RESUME で読むため, 同じ構成のまま ViewModel だけ
+                                    // 替えても (すでに RESUMED なので) 再読み込みの合図が来ない. 通知から別の問題の学習のタブへ移るときに起こる
+                                    key(problem.id) {
+                                        // key に問題の識別子を付けるので, 問題を選び替えると別の ViewModel (別の一覧) になる
+                                        val trainingViewModel: TrainingViewModel = viewModel(
+                                            key = "training-${problem.id}",
+                                            factory = trainingViewModelFactory(problem.id),
                                         )
+                                        // 開く要求のジョブの曲線を開く (問題を選び替えて画面ができた後か, 同じ問題のまま要求が来たとき)
+                                        LaunchedEffect(requestedJob) {
+                                            requestedJob?.let { job ->
+                                                trainingViewModel.select(job, fromResult = mainViewModel.requestedFromResult.value)
+                                                mainViewModel.consumeRequestedJob(job)
+                                            }
+                                        }
+                                        // 初めてのときだけ出す説明 (loss の曲線の操作の説明) に, 見たかの記録を渡す
+                                        CompositionLocalProvider(LocalOnceHints provides onceHints) {
+                                            TrainingScreen(
+                                                viewModel = trainingViewModel,
+                                                runningJobs = runningJobs,
+                                                onOpenRunning = openRunning,
+                                                problemName = problem.name,
+                                                curveViewModelFactory = curveViewModelFactory,
+                                                onOpenConnect = openConnectAndClear,
+                                                sideBySide = widthClass.isExpanded,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                composable<ResultsRoute> {
-                    // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
-                    val skipInitialRefresh = remember { selectionSwitch.take() }
-                    val problem = selected
-                    if (problem == null) {
-                        TabPlaceholder(null)
-                    } else {
-                        // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
-                        key(problem.id) {
-                            val resultsViewModel: ResultsViewModel = viewModel(
-                                key = "results-${problem.id}",
-                                factory = resultsViewModelFactory(problem.id),
-                            )
-                            val openDetail: (String) -> Unit = {
-                                // launchSingleTop は, 2 回タップしても同じ詳細を重ねないため
-                                selectionSwitch.armed = true
-                                navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
-                            }
-                            // 通知で開く結果があれば, 一覧を取得し直してから詳細を開く.
-                            // 一覧を取得した後に増えた結果は, 取得し直さないと一覧に無く, 詳細が見つからないため
-                            LaunchedEffect(requestedResult) {
-                                val id = requestedResult ?: return@LaunchedEffect
-                                resultsViewModel.reloadAndWait()
-                                openDetail(id)
-                                mainViewModel.consumeRequestedResult(id)
-                            }
-                            if (widthClass.isExpanded) {
-                                ResultsPanes(
-                                    viewModel = resultsViewModel,
-                                    problemName = problem.name,
-                                    problemId = problem.id,
-                                    detailId = null,
-                                    acknowledged = acknowledged,
-                                    onAcknowledge = mainViewModel::acknowledge,
-                                    filter = resultsFilter,
-                                    onFilterChange = mainViewModel::setResultsFilter,
-                                    onOpenDetail = openDetail,
-                                    onDetailHidden = {},
-                                    onOpenConnect = openConnectAndClear,
-                                    onOpenCurve = { job -> openResultCurve(problem, job) },
-                                    listScroll = resultsListScroll,
-                                    skipInitialRefresh = skipInitialRefresh,
-                                )
-                            } else {
-                                ResultsScreen(
-                                    viewModel = resultsViewModel,
-                                    problemName = problem.name,
-                                    onOpenConnect = openConnectAndClear,
-                                    acknowledged = acknowledged,
-                                    onAcknowledge = mainViewModel::acknowledge,
-                                    filter = resultsFilter,
-                                    onFilterChange = mainViewModel::setResultsFilter,
-                                    onOpenDetail = openDetail,
-                                    scrollState = resultsListScroll,
-                                )
-                            }
-                        }
-                    }
-                }
-                // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, スクロール位置も保たれる).
-                // 広い幅では一覧と並べて表示する
-                composable<ResultDetailRoute> { entry ->
-                    // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
-                    val skipInitialRefresh = remember { selectionSwitch.take() }
-                    val route: ResultDetailRoute = entry.toRoute()
-                    val problem = selected
-                    if (problem == null) {
-                        TabPlaceholder(null)
-                    } else {
-                        key(problem.id) {
-                            // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
-                            // (一覧と同じ ViewModel を使い, 読めた一覧と承知の上で見た状態を分けないため).
-                            // 履歴に無ければ別の ViewModel を黙って作らず, 詳細を閉じる
-                            val resultsEntry = remember(entry) {
-                                runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
-                            }
-                            if (resultsEntry == null || route.problemId != problem.id) {
-                                // タブの状態を戻したときに, 開いた後で問題が替わっていた詳細は表示せず, 一覧から始める
-                                LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
-                            } else {
+                    composable<ResultsRoute> {
+                        // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
+                        val skipInitialRefresh = remember { selectionSwitch.take() }
+                        val problem = selected
+                        if (problem == null) {
+                            TabPlaceholder(null)
+                        } else {
+                            // 学習のタブと同じく, 問題ごとに画面と ViewModel を作り直す
+                            key(problem.id) {
                                 val resultsViewModel: ResultsViewModel = viewModel(
-                                    viewModelStoreOwner = resultsEntry,
                                     key = "results-${problem.id}",
                                     factory = resultsViewModelFactory(problem.id),
                                 )
+                                val openDetail: (String) -> Unit = {
+                                    // launchSingleTop は, 2 回タップしても同じ詳細を重ねないため
+                                    selectionSwitch.armed = true
+                                    navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                                }
+                                // 通知で開く結果があれば, 一覧を取得し直してから詳細を開く.
+                                // 一覧を取得した後に増えた結果は, 取得し直さないと一覧に無く, 詳細が見つからないため
+                                LaunchedEffect(requestedResult) {
+                                    val id = requestedResult ?: return@LaunchedEffect
+                                    resultsViewModel.reloadAndWait()
+                                    openDetail(id)
+                                    mainViewModel.consumeRequestedResult(id)
+                                }
                                 if (widthClass.isExpanded) {
                                     ResultsPanes(
                                         viewModel = resultsViewModel,
                                         problemName = problem.name,
                                         problemId = problem.id,
-                                        detailId = route.id,
+                                        detailId = null,
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
                                         filter = resultsFilter,
                                         onFilterChange = mainViewModel::setResultsFilter,
-                                        onOpenDetail = {
-                                            selectionSwitch.armed = true
-                                            navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
-                                        },
-                                        onDetailHidden = {
-                                            selectionSwitch.armed = true
-                                            navController.popBackStack(ResultsRoute, inclusive = false)
-                                        },
+                                        onOpenDetail = openDetail,
+                                        onDetailHidden = {},
                                         onOpenConnect = openConnectAndClear,
                                         onOpenCurve = { job -> openResultCurve(problem, job) },
                                         listScroll = resultsListScroll,
                                         skipInitialRefresh = skipInitialRefresh,
                                     )
                                 } else {
-                                    ResultDetailScreen(
+                                    ResultsScreen(
                                         viewModel = resultsViewModel,
-                                        resultId = route.id,
                                         problemName = problem.name,
-                                        problemId = problem.id,
+                                        onOpenConnect = openConnectAndClear,
                                         acknowledged = acknowledged,
                                         onAcknowledge = mainViewModel::acknowledge,
-                                        onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
-                                        onOpenConnect = openConnectAndClear,
-                                        onOpenCurve = { job -> openResultCurve(problem, job) },
+                                        filter = resultsFilter,
+                                        onFilterChange = mainViewModel::setResultsFilter,
+                                        onOpenDetail = openDetail,
+                                        scrollState = resultsListScroll,
                                     )
                                 }
                             }
                         }
                     }
-                }
-                composable<PhotoRoute> {
-                    val problem = selected
-                    if (problem == null) {
-                        TabPlaceholder(null)
-                    } else {
-                        // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME でパッケージを読むため, 同じ構成のまま
-                        // ViewModel だけ替えても (すでに RESUMED なので) 再読み込みの合図が来ず, 新しい問題のパッケージを読まない
-                        key(problem.id) {
-                            // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
-                            val photoViewModel: PhotoViewModel = viewModel(
-                                key = "photo-${problem.id}",
-                                factory = photoViewModelFactory(problem.id),
-                            )
-                            PhotoScreen(
-                                viewModel = photoViewModel,
-                                problemName = problem.name,
-                                problemId = problem.id,
-                                onOpenConnect = openConnectAndClear,
-                                historyFilter = PhotoHistoryFilterState(photoHistoryFilter, mainViewModel::setPhotoHistoryFilter),
-                            )
+                    // 結果 1 件の詳細. 狭い幅と中くらいの幅では結果のタブの上に重ねる (戻ると一覧が残っていて, スクロール位置も保たれる).
+                    // 広い幅では一覧と並べて表示する
+                    composable<ResultDetailRoute> { entry ->
+                        // 一覧と詳細の間の移り変わりで作られた行き先か (結果を選んだ直後か). 他のタブから入ったときは false
+                        val skipInitialRefresh = remember { selectionSwitch.take() }
+                        val route: ResultDetailRoute = entry.toRoute()
+                        val problem = selected
+                        if (problem == null) {
+                            TabPlaceholder(null)
+                        } else {
+                            key(problem.id) {
+                                // 一覧の ViewModel は履歴の下にある結果のタブの行き先に結んであるので, その持ち主を指して取り出す
+                                // (一覧と同じ ViewModel を使い, 読めた一覧と承知の上で見た状態を分けないため).
+                                // 履歴に無ければ別の ViewModel を黙って作らず, 詳細を閉じる
+                                val resultsEntry = remember(entry) {
+                                    runCatching { navController.getBackStackEntry(ResultsRoute) }.getOrNull()
+                                }
+                                if (resultsEntry == null || route.problemId != problem.id) {
+                                    // タブの状態を戻したときに, 開いた後で問題が替わっていた詳細は表示せず, 一覧から始める
+                                    LaunchedEffect(entry) { navController.popBackStack(ResultsRoute, inclusive = false) }
+                                } else {
+                                    val resultsViewModel: ResultsViewModel = viewModel(
+                                        viewModelStoreOwner = resultsEntry,
+                                        key = "results-${problem.id}",
+                                        factory = resultsViewModelFactory(problem.id),
+                                    )
+                                    if (widthClass.isExpanded) {
+                                        ResultsPanes(
+                                            viewModel = resultsViewModel,
+                                            problemName = problem.name,
+                                            problemId = problem.id,
+                                            detailId = route.id,
+                                            acknowledged = acknowledged,
+                                            onAcknowledge = mainViewModel::acknowledge,
+                                            filter = resultsFilter,
+                                            onFilterChange = mainViewModel::setResultsFilter,
+                                            onOpenDetail = {
+                                                selectionSwitch.armed = true
+                                                navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
+                                            },
+                                            onDetailHidden = {
+                                                selectionSwitch.armed = true
+                                                navController.popBackStack(ResultsRoute, inclusive = false)
+                                            },
+                                            onOpenConnect = openConnectAndClear,
+                                            onOpenCurve = { job -> openResultCurve(problem, job) },
+                                            listScroll = resultsListScroll,
+                                            skipInitialRefresh = skipInitialRefresh,
+                                        )
+                                    } else {
+                                        ResultDetailScreen(
+                                            viewModel = resultsViewModel,
+                                            resultId = route.id,
+                                            problemName = problem.name,
+                                            problemId = problem.id,
+                                            acknowledged = acknowledged,
+                                            onAcknowledge = mainViewModel::acknowledge,
+                                            onBack = { navController.popBackStack(ResultsRoute, inclusive = false) },
+                                            onOpenConnect = openConnectAndClear,
+                                            onOpenCurve = { job -> openResultCurve(problem, job) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    composable<PhotoRoute> {
+                        val problem = selected
+                        if (problem == null) {
+                            TabPlaceholder(null)
+                        } else {
+                            // 問題を選び替えたら画面ごと作り直す. 写真の画面は ON_RESUME でパッケージを読むため, 同じ構成のまま
+                            // ViewModel だけ替えても (すでに RESUMED なので) 再読み込みの合図が来ず, 新しい問題のパッケージを読まない
+                            key(problem.id) {
+                                // 学習のタブと同じく, 問題の識別子を key に付けて, 問題ごとに別の ViewModel にする
+                                val photoViewModel: PhotoViewModel = viewModel(
+                                    key = "photo-${problem.id}",
+                                    factory = photoViewModelFactory(problem.id),
+                                )
+                                PhotoScreen(
+                                    viewModel = photoViewModel,
+                                    problemName = problem.name,
+                                    problemId = problem.id,
+                                    onOpenConnect = openConnectAndClear,
+                                    historyFilter = PhotoHistoryFilterState(photoHistoryFilter, mainViewModel::setPhotoHistoryFilter),
+                                )
+                            }
                         }
                     }
                 }

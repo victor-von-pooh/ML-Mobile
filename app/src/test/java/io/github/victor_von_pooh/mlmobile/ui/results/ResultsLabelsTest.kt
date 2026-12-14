@@ -68,8 +68,13 @@ class ResultsLabelsTest {
         // 段のある結果は, 同じ分の結果が無くても段の名前を添える. つないだ最終の答えはその旨を添える
         val part = image.copy(partJson = JsonPrimitive("天気"))
         assertEquals(
-            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_part, listOf("天気")))),
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.part_title_unlisted, listOf("天気")))),
             resultTitleMessage(part, listOf(part)),
+        )
+        // 問題の段の並びがあれば, ML-Studio と同じ段の呼び名「1 段目「天気」」を添える
+        assertEquals(
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.part_title_named, listOf(1, "天気")))),
+            resultTitleMessage(part, listOf(part), listOf("天気", "傘")),
         )
         val chain = image.copy(
             chainJson = buildJsonObject {
@@ -89,7 +94,7 @@ class ResultsLabelsTest {
         )
         val noTimePart = noTime.copy(createdAt = null, partJson = JsonPrimitive("天気"))
         assertEquals(
-            Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_part, listOf("天気")))),
+            Message(R.string.results_title_no_time, listOf(Message(R.string.part_title_unlisted, listOf("天気")))),
             resultTitleMessage(noTimePart, listOf(noTimePart)),
         )
     }
@@ -165,7 +170,7 @@ class ResultsLabelsTest {
         val titles = resultTitles(listOf(a, b))
         fun part(n: Int) = Message(
             R.string.results_title_with_clue,
-            listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.results_title_part, listOf("天気")), n))),
+            listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.part_title_unlisted, listOf("天気")), n))),
         )
         assertEquals(part(1), titles["b"])
         assertEquals(part(2), titles["a"])

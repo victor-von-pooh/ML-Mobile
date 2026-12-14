@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -175,12 +176,14 @@ fun ResultsContent(
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
             // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
             // 題は絞り込む前の一覧で 1 回だけ作る (絞り込みで題が変わらないように. 再コンポーズのたびに全件を見直さないように)
-            val titles = remember(results) { resultTitles(results) }
+            // 段の呼び名の順は, 選んだ問題の段の並びから決める
+            val parts = LocalProblemParts.current
+            val titles = remember(results, parts) { resultTitles(results, parts) }
             val context = LocalContext.current
             shown.forEach { result ->
                 ResultCard(
                     result = result,
-                    title = (titles[result.id] ?: resultTitleMessage(result, results)).resolve(context),
+                    title = (titles[result.id] ?: resultTitleMessage(result, results, parts)).resolve(context),
                     acknowledged = result.id in acknowledged,
                     selected = result.id == selectedId,
                     onAcknowledge = { onAcknowledge(result.id) },
@@ -243,7 +246,7 @@ private fun ResultCard(
             }
             result.experimentVerdict?.let { ExperimentVerdictLine(it) }
             // 段に分けた問題の結果だけ, どの段の結果かを出す
-            resultPartMessage(result)?.let { InfoRow(R.string.results_part, it) }
+            resultPartMessage(result, LocalProblemParts.current)?.let { InfoRow(R.string.results_part, it) }
             // カードの全体をタップできるようにすると, 中の文字と「承知の上で結論を見る」が 1 つに束ねられて読み上げが崩れるので,
             // 詳細へは専用のボタンで移る (ボタンは Material 3 が 48dp 以上のタップできる大きさを保つ).
             // 読み上げには題を添え, カードが複数あっても何の詳細か分かるようにする (同じ分の結果は題に段か種類が入る)

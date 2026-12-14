@@ -47,6 +47,19 @@ class MainViewModelTest {
     }
 
     @Test
+    fun keepsAndFollowsParts() {
+        // 段の並びも持ち, 開き直しでも戻し, 一覧の段の並びが替われば新しくする (段の呼び名の順に使うため)
+        val savedState = SavedStateHandle()
+        val viewModel = MainViewModel(savedState)
+        viewModel.select(SelectedProblem.of(Problem(id = "p1", name = "傘が要るか", parts = listOf("天気", "傘"))))
+        assertEquals(listOf("天気", "傘"), MainViewModel(savedState).selected.value?.parts)
+
+        viewModel.update(listOf(Problem(id = "p1", name = "傘が要るか", parts = listOf("天気", "傘", "服"))))
+
+        assertEquals(SelectedProblem("p1", "傘が要るか", listOf("天気", "傘", "服")), viewModel.selected.value)
+    }
+
+    @Test
     fun keepsSelectionMissingFromList() {
         // 一覧に無い問題を選んでいても, 選んだまま残す
         val viewModel = MainViewModel(SavedStateHandle())

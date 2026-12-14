@@ -10,6 +10,7 @@ import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
 import io.github.victor_von_pooh.mlmobile.ui.common.parseInstant
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
@@ -57,16 +58,17 @@ fun verdictName(verdict: Verdict): Int =
  *
  * 引数に [Message] を入れ子で持つので, 文にするときは [resolve] を使う.
  */
-fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>): Message {
+fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>, parts: List<String> = emptyList()): Message {
     val list = if (others.any { it.id == result.id }) others else listOf(result) + others
-    return resultTitles(list).getValue(result.id)
+    return resultTitles(list, parts).getValue(result.id)
 }
 
 /**
  * 一覧 [results] の全ての結果の題を, 結果の識別子ごとに返す. 一覧の全体を 1 回だけ見る (画面は一覧が変わったときだけ作り直す).
  *
- * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (「天気」の段)」).
- * 段に分けた問題の結果は, 段の名前 (つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
+ * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (1 段目「天気」)」).
+ * 段に分けた問題の結果は, 段の呼び名 ([partTitleMessage]. つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
+ * 段の呼び名の順は, 問題の段の並び [parts] から決める.
  * 段の無い結果は, 同じ一覧に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
  * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
  * それでも同じ題が残る結果 (同じ分の同じ種類など) は, 手がかりに作成の順の通し番号を添える (「(画像 1)」「(画像 2)」).
@@ -75,11 +77,11 @@ fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>): 
  * 読めない日時と null は, 読めた日時より新しい側 (最後の番号) に置く.
  * 作成日時が読める結果は, 新しい結果が増えても番号が変わらない. 古い結果が一覧から消えると, 番号は詰まる.
  */
-fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
+fun resultTitles(results: List<InferenceResult>, parts: List<String> = emptyList()): Map<String, Message> {
     val perMinute = results.groupingBy { formatTime(it.createdAt) }.eachCount()
-    val parts = results.associate { result ->
+    val titleParts = results.associate { result ->
         val time = formatTime(result.createdAt)
-        val part = resultPartClue(result)
+        val part = resultPartClue(result, parts)
         val clue = when {
             time == null || part != null -> part ?: bundleKindMessage(result.bundleKind)
             (perMinute[time] ?: 0) > 1 -> bundleKindMessage(result.bundleKind)
@@ -91,13 +93,13 @@ fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
     // 一覧を逆にして (古い側が先) から, 日時が読める結果 -> 読めない結果の順に, 時刻で安定に並べ替える.
     // 安定なので, 時刻が同じか読めない結果は一覧の後ろが先になる
     val numbers = mutableMapOf<String, Int>()
-    results.asReversed().groupBy { parts.getValue(it.id) }.values
+    results.asReversed().groupBy { titleParts.getValue(it.id) }.values
         .filter { it.size > 1 }
         .forEach { same ->
             same.sortedWith(compareBy<InferenceResult> { parseInstant(it.createdAt) == null }.thenBy { parseInstant(it.createdAt) })
                 .forEachIndexed { index, result -> numbers[result.id] = index + 1 }
         }
-    return parts.mapValues { (id, title) ->
+    return titleParts.mapValues { (id, title) ->
         val clue = title.clue?.let { clue -> numbers[id]?.let { Message(R.string.results_title_clue_number, listOf(clue, it)) } ?: clue }
         when {
             // 時刻の無い結果は, 必ず段か種類の手がかりを持つ
@@ -111,12 +113,12 @@ fun resultTitles(results: List<InferenceResult>): Map<String, Message> {
 /** 題の材料. 時刻 ([formatTime] の文字. 無ければ null) と, 括弧に添える手がかり (無ければ null). */
 private data class TitleParts(val time: String?, val clue: Message?)
 
-/** 題に添える段の手がかり (「「天気」の段」か「全てをつないだ最終の答え」). 段の無い結果は null. */
-private fun resultPartClue(result: InferenceResult): Message? {
+/** 題に添える段の手がかり (段の呼び名「1 段目「天気」」か「全てをつないだ最終の答え」). 段の無い結果は null. */
+private fun resultPartClue(result: InferenceResult, parts: List<String>): Message? {
     val part = result.part
     return when {
         result.chain != null -> Message(R.string.results_chain_value)
-        part != null -> Message(R.string.results_title_part, listOf(part))
+        part != null -> partTitleMessage(parts, part)
         else -> null
     }
 }
@@ -185,13 +187,14 @@ fun holdsBrief(result: InferenceResult): Boolean =
 
 /**
  * 段に分けた問題の結果が, どの段の結果かの文. 段をつないだ結果は「段をつないだ最終の答え」,
- * 段の推論パッケージを単独で使った結果は「「天気」の段」. 段の分からない結果 (段が 1 つの問題, 古い ML-Studio) は null (行を出さない).
+ * 段の推論パッケージを単独で使った結果は段の呼び名 (「1 段目「天気」」. 題の手がかりと同じ [partTitleMessage]. 順は問題の段の並び [parts] から決める).
+ * 段の分からない結果 (段が 1 つの問題, 古い ML-Studio) は null (行を出さない).
  */
-fun resultPartMessage(result: InferenceResult): Message? {
+fun resultPartMessage(result: InferenceResult, parts: List<String> = emptyList()): Message? {
     val part = result.part
     return when {
         result.chain != null -> Message(R.string.results_chain_value)
-        part != null -> Message(R.string.results_part_value, listOf(part))
+        part != null -> partTitleMessage(parts, part)
         else -> null
     }
 }

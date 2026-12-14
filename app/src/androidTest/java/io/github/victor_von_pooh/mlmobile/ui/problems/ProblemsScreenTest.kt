@@ -188,12 +188,13 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("段: 天気、傘").assertIsDisplayed()
         assertEquals("「傘」の段: データの分析がまだです", rowTexts("データの分析")[2])
         // 段ごとの進捗は既定で閉じる. 段が 1 つの問題には欄が無い
-        composeRule.onNodeWithText("「天気」の段").assertDoesNotExist()
+        composeRule.onNodeWithText("1 段目「天気」").assertDoesNotExist()
         composeRule.onAllNodesWithText("段ごとの進捗を見る").assertCountEquals(1)
 
         composeRule.onNodeWithText("段ごとの進捗を見る").assertStateDescription("閉じています").performClick()
-        composeRule.onNodeWithText("「天気」の段").assertIsDisplayed()
-        composeRule.onNodeWithText("「傘」の段").assertIsDisplayed()
+        // 段の見出しは ML-Studio の段のカードの題と同じ呼び名
+        composeRule.onNodeWithText("1 段目「天気」").assertIsDisplayed()
+        composeRule.onNodeWithText("2 段目「傘」").assertIsDisplayed()
         composeRule.onNodeWithText("段ごとの進捗を閉じる").assertStateDescription("開いています")
         // 段ごとの行は 4 つの段階 (推論は段ごとに無い). 上の 5 行に続いて, 天気, 傘の順
         assertEquals("済み", rowTexts("データの分析", 1)[1])
