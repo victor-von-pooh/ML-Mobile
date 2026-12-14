@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,6 +56,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryEntry
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
+import io.github.victor_von_pooh.mlmobile.ui.common.PrimaryButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
@@ -308,7 +308,7 @@ fun PhotoContent(
             // 2 つのボタンは横に半分ずつ並べる (縦に積むと, 撮った後も選ぶ部分が結果の上に大きく残るため).
             // 文字が大きいときは半分の幅に収まらないので, 全幅にして縦に積む
             val take: @Composable (Modifier) -> Unit = { m ->
-                Button(onClick = onTakePhoto, enabled = canStart, modifier = m.heightIn(min = 48.dp).testTag(PHOTO_TAKE_TAG)) {
+                PrimaryButton(onClick = onTakePhoto, enabled = canStart, modifier = m.heightIn(min = 48.dp).testTag(PHOTO_TAKE_TAG)) {
                     Text(stringResource(R.string.photo_take))
                 }
             }

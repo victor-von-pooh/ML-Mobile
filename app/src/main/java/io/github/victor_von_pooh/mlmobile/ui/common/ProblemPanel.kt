@@ -90,6 +90,8 @@ fun MessagePanel(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (buttonLabel != null) {
+                // 青 (テーマの primary) の塗りにし, 緑の次に押すボタン (PrimaryButton) にしない.
+                // このカードは写真の「撮る」や通知の案内の「許可する」と同じ画面に出ることがあり, 緑の塗りを 1 つの画面に 1 つに保つため
                 Button(onClick = onButton, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(buttonLabel))
                 }

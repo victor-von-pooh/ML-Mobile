@@ -6,6 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -19,8 +22,31 @@ fun MLMobileTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(colorScheme = appColorScheme(darkTheme), content = content)
+    // 次に押すボタンの緑は Material 3 の配色に役割が無いので, テーマと一緒に別の値として渡す
+    CompositionLocalProvider(LocalNextButtonColors provides nextButtonColors(darkTheme)) {
+        MaterialTheme(colorScheme = appColorScheme(darkTheme), content = content)
+    }
 }
+
+/**
+ * 次に押すボタン (`PrimaryButton`) の地と文字の色.
+ *
+ * ML-Studio の次に押すボタン (`primary`) と同じ緑と白にする. テーマの `primary` (青) とは別に持つ.
+ * `primary` を緑にすると, スイッチやチップなど他の部品まで緑になるため.
+ * 状態の「済んだ, 良い」の緑 (`verdict_good`) とも別に持つ. 状態の印は塗りの地にしない. そのため, 緑の印とこのボタンは紛れない.
+ */
+@Immutable
+data class NextButtonColors(val container: Color, val content: Color)
+
+/** [MLMobileTheme] が渡す, 次に押すボタンの色. テーマの外で読むと明るい表示の色になる. */
+val LocalNextButtonColors = staticCompositionLocalOf { LightNextButton }
+
+/** 明るい表示か暗い表示 ([darkTheme]) の, 次に押すボタンの色. 画面を描かずにテストできるよう切り出している. */
+internal fun nextButtonColors(darkTheme: Boolean): NextButtonColors = if (darkTheme) DarkNextButton else LightNextButton
+
+// ML-Studio の index.css の --primary-bg と --primary-text と同じ値 (明るい表示と暗い表示)
+private val LightNextButton = NextButtonColors(container = Color(0xFF1F883D), content = Color(0xFFFFFFFF))
+private val DarkNextButton = NextButtonColors(container = Color(0xFF238636), content = Color(0xFFFFFFFF))
 
 /**
  * [MLMobileTheme] とホーム画面のウィジェットが使う配色を選ぶ. 画面を描かずにテストできるよう切り出している.

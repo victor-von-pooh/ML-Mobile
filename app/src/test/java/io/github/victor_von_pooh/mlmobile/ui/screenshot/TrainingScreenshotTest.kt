@@ -3,6 +3,7 @@ package io.github.victor_von_pooh.mlmobile.ui.screenshot
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
@@ -20,6 +21,8 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPrompt
+import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPromptCard
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
@@ -33,12 +36,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 4 つを撮る.
+ * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 5 つを撮る.
  *
  * - 実行中, 後の処理中, 完了 (早期終了) のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
  * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
  * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
  * - 接続できないときの帯 (同じく外した, 帯の暗い表示の確認)
+ * - 通知の案内の「許可する」(緑の次に押すボタン) と, 完了のジョブのカード (緑の状態のチップ) が並ぶ所. ボタンと状態の印が紛れないかの確認
  *
  * 経過時間は, 取得した時刻と今の時刻を同じ値 (0) に固定して, 一覧にある経過秒数のまま表示する.
  * 開始時刻は, タイムゾーンを付けない文字列を渡す.
@@ -95,7 +99,12 @@ class TrainingScreenshotTest {
         ),
     )
 
-    private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<TrainingJob>>) {
+    private fun capture(
+        name: String,
+        darkTheme: Boolean,
+        state: Loadable<List<TrainingJob>>,
+        runningSection: (@Composable () -> Unit)? = null,
+    ) {
         // 色のリソース (状態の色) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
         if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(composeRule, name, darkTheme) {
@@ -105,6 +114,7 @@ class TrainingScreenshotTest {
                 onRefresh = {}, onRefreshCurve = {}, onSelect = {}, onStop = {},
                 onDismissStopProblem = {}, onOpenConnect = {},
                 nowMs = 0L,
+                runningSection = runningSection,
             )
         }
     }
@@ -139,6 +149,18 @@ class TrainingScreenshotTest {
 
     @Test
     fun dark() = capture("training_dark", darkTheme = true, state = live)
+
+    /** 通知の案内と, 完了 (早期終了) と実行中のジョブのカード. */
+    private fun captureNextButton(name: String, darkTheme: Boolean) = capture(
+        name, darkTheme, state = Loadable(value = listOf(jobs[2], jobs[1]), loadedAtMs = 0L),
+        runningSection = { NotificationPromptCard(NotificationPrompt.Ask, onAllow = {}, onLater = {}, onClose = {}) },
+    )
+
+    @Test
+    fun nextButtonLight() = captureNextButton("training_next_button_light", darkTheme = false)
+
+    @Test
+    fun nextButtonDark() = captureNextButton("training_next_button_dark", darkTheme = true)
 
     @Test
     fun endedLight() = capture("training_ended_light", darkTheme = false, state = liveEnded)

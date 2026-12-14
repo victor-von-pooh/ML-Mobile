@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.notification.TrainingNotifier
+import io.github.victor_von_pooh.mlmobile.ui.common.PrimaryButton
 
 /** 通知の許可の状態. */
 enum class NotificationAccess {
@@ -141,7 +141,7 @@ fun NotificationPermissionCard(
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Button(onClick = if (ask) onRequest else onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = if (ask) onRequest else onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(
                         if (ask) R.string.notification_permission_allow else R.string.notification_permission_open_settings,
