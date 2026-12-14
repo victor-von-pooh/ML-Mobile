@@ -1,7 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,7 +11,9 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.ui.common.DangerOutlinedButton
 import io.github.victor_von_pooh.mlmobile.ui.common.DangerTextButton
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
 import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMeaning
 import androidx.compose.foundation.BorderStroke

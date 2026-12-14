@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -48,6 +47,7 @@ import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalShowingSnapshot
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip

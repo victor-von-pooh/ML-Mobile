@@ -1,8 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.photo
 
-import io.github.victor_von_pooh.mlmobile.ui.common.resolve
-import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -77,8 +74,11 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionGate
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.MessagePanel
 import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.resolve
 import io.github.victor_von_pooh.mlmobile.ui.results.ExperimentVerdictLine
 import io.github.victor_von_pooh.mlmobile.ui.results.HeldNotice
 import io.github.victor_von_pooh.mlmobile.ui.results.bundleKindMessage

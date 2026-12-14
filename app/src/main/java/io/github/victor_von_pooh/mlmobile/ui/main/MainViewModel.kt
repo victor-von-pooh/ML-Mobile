@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.update
  *
  * @property id 問題の識別子
  * @property name 画面に表示する問題の名前
- * @property parts 段の名前の並び (段の呼び名「2 段目「傘」」の順に使う). 段が 1 つの問題と, 一覧を読まずに選んだとき (通知から開いたときなど) は空
+ * @property parts 段の名前の並び (段の呼び名「2 段目「傘」」の順に使う). 段が 1 つの問題と, 一覧をまだ読んでいないときに通知などから選んだ問題は空
  */
 data class SelectedProblem(val id: String, val name: String, val parts: List<String> = emptyList()) {
     companion object {
@@ -153,9 +153,25 @@ class MainViewModel(
         _requestedResult.update { if (it == result) null else it }
     }
 
-    /** 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶と結果の絞り込みも空にする. */
+    /** 最後に読んだ問題の一覧. 一覧を読まずに選んだ問題 (通知から開いたときなど) に段の並びを付けるのに使う. */
+    private var loadedProblems: List<Problem> = emptyList()
+
+    /**
+     * 問題 [problem] を選ぶ. 別の問題に替えるときは, 承知の記憶と結果の絞り込みも空にする.
+     *
+     * [problem] に段の並びが無いとき (通知, 実行中の学習の欄, ショートカットから開いたとき) は, 読んだ一覧から
+     * 同じ問題の段の並びを引く. 一覧にも無く, 同じ問題を選び直すときは, 今の段の並びを残す
+     * (段の呼び名が「1 段目「天気」」から「「天気」の段」に戻らないようにするため).
+     */
     fun select(problem: SelectedProblem) {
-        if (_selected.value?.id != problem.id) {
+        val current = _selected.value
+        // 一覧にある問題は, 一覧の段の並びに従う (段が 1 つに減った問題は空に戻す)
+        val parts = problem.parts.ifEmpty {
+            loadedProblems.firstOrNull { it.id == problem.id }?.parts
+                ?: if (current?.id == problem.id) current.parts else emptyList()
+        }
+        val chosen = problem.copy(parts = parts)
+        if (current?.id != chosen.id) {
             clearAcknowledged()
             _resultsFilter.value = ResultsFilter()
             _photoHistoryFilter.value = PhotoHistoryFilter()
@@ -165,20 +181,21 @@ class MainViewModel(
             _requestedResult.value = null
         }
         // SavedStateHandle は `handle[キー] = 値` で書く
-        savedState[KEY_ID] = problem.id
-        savedState[KEY_NAME] = problem.name
-        savedState[KEY_PARTS] = ArrayList(problem.parts)
-        _selected.value = problem
-        onSelected(problem)
+        savedState[KEY_ID] = chosen.id
+        savedState[KEY_NAME] = chosen.name
+        savedState[KEY_PARTS] = ArrayList(chosen.parts)
+        _selected.value = chosen
+        onSelected(chosen)
     }
 
     /**
-     * 再読み込みた問題の一覧 [problems] に合わせて, 選んだ問題の名前と段の並びを新しくする.
+     * 再読み込みした問題の一覧 [problems] に合わせて, 選んだ問題の名前と段の並びを新しくする.
      *
      * 一覧に無い問題 (消された, 一覧を読めなかった) を選んでいるときは, 選んだまま残す
      * (再読み込みの失敗で選んだ問題が消えないようにするため. ML-Studio の問題の欄と同じ扱い).
      */
     fun update(problems: List<Problem>) {
+        loadedProblems = problems
         val current = _selected.value ?: return
         val found = problems.firstOrNull { it.id == current.id } ?: return
         if (found.displayName != current.name || found.parts != current.parts) select(SelectedProblem.of(found))

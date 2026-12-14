@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import androidx.compose.foundation.layout.Arrangement

@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.ProblemPanel
 import io.github.victor_von_pooh.mlmobile.ui.common.OfflineBanner
 import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotBanner
 import io.github.victor_von_pooh.mlmobile.ui.common.SnapshotSubject
+import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
 import io.github.victor_von_pooh.mlmobile.ui.notification.TrainingNotificationPrompt
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
 import androidx.compose.ui.tooling.preview.Preview

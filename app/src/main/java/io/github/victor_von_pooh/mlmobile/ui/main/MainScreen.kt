@@ -22,8 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import io.github.victor_von_pooh.mlmobile.data.ConnectionState
 import io.github.victor_von_pooh.mlmobile.data.RunningState
 import io.github.victor_von_pooh.mlmobile.data.fetchRunningJobs
-import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusChip
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
