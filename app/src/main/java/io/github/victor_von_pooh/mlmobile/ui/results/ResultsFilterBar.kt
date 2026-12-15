@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
@@ -84,6 +85,8 @@ internal fun ResultsFilterBar(
     val levels = filterLevels(results, filter)
     val showsLevels = levels.size >= 2 || filter.levels.isNotEmpty()
     val kinds = filterKinds(results, filter)
+    // 種類の名前は ML-Studio が結果ごとに返すので, その種類の最初の結果の名前を使う
+    val kindNames = results.groupBy { it.bundleKind }.mapValues { (_, items) -> bundleKindMessage(items.first()) }
     val showsKinds = kinds.size >= 2 || filter.kinds.isNotEmpty()
     val hasChoices = showsLevels || showsKinds
     // シートを開いているか. rememberSaveable は画面を回しても値を保つ (回転でシートが閉じないように)
@@ -114,7 +117,7 @@ internal fun ResultsFilterBar(
                     )
                 }
                 BundleKind.entries.filter { it in filter.kinds }.forEach { kind ->
-                    val kindName = bundleKindMessage(kind).let { stringResource(it.id, *it.args.toTypedArray()) }
+                    val kindName = kindMessage(kindNames, kind).let { stringResource(it.id, *it.args.toTypedArray()) }
                     KindTag(text = kindName, spoken = stringResource(R.string.results_filter_active_kind, kindName))
                 }
             }
@@ -136,6 +139,7 @@ internal fun ResultsFilterBar(
             FilterSheetContent(
                 levels = if (showsLevels) levels else emptyList(),
                 kinds = if (showsKinds) kinds else emptyList(),
+                kindNames = kindNames,
                 filter = filter,
                 onFilterChange = onFilterChange,
                 onClose = { sheetOpen = false },
@@ -151,6 +155,7 @@ internal fun ResultsFilterBar(
 private fun FilterSheetContent(
     levels: List<VerdictLevel>,
     kinds: List<BundleKind>,
+    kindNames: Map<BundleKind, Message>,
     filter: ResultsFilter,
     onFilterChange: (ResultsFilter) -> Unit,
     onClose: () -> Unit,
@@ -176,7 +181,7 @@ private fun FilterSheetContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 kinds.forEach { kind ->
-                    val name = bundleKindMessage(kind)
+                    val name = kindMessage(kindNames, kind)
                     val kindName = stringResource(name.id, *name.args.toTypedArray())
                     // 読み上げでは「推論パッケージの種類 画像」とし, 何の絞り込みか分かるようにする (見た目は変えない)
                     val spoken = stringResource(R.string.value_spoken, stringResource(R.string.results_kind), kindName)
@@ -298,3 +303,10 @@ fun filterLevelLabel(level: VerdictLevel): Int =
         VerdictLevel.Bad -> R.string.results_filter_level_bad
         VerdictLevel.None -> R.string.results_filter_level_none
     }
+
+/**
+ * 種類 [kind] のチップの名前. 一覧の結果から作った名前 [kindNames] を使う. 選んだ種類の結果が
+ * 再読み込みで一覧から消えたときは名前が無いので「不明」にする.
+ */
+private fun kindMessage(kindNames: Map<BundleKind, Message>, kind: BundleKind): Message =
+    kindNames[kind] ?: Message(R.string.kind_unknown)

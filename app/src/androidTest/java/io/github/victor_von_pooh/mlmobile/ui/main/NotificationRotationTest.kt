@@ -53,8 +53,8 @@ class NotificationRotationTest {
                                     loadJobs = {
                                         ApiResult.Ok(
                                             listOf(
-                                                TrainingJob("job-a", "completed", epoch = EpochProgress(20.0, 20.0)),
-                                                TrainingJob("job-b", "completed", epoch = EpochProgress(20.0, 20.0)),
+                                                TrainingJob("job-a", "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0)),
+                                                TrainingJob("job-b", "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0)),
                                             ),
                                         )
                                     },

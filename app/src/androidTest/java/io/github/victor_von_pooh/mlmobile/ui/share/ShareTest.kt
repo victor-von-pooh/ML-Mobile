@@ -44,7 +44,7 @@ class ShareTest {
     private val shared = mutableListOf<String>()
 
     private val red = InferenceResult(
-        id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", createdAt = "2026-12-01T09:30:00",
+        id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-01T09:30:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")

@@ -110,7 +110,7 @@ class TrainingTest {
             "RUNNING" to JobState.Unknown,
         )
         values.forEach { (value, state) -> assertEquals(value, state, JobState.of(value)) }
-        // 後の処理中は保存の途中なので止める操作を表示しない
+        // 終了処理中は保存の途中なので止める操作を表示しない
         assertFalse(TrainingJob(job = "j", state = "finishing").canStop)
     }
 

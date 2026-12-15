@@ -24,7 +24,7 @@ class TrainingWarningScreenTest {
     val composeRule = createComposeRule()
 
     private fun job(id: String, warning: String?) =
-        TrainingJob(job = id, state = "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, warning = warning)
+        TrainingJob(job = id, state = "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, warning = warning)
 
     private fun showRunning(vararg jobs: TrainingJob) {
         composeRule.setContent {

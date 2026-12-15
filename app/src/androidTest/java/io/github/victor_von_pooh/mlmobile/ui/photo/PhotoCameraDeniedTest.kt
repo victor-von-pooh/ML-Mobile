@@ -80,7 +80,7 @@ class PhotoCameraDeniedTest {
             override val activityResultRegistry: ActivityResultRegistry = registry
         }
         val viewModel = PhotoViewModel(
-            loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "既製の分類", "ready"))) },
+            loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "既製の分類", "ready", kindName = "既製のモデル"))) },
             upload = { _, _, _ -> error("送信は呼ばれないはず") },
         )
         composeRule.setContent {

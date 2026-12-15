@@ -28,7 +28,7 @@ class EarlyStopScreenTest {
 
     private fun job(id: String, earlyStop: String?) = TrainingJob(
         job = id,
-        state = "completed",
+        state = "completed", stateName = "完了",
         startedAt = "2026-11-30T19:00:00",
         finishedAt = "2026-11-30T19:35:00",
         epoch = EpochProgress(25.0, 50.0),

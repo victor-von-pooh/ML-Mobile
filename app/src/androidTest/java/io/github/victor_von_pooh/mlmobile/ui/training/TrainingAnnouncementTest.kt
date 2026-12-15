@@ -31,7 +31,7 @@ class TrainingAnnouncementTest {
     val composeRule = createComposeRule()
 
     private val running = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0,
     )
     private val curve = Curve(
@@ -96,7 +96,7 @@ class TrainingAnnouncementTest {
         show()
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 
-        state.value = Loadable(value = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0))))
+        state.value = Loadable(value = listOf(running.copy(state = "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0))))
         composeRule.waitForIdle()
 
         assertEquals(listOf("完了"), composeRule.liveRegionAnnouncements())
@@ -120,7 +120,7 @@ class TrainingAnnouncementTest {
 
     @Test
     fun rerunStartIsAnnouncedOnceFromAlwaysPresentContainer() {
-        state.value = Loadable(value = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0))))
+        state.value = Loadable(value = listOf(running.copy(state = "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0))))
         show()
         // やり直す前は, liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
         composeRule.onNodeWithText("同じ設定でやり直す").assert(!hasLiveRegionSelfOrAncestor)

@@ -66,12 +66,12 @@ class TrainingScreenTest {
     val composeRule = createComposeRule()
 
     private val running = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = null,
         remainingAfterJson = JsonPrimitive("epoch"),
     )
     private val completed = TrainingJob(
-        job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
+        job = "j1", state = "completed", stateName = "完了", finishedAt = "2026-11-30T21:35:00",
         epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
     )
     private val curve = Curve(
@@ -314,7 +314,7 @@ class TrainingScreenTest {
 
     @Test
     fun showsDashForMissingTimes() {
-        showContent(jobs = listOf(TrainingJob(job = "j3", state = "failed")))
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "failed", stateName = "失敗")))
 
         composeRule.onNodeWithText("失敗").assertIsDisplayed()
         // 開始, 終了, 所要時間は「-」, 読み上げでは「なし」
@@ -376,11 +376,11 @@ class TrainingScreenTest {
         showContent(
             jobs = listOf(
                 running,
-                TrainingJob(job = "j5", state = "finishing"),
-                TrainingJob(job = "j6", state = "unknown", finishedAt = "2026-11-30T21:35:00"),
+                TrainingJob(job = "j5", state = "finishing", stateName = "終了処理中"),
+                TrainingJob(job = "j6", state = "unknown", stateName = "未完了", finishedAt = "2026-11-30T21:35:00"),
                 completed,
-                TrainingJob(job = "j3", state = "stopped"),
-                TrainingJob(job = "j4", state = "failed"),
+                TrainingJob(job = "j3", state = "stopped", stateName = "中断"),
+                TrainingJob(job = "j4", state = "failed", stateName = "失敗"),
             ),
         )
 
@@ -407,7 +407,7 @@ class TrainingScreenTest {
     @Test
     fun disablesEveryRerunWhileRerunning() {
         showContent(
-            jobs = listOf(completed, TrainingJob(job = "j3", state = "stopped")),
+            jobs = listOf(completed, TrainingJob(job = "j3", state = "stopped", stateName = "中断")),
             rerun = RerunState(rerunning = "j1"),
         )
 
@@ -518,7 +518,7 @@ class TrainingScreenTest {
 
     @Test
     fun offersStopForUnfinishedJobAndNamesItUnfinished() {
-        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown")))
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown", stateName = "未完了")))
 
         composeRule.onNodeWithText("未完了").assertIsDisplayed()
         composeRule.onNodeWithText("学習を止める").assertIsDisplayed()
@@ -526,7 +526,7 @@ class TrainingScreenTest {
 
     @Test
     fun readsEmptyValueAsNone() {
-        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown", epoch = EpochProgress(3.0, 20.0))))
+        showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown", stateName = "未完了", epoch = EpochProgress(3.0, 20.0))))
 
         // 残り時間が無い, 状態の分からないカードの値は, 画面では「-」, 読み上げでは「なし」
         composeRule.onAllNodes(hasContentDescription("残り時間 なし")).assertCountEquals(1)
@@ -536,14 +536,14 @@ class TrainingScreenTest {
     @Test
     fun showsRemainingByState() {
         val early = running.copy(job = "j4", remainingSec = 700.0, mayStopEarlyJson = JsonPrimitive(true))
-        val finishing = running.copy(job = "j5", state = "finishing", remainingSec = 30.0)
+        val finishing = running.copy(job = "j5", state = "finishing", stateName = "終了処理中", remainingSec = 30.0)
         showContent(jobs = listOf(running, early, finishing))
 
         // 最初のエポックの間は, いつ出るかを読む
         composeRule.onAllNodes(hasContentDescription("残り時間 最初のエポックが終わると出ます")).assertCountEquals(1)
         // 早期終了を使う学習は上限として出す
         composeRule.onAllNodes(hasContentDescription("残り時間 長くて 12 分ほど")).assertCountEquals(1)
-        // 後の処理中のカードには残り時間の欄が無い (3 枚のうち 2 枚だけ)
+        // 終了処理中のカードには残り時間の欄が無い (3 枚のうち 2 枚だけ)
         composeRule.onAllNodes(hasContentDescription("残り時間", substring = true)).assertCountEquals(2)
     }
 
@@ -784,7 +784,7 @@ class TrainingScreenTest {
 
     @Test
     fun reloadsListAfterStop() {
-        val after = running.copy(state = "stopped")
+        val after = running.copy(state = "stopped", stateName = "中断")
         showScreen(ArrayDeque(listOf(listOf(running), listOf(after))), ApiResult.Ok(running))
 
         composeRule.waitUntilCount(hasText("実行中"))

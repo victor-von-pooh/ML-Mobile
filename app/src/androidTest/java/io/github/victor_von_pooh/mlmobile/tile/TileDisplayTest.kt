@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.victor_von_pooh.mlmobile.stateNameOf
 
 /**
  * タイルに表示する文字列を, 本物の strings.xml で確認する.
@@ -26,7 +27,7 @@ class TileDisplayTest {
         tileDisplayOf(context, WidgetSnapshot(state, updatedAtMillis = 1_000L, failure = failure))
 
     private fun job(state: String?, epoch: Int? = null, total: Int? = null, others: Int = 0) =
-        WidgetState.Job(id, name, state, epoch, total, jobId = "j1", others = others)
+        WidgetState.Job(id, name, state, epoch, total, jobId = "j1", others = others, stateName = stateNameOf(state))
 
     @Test
     fun runningShowsEpochAndIsActive() {

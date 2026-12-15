@@ -19,8 +19,11 @@ class TileTextTest {
     private fun snapshot(state: WidgetState, failure: WidgetFailure? = null) =
         WidgetSnapshot(state, updatedAtMillis = 1_000L, failure = failure)
 
-    private fun job(state: String?, epoch: Int? = null, total: Int? = null) =
-        snapshot(WidgetState.Job(id, name, state, epoch, total))
+    private fun job(state: String?, epoch: Int? = null, total: Int? = null, stateName: String? = null) =
+        snapshot(WidgetState.Job(id, name, state, epoch, total, stateName = stateName))
+
+    /** ML-Studio が返した名前の文. */
+    private fun named(text: String) = Message(R.string.value_text, listOf(text))
 
     @Test
     fun neverUpdated() {
@@ -42,30 +45,32 @@ class TileTextTest {
     @Test
     fun runningWithoutTotalOrEpoch() {
         assertEquals(Message(R.string.widget_running_current, listOf(3)), tileTextOf(job("running", 3)).status)
-        val bare = tileTextOf(job("running"))
-        assertEquals(Message(R.string.job_state_running), bare.status)
+        val bare = tileTextOf(job("running", stateName = "実行中"))
+        assertEquals(named("実行中"), bare.status)
         assertEquals(bare.status, bare.statusSpoken)
         assertTrue(bare.active)
     }
 
     @Test
     fun finishingIsStillActive() {
-        val text = tileTextOf(job("finishing"))
-        assertEquals(Message(R.string.job_state_finishing), text.status)
+        val text = tileTextOf(job("finishing", stateName = "終了処理中"))
+        assertEquals(named("終了処理中"), text.status)
         assertTrue(text.active)
+        // 名前を返さない古い ML-Studio では状態の値をそのまま出す
+        assertEquals(named("finishing"), tileTextOf(job("finishing")).status)
     }
 
     @Test
     fun endedJobsUseStateWordsAndAreInactive() {
         val cases = mapOf(
-            "completed" to R.string.job_state_completed,
-            "stopped" to R.string.job_state_stopped,
-            "failed" to R.string.job_state_failed,
-            "something-new" to R.string.job_state_unknown,
+            "completed" to "完了",
+            "stopped" to "中断",
+            "failed" to "失敗",
+            "something-new" to "未完了",
         )
         for ((state, expected) in cases) {
-            val text = tileTextOf(job(state, 10, 10))
-            assertEquals(state, Message(expected), text.status)
+            val text = tileTextOf(job(state, 10, 10, stateName = expected))
+            assertEquals(state, named(expected), text.status)
             assertEquals(state, text.status, text.statusSpoken)
             assertFalse(state, text.active)
         }

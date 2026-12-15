@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 5 つを撮る.
  *
- * - 実行中, 後の処理中, 完了 (早期終了) のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
+ * - 実行中, 終了処理中, 完了 (早期終了) のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
  * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
  * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
  * - 接続できないときの帯 (同じく外した, 帯の暗い表示の確認)
@@ -57,7 +57,7 @@ class TrainingScreenshotTest {
 
     private val jobs = listOf(
         TrainingJob(
-            job = "j4", state = "running", startedAt = "2026-11-30T21:05:00",
+            job = "j4", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
             // 残りは 12 エポックに 725 秒の速さで 8 エポック分 (実際に近い値). 早期終了を使うので「長くて 8 分ほど」と出る
             epoch = EpochProgress(12.0, 20.0), elapsedSec = 725.0, remainingSec = 483.0,
             mayStopEarlyJson = JsonPrimitive(true),
@@ -65,12 +65,12 @@ class TrainingScreenshotTest {
         ),
         // 5 エポックごとに検証する学習の, 最初の検証の前. 残り時間がいつ出るかの見え方を撮る
         TrainingJob(
-            job = "j3", state = "running", startedAt = "2026-11-30T20:40:00",
+            job = "j3", state = "running", stateName = "実行中", startedAt = "2026-11-30T20:40:00",
             epoch = EpochProgress(3.0, 20.0), elapsedSec = 190.0, remainingAfterJson = JsonPrimitive("valid"),
         ),
         // 早期終了で止まった学習. 状態の横の「早期終了」と短い文の見え方を撮る
         TrainingJob(
-            job = "j2", state = "completed", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
+            job = "j2", state = "completed", stateName = "完了", startedAt = "2026-11-30T19:00:00", finishedAt = "2026-11-30T19:35:00",
             epoch = EpochProgress(25.0, 50.0), elapsedSec = 2100.0,
             earlyStopJson = Json.parseToJsonElement(
                 """{"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}""",
@@ -81,11 +81,11 @@ class TrainingScreenshotTest {
     /** 終わり方が違う 2 つのジョブ. 上のカードと同じ画面には収まらないので, 別の画面で撮る. */
     private val ended = listOf(
         TrainingJob(
-            job = "j1", state = "stopped", startedAt = "2026-11-30T18:00:00", finishedAt = "2026-11-30T18:12:00",
+            job = "j1", state = "stopped", stateName = "中断", startedAt = "2026-11-30T18:00:00", finishedAt = "2026-11-30T18:12:00",
             epoch = EpochProgress(4.0, 10.0), elapsedSec = 720.0,
         ),
         TrainingJob(
-            job = "j0", state = "failed", startedAt = "2026-11-30T17:00:00", finishedAt = "2026-11-30T17:02:00",
+            job = "j0", state = "failed", stateName = "失敗", startedAt = "2026-11-30T17:00:00", finishedAt = "2026-11-30T17:02:00",
             epoch = EpochProgress(1.0, 10.0), elapsedSec = 120.0,
         ),
     )

@@ -43,7 +43,7 @@ class JobCardReadAloudTest {
     val composeRule = createComposeRule()
 
     private val running = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(12.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
     )
 
@@ -158,7 +158,7 @@ class JobCardReadAloudTest {
 
     @Test
     fun missingValuesAreReadAsNone() {
-        show(Loadable(value = listOf(TrainingJob(job = "j3", state = "failed"))))
+        show(Loadable(value = listOf(TrainingJob(job = "j3", state = "failed", stateName = "失敗"))))
 
         assertEquals(
             listOf("失敗", "開始時刻 なし", "エポック なし", "所要時間 なし", "終了時刻 なし"),
@@ -236,7 +236,7 @@ class JobCardReadAloudTest {
         assertEquals(emptyList<String>(), liveRegionSentences())
 
         // 状態が「実行中」から「完了」に変わったときだけ, 状態の名前を読み上げる
-        composeRule.runOnIdle { jobs = listOf(running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0))) }
+        composeRule.runOnIdle { jobs = listOf(running.copy(state = "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0))) }
         composeRule.waitForIdle()
         assertEquals(listOf("完了"), liveRegionSentences())
         val live = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()

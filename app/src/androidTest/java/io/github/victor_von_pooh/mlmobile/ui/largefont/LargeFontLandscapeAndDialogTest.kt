@@ -77,7 +77,7 @@ class LargeFontLandscapeAndDialogTest {
     fun cameraPermissionDeniedInsidePhotoColumn() {
         showLarge {
             PhotoContent(
-                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"))),
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"))),
                 selectedBundle = "b1",
                 send = PhotoSend.Idle,
                 problemName = "図形の仕分け",
@@ -116,7 +116,7 @@ class LargeFontLandscapeAndDialogTest {
     @Test
     fun stopConfirmDialog() {
         val running = TrainingJob(
-            job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+            job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
             epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
         )
         showLarge {

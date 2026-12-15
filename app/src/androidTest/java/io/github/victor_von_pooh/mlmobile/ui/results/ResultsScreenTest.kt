@@ -46,6 +46,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.victor_von_pooh.mlmobile.kindNameOf
 
 /** 結果の要約の画面のテスト. 通信はせず, 決まった一覧を渡す. */
 @RunWith(AndroidJUnit4::class)
@@ -54,7 +55,7 @@ class ResultsScreenTest {
     val composeRule = createComposeRule()
 
     private val withBrief = InferenceResult(
-        id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00",
+        id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00",
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
@@ -62,7 +63,7 @@ class ResultsScreenTest {
             next = "新しい顧客で試してください",
         ),
     )
-    private val withoutBrief = InferenceResult(id = "r1", bundle = "既製の分類", kind = "ready", createdAt = null)
+    private val withoutBrief = InferenceResult(id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = null)
 
     private var refreshed = 0
     private var openedConnect = 0
@@ -117,7 +118,7 @@ class ResultsScreenTest {
     @Test
     fun showsUnknownKindAndDashForMissingBriefFields() {
         val odd = InferenceResult(
-            id = "r3", bundle = "新しいパッケージ", kind = "hologram",
+            id = "r3", bundle = "新しいパッケージ", kind = "hologram", kindName = "不明",
             brief = Brief(decided = null, verdict = "maybe", reason = null, next = "次へ"),
         )
         showContent(Loadable(value = listOf(odd)))
@@ -132,7 +133,7 @@ class ResultsScreenTest {
     @Test
     fun showsTableKindForTabularBundle() {
         // 表の分類の推論パッケージ (見本「解約の引き止め」など) は「不明」でなく「表」
-        val table = InferenceResult(id = "r4", bundle = "churned_classification", kind = "table")
+        val table = InferenceResult(id = "r4", bundle = "churned_classification", kind = "table", kindName = "表")
         showContent(Loadable(value = listOf(table)))
 
         composeRule.onNode(hasContentDescription("推論パッケージの種類 表")).assertIsDisplayed()
@@ -144,8 +145,8 @@ class ResultsScreenTest {
         showContent(
             Loadable(
                 value = listOf(
-                    InferenceResult(id = "r9", bundle = "内部の名前", kind = "image", createdAt = "昨日"),
-                    InferenceResult(id = "r8", bundle = "内部の名前", kind = "image", partJson = JsonPrimitive("天気")),
+                    InferenceResult(id = "r9", bundle = "内部の名前", kind = "image", kindName = "画像", createdAt = "昨日"),
+                    InferenceResult(id = "r8", bundle = "内部の名前", kind = "image", kindName = "画像", partJson = JsonPrimitive("天気")),
                 ),
             ),
         )
@@ -162,9 +163,9 @@ class ResultsScreenTest {
         showContent(
             Loadable(
                 value = listOf(
-                    InferenceResult(id = "a", kind = "image", createdAt = time),
-                    InferenceResult(id = "b", kind = "ready", createdAt = time),
-                    InferenceResult(id = "c", kind = "table", createdAt = time, partJson = JsonPrimitive("天気")),
+                    InferenceResult(id = "a", kind = "image", kindName = "画像", createdAt = time),
+                    InferenceResult(id = "b", kind = "ready", kindName = "既製のモデル", createdAt = time),
+                    InferenceResult(id = "c", kind = "table", kindName = "表", createdAt = time, partJson = JsonPrimitive("天気")),
                 ),
             ),
         )
@@ -233,7 +234,7 @@ class ResultsScreenTest {
     }
 
     private fun withVerdict(level: String?, reason: String?, id: String = "v") = InferenceResult(
-        id = id, bundle = "パッケージ $id", kind = "image", createdAt = "2026-12-02T10:00:00",
+        id = id, bundle = "パッケージ $id", kind = "image", kindName = "画像", createdAt = "2026-12-02T10:00:00",
         brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てになりません", next = "次 $id"),
         experimentVerdictJson = buildJsonObject {
             put("level", level)
@@ -487,7 +488,7 @@ class ResultsScreenTest {
     }
 
     private fun levelResult(id: String, kind: String, level: String?, time: String) = InferenceResult(
-        id = id, bundle = "パッケージ $id", kind = kind, createdAt = "2026-12-01T$time:00",
+        id = id, bundle = "パッケージ $id", kind = kind, kindName = kindNameOf(kind), createdAt = "2026-12-01T$time:00",
         brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )

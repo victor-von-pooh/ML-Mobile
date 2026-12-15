@@ -218,11 +218,11 @@ class LargeFontTest {
     // ---- 学習 ----
 
     private val running = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
     )
     private val completed = TrainingJob(
-        job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
+        job = "j1", state = "completed", stateName = "完了", finishedAt = "2026-11-30T21:35:00",
         epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
     )
     private val curve = Curve(
@@ -342,7 +342,7 @@ class LargeFontTest {
     // ---- 結果 ----
 
     private val withBrief = InferenceResult(
-        id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00",
+        id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00",
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
@@ -355,7 +355,7 @@ class LargeFontTest {
         },
     )
     private val red = InferenceResult(
-        id = "r3", bundle = "赤のパッケージ", kind = "ready",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -431,8 +431,8 @@ class LargeFontTest {
     // ---- 写真 ----
 
     private val bundles = listOf(
-        PhotoBundle("b1", "図形の分類", "image"),
-        PhotoBundle("b2", "既製の分類のとても長い名前のパッケージ", "ready"),
+        PhotoBundle("b1", "図形の分類", "image", kindName = "画像"),
+        PhotoBundle("b2", "既製の分類のとても長い名前のパッケージ", "ready", kindName = "既製のモデル"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",

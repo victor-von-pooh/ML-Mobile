@@ -400,7 +400,7 @@ class RunningJobsViewModelTest {
         val unknown = TrainingJob(job = "j4", state = null)
         val section = RunningJob("p1", "解約の引き止め", running)
 
-        // 一覧に実行中か後の処理中のジョブがあれば読み直す
+        // 一覧に実行中か終了処理中のジョブがあれば読み直す
         assertEquals(true, needsAutoRefresh(Loadable(value = listOf(completed, running)), null))
         assertEquals(true, needsAutoRefresh(Loadable(value = listOf(finishing)), null))
         // 終わったジョブと状態の分からないジョブだけなら読み直さない (やり直しで始めたジョブも, 完了すればここに入る)

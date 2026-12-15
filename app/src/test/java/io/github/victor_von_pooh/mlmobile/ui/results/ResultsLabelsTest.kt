@@ -2,9 +2,9 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Brief
-import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -14,7 +14,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -22,16 +21,20 @@ import org.junit.Test
 class ResultsLabelsTest {
     @Test
     fun namesBundleKinds() {
-        assertEquals(Message(R.string.kind_image), bundleKindMessage(BundleKind.Image))
-        assertEquals(Message(R.string.kind_ready), bundleKindMessage(BundleKind.Ready))
-        // 表の分類 (見本「解約の引き止め」など) は「表」
-        assertEquals(Message(R.string.kind_table), bundleKindMessage(BundleKind.Table))
-        // 知っている種類は全て, 「不明」でない名前になる
-        BundleKind.entries.filter { it != BundleKind.Unrecognized }.forEach {
-            assertNotEquals(Message(R.string.kind_unknown), bundleKindMessage(it))
-        }
-        // 種類が無いか未知の値は「不明」
-        assertEquals(Message(R.string.kind_unknown), bundleKindMessage(BundleKind.Unrecognized))
+        // 名前は ML-Studio が返すものをそのまま出す
+        assertEquals(
+            Message(R.string.value_text, listOf("効果を見積もる (uplift)")),
+            bundleKindMessage(InferenceResult(id = "a", kind = "uplift", kindName = "効果を見積もる (uplift)")),
+        )
+        assertEquals(
+            Message(R.string.value_text, listOf("画像")),
+            bundleKindMessage(PhotoBundle(id = "b", kind = "image", kindName = "画像")),
+        )
+        // 名前を返さない古い ML-Studio には種類の符号をそのまま出す. 空の名前も無いのと同じ
+        assertEquals(Message(R.string.value_text, listOf("ready")), bundleKindMessage(InferenceResult(id = "c", kind = "ready")))
+        assertEquals(Message(R.string.value_text, listOf("ready")), bundleKindMessage(" ", "ready"))
+        // 種類も無ければ「不明」
+        assertEquals(Message(R.string.kind_unknown), bundleKindMessage(InferenceResult(id = "d")))
     }
 
     @Test
@@ -62,7 +65,7 @@ class ResultsLabelsTest {
         assertEquals(Message(R.string.results_card_title, listOf("11/30 21:05")), resultTitleMessage(image, listOf(image, later)))
         // 同じ分の結果が他にあれば, 種類を添える
         assertEquals(
-            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.kind_image))),
+            Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.value_text, listOf("image")))),
             resultTitleMessage(image, listOf(image, ready, later)),
         )
         // 段のある結果は, 同じ分の結果が無くても段の名前を添える. つないだ最終の答えはその旨を添える
@@ -89,7 +92,7 @@ class ResultsLabelsTest {
         // 時刻が無いか読めなければ, 段か種類を題にする (パッケージの名前は使わない)
         val noTime = InferenceResult(id = "d", bundle = "内部の名前 (x/2026-12-10/22-51-29)", kind = "image", createdAt = "昨日")
         assertEquals(
-            Message(R.string.results_title_no_time, listOf(Message(R.string.kind_image))),
+            Message(R.string.results_title_no_time, listOf(Message(R.string.value_text, listOf("image")))),
             resultTitleMessage(noTime, listOf(noTime)),
         )
         val noTimePart = noTime.copy(createdAt = null, partJson = JsonPrimitive("天気"))
@@ -107,13 +110,13 @@ class ResultsLabelsTest {
         val older = InferenceResult(id = "b", kind = "image", createdAt = time)
         val ready = InferenceResult(id = "c", kind = "ready", createdAt = time)
         val list = listOf(newer, older, ready)
-        val image = Message(R.string.kind_image)
+        val image = Message(R.string.value_text, listOf("image"))
         fun numbered(n: Int) = Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(image, n))))
         // 種類を添えても同じ題になる 2 つは, 古い方から 1, 2 と番号を添える. 題が 1 つしか無い結果には番号を付けない
         val titles = resultTitles(list)
         assertEquals(numbered(1), titles["b"])
         assertEquals(numbered(2), titles["a"])
-        assertEquals(Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.kind_ready))), titles["c"])
+        assertEquals(Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.value_text, listOf("ready")))), titles["c"])
         // 1 件ずつ決めても, 一覧でまとめて決めたのと同じ題になる
         list.forEach { assertEquals(titles[it.id], resultTitleMessage(it, list)) }
 
@@ -159,7 +162,7 @@ class ResultsLabelsTest {
         // 日時の読めない結果同士は, 一覧の後ろが 1 番. 読める日時の結果の番号には影響しない
         val noTime2 = noTime.copy(id = "y")
         val noTimes = resultTitles(listOf(noTime, noTime2, a, b))
-        assertEquals(Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(Message(R.string.kind_image), 1)))), noTimes["y"])
+        assertEquals(Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(Message(R.string.value_text, listOf("image")), 1)))), noTimes["y"])
         assertEquals(before["a"], noTimes["a"])
     }
 
@@ -189,7 +192,7 @@ class ResultsLabelsTest {
 
     private fun imageNumbered(n: Int) = Message(
         R.string.results_title_with_clue,
-        listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.kind_image), n))),
+        listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(Message(R.string.value_text, listOf("image")), n))),
     )
 
     private fun numberOf(title: Message): Int {

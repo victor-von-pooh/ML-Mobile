@@ -205,7 +205,7 @@ class LargeFontCurveBatchBannerTest {
 
     // ---- 写真をまとめて送る画面 ----
 
-    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"))
 
     private fun done(number: Int, name: String, conclusion: String?) = BatchItem(
         number,
@@ -309,7 +309,7 @@ class LargeFontCurveBatchBannerTest {
     @Test
     fun runningJobsWithSnapshotBannerAndNote() {
         val running = TrainingJob(
-            job = "j1", state = "running", startedAt = "2026-11-30T21:05:00",
+            job = "j1", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
             epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
         )
         val jobs = listOf(

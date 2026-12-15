@@ -437,7 +437,7 @@ private fun bundleName(bundle: PhotoBundle): String = bundle.name?.takeUnless { 
 /** パッケージの種類 (「種類: 画像」). 段に分けた問題の推論パッケージだけ, 作った段を続ける. */
 @Composable
 private fun bundleDetail(bundle: PhotoBundle): String {
-    val kind = bundleKindMessage(bundle.bundleKind)
+    val kind = bundleKindMessage(bundle)
     val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
     val partText = bundle.part?.let { partTitleMessage(LocalProblemParts.current, it).resolve(LocalContext.current) }
     return listOfNotNull(kindText, partText).joinToString("、")
@@ -462,7 +462,7 @@ private fun BundleChoice(
     Column(modifier = Modifier.selectableGroup()) {
         bundles.forEach { bundle ->
             val name = bundle.name?.takeUnless { it.isBlank() } ?: bundle.id
-            val kind = bundleKindMessage(bundle.bundleKind)
+            val kind = bundleKindMessage(bundle)
             val kindText = stringResource(R.string.photo_bundle_kind, stringResource(kind.id, *kind.args.toTypedArray()))
             // 段に分けた問題の推論パッケージだけ, 作った段を種類の後に出す
             val partText = bundle.part?.let { partTitleMessage(LocalProblemParts.current, it).resolve(LocalContext.current) }

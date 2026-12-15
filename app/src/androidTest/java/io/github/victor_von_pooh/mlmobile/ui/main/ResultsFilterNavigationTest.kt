@@ -48,6 +48,7 @@ import io.github.victor_von_pooh.mlmobile.ui.results.RESULT_DETAIL_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.victor_von_pooh.mlmobile.kindNameOf
 
 /**
  * 結果の一覧の絞り込みとスクロール位置が, 画面遷移をまたいで残ることのテスト.
@@ -69,7 +70,7 @@ class ResultsFilterNavigationTest {
     }
 
     private fun result(id: String, kind: String, level: String?, time: String) = InferenceResult(
-        id = id, bundle = "パッケージ $id", kind = kind, createdAt = "2026-12-01T$time:00",
+        id = id, bundle = "パッケージ $id", kind = kind, kindName = kindNameOf(kind), createdAt = "2026-12-01T$time:00",
         brief = Brief(decided = "決めた $id"),
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
@@ -255,7 +256,7 @@ class ResultsFilterNavigationTest {
         val slot = object : SnapshotSlot<List<TrainingJob>> {
             override suspend fun save(value: List<TrainingJob>) = Unit
             override suspend fun restore() = Snapshot(
-                listOf(TrainingJob("job-a", "completed", epoch = EpochProgress(20.0, 20.0))),
+                listOf(TrainingJob("job-a", "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0))),
                 "2026-11-30T21:05:00",
             )
         }

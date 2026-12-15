@@ -46,7 +46,7 @@ class NotificationOpensJobTest {
             initializer {
                 TrainingViewModel(
                     clock = { 0L },
-                    loadJobs = { ApiResult.Ok(listOf(TrainingJob("job-a", "completed", epoch = EpochProgress(20.0, 20.0)))) },
+                    loadJobs = { ApiResult.Ok(listOf(TrainingJob("job-a", "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0)))) },
                     stopJob = { error("止めない") },
                 )
             }

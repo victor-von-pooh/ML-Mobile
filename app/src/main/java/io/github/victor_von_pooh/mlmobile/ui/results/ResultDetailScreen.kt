@@ -459,7 +459,7 @@ private fun MoreSection(
                     modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    InfoRow(R.string.results_kind, bundleKindMessage(result.bundleKind))
+                    InfoRow(R.string.results_kind, bundleKindMessage(result))
                     resultPartMessage(result, LocalProblemParts.current)?.let { InfoRow(R.string.results_part, it) }
                     // 題は月日と時刻だけなので, 年を含む作成日時はここに出す
                     InfoRow(R.string.results_created, fullTimeMessage(result.createdAt))
@@ -495,7 +495,7 @@ private fun MoreSection(
 @Composable
 private fun ResultDetailContentPreview() {
     val result = InferenceResult(
-        id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00",
+        id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = "2026-11-30T21:05:00+09:00",
         brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
         experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
     )

@@ -16,12 +16,14 @@ import kotlinx.serialization.json.JsonPrimitive
  * @property id パッケージの識別子
  * @property name パッケージの名前. 無ければ null
  * @property kind パッケージの種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする
+ * @property kindName パッケージの種類の名前 (ML-Studio が返す). 古い ML-Studio は返さないので null
  */
 @Serializable
 data class PhotoBundle(
     val id: String,
     val name: String? = null,
     val kind: String? = null,
+    @SerialName("kind_name") val kindName: String? = null,
     val part: String? = null,
 ) {
     /** パッケージの種類を型にしたもの (結果のタブと同じ型と同じ名前を使う). */

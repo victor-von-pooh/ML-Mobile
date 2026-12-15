@@ -233,7 +233,7 @@ private fun ResultCard(
                     // weight(1f) で残りの幅を取り, 長い題は種類のカードを押し出さずに折り返す
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                val kindName = bundleKindMessage(result.bundleKind).resolve(LocalContext.current)
+                val kindName = bundleKindMessage(result).resolve(LocalContext.current)
                 // 読み上げは「推論パッケージの種類 画像」とし, 項目の名前を添える (見た目は種類の語だけ)
                 KindTag(text = kindName, spoken = stringResource(R.string.value_spoken, stringResource(R.string.results_kind), kindName))
             }
@@ -463,7 +463,7 @@ private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading:
 private fun ResultsContentPreview() {
     val results = listOf(
         InferenceResult(
-            id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00+09:00",
+            id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00+09:00",
             brief = Brief(
                 decided = "解約しそうな顧客を見分けます",
                 verdict = "reliable",
@@ -473,7 +473,7 @@ private fun ResultsContentPreview() {
             experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },
         ),
         InferenceResult(
-            id = "r1", bundle = "既製の分類", kind = "ready", createdAt = "2026-11-30T21:05:00+09:00",
+            id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = "2026-11-30T21:05:00+09:00",
             brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
             experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
         ),

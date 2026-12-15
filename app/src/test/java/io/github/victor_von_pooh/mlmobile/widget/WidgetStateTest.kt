@@ -174,19 +174,22 @@ class WidgetStateTest {
     fun runningTextWithoutTotal() {
         val withCurrent = WidgetSnapshot(WidgetState.Job("a", "n", "running", 4, null), 0L)
         assertEquals(Message(R.string.widget_running_current, listOf(4)), widgetText(withCurrent, utc).status)
-        val none = WidgetSnapshot(WidgetState.Job("a", "n", "running", null, null), 0L)
-        assertEquals(Message(R.string.job_state_running), widgetText(none, utc).status)
+        val none = WidgetSnapshot(WidgetState.Job("a", "n", "running", null, null, stateName = "実行中"), 0L)
+        assertEquals(Message(R.string.value_text, listOf("実行中")), widgetText(none, utc).status)
     }
 
     @Test
     fun finishedStatesHaveOwnSentences() {
-        fun status(state: String?) = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null), 0L), utc).status
-        assertEquals(Message(R.string.job_state_finishing), status("finishing"))
+        fun status(state: String?, name: String? = null) =
+            widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null, stateName = name), 0L), utc).status
+        // 動いている間と知らない状態は ML-Studio が返した状態の名前. 名前が無ければ値のまま, 値も無ければ「-」
+        assertEquals(Message(R.string.value_text, listOf("終了処理中")), status("finishing", "終了処理中"))
         assertEquals(Message(R.string.notification_training_completed), status("completed"))
         assertEquals(Message(R.string.notification_training_stopped), status("stopped"))
         assertEquals(Message(R.string.notification_training_failed), status("failed"))
-        assertEquals(Message(R.string.job_state_unknown), status("somethingNew"))
-        assertEquals(Message(R.string.job_state_unknown), status(null))
+        assertEquals(Message(R.string.value_text, listOf("未完了")), status("somethingNew", "未完了"))
+        assertEquals(Message(R.string.value_text, listOf("somethingNew")), status("somethingNew"))
+        assertEquals(Message(R.string.value_none), status(null))
     }
 
     @Test

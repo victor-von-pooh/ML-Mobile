@@ -51,7 +51,7 @@ class ElapsedTimeTest {
 
     /** 最初に読み込んだ時点で, 動き始めて 125 秒たっているジョブ. */
     private val baseRunning = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         // 3 エポック目で残りが出ている (実際に近い値)
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 1062.0,
     )
@@ -135,7 +135,7 @@ class ElapsedTimeTest {
     @Test
     fun finishedCardShowsStartEndAndTakenButNotElapsed() {
         val finished = TrainingJob(
-            job = "j1", state = "completed", startedAt = "2026-11-30T21:25:00", finishedAt = "2026-11-30T21:35:00",
+            job = "j1", state = "completed", stateName = "完了", startedAt = "2026-11-30T21:25:00", finishedAt = "2026-11-30T21:35:00",
             epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
         )
         val viewModel = TrainingViewModel(

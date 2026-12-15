@@ -12,6 +12,16 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
  */
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
 
+/**
+ * ML-Studio が返す名前 [name] の文. 名前はアプリに書き写さず, ML-Studio から受け取って出す
+ * (ML-Studio の画面や段階と同じものを同じ名前で読めるようにするため).
+ * 名前を返さない古い ML-Studio には, 値 [value] をそのまま出す. どちらも無ければ [fallback] の文にする.
+ */
+fun studioName(name: String?, value: String?, @StringRes fallback: Int): Message {
+    val text = name?.takeUnless { it.isBlank() } ?: value?.takeUnless { it.isBlank() }
+    return if (text != null) Message(R.string.value_text, listOf(text)) else Message(fallback)
+}
+
 /** 文にする. 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). ウィジェットとタイルが使う. */
 fun Message.resolve(context: android.content.Context): String {
     val resolved = args.map { if (it is Message) it.resolve(context) else it }
