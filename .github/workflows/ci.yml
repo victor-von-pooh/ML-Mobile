@@ -11,8 +11,34 @@ permissions:
   contents: read
 
 jobs:
+  # 変えたファイルを見て, 下の android, android-ui, studio-e2e のどれを流すかを決める
+  # (決まりは .github/changes.sh). 飛ばしたジョブは skipped として結果に残る.
+  # PR は base と PR の head をマージしたコミットで動くので, 1 つ前のコミット (base) との差を見る.
+  # main への push と手で動かしたときは全てを流す
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.changes.outputs.android }}
+      android_ui: ${{ steps.changes.outputs.android_ui }}
+      studio_e2e: ${{ steps.changes.outputs.studio_e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | bash .github/changes.sh | tee -a "$GITHUB_OUTPUT"
+          else
+            bash .github/changes.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
   # Android lint, 単体テスト, スクリーンショットの比較, debug ビルド (画面のテストはビルドまで. 実行するのは下の android-ui)
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,6 +69,8 @@ jobs:
   # 画面のテスト (Compose の UI テスト) を, エミュレータを起動して実際に動かす.
   # カメラと Tailscale など端末でしか確認できないものは, 手元の Pixel 8 で確認する (docs/DESIGN.md の 6 の節)
   android-ui:
+    needs: changes
+    if: needs.changes.outputs.android_ui == 'true'
     runs-on: ubuntu-latest
     # エミュレータの起動が止まったときに, 6 時間待たず早く落とす
     timeout-minutes: 40
@@ -114,6 +142,8 @@ jobs:
   # CI には Tailscale が無いので, ML-Studio をテスト用に 127.0.0.1 で待ち受けさせ (ML_STUDIO_E2E_LOOPBACK. 本番の起動では使われない),
   # テストだけが名前 (studio-e2e.ts.net) を 10.0.2.2 (エミュレータから見た Mac の 127.0.0.1) に解決する. docs/DESIGN.md の 6 の節を参照
   studio-e2e:
+    needs: changes
+    if: needs.changes.outputs.studio_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
