@@ -28,6 +28,7 @@ fun stateName(state: ProgressState): Int =
         ProgressState.Blocked -> R.string.state_blocked
         ProgressState.Running -> R.string.state_running
         ProgressState.Stale -> R.string.state_stale
+        ProgressState.Partial -> R.string.state_partial
         ProgressState.Done -> R.string.state_done
         ProgressState.None -> R.string.state_none
         ProgressState.Unknown -> R.string.state_unknown

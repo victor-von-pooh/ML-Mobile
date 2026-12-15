@@ -41,6 +41,7 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.PARTIAL_MARK_TAG
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMarkTag
 import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
@@ -370,6 +371,26 @@ class ProblemsScreenTest {
         marks(StatusMeaning.Good, strip = true).assertCountEquals(1)
         marks(StatusMeaning.Caution, strip = true).assertCountEquals(1)
         marks(StatusMeaning.Neutral, strip = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun marksPartialStageWithHalfCircle() {
+        // 必須の問いを残して書き出した問題の設定は「途中」. 段階の帯と行の両方に半分の丸の印を出し, 済みの印は出さない
+        val partial = Problem(
+            id = "fedcba987654",
+            name = "傘の判断",
+            progress = mapOf(
+                "problem" to StageProgress("partial", "答えていない必須の問いが 2 件残っています。"),
+                "data" to StageProgress("none"),
+            ),
+        )
+        show(Loadable(value = listOf(partial)))
+
+        val inStrip = hasAnyAncestor(hasTestTag(STAGE_STRIP_TAG))
+        composeRule.onAllNodes(hasTestTag(PARTIAL_MARK_TAG) and inStrip, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodes(hasTestTag(PARTIAL_MARK_TAG) and !inStrip, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodes(hasTestTag(statusMarkTag(StatusMeaning.Good)), useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithText("途中").assertIsDisplayed()
     }
 
     @Test

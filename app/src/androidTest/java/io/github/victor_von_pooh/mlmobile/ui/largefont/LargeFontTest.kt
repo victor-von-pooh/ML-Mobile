@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -46,6 +47,7 @@ import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
+import io.github.victor_von_pooh.mlmobile.ui.common.PARTIAL_MARK_TAG
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectContent
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectStatus
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectUiState
@@ -186,6 +188,30 @@ class LargeFontTest {
         // 段階の行を開いた詳細も調べる
         composeRule.onNode(hasText("データの分析") and hasClickAction()).performScrollTo().performClick()
         composeRule.onNodeWithText("理由:", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.assertFitsLargeFont()
+    }
+
+    @Test
+    fun partialStageFits() {
+        // 必須の問いを残して書き出した問題の設定 (途中). 段階の帯と行に半分の丸の印と「途中」を出し, 大きな文字でもはみ出さない
+        val umbrella = Problem(
+            id = "fedcba987654",
+            name = "傘を持っていくかの判断",
+            progress = mapOf(
+                "problem" to StageProgress("partial", "学習のプロジェクトは書き出しましたが、答えていない必須の問いが 2 件残っています。"),
+                "data" to StageProgress("none"),
+            ),
+        )
+        showLarge {
+            ProblemsContent(
+                state = Loadable(value = listOf(umbrella)),
+                selectedId = umbrella.id,
+                onRefresh = {}, onSelect = {}, onOpenConnect = {},
+            )
+        }
+
+        composeRule.onAllNodesWithTag(PARTIAL_MARK_TAG, useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNodeWithText("途中", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 

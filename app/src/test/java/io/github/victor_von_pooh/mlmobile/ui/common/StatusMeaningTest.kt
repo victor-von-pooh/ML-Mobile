@@ -22,6 +22,18 @@ class StatusMeaningTest {
         assertEquals(StatusMeaning.Neutral, ProgressState.None.statusMeaning())
         assertEquals(StatusMeaning.Neutral, ProgressState.Skip.statusMeaning())
         assertEquals(StatusMeaning.Neutral, ProgressState.Unknown.statusMeaning())
+        // 途中は灰. 書き出した学習のプロジェクトで後ろの段階へ進めるので, 黄の古いほど急がない
+        assertEquals(StatusMeaning.Neutral, ProgressState.Partial.statusMeaning())
+    }
+
+    @Test
+    fun partialHasHalfFilledMark() {
+        // 途中だけ半分の丸にし, 他の段階の状態は意味の印のまま
+        assertEquals(R.drawable.ic_status_partial, ProgressState.Partial.progressMarkIcon())
+        ProgressState.entries.filter { it != ProgressState.Partial }.forEach { state ->
+            assertEquals(state.name, statusMarkIcon(state.statusMeaning()), state.progressMarkIcon())
+        }
+        assertEquals(false, StatusMeaning.entries.map(::statusMarkIcon).contains(R.drawable.ic_status_partial))
     }
 
     @Test

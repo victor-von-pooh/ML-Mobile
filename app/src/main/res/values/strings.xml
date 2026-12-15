@@ -93,6 +93,7 @@
     <string name="state_blocked">前提が不足</string>
     <string name="state_running">実行中</string>
     <string name="state_stale">古い</string>
+    <string name="state_partial">途中</string>
     <string name="state_done">済み</string>
     <string name="state_none">未着手</string>
     <string name="state_unknown">不明</string>

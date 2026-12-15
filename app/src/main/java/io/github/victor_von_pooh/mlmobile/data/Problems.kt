@@ -17,7 +17,7 @@ enum class Stage(val key: String) {
 }
 
 /**
- * 段階の状態. 値は ML-Studio の段階の進捗の状態 (`state`) と同じ 6 つと, 未知の値の [Unknown].
+ * 段階の状態. 値は ML-Studio の段階の進捗の状態 (`state`) と同じ 7 つと, 未知の値の [Unknown].
  *
  * @property value 応答の JSON の中の値. [Unknown] は応答に含まれない
  */
@@ -26,6 +26,9 @@ enum class ProgressState(val value: String?) {
     Blocked("blocked"),
     Running("running"),
     Stale("stale"),
+
+    /** 段階のものはあるが, 答えることが残っている (問題の設定で, 必須の問いを残して書き出したとき). */
+    Partial("partial"),
     Done("done"),
     None("none"),
 
