@@ -48,12 +48,22 @@ class ProblemsScreenshotTest {
         progress = mapOf("problem" to StageProgress("blocked"), "data" to StageProgress("skip")),
     )
 
+    // 必須の問いを残して書き出した問題の設定は途中 (段階の帯に左半分を塗った灰の丸)
+    private val umbrella = Problem(
+        id = "fedcba987654",
+        name = "傘を持っていくかの判断",
+        progress = mapOf(
+            "problem" to StageProgress("partial", "答えていない必須の問いが 2 件残っています。"),
+            "data" to StageProgress("none"),
+        ),
+    )
+
     private fun capture(name: String, darkTheme: Boolean, fontScale: Float = 1f) {
         // 色のリソース (状態の色, 行の背景) は端末の明暗で選ばれるので, 暗い表示の写真では端末も暗い表示にする
         if (darkTheme) RuntimeEnvironment.setQualifiers("+night")
         Screenshots.capture(composeRule, name, darkTheme, fontScale) {
             ProblemsContent(
-                state = Loadable(value = listOf(churn, shapes)),
+                state = Loadable(value = listOf(churn, shapes, umbrella)),
                 selectedId = churn.id,
                 onRefresh = {},
                 onSelect = {},
