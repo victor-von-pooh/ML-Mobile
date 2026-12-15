@@ -7,6 +7,7 @@ import io.github.victor_von_pooh.mlmobile.widget.WidgetFailure
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import io.github.victor_von_pooh.mlmobile.widget.WidgetState
 import io.github.victor_von_pooh.mlmobile.widget.withOthers
+import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
 
 /**
  * クイック設定のタイルに表示する文の材料.
@@ -73,14 +74,12 @@ private fun jobText(job: WidgetState.Job, notice: Message?): TileText =
                     active = true,
                 )
                 epoch != null -> Message(R.string.widget_running_current, listOf(epoch)).let { TileText(it, it, notice, true) }
-                else -> Message(R.string.job_state_running).let { TileText(it, it, notice, true) }
+                else -> jobStateName(job.stateName, job.state).let { TileText(it, it, notice, true) }
             }
         }
-        JobState.Finishing -> Message(R.string.job_state_finishing).let { TileText(it, it, notice, true) }
-        JobState.Completed -> plain(Message(R.string.job_state_completed), notice)
-        JobState.Stopped -> plain(Message(R.string.job_state_stopped), notice)
-        JobState.Failed -> plain(Message(R.string.job_state_failed), notice)
-        JobState.Unknown -> plain(Message(R.string.job_state_unknown), notice)
+        JobState.Finishing -> jobStateName(job.stateName, job.state).let { TileText(it, it, notice, true) }
+        JobState.Completed, JobState.Stopped, JobState.Failed, JobState.Unknown ->
+            plain(jobStateName(job.stateName, job.state), notice)
     }
 
 /**

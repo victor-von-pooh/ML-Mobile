@@ -36,7 +36,7 @@ class NotificationPromptScreenTest {
 
     private val running = RunningJob(
         "p1", "解約の引き止め",
-        TrainingJob("job-a", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0),
+        TrainingJob("job-a", "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0),
     )
 
     private fun showSection(state: Loadable<List<RunningJob>>) {

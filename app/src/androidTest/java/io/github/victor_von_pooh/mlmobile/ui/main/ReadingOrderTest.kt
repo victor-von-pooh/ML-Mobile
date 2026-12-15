@@ -118,11 +118,11 @@ class ReadingOrderTest {
     // ---- 学習のタブ ----
 
     private val running = TrainingJob(
-        job = "j2", state = "running", startedAt = "2026-11-30T21:05:00",
+        job = "j2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
     )
     private val completed = TrainingJob(
-        job = "j1", state = "completed", finishedAt = "2026-11-30T21:35:00",
+        job = "j1", state = "completed", stateName = "完了", finishedAt = "2026-11-30T21:35:00",
         epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0,
     )
     private val curve = Curve(
@@ -173,7 +173,7 @@ class ReadingOrderTest {
     @Test
     fun resultsTab() {
         val green = InferenceResult(
-            id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00",
+            id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00",
             brief = Brief(decided = "解約しそうな顧客を見分けます", verdict = "reliable", reason = "当てになります", next = "新しい顧客で試してください"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "good")
@@ -181,7 +181,7 @@ class ReadingOrderTest {
             },
         )
         val red = InferenceResult(
-            id = "r3", bundle = "赤のパッケージ", kind = "ready", createdAt = "2026-12-02T10:00:00",
+            id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
             brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "bad")
@@ -222,7 +222,7 @@ class ReadingOrderTest {
 
     // ---- 写真のタブ ----
 
-    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"))
 
     @Test
     fun photoTab() {
@@ -355,7 +355,7 @@ class ReadingOrderTest {
     fun bundleChoicesNameTheirGroup() {
         show {
             PhotoContent(
-                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "既製の分類", "ready"))),
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"), PhotoBundle("b2", "既製の分類", "ready", kindName = "既製のモデル"))),
                 selectedBundle = "b1",
                 send = PhotoSend.Idle,
                 problemName = "図形の仕分け",

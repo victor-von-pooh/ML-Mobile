@@ -29,7 +29,7 @@ class ResultDetailScreenshotTest {
     val composeRule = createComposeRule()
 
     private val result = InferenceResult(
-        id = "20261205-125100-a1b2c3", bundle = "解約の引き止め (2)", kind = "table", createdAt = "2026-12-05T12:51:00",
+        id = "20261205-125100-a1b2c3", bundle = "解約の引き止め (2)", kind = "table", kindName = "表", createdAt = "2026-12-05T12:51:00",
         brief = Brief(
             decided = "12 行のうち 7 行を「解約」と判断しました.",
             verdict = "unknown",

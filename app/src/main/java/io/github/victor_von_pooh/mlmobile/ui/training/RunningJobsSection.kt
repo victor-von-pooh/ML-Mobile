@@ -210,7 +210,7 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
             ) {
                 // 同じ部品にまとめた中に contentDescription を持つ要素が 1 つでもあると, TalkBack は子の Text を読み上げない.
                 // 経過時間の行が contentDescription を持つので, 問題の名前と状態にも contentDescription を付ける
-                val stateName = stringResource(jobStateName(job.jobState))
+                val stateName = jobStateName(job).let { stringResource(it.id, *it.args.toTypedArray()) }
                 Row {
                     Text(
                         text = running.problemName,
@@ -255,8 +255,8 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
 @Composable
 private fun RunningJobsContentPreview() {
     val items = listOf(
-        RunningJob("p1", "解約の引き止め", TrainingJob("j1", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)),
-        RunningJob("p2", "図形の仕分け", TrainingJob("j2", "finishing", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)),
+        RunningJob("p1", "解約の引き止め", TrainingJob("j1", "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)),
+        RunningJob("p2", "図形の仕分け", TrainingJob("j2", "finishing", stateName = "終了処理中", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)),
     )
     MLMobileTheme {
         RunningJobsContent(Loadable(value = items), failed = 0, nowMs = 0L, onOpen = {}, onRetry = {}, onOpenConnect = {})

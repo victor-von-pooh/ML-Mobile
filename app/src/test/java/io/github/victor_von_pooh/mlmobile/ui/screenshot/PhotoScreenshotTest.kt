@@ -33,8 +33,8 @@ class PhotoScreenshotTest {
     val composeRule = createComposeRule()
 
     private val bundles = listOf(
-        PhotoBundle("b1", "図形の分類", "image"),
-        PhotoBundle("b2", "既製の分類", "ready"),
+        PhotoBundle("b1", "図形の分類", "image", kindName = "画像"),
+        PhotoBundle("b2", "既製の分類", "ready", kindName = "既製のモデル"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",

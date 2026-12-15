@@ -136,6 +136,7 @@ private fun JsonObject.positiveInt(name: String): Int? {
  *
  * @property job ジョブの識別子. 曲線と止める操作の経路に入れる
  * @property state 状態の値 (`running`, `completed` など). 無ければ null (「未完了」と同じに扱う)
+ * @property stateName 状態の名前 (「終了処理中」など. ML-Studio が返す). 古い ML-Studio は返さないので null
  * @property startedAt 起動した時刻. 無ければ null
  * @property finishedAt 終わった時刻. 動いている間は null
  * @property epoch エポックの進捗. 無ければ null
@@ -155,6 +156,7 @@ private val REMAINING_AFTER_VALUES = setOf("epoch", "valid")
 data class TrainingJob(
     val job: String,
     val state: String? = null,
+    @SerialName("state_name") val stateName: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
     val epoch: EpochProgress? = null,
@@ -187,7 +189,7 @@ data class TrainingJob(
 
     /**
      * 止める操作を表示するジョブか. 実行中と状態が分からないジョブ (ML-Studio は `unknown` にも止める要求を受け付ける).
-     * 後の処理中は保存の途中なので止めない.
+     * 終了処理中は保存の途中なので止めない.
      */
     val canStop: Boolean get() = jobState == JobState.Running || jobState == JobState.Unknown
 

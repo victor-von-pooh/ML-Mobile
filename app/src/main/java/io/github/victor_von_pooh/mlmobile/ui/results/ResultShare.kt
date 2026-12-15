@@ -45,7 +45,7 @@ fun resultShareTextOf(
         words = context.words(),
         title = title,
         problemName = shareProblemName(problemName, problemId),
-        kind = bundleKindMessage(result.bundleKind).resolve(),
+        kind = bundleKindMessage(result).resolve(),
         time = formatFull(result.createdAt, context),
         experimentHeadline = headline,
         hasBrief = brief != null,

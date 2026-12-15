@@ -5,7 +5,6 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
-import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.MonitorMode
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -19,13 +18,15 @@ import java.time.ZoneOffset
 /** ジョブの値から画面の文への振り分けを確認する. */
 class TrainingLabelsTest {
     @Test
-    fun namesEveryState() {
-        assertEquals(R.string.job_state_running, jobStateName(JobState.Running))
-        assertEquals(R.string.job_state_finishing, jobStateName(JobState.Finishing))
-        assertEquals(R.string.job_state_completed, jobStateName(JobState.Completed))
-        assertEquals(R.string.job_state_stopped, jobStateName(JobState.Stopped))
-        assertEquals(R.string.job_state_failed, jobStateName(JobState.Failed))
-        assertEquals(R.string.job_state_unknown, jobStateName(JobState.Unknown))
+    fun namesStateFromStudio() {
+        // 名前は ML-Studio が返すものをそのまま出す
+        assertEquals(
+            Message(R.string.value_text, listOf("終了処理中")),
+            jobStateName(TrainingJob("j", state = "finishing", stateName = "終了処理中")),
+        )
+        // 名前を返さない古い ML-Studio には状態の値をそのまま, 状態も無ければ「-」
+        assertEquals(Message(R.string.value_text, listOf("finishing")), jobStateName(TrainingJob("j", state = "finishing")))
+        assertEquals(Message(R.string.value_none), jobStateName(TrainingJob("j")))
     }
 
     @Test
@@ -87,7 +88,7 @@ class TrainingLabelsTest {
         assertNull(remainingMessage(first.copy(remainingAfterJson = null)))
         // 状態が分からないジョブは, 最初のエポックの間とは限らないので「-」
         assertEquals(Message(R.string.value_none), remainingMessage(first.copy(state = "unknown")))
-        // 後の処理中は欄を出さない
+        // 終了処理中は欄を出さない
         assertNull(remainingMessage(running.copy(state = "finishing")))
     }
 

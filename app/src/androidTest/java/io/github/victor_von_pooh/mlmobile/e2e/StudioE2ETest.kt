@@ -353,7 +353,7 @@ class StudioE2ETest {
         }
         // やり直した学習が終わるのを待つ (次の写真の推論と同時に動かさず, 遅い CI で推論の時間切れを増やさないため)
         waitWithRefreshOrReport("やり直した学習が終わりませんでした", 120_000) {
-            !hasJobCard("実行中") && !hasJobCard("後の処理中")
+            !hasJobCard("実行中") && !hasJobCard("終了処理中")
         }
 
         // 10. 結果のタブ: 推論の結果がまだ無い案内
@@ -1595,8 +1595,8 @@ class StudioE2ETest {
         /** `scripts/studio-e2e.sh` が作るサンプルの問題の名前. */
         const val PROBLEM_NAME = "解約の引き止め"
 
-        /** ジョブのカードに表示する状態名 (strings.xml の job_state_ の文字列). */
-        val JOB_STATE_NAMES = listOf("実行中", "後の処理中", "完了", "中断", "失敗", "未完了")
+        /** ジョブのカードに表示する状態名 (ML-Studio が返す state_name). */
+        val JOB_STATE_NAMES = listOf("実行中", "終了処理中", "完了", "中断", "失敗", "未完了")
 
         /** ML-Studio の API が返す段階の状態と, アプリが表示する状態の名前. */
         val STATE_NAMES = mapOf(

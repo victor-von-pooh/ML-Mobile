@@ -542,7 +542,7 @@ private fun JobCard(
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             // カードは 1 つのタップできる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
             // (付けると, 中の文が変わるたびにカード全体が読み上げ直されるため)
-            val stateName = stringResource(jobStateName(job.jobState))
+            val stateName = jobStateName(job).let { stringResource(it.id, *it.args.toTypedArray()) }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -611,8 +611,8 @@ private fun JobCard(
                 TrainingWarningRow(job.trainingWarning)
                 // 段に分けた問題の段の学習だけ, どの段の学習かを段の呼び名 (「2 段目「傘」」) で出す
                 job.part?.let { InfoRow(R.string.training_part, partTitleMessage(LocalProblemParts.current, it)) }
-                // 右の値: 終わったジョブは所要時間, 動いているジョブは残り時間. 後の処理中は残り時間の欄を出さない
-                // (残り時間を見積もれないため. 状態の名前で後の処理中と分かる)
+                // 右の値: 終わったジョブは所要時間, 動いているジョブは残り時間. 終了処理中は残り時間の欄を出さない
+                // (残り時間を見積もれないため. 状態の名前で終了処理中と分かる)
                 val secondLabel = if (job.isFinished) R.string.training_taken else R.string.training_remaining
                 val secondValue = if (job.isFinished) elapsedMessage(takenSec(job)) else remainingMessage(job)
                 // 残り時間は毎分変わるので, タップできる欄のまとめから外す (mergeDescendants の区切りにする).
@@ -924,7 +924,7 @@ private fun CurveSection(
                                 stringResource(
                                     R.string.curve_compare_option,
                                     labels.getValue(job.job),
-                                    stringResource(jobStateName(job.jobState)),
+                                    jobStateName(job).let { stringResource(it.id, *it.args.toTypedArray()) },
                                 ),
                             )
                         }
@@ -1024,10 +1024,10 @@ private val EMPTY_RUNNING = MutableStateFlow(Loadable<List<RunningJob>>())
 private fun TrainingContentPreview() {
     val jobs = listOf(
         TrainingJob(
-            job = "job-2", state = "running", startedAt = "2026-11-30T21:05:00+09:00",
+            job = "job-2", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00+09:00",
             epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 700.0,
         ),
-        TrainingJob(job = "job-1", state = "completed", epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0),
+        TrainingJob(job = "job-1", state = "completed", stateName = "完了", epoch = EpochProgress(10.0, 10.0), elapsedSec = 600.0),
     )
     val curve = Curve(
         series = listOf(

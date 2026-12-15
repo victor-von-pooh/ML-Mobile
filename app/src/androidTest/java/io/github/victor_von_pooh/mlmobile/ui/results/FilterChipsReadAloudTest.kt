@@ -33,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.victor_von_pooh.mlmobile.kindNameOf
 
 /**
  * 結果のタブにある絞り込みのチップについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
@@ -45,7 +46,7 @@ class FilterChipsReadAloudTest {
     val composeRule = createComposeRule()
 
     private fun result(id: String, kind: String, level: String) = InferenceResult(
-        id = id, bundle = "パッケージ $id", kind = kind,
+        id = id, bundle = "パッケージ $id", kind = kind, kindName = kindNameOf(kind),
         brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
         experimentVerdictJson = buildJsonObject { put("level", level) },
     )

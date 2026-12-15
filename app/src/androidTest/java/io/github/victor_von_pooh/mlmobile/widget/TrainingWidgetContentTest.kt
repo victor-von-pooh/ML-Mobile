@@ -36,7 +36,7 @@ class TrainingWidgetContentTest {
     private val small = DpSize(110.dp, 40.dp)
 
     private fun job(others: Int = 0, jobId: String? = null) =
-        WidgetState.Job("p1", "解約の引き止め", "running", 12, 20, jobId = jobId, others = others, connection = 77)
+        WidgetState.Job("p1", "解約の引き止め", "running", 12, 20, jobId = jobId, others = others, connection = 77, stateName = "実行中")
 
     private fun snapshot(state: WidgetState, failure: WidgetFailure? = null, at: Long = 0L) =
         WidgetSnapshot(state, at, failure)

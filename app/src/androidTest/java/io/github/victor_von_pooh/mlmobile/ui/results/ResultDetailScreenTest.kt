@@ -46,7 +46,7 @@ class ResultDetailScreenTest {
     private var backed = 0
 
     private val green = InferenceResult(
-        id = "r2", bundle = "解約の予測", kind = "image", createdAt = "2026-12-01T09:30:00",
+        id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00",
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
@@ -60,7 +60,7 @@ class ResultDetailScreenTest {
     )
 
     private val red = InferenceResult(
-        id = "r3", bundle = "赤のパッケージ", kind = "ready", createdAt = "2026-12-02T10:00:00",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -96,7 +96,7 @@ class ResultDetailScreenTest {
     fun showsGrayBadgeForMissingOrUnknownVerdict() {
         // 判定の値が無いときと知らない値は, 「注意」でなく灰の「判定できない」のバッジにする
         val odd = InferenceResult(
-            id = "r4", bundle = "新しいパッケージ", kind = "image", createdAt = "2026-12-03T10:00:00",
+            id = "r4", bundle = "新しいパッケージ", kind = "image", kindName = "画像", createdAt = "2026-12-03T10:00:00",
             brief = Brief(decided = "決めたこと", verdict = "maybe", reason = null, next = "次へ"),
         )
         show(odd)
@@ -108,8 +108,8 @@ class ResultDetailScreenTest {
     @Test
     fun titlesSameAsListForResultInList() {
         // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
-        val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")
-        val older = InferenceResult(id = "o", kind = "image", createdAt = "2026-12-01T09:30:00")
+        val newer = InferenceResult(id = "n", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:40")
+        val older = InferenceResult(id = "o", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00")
         showState(Loadable(value = listOf(newer, older)), id = older.id)
         composeRule.onNodeWithText("12/1 09:30 の結果 (画像 1)").assertIsDisplayed()
     }
@@ -117,8 +117,8 @@ class ResultDetailScreenTest {
     @Test
     fun titlesResultMissingFromListLikeTheList() {
         // 通知から開くなどで一覧に無い結果も, 一覧に足してから数えるので, 一覧に入ったときと同じ題になる
-        val newer = InferenceResult(id = "n", kind = "image", createdAt = "2026-12-01T09:30:40")
-        val older = InferenceResult(id = "o", kind = "image", createdAt = "2026-12-01T09:30:00")
+        val newer = InferenceResult(id = "n", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:40")
+        val older = InferenceResult(id = "o", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00")
         composeRule.setContent {
             MLMobileTheme {
                 ResultDetailContent(

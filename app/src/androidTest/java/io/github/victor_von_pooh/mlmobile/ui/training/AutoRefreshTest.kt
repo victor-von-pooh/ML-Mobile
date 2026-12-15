@@ -49,8 +49,8 @@ class AutoRefreshTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val running = TrainingJob("job-r", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
-    private val completed = running.copy(state = "completed", epoch = EpochProgress(20.0, 20.0), finishedAt = "2026-12-05T12:59:42")
+    private val running = TrainingJob("job-r", "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
+    private val completed = running.copy(state = "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0), finishedAt = "2026-12-05T12:59:42")
 
     /** Mac で学習が終わったか. 真にすると, 次の読み込みから終わった状態を返す. */
     @Volatile

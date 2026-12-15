@@ -14,23 +14,22 @@ import io.github.victor_von_pooh.mlmobile.data.VALID_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.apiProblemMessage
 import io.github.victor_von_pooh.mlmobile.ui.common.secondsBetween
+import io.github.victor_von_pooh.mlmobile.ui.common.studioName
 import java.time.ZoneId
 import java.util.Locale
 
 // ジョブの値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
 // (JVM の単体テストで振り分けを確認できるようにするため. ui/problems/ProblemLabels.kt と同じ考え).
 
-/** ジョブの状態の名前. ML-Studio の画面と同じ語 (未知の値は「不明」). */
-@StringRes
-fun jobStateName(state: JobState): Int =
-    when (state) {
-        JobState.Running -> R.string.job_state_running
-        JobState.Finishing -> R.string.job_state_finishing
-        JobState.Completed -> R.string.job_state_completed
-        JobState.Stopped -> R.string.job_state_stopped
-        JobState.Failed -> R.string.job_state_failed
-        JobState.Unknown -> R.string.job_state_unknown
-    }
+/**
+ * ジョブの状態の名前. 名前 [stateName] は ML-Studio が返すものを出し, アプリには写しを持たない
+ * (ML-Studio の画面と同じ語にするため). 名前を返さない古い ML-Studio には状態の値 [state] をそのまま,
+ * 状態も無ければ「-」を出す.
+ */
+fun jobStateName(stateName: String?, state: String?): Message = studioName(stateName, state, R.string.value_none)
+
+/** ジョブ [job] の状態の名前 ([jobStateName]). */
+fun jobStateName(job: TrainingJob): Message = jobStateName(job.stateName, job.state)
 
 /**
  * エポックの進捗 [epoch] の文. 「3 / 20」の形. 今のエポックが分からなければ「-」,
@@ -64,7 +63,7 @@ fun durationMessage(seconds: Double?): Message {
 }
 
 /**
- * 残り時間の欄の値. 後の処理中は欄を出さないので null (学習の後の処理の長さは見積もれないため).
+ * 残り時間の欄の値. 終了処理中は欄を出さないので null (学習の後の処理の長さは見積もれないため).
  *
  * 学習中で残りがまだ無いとき (ML-Dashboard は最初の検証を含むエポックを終えるまで見積もらない) は, いつ出るかを
  * 書く (「-」だと, なぜ出ないのか, 待てば出るのかが分からないため). 終わるまで出ない学習は欄を出さない.
@@ -178,7 +177,7 @@ fun epochProgressMessage(epoch: EpochProgress?): Message? {
  * 学習を止める操作が失敗した理由 [problem] の文. 読む操作とは言い方が違うもの (止められない 409, ジョブが無い 404)
  * だけを分け, 他は [apiProblemMessage] と同じ.
  *
- * 409 は 3 つの場合 (もう終わっている, 後の処理中, 段階が止められなかった) をまとめて 1 つの文にする
+ * 409 は 3 つの場合 (もう終わっている, 終了処理中, 段階が止められなかった) をまとめて 1 つの文にする
  * (ML-Studio の文を表示せず, アプリの言い方をそろえるため).
  */
 fun stopProblemMessage(problem: ApiProblem): Message =

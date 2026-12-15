@@ -37,7 +37,7 @@ class NotificationOpensResultTest {
     private fun result(id: String, decided: String) = InferenceResult(
         id = id,
         bundle = "パッケージ $id",
-        kind = "image",
+        kind = "image", kindName = "画像",
         brief = Brief(decided = decided, verdict = "reliable", reason = "当てになります", next = "試してください"),
     )
 

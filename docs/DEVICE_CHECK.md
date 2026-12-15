@@ -195,7 +195,7 @@ Tailscale をオフにする代わりに, テストが ML-Studio を停止しま
 曲線の下の「エポック 〜 から 〜 を見ています」の数は, 端まで動かしたときの固定の値と比べます.
 
 - 絞り込みのチップの文字とアイコンが, 暗い表示でも読めること: `ResultsScreenshotTest` の `filteredDark` (明るい表示は `filteredLight`)
-- 実行中, 後の処理中, 完了のジョブのカードで, 進捗バーの色と文字が暗い背景でも読めること: `TrainingScreenshotTest` の `dark` (明るい表示は `light`)
+- 実行中, 終了処理中, 完了のジョブのカードで, 進捗バーの色と文字が暗い背景でも読めること: `TrainingScreenshotTest` の `dark` (明るい表示は `light`)
 - 段階の行を開いた詳細の文字が, 暗い表示でも読めること: `ProblemsStatesScreenshotTest` の `stageDetailDark` (明るい表示は `stageDetailLight`)
 - 問題のタブの 5 つの段階の状態が, ML-Studio の API が返す状態と同じであること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio` (本物の ML-Studio. 以下の 4 つも同じテスト)
 - 終わったジョブのカードをタップすると, loss の曲線が表示され, カードにエポック「3 / 3」が表示されること: `StudioE2ETest` の `walksFourTabsAgainstRealStudio`
@@ -566,7 +566,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 「拡大する」「後のエポックへ」「前のエポックへ」「全体を見る」で表示範囲の文が変わり, 変わったことが読み上げられること. 曲線の説明にも範囲が入ること. ジェスチャーを使わずに操作できること: `CurveReadAloudTest` の `zoomButtonsChangeRangeAndAnnounceItWithoutGestures`
 - 曲線の操作の一覧に「前のエポックの値を読む」「次のエポックの値を読む」が並び, 実行すると値が 1 つのまとまりで表示されること. 両端で「最初のエポックです。」「最後のエポックです。」と読み上げられること: `CurveReadAloudTest` の `customActionsReadValueOfEachEpochAndAnnounceBothEnds`
 - 問題, 学習, 結果, 写真の 4 つのタブの中身が, 暗い表示でも文字と背景の差が十分で, 白い背景のままの部品が無いこと: `ProblemsScreenshotTest`, `TrainingScreenshotTest`, `ResultsScreenshotTest`, `PhotoScreenshotTest` の `dark` (明るい表示は `light`). 画面の下のタブの並びは撮っていない
-- ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 後の処理中, 完了) と `endedDark` (中断, 失敗)
+- ジョブのカードで, 状態の名前と文字が暗い表示でも読めること. 状態ごとにカードの色は変わらず, 名前の文字で見分ける: `TrainingScreenshotTest` の `dark` (実行中, 終了処理中, 完了) と `endedDark` (中断, 失敗)
 - 曲線の値の表示で, 文字と背景の差が十分なこと. 隠したボタンが枠だけになり, 線の見本が薄くなること: `TrainingScreenshotTest` の `curveReadoutDark` (明るい表示は `curveReadoutLight`)
 - 設定のスイッチ 7 つ (「学習の終わりを通知する」, 終わり方ごとの 5 つ, 時間帯の 1 つ) が, 全てスイッチとして読まれ, オンかオフの状態が付くこと: `SettingsReadAloudTest` の `everySwitchRowIsReadAsSwitchWithItsState`, `SettingsScreenTest` の `kindSwitchesToggleIndependentlyAndReadState`
 - 「学習の終わりを通知する」をオフにすると, 終わり方ごとのスイッチが操作できなくなること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`

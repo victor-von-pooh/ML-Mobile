@@ -41,7 +41,7 @@ data class RunningJobs(
     val truncated: Boolean = false,
 )
 
-/** 実行中の学習として表示するか. 実行中と後の処理中のジョブだけ. */
+/** 実行中の学習として表示するか. 実行中と終了処理中のジョブだけ. */
 val TrainingJob.isRunningNow: Boolean
     get() = jobState == JobState.Running || jobState == JobState.Finishing
 
@@ -109,7 +109,7 @@ private fun startMillis(iso: String?): Long? =
         null
     }
 
-/** 新しい経路 (`GET /training/running`). 全ての問題の実行中と後の処理中のジョブを, 新しい順に 50 件まで 1 回で返す. */
+/** 新しい経路 (`GET /training/running`). 全ての問題の実行中と終了処理中のジョブを, 新しい順に 50 件まで 1 回で返す. */
 const val RUNNING_PATH = "/training/running"
 
 /**
@@ -122,6 +122,7 @@ data class RunningItem(
     @SerialName("problem_name") val problemName: String? = null,
     val job: String,
     val state: String? = null,
+    @SerialName("state_name") val stateName: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     val epoch: EpochProgress? = null,
     val warning: String? = null,
@@ -139,7 +140,7 @@ data class RunningItem(
         return RunningJob(
             problem = problem,
             problemName = problemName?.takeIf { it.isNotBlank() } ?: problem,
-            job = TrainingJob(job = job, state = state, startedAt = startedAt, epoch = epoch, warning = warning, part = part, elapsedSec = elapsed?.coerceAtLeast(0.0)),
+            job = TrainingJob(job = job, state = state, stateName = stateName, startedAt = startedAt, epoch = epoch, warning = warning, part = part, elapsedSec = elapsed?.coerceAtLeast(0.0)),
         )
     }
 }
@@ -154,7 +155,7 @@ data class RunningList(
 /**
  * 全ての問題で実行中の学習を, 新しい経路 (`GET /training/running`) の 1 回で読む.
  * 経路が無い ML-Studio では 404 の [ApiResult.Failed] を返す. 呼ぶ側の [fetchRunningJobs] は, これを受けて古い読み方に戻る.
- * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と後の処理中でないものは念のため除く.
+ * 並びは ML-Studio が決めた順 (開始時刻の新しい順) のまま使う. 実行中と終了処理中でないものは念のため除く.
  */
 suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): ApiResult<RunningJobs> =
     when (val result = get(RUNNING_PATH, RunningList.serializer())) {

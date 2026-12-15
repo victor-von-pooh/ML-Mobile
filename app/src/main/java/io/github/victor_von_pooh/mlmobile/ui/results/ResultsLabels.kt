@@ -2,40 +2,33 @@ package io.github.victor_von_pooh.mlmobile.ui.results
 
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
-import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
+import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
 import io.github.victor_von_pooh.mlmobile.ui.common.partTitleMessage
+import io.github.victor_von_pooh.mlmobile.ui.common.studioName
 import io.github.victor_von_pooh.mlmobile.ui.common.parseInstant
 
 // 結果の値から画面の文への振り分け. 文でなく strings.xml の番号 (Message) を返す
 // (JVM の単体テストで振り分けを確認できるようにするため. ui/training/TrainingLabels.kt と同じ考え).
 
-/** パッケージの種類の名前. ML-Provide の画面と同じ語. 種類が無いか未知の値なら「不明」. */
-fun bundleKindMessage(kind: BundleKind): Message =
-    when (kind) {
-        BundleKind.Table -> Message(R.string.kind_table)
-        BundleKind.Timeseries -> Message(R.string.kind_timeseries)
-        BundleKind.Image -> Message(R.string.kind_image)
-        BundleKind.Text -> Message(R.string.kind_text)
-        BundleKind.PointCloud -> Message(R.string.kind_point_cloud)
-        BundleKind.Audio -> Message(R.string.kind_audio)
-        BundleKind.Items -> Message(R.string.kind_items)
-        BundleKind.Noise -> Message(R.string.kind_noise)
-        BundleKind.Ready -> Message(R.string.kind_ready)
-        BundleKind.Rank -> Message(R.string.kind_rank)
-        BundleKind.Group -> Message(R.string.kind_group)
-        BundleKind.Anomaly -> Message(R.string.kind_anomaly)
-        BundleKind.Uplift -> Message(R.string.kind_uplift)
-        BundleKind.Price -> Message(R.string.kind_price)
-        BundleKind.Demand -> Message(R.string.kind_demand)
-        BundleKind.Unrecognized -> Message(R.string.kind_unknown)
-    }
+/**
+ * パッケージの種類の名前. 名前 [kindName] は ML-Studio が返すものを出し, アプリには写しを持たない
+ * (ML-Studio と推論の段階の画面と同じ語にするため). 名前を返さない古い ML-Studio には種類の符号 [kind] をそのまま,
+ * 種類も無ければ「不明」を出す.
+ */
+fun bundleKindMessage(kindName: String?, kind: String?): Message = studioName(kindName, kind, R.string.kind_unknown)
+
+/** 結果 [result] のパッケージの種類の名前 ([bundleKindMessage]). */
+fun bundleKindMessage(result: InferenceResult): Message = bundleKindMessage(result.kindName, result.kind)
+
+/** 写真で推論するパッケージ [bundle] の種類の名前 ([bundleKindMessage]). */
+fun bundleKindMessage(bundle: PhotoBundle): Message = bundleKindMessage(bundle.kindName, bundle.kind)
 
 /**
  * 判定の言葉. ML-Provide の結果の画面と同じ語. 判定の値が無いときと未知の値は「判定できません」にする
@@ -83,8 +76,8 @@ fun resultTitles(results: List<InferenceResult>, parts: List<String> = emptyList
         val time = formatTime(result.createdAt)
         val part = resultPartClue(result, parts)
         val clue = when {
-            time == null || part != null -> part ?: bundleKindMessage(result.bundleKind)
-            (perMinute[time] ?: 0) > 1 -> bundleKindMessage(result.bundleKind)
+            time == null || part != null -> part ?: bundleKindMessage(result)
+            (perMinute[time] ?: 0) > 1 -> bundleKindMessage(result)
             else -> null
         }
         result.id to TitleParts(time, clue)

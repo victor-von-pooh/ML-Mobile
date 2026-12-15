@@ -47,7 +47,7 @@ class PhotoReadAloudTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"))
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"))
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",
         classes = listOf(PhotoClass("丸", 0.873), PhotoClass("四角", 0.127)),

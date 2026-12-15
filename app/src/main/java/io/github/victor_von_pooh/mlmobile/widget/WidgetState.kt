@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.Serializable
+import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
 
 /**
  * ウィジェットに表示する学習の状態.
@@ -60,6 +61,8 @@ sealed interface WidgetState {
         val jobId: String? = null,
         val others: Int = 0,
         val connection: Int? = null,
+        // 状態の名前 (ML-Studio が返す). 古い ML-Studio と, 名前を持つ前に保存した状態は null
+        val stateName: String? = null,
     ) : WidgetState
 
     /** 学習の状態を読めなかった (前に読めた状態が無いとき). [needsReconnect] は 401 で, 接続し直すと直る. */
@@ -139,7 +142,7 @@ fun widgetStateOf(
                 WidgetState.NoTraining(problem.id, problem.name)
             } else {
                 val (current, total) = epochOf(job.epoch)
-                WidgetState.Job(problem.id, problem.name, job.state, current, total)
+                WidgetState.Job(problem.id, problem.name, job.state, current, total, stateName = job.stateName)
             }
         }
     }
@@ -166,7 +169,10 @@ fun runningWidgetState(running: ApiResult<RunningJobs>?, connection: Int? = null
                 WidgetState.NoProblem
             } else {
                 val (current, total) = epochOf(first.job.epoch)
-                WidgetState.Job(first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1, connection)
+                WidgetState.Job(
+                    first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1, connection,
+                    stateName = first.job.stateName,
+                )
             }
         }
     }
@@ -345,11 +351,10 @@ private fun jobMessage(job: WidgetState.Job): Message =
                 job.epoch != null && job.epochTotal != null ->
                     Message(R.string.widget_running_of, listOf(job.epoch, job.epochTotal))
                 job.epoch != null -> Message(R.string.widget_running_current, listOf(job.epoch))
-                else -> Message(R.string.job_state_running)
+                else -> jobStateName(job.stateName, job.state)
             }
-        JobState.Finishing -> Message(R.string.job_state_finishing)
+        JobState.Finishing, JobState.Unknown -> jobStateName(job.stateName, job.state)
         JobState.Completed -> Message(R.string.notification_training_completed)
         JobState.Stopped -> Message(R.string.notification_training_stopped)
         JobState.Failed -> Message(R.string.notification_training_failed)
-        JobState.Unknown -> Message(R.string.job_state_unknown)
     }

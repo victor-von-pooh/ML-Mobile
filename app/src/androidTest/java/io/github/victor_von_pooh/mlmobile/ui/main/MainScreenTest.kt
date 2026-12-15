@@ -517,7 +517,7 @@ class MainScreenTest {
                     PhotoViewModel(
                         loadBundles = {
                             loadedFor += problem
-                            ApiResult.Ok(listOf(PhotoBundle("b-$problem", "パッケージ $problem", "image")))
+                            ApiResult.Ok(listOf(PhotoBundle("b-$problem", "パッケージ $problem", "image", kindName = "画像")))
                         },
                         upload = { _, _, _ -> error("送らない") },
                     )
@@ -791,7 +791,7 @@ class MainScreenTest {
             viewModelFactory {
                 initializer {
                     PhotoViewModel(
-                        loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "図形", "image"))) },
+                        loadBundles = { ApiResult.Ok(listOf(PhotoBundle("b1", "図形", "image", kindName = "画像"))) },
                         upload = { _, _, _ -> error("送らない") },
                         problemId = problem,
                         history = store,

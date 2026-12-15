@@ -217,6 +217,7 @@ fun parseResultChain(element: JsonElement?): ResultChain? {
  * @property id 結果の識別子
  * @property bundle パッケージの名前
  * @property kind パッケージの種類の符号 (`image`, `ready` など). 読むときに [bundleKind] で型にする. 無ければ null
+ * @property kindName パッケージの種類の名前 (ML-Studio が返す). 古い ML-Studio は返さないので null
  * @property createdAt 結果の作成日時. 無ければ null
  * @property brief 3 行の要約. 要約を持たない結果は null
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
@@ -231,6 +232,7 @@ data class InferenceResult(
     val id: String,
     val bundle: String? = null,
     val kind: String? = null,
+    @SerialName("kind_name") val kindName: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val brief: Brief? = null,
     @SerialName("experiment_verdict") val experimentVerdictJson: JsonElement? = null,

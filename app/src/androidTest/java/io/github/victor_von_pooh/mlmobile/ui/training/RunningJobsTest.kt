@@ -41,8 +41,8 @@ class RunningJobsTest {
 
     private val container = AppContainer(InstrumentationRegistry.getInstrumentation().targetContext)
 
-    private val jobA = TrainingJob("job-a", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
-    private val jobB = TrainingJob("job-b", "finishing", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)
+    private val jobA = TrainingJob("job-a", "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
+    private val jobB = TrainingJob("job-b", "finishing", stateName = "終了処理中", epoch = EpochProgress(10.0, 10.0), elapsedSec = 900.0)
     private val curve = Curve(series = listOf(CurveSeries("train/loss", listOf(listOf(1.0, 0.9), listOf(2.0, 0.6)))))
     private val curveLoadedFor = CopyOnWriteArrayList<String>()
 
@@ -116,7 +116,7 @@ class RunningJobsTest {
     fun opensAnotherJobOfSameProblemAfterPressingOne() {
         val mainViewModel = MainViewModel(SavedStateHandle())
         mainViewModel.select(SelectedProblem("p1", "解約の引き止め"))
-        val jobA2 = TrainingJob("job-a2", "running", epoch = EpochProgress(1.0, 20.0), elapsedSec = 30.0)
+        val jobA2 = TrainingJob("job-a2", "running", stateName = "実行中", epoch = EpochProgress(1.0, 20.0), elapsedSec = 30.0)
         val running = RunningJobs(
             listOf(RunningJob("p1", "解約の引き止め", jobA), RunningJob("p1", "解約の引き止め", jobA2)),
         )

@@ -31,7 +31,7 @@ class RunningJobCardReadAloudTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val job = TrainingJob("job-a", "running", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
+    private val job = TrainingJob("job-a", "running", stateName = "実行中", epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0)
 
     @Test
     fun cardReadsProblemNameStateAndEpochAsOneButton() {
