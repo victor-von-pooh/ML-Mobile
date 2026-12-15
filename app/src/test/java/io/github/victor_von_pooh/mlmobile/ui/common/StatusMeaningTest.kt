@@ -17,7 +17,8 @@ class StatusMeaningTest {
         assertEquals(StatusMeaning.Good, ProgressState.Done.statusMeaning())
         assertEquals(StatusMeaning.Active, ProgressState.Running.statusMeaning())
         assertEquals(StatusMeaning.Caution, ProgressState.Stale.statusMeaning())
-        assertEquals(StatusMeaning.Alert, ProgressState.Blocked.statusMeaning())
+        // 前提が不足は灰. まだ始めていない段階で, 失敗ではないため (ML-Studio の段階の並びと同じ)
+        assertEquals(StatusMeaning.Neutral, ProgressState.Blocked.statusMeaning())
         // 未着手は灰. 新しい問題で全ての段階が黄にならないようにするため
         assertEquals(StatusMeaning.Neutral, ProgressState.None.statusMeaning())
         assertEquals(StatusMeaning.Neutral, ProgressState.Skip.statusMeaning())
@@ -89,11 +90,12 @@ class StatusMeaningTest {
     }
 
     @Test
-    fun onlyCautionAndAlertHaveRowBackground() {
+    fun onlyCautionAndNeutralHaveRowBackground() {
+        // 手を入れる行は古い (黄) か前提が不足 (灰) だけ
         assertEquals(R.color.status_row_caution, statusRowBackgroundRes(StatusMeaning.Caution))
-        assertEquals(R.color.status_row_alert, statusRowBackgroundRes(StatusMeaning.Alert))
+        assertEquals(R.color.status_row_neutral, statusRowBackgroundRes(StatusMeaning.Neutral))
         assertNull(statusRowBackgroundRes(StatusMeaning.Good))
         assertNull(statusRowBackgroundRes(StatusMeaning.Active))
-        assertNull(statusRowBackgroundRes(StatusMeaning.Neutral))
+        assertNull(statusRowBackgroundRes(StatusMeaning.Alert))
     }
 }

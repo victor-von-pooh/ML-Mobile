@@ -43,15 +43,17 @@ enum class StatusMeaning {
     /** ▲ 黄. 手を入れる, 注意 (古い, 中断, 差なし, この結果: 注意, 学習中の警告). */
     Caution,
 
-    /** ✕ 赤. 止まっている, 悪い (前提が不足, 失敗, 下回る, この結果: 失敗). */
+    /** ✕ 赤. 失敗した, 悪い (失敗, 下回る, この結果: 失敗). 前提が不足は失敗ではないので含めない. */
     Alert,
 
-    /** — 灰. 関係しない, 分からない (未着手, 不要, 不明, 未完了, 判定できない). */
+    /** — 灰. 関係しない, まだ, 分からない (未着手, 前提が不足, 不要, 不明, 未完了, 判定できない). */
     Neutral,
 }
 
 /**
  * 段階の状態の意味. 未着手は灰にする (新しい問題で全ての段階が黄になると, 手を入れる所が分からなくなるため).
+ * 前提が不足 ([ProgressState.Blocked]) も灰にする. 前の段階のものが無くてまだ始められない段階で, 失敗ではないため
+ * (赤にすると, 問題の設定を書き出した直後のまだ触っていない段階が失敗したように見える. ML-Studio の段階の並びと同じ).
  * 途中 ([ProgressState.Partial]) も灰にし, 印の形だけを変える ([progressMarkIcon]). 未知の値 ([ProgressState.Unknown]) も灰.
  */
 fun ProgressState.statusMeaning(): StatusMeaning =
@@ -59,8 +61,7 @@ fun ProgressState.statusMeaning(): StatusMeaning =
         ProgressState.Done -> StatusMeaning.Good
         ProgressState.Running -> StatusMeaning.Active
         ProgressState.Stale -> StatusMeaning.Caution
-        ProgressState.Blocked -> StatusMeaning.Alert
-        ProgressState.Partial, ProgressState.Skip, ProgressState.None, ProgressState.Unknown -> StatusMeaning.Neutral
+        ProgressState.Blocked, ProgressState.Partial, ProgressState.Skip, ProgressState.None, ProgressState.Unknown -> StatusMeaning.Neutral
     }
 
 /**
@@ -138,14 +139,16 @@ fun statusColor(meaning: StatusMeaning): Color =
         }
 
 /**
- * 手を入れる行の背景の色のリソース. 黄は薄い黄, 赤は薄い赤. それ以外の意味は背景を付けないので null.
+ * 手を入れる行の背景の色のリソース. 黄 (古い) は薄い黄, 灰 (前提が不足) は薄い灰.
+ * それ以外の意味は手を入れる行にならないので null.
+ * 灰の意味には全て背景を返すので, 手を入れる行 (highlighted) だけに使う.
  */
 @ColorRes
 internal fun statusRowBackgroundRes(meaning: StatusMeaning): Int? =
     when (meaning) {
         StatusMeaning.Caution -> R.color.status_row_caution
-        StatusMeaning.Alert -> R.color.status_row_alert
-        StatusMeaning.Good, StatusMeaning.Active, StatusMeaning.Neutral -> null
+        StatusMeaning.Neutral -> R.color.status_row_neutral
+        StatusMeaning.Good, StatusMeaning.Active, StatusMeaning.Alert -> null
     }
 
 /**

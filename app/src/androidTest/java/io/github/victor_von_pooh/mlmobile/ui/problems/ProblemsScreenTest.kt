@@ -394,6 +394,31 @@ class ProblemsScreenTest {
     }
 
     @Test
+    fun marksBlockedStageGrayNotRed() {
+        // 問題の設定を書き出した直後は, データを入れる前のデータの分析が前提が不足になる. まだ始めていないだけなので,
+        // 失敗の赤の印でなく灰で出す (ML-Studio の段階の並びと同じ). 帯では未着手と同じく印を出さず灰の番号だけにする
+        val fresh = Problem(
+            id = "abcabcabcabc",
+            name = "書き出した直後の問題",
+            progress = mapOf(
+                "problem" to StageProgress("done"),
+                "data" to StageProgress("blocked", "データセットがありません", "data"),
+                "model" to StageProgress("blocked"),
+            ),
+        )
+        show(Loadable(value = listOf(fresh)))
+
+        val inStrip = hasAnyAncestor(hasTestTag(STAGE_STRIP_TAG))
+        composeRule.onAllNodes(hasTestTag(statusMarkTag(StatusMeaning.Alert)), useUnmergedTree = true).assertCountEquals(0)
+        // 段階の行: 前提が不足の 2 つと読めない 2 つ (「-」) が灰の印
+        composeRule.onAllNodes(hasTestTag(statusMarkTag(StatusMeaning.Neutral)) and !inStrip, useUnmergedTree = true)
+            .assertCountEquals(4)
+        composeRule.onAllNodes(hasTestTag(statusMarkTag(StatusMeaning.Neutral)) and inStrip, useUnmergedTree = true)
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText("前提が不足").assertCountEquals(2)
+    }
+
+    @Test
     fun selectsProblem() {
         show(Loadable(value = listOf(churn, shapes)), selectedId = shapes.id)
 

@@ -258,8 +258,9 @@ private fun ProblemCard(
 
 /**
  * カードの頭に置く, 5 つの段階を並べた細い帯. 段階ごとに状態の印と灰の番号を出し, 間を短い線でつなぐ.
- * 1 枚のカードの進みを 1 行で読めるようにするため. 未着手と読めない段階は印を出さず灰の番号だけにする
- * (新しい問題で印が並ぶと, 手を入れる所が分からなくなるため).
+ * 1 枚のカードの進みを 1 行で読めるようにするため. 未着手, 前提が不足, 読めない段階は印を出さず灰の番号だけにする
+ * (新しい問題で印が並ぶと, 手を入れる所が分からなくなるため. 前提が不足はまだ始めていない段階で, ML-Studio の段階の並びでも
+ * 未着手と同じ灰の番号の丸にしている).
  *
  * 番号は段階の名前の代わりで, 画面では略した名前を作らない (ML-Studio と同じ語を使う決まりのため).
  * 読み上げは, カードの名前の次に, 段階の名前と状態を順に読む (印と番号は読ませない).
@@ -290,8 +291,8 @@ private fun StageStrip(problem: Problem) {
                 Box(Modifier.padding(horizontal = 4.dp).size(width = 12.dp, height = 1.dp).background(line))
             }
             val progress = problem.progressOf(stage)
-            // 未着手と読めない段階 (「-」) は印を出さず, 灰の番号だけにする
-            if (progress != null && progress.progressState != ProgressState.None) {
+            // 未着手, 前提が不足, 読めない段階 (「-」) は印を出さず, 灰の番号だけにする
+            if (progress != null && progress.progressState !in NUMBER_ONLY_STATES) {
                 StatusMark(progress.progressState, modifier = Modifier.padding(end = 2.dp))
             }
             Text(
@@ -305,6 +306,9 @@ private fun StageStrip(problem: Problem) {
     }
 }
 
+/** 段階の帯で, 印を出さず灰の番号だけにする状態 (まだ始めていない段階). */
+private val NUMBER_ONLY_STATES = setOf(ProgressState.None, ProgressState.Blocked)
+
 /** 画面のテストが段階の帯を探すためのタグ. */
 internal const val STAGE_STRIP_TAG = "stage_strip"
 
@@ -313,6 +317,7 @@ internal const val STAGE_ROW_TAG = "stage_row"
 
 /**
  * 手を入れる段階. 状態が「古い」か「前提が不足」の段階のうち, 段階の順で先頭のもの. 無ければ null.
+ * 前提が不足は印が灰でも含める (前の段階を進めるまで先へ進めないので, 次に手を入れる所として見せるため).
  * 未着手と実行中は含めない (新しい問題で全ての行に背景が付き, 手を入れる所が分からなくなるため).
  */
 internal fun firstActionStage(problem: Problem): Stage? =
@@ -404,7 +409,7 @@ internal const val STAGE_SUMMARY_TAG = "stage_summary"
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の短い文を 1 行に切らず全文で折り返す
  * (大きい文字では 1 行に数文字しか入らず, 切ると何の理由か読めないため).
  * 印と状態の名前は状態の色にする (手を入れる「古い」と, 手を入れなくてよい「済み」を見分けるため. 色だけに頼らず印の形も変える).
- * [highlighted] の行は, 薄い黄 (前提が不足なら薄い赤) の背景にする.
+ * [highlighted] の行は, 薄い黄 (前提が不足なら薄い灰) の背景にする.
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する. 開閉の印は段階名の行の右端に置く
  * (行の縦の真ん中に置くと, 行が高くなったときに理由の文の横に来て, どの行の印か分かりにくいため).
  * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
