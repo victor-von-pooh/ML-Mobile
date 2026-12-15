@@ -141,6 +141,7 @@ fun statusColor(meaning: StatusMeaning): Color =
 /**
  * 手を入れる行の背景の色のリソース. 黄 (古い) は薄い黄, 灰 (前提が不足) は薄い灰.
  * それ以外の意味は手を入れる行にならないので null.
+ * 灰の意味には全て背景を返すので, 手を入れる行 (highlighted) だけに使う.
  */
 @ColorRes
 internal fun statusRowBackgroundRes(meaning: StatusMeaning): Int? =
