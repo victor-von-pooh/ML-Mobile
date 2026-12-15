@@ -916,6 +916,7 @@ ML-Studio の一覧にある `warning` (`none`, `loss_not_finite`, `loss_stalled
 | 画面のテスト (Compose の UI テスト) | `app/src/androidTest` | `./gradlew connectedDebugAndroidTest` | 接続した端末かエミュレータ |
 
 - CI (GitHub Actions) は 3 つのジョブを回す (他に Release の workflow). `android` は JDK をインストールし, `./gradlew lint verifyRoborazziDebug assembleDebug assembleDebugAndroidTest` を回す. `android-ui` は KVM を有効にした Linux のランナーで Android のエミュレータ (API 35, x86_64) を起動し, `./gradlew connectedDebugAndroidTest` で画面のテストを回す. 落ちたときはテストの報告 (`app/build/reports/androidTests`) を artifact に残す
+- PR では, 最初の `changes` のジョブが変えたファイルを見て, 要らないジョブを `if:` で飛ばす (決まりは `.github/changes.sh`). 文書 (上の階の md, `docs/`) だけの PR では 3 つとも飛ばし, `app/src/test` だけの PR では `android` だけを流す. それ以外 (アプリのコード, Gradle の設定, `scripts/`, `.github/`) は全てを流す. ワークフローごと起動しない形にしないのは, 飛ばしたジョブも skipped として結果に残すため. main への push と手で動かしたときは全てを流す
 - `dependency-submission` の workflow は main への push と手動で動く. Gradle の依存関係を GitHub に送り, Dependabot のアラートと照合する (GitHub は Gradle の依存関係を自動では検出できないため). 権限は `contents: write` だけで, PR では動かない
 - `studio-e2e` は本物の ML-Studio を起動し, エミュレータの ML-Mobile (`StudioE2ETest`) から接続コードを交換して接続し, 4 つのタブ (問題, 学習, 結果, 写真) を操作して確認する. `android-ui` はフェイクの API で動くので, ML-Studio の API との約束 (4 つのタブが呼ぶ API の経路と応答の形) が合っているかを, ここで本物を相手に確認する
 - 手順は次のとおり. ML-Studio は `studio` に checkout する (submodule を含む). `scripts/studio-e2e.sh` が先にアプリとテストの APK をビルドし, 次に ML-Studio を起動して接続コードを取得し, サンプルの問題「解約の引き止め」と「総菜を作る量」を作る

@@ -164,6 +164,8 @@ CI (GitHub Actions) は次のジョブで動く.
 - android-ui: エミュレータを起動して画面のテスト (Compose の UI テスト) を実行する. カメラと Tailscale のように実機でしか確認できないものは含まない
 - studio-e2e: 本物の ML-Studio を起動し, エミュレータの ML-Mobile から接続して 4 つのタブ (問題, 学習, 結果, 写真) を一通り操作する. 接続コードの交換と API の約束が ML-Studio と合っているかを確認する. CI には Tailscale が無いので, この試験だけは ML-Studio をテスト用に手元のネットワーク (127.0.0.1) で待ち受けさせる
 
+PR では, 最初の changes のジョブが変えたファイルを見て, 要らないジョブを飛ばす (決まりは `.github/changes.sh`). 文書だけの PR では 3 つとも飛ばす. `app/src/test` だけを変えた PR では android だけを流す. main への push と手で動かしたときは全てを流す.
+
 ## 署名した APK を配布する (Release)
 
 タグ (`v1.2.3` の形) を push すると, GitHub Actions が署名した APK をビルドして GitHub Release に公開する. 手元の `assembleDebug` と CI は署名の鍵なしで動く. 鍵が必要なのは Release を作るときだけ.
