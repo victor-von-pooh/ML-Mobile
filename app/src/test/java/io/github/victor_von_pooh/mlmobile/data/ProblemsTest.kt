@@ -114,6 +114,7 @@ class ProblemsTest {
             "blocked" to ProgressState.Blocked,
             "running" to ProgressState.Running,
             "stale" to ProgressState.Stale,
+            "partial" to ProgressState.Partial,
             "done" to ProgressState.Done,
             "none" to ProgressState.None,
             "" to ProgressState.Unknown,

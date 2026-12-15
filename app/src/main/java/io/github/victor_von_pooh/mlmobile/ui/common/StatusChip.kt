@@ -52,7 +52,7 @@ enum class StatusMeaning {
 
 /**
  * 段階の状態の意味. 未着手は灰にする (新しい問題で全ての段階が黄になると, 手を入れる所が分からなくなるため).
- * 未知の値 ([ProgressState.Unknown]) も灰.
+ * 途中 ([ProgressState.Partial]) も灰にし, 印の形だけを変える ([progressMarkIcon]). 未知の値 ([ProgressState.Unknown]) も灰.
  */
 fun ProgressState.statusMeaning(): StatusMeaning =
     when (this) {
@@ -60,7 +60,7 @@ fun ProgressState.statusMeaning(): StatusMeaning =
         ProgressState.Running -> StatusMeaning.Active
         ProgressState.Stale -> StatusMeaning.Caution
         ProgressState.Blocked -> StatusMeaning.Alert
-        ProgressState.Skip, ProgressState.None, ProgressState.Unknown -> StatusMeaning.Neutral
+        ProgressState.Partial, ProgressState.Skip, ProgressState.None, ProgressState.Unknown -> StatusMeaning.Neutral
     }
 
 /**
@@ -148,6 +148,17 @@ internal fun statusRowBackgroundRes(meaning: StatusMeaning): Int? =
         StatusMeaning.Good, StatusMeaning.Active, StatusMeaning.Neutral -> null
     }
 
+/**
+ * 段階の状態の印の画像. 途中は左半分を塗った丸にし, 他は意味の印 ([statusMarkIcon]) にする.
+ * 途中は, 段階のものはあるが答えることが残る状態で, 済みのチェックと未着手の横線の間の形にする (ML-Studio の段階の並びと同じ形).
+ */
+@DrawableRes
+internal fun ProgressState.progressMarkIcon(): Int =
+    if (this == ProgressState.Partial) R.drawable.ic_status_partial else statusMarkIcon(statusMeaning())
+
+/** 画面のテストが途中の印を見つけるための目印. */
+internal const val PARTIAL_MARK_TAG = "status_mark_Partial"
+
 /** 手を入れる行の背景の色. 付けない意味では null. */
 @Composable
 fun statusRowBackground(meaning: StatusMeaning): Color? = statusRowBackgroundRes(meaning)?.let { colorResource(it) }
@@ -161,12 +172,26 @@ internal fun statusMarkTag(meaning: StatusMeaning): String = "status_mark_${mean
  */
 @Composable
 fun StatusMark(meaning: StatusMeaning, modifier: Modifier = Modifier) {
+    StatusMark(meaning, statusMarkIcon(meaning), statusMarkTag(meaning), modifier)
+}
+
+/** 段階の状態 [state] の印. 色は意味の色で, 形は [progressMarkIcon] (途中だけ半分の丸) にする. */
+@Composable
+fun StatusMark(state: ProgressState, modifier: Modifier = Modifier) {
+    val meaning = state.statusMeaning()
+    val tag = if (state == ProgressState.Partial) PARTIAL_MARK_TAG else statusMarkTag(meaning)
+    StatusMark(meaning, state.progressMarkIcon(), tag, modifier)
+}
+
+/** 印の本体. [icon] は印の画像, [tag] は画面のテストの目印. */
+@Composable
+private fun StatusMark(meaning: StatusMeaning, @DrawableRes icon: Int, tag: String, modifier: Modifier) {
     Icon(
-        painter = painterResource(statusMarkIcon(meaning)),
+        painter = painterResource(icon),
         // 印は読み上げない. contentDescription を null にすると, 読み上げで飛ばされる
         contentDescription = null,
         tint = statusColor(meaning),
-        modifier = modifier.size(16.dp).testTag(statusMarkTag(meaning)),
+        modifier = modifier.size(16.dp).testTag(tag),
     )
 }
 

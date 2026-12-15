@@ -25,6 +25,7 @@ class ProblemLabelsTest {
         assertEquals(R.string.state_blocked, stateName(ProgressState.Blocked))
         assertEquals(R.string.state_running, stateName(ProgressState.Running))
         assertEquals(R.string.state_stale, stateName(ProgressState.Stale))
+        assertEquals(R.string.state_partial, stateName(ProgressState.Partial))
         assertEquals(R.string.state_done, stateName(ProgressState.Done))
         assertEquals(R.string.state_none, stateName(ProgressState.None))
         assertEquals(R.string.state_unknown, stateName(ProgressState.Unknown))

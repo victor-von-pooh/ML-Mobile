@@ -292,8 +292,7 @@ private fun StageStrip(problem: Problem) {
             val progress = problem.progressOf(stage)
             // 未着手と読めない段階 (「-」) は印を出さず, 灰の番号だけにする
             if (progress != null && progress.progressState != ProgressState.None) {
-                val meaning = progress.progressState.statusMeaning()
-                StatusMark(meaning, modifier = Modifier.padding(end = 2.dp))
+                StatusMark(progress.progressState, modifier = Modifier.padding(end = 2.dp))
             }
             Text(
                 text = (index + 1).toString(),
@@ -421,6 +420,11 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
     // 読めない段階 (「-」) は灰
     val meaning = progress?.progressState?.statusMeaning() ?: StatusMeaning.Neutral
     val background = if (highlighted) statusRowBackground(meaning) else null
+    // 印の形は段階の状態で決める (途中だけ半分の丸). 読めない段階は灰の横線
+    val mark: @Composable (Modifier) -> Unit = { modifier ->
+        val state = progress?.progressState
+        if (state != null) StatusMark(state, modifier = modifier) else StatusMark(meaning, modifier = modifier)
+    }
     val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = Modifier
@@ -450,7 +454,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                 )
             }
             // 印は読み上げない (状態の名前を文字で読むため). 文字が大きいときは, 段階名の幅を残すため状態の名前の左に置く
-            if (!stacked) StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
+            if (!stacked) mark(Modifier.padding(end = 6.dp))
             Column(modifier = Modifier.weight(1f)) {
                 val name: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
@@ -478,7 +482,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                         toggleMark()
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusMark(meaning, modifier = Modifier.padding(end = 6.dp))
+                        mark(Modifier.padding(end = 6.dp))
                         value()
                     }
                 } else {
