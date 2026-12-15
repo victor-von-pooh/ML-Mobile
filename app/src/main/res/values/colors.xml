@@ -7,7 +7,8 @@
     <color name="verdict_good">#1B6E2D</color>
     <color name="verdict_unclear">#8A5A00</color>
     <color name="verdict_bad">#B3261E</color>
-    <!-- 手を入れる行の背景 (薄い黄と薄い赤). 行の文字はテーマの文字の色のままで読めて, 黄と赤の印が見える薄さにする -->
+    <!-- 手を入れる行の背景 (古いは薄い黄, 前提が不足は薄い灰). 行の文字はテーマの文字の色のままで読めて, 黄と灰の印が見える薄さにする.
+         灰はカードの地 (surfaceContainerHighest) より少し濃くし, カードの上で行が分かるようにする -->
     <color name="status_row_caution">#FFF3D6</color>
-    <color name="status_row_alert">#FDE7E5</color>
+    <color name="status_row_neutral">#CDD0D9</color>
 </resources>
