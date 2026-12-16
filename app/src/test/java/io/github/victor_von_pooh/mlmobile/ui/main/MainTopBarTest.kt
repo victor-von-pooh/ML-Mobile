@@ -14,7 +14,7 @@ import io.github.victor_von_pooh.mlmobile.data.ConnectionState
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.testing.NamedTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +38,7 @@ class MainTopBarTest {
     private fun check(tab: MainTab, connection: ConnectionState = ConnectionState.NeedsConnect) {
         val title = ApplicationProvider.getApplicationContext<Application>().getString(tab.title)
         composeRule.setContent {
-            MLMobileTheme { MainTopBar(title = title, useRail = false, onOpenConnect = {}, onOpenSettings = {}, connection = connection) }
+            NamedTheme { MainTopBar(title = title, useRail = false, onOpenConnect = {}, onOpenSettings = {}, connection = connection) }
         }
         val name = composeRule.onNodeWithText(title)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -58,7 +58,7 @@ class MainTopBarTest {
     @Test
     fun connectButtonReadsConnectionState() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainTopBar(title = "問題の一覧と進捗", useRail = false, onOpenConnect = {}, onOpenSettings = {}, connection = ConnectionState.Connected)
             }
         }

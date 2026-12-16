@@ -19,7 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,7 +33,7 @@ class LargeFontCheckTest {
     val composeRule = createComposeRule()
 
     private fun problemsOf(content: @androidx.compose.runtime.Composable () -> Unit): List<String> {
-        composeRule.setContent { LargeFont { MLMobileTheme { content() } } }
+        composeRule.setContent { LargeFont { NamedTheme { content() } } }
         return composeRule.largeFontReport().problems
     }
 

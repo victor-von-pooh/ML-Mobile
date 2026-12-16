@@ -1,5 +1,8 @@
 package io.github.victor_von_pooh.mlmobile.ui.screenshot
 
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -52,7 +55,10 @@ internal object Screenshots {
         rule.setContent {
             MLMobileTheme(darkTheme = darkTheme) {
                 // アプリでは Scaffold がテーマの背景色を描く. テストでは Surface が同じ役を担う (無いと暗い表示でも背景が白のままになる)
-                Surface(color = MaterialTheme.colorScheme.background) { content() }
+                // 名前の表はアプリでは ML-Studio から受け取る. テストは ML-Studio と同じ名前の見本を渡す
+                CompositionLocalProvider(LocalScreenNames provides SAMPLE_SCREEN_NAMES) {
+                    Surface(color = MaterialTheme.colorScheme.background) { content() }
+                }
             }
         }
         beforeCapture()

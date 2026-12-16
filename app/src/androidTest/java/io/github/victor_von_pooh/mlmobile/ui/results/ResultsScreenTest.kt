@@ -37,7 +37,7 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -59,7 +59,7 @@ class ResultsScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。accuracy は 91% です",
+            reason = "当てになる。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
     )
@@ -70,7 +70,7 @@ class ResultsScreenTest {
 
     private fun showContent(state: Loadable<List<InferenceResult>>) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ResultsContent(
                     state = state,
                     problemName = "解約の引き止め",
@@ -98,8 +98,8 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).assertIsDisplayed()
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         // 判定の言葉の後ろに, 理由の続きが同じ文で続く
-        composeRule.onNode(hasContentDescription("当てになります。accuracy は 91% です")).assertIsDisplayed()
-        composeRule.onNodeWithText("当てになります。accuracy は 91% です").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになる。accuracy は 91% です")).assertIsDisplayed()
+        composeRule.onNodeWithText("当てになる。accuracy は 91% です").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).assertIsDisplayed()
     }
 
@@ -126,7 +126,7 @@ class ResultsScreenTest {
         composeRule.onNode(hasContentDescription("推論パッケージの種類 不明")).assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと なし")).assertIsDisplayed()
         // 知らない判定は「判定できません」と表示する
-        composeRule.onNodeWithText("判定できません").assertIsDisplayed()
+        composeRule.onNodeWithText("判定できない").assertIsDisplayed()
         composeRule.onNodeWithText("次へ").assertIsDisplayed()
     }
 
@@ -235,7 +235,7 @@ class ResultsScreenTest {
 
     private fun withVerdict(level: String?, reason: String?, id: String = "v") = InferenceResult(
         id = id, bundle = "パッケージ $id", kind = "image", kindName = "画像", createdAt = "2026-12-02T10:00:00",
-        brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てになりません", next = "次 $id"),
+        brief = Brief(decided = "決めた $id", verdict = "unreliable", reason = "当てにならない", next = "次 $id"),
         experimentVerdictJson = buildJsonObject {
             put("level", level)
             put("reason", reason)
@@ -246,7 +246,7 @@ class ResultsScreenTest {
     private fun showWithAcknowledge(results: MutableState<List<InferenceResult>>) {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(emptySet<String>()) }
-            MLMobileTheme {
+            NamedTheme {
                 ResultsContent(
                     state = Loadable(value = results.value),
                     problemName = "解約の引き止め",
@@ -304,10 +304,12 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun usesDefaultHeadlineWhenColoredLevelHasNoReason() {
+    fun showsOnlyLevelBadgeWhenColoredLevelHasNoReason() {
         showContent(Loadable(value = listOf(withVerdict("bad", null))))
 
-        composeRule.onNode(hasText("比べる相手を明らかに下回りました。")).assertIsDisplayed()
+        // 見出しが無いときは次の行を出さず, バッジの段階の名前 (ML-Studio の levels) だけで伝える
+        composeRule.onNode(hasText("学習の評価: 下回る")).assertIsDisplayed()
+        composeRule.onNode(hasText("比べる相手を明らかに下回りました。")).assertDoesNotExist()
     }
 
     @Test
@@ -329,7 +331,7 @@ class ResultsScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertIsDisplayed()
         composeRule.onNodeWithText("決めた v").assertDoesNotExist()
-        composeRule.onNodeWithText("当てになりません").assertDoesNotExist()
+        composeRule.onNodeWithText("当てにならない").assertDoesNotExist()
         composeRule.onNodeWithText("次 v").assertDoesNotExist()
     }
 
@@ -403,7 +405,7 @@ class ResultsScreenTest {
     fun opensDetailWithResultIdFromEachCard() {
         val opened = mutableListOf<String>()
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ResultsContent(
                     state = Loadable(value = listOf(withBrief, withoutBrief)),
                     problemName = "解約の引き止め",
@@ -461,7 +463,7 @@ class ResultsScreenTest {
     @Test
     fun readsBannerForScreenReaderAndInDarkTheme() {
         composeRule.setContent {
-            MLMobileTheme(darkTheme = true) {
+            NamedTheme(darkTheme = true) {
                 ResultsContent(
                     state = Loadable(
                         problem = ApiProblem.Unreachable,
@@ -489,14 +491,14 @@ class ResultsScreenTest {
 
     private fun levelResult(id: String, kind: String, level: String?, time: String) = InferenceResult(
         id = id, bundle = "パッケージ $id", kind = kind, kindName = kindNameOf(kind), createdAt = "2026-12-01T$time:00",
-        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
+        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになる", next = "次 $id"),
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
 
     /** 絞り込みを持つ画面を表示する. 持ち主は MainViewModel だが, ここでは remember で持つ. */
     private fun showFilterable(results: List<InferenceResult>, initial: ResultsFilter = ResultsFilter()) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 var filter by remember { mutableStateOf(initial) }
                 ResultsContent(
                     state = Loadable(value = results),
@@ -537,7 +539,7 @@ class ResultsScreenTest {
         showFilterable(filterTargets)
 
         chip("上回る").assertIsDisplayed()
-        chip("差なし").assertIsDisplayed()
+        chip("差がはっきりしない").assertIsDisplayed()
         chip("下回る").assertIsDisplayed()
         chip("判定できない").assertIsDisplayed()
         chip("画像").assertIsDisplayed()
@@ -559,7 +561,7 @@ class ResultsScreenTest {
 
         chip("上回る").assertIsDisplayed()
         chip("下回る").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("差なし") and hasClickAction()).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("差がはっきりしない") and hasClickAction()).assertCountEquals(0)
         composeRule.onAllNodes(hasText("判定できない") and hasClickAction()).assertCountEquals(0)
     }
 
@@ -750,7 +752,7 @@ class ResultsScreenTest {
         // 画面を回したときと同じく, 保存した状態から作り直しても, シートは開いたまま
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 var filter by remember { mutableStateOf(ResultsFilter()) }
                 ResultsContent(
                     state = Loadable(value = filterTargets),
@@ -774,7 +776,7 @@ class ResultsScreenTest {
         // 再読み込みで結果が 1 件に減り, 選べるチップが無くなったら, シートは閉じる
         val shown = mutableStateOf(filterTargets)
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ResultsContent(state = Loadable(value = shown.value), problemName = "解約の引き止め", onRefresh = {}, onOpenConnect = {})
             }
         }
@@ -796,7 +798,7 @@ class ResultsScreenTest {
     @Test
     fun filterWorksOnSnapshotToo() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 var filter by remember { mutableStateOf(ResultsFilter()) }
                 ResultsContent(
                     state = Loadable(

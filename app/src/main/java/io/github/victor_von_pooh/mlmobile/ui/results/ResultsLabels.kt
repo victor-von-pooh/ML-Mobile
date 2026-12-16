@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
+import io.github.victor_von_pooh.mlmobile.ui.common.nameMessage
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
@@ -31,17 +33,40 @@ fun bundleKindMessage(result: InferenceResult): Message = bundleKindMessage(resu
 fun bundleKindMessage(bundle: PhotoBundle): Message = bundleKindMessage(bundle.kindName, bundle.kind)
 
 /**
- * 判定の言葉. ML-Provide の結果の画面と同じ語. 判定の値が無いときと未知の値は「判定できません」にする
- * (判定のバッジの「この結果: 判定できない」と同じ意味にするため).
+ * 判定の言葉 (当てになる など). ML-Studio が返す名前の表 ([ScreenNames.VERDICT_HEADS]) から出す. 表に無ければ値のまま.
+ * 判定の値が無いときと未知の値は表に無いので「判定できない」にする (判定のバッジの「この結果: 判定できない」と同じ意味にするため).
  */
-@StringRes
-fun verdictName(verdict: Verdict): Int =
-    when (verdict) {
-        Verdict.Reliable -> R.string.verdict_reliable
-        Verdict.Unreliable -> R.string.verdict_unreliable
-        Verdict.Unknown -> R.string.verdict_unknown
-        Verdict.Unrecognized -> R.string.verdict_unrecognized
-    }
+fun verdictHead(verdict: Verdict, names: ScreenNames): Message {
+    val value = verdict.value ?: return Message(R.string.verdict_unrecognized)
+    return nameMessage(names.name(ScreenNames.VERDICT_HEADS, value))
+}
+
+/**
+ * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める.
+ * 名前は ML-Studio が返す名前の表 ([ScreenNames.VERDICTS]) から出す. 表に無ければ値のまま.
+ * 判定の値が無いときと未知の値は表に無いので「この結果: 判定できない」(灰) にする.
+ */
+fun verdictLabel(verdict: Verdict, names: ScreenNames): Message {
+    val value = verdict.value ?: return Message(R.string.results_label_unrecognized)
+    return nameMessage(names.name(ScreenNames.VERDICTS, value))
+}
+
+/**
+ * 理由の見出し. ML-Studio が返す名前の表 ([ScreenNames.REASON_HEADINGS]) から出す. 表に無ければ値のまま.
+ * 判定の値が無いときと未知の値は, 当てにならないときの見出しにする.
+ */
+fun reasonsHeading(verdict: Verdict, names: ScreenNames): String =
+    names.name(ScreenNames.REASON_HEADINGS, verdict.value ?: Verdict.Unreliable.value.orEmpty())
+
+/**
+ * 学習の評価の段階の短い名前 (上回る など). バッジと絞り込みのチップが使う.
+ * ML-Studio が返す名前の表 ([ScreenNames.LEVELS]) から出す. 表に無ければ値のまま. 判定が無い灰は `unknown` の名前にする.
+ */
+fun levelName(level: VerdictLevel, names: ScreenNames): String =
+    names.name(ScreenNames.LEVELS, level.value ?: LEVEL_UNKNOWN)
+
+/** 判定が無い灰の, 名前の表のキー. */
+private const val LEVEL_UNKNOWN = "unknown"
 
 /**
  * 結果 [result] の題. 作成日時から「12/10 22:53 の結果」にする.
@@ -129,47 +154,21 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
 /**
  * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
- * 理由の文は判定の言葉から始まる (「当てになります. …」). 画面は言葉だけを太字にして続きを並べるので,
- * 頭の言葉を除く. ML-Provide は判定の言葉を常体 (「当てになる。…」) で返すので, 常体の形 ([PLAIN_HEADS]) でも除く.
+ * 理由の文は判定の言葉から始まる (「当てになる。…」). 画面は言葉だけを太字にして続きを並べるので, 頭の言葉を除く.
  * 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
  * 理由が無いか空なら空の文字 (言葉だけを表示する).
  */
 fun reasonRest(head: String, reason: String?): String {
     if (reason.isNullOrBlank()) return ""
-    // startsWith は「その文字で始まるか」, removePrefix は始まっていればその部分を取り除く
-    val prefix = listOfNotNull(head, PLAIN_HEADS[head]).firstOrNull { reason.startsWith(it) }
-    return if (prefix != null) reason.removePrefix(prefix) else " $reason"
+    // removePrefix は, その文字で始まっていればその部分を取り除く
+    return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
 }
 
-/** 判定の言葉 (この画面の「です・ます」) と, ML-Provide が理由の頭に付ける常体の言葉の対応 */
-private val PLAIN_HEADS =
-    mapOf(
-        "当てになります" to "当てになる",
-        "当てになりません" to "当てにならない",
-        "確認できません" to "確認できない",
-    )
-
 /**
- * 判定のバッジの次の行に出す, 既定の理由の文の番号. ML-Provide の画面と同じ文.
- * 緑, 黄, 赤は判定の理由 ([ExperimentVerdict.reason]) があればそれを使い, 無いときだけこの文を使う ([usesReasonAsHeadline]).
- * 灰 (判定が無いか判定できない) では使わない. 判定できないことはバッジで伝え, 理由があれば [experimentGrayReason] で次の行に出す.
+ * 学習の評価のバッジの次の行に出す文. ML-Studio が判定ごとに返す見出し ([ExperimentVerdict.reason]. 灰では判定できない理由) を出す.
+ * 見出しが無ければ null (行を出さない). そのときは, バッジの段階の名前 ([levelName]) だけで判定を伝える.
  */
-@StringRes
-fun experimentHeadlineId(level: VerdictLevel): Int =
-    when (level) {
-        VerdictLevel.Good -> R.string.experiment_headline_good
-        VerdictLevel.Unclear -> R.string.experiment_headline_unclear
-        VerdictLevel.Bad -> R.string.experiment_headline_bad
-        VerdictLevel.None -> R.string.experiment_headline_none
-    }
-
-/** 理由の文に判定の理由 ([ExperimentVerdict.reason]) を使うか. 緑, 黄, 赤で理由があれば使う. 灰は使わない. */
-fun usesReasonAsHeadline(verdict: ExperimentVerdict): Boolean =
-    verdict.levelType != VerdictLevel.None && verdict.reason != null
-
-/** 灰のとき, バッジの次の行に表示する理由. 灰以外と, 理由が無い灰は null. */
-fun experimentGrayReason(verdict: ExperimentVerdict): String? =
-    if (verdict.levelType == VerdictLevel.None) verdict.reason else null
+fun experimentReason(verdict: ExperimentVerdict): String? = verdict.reason
 
 /**
  * 要約の全体 (決めたこと, この結果, 次にすること) を既定で隠すか. 判定が赤で, 隠す要約があるときだけ true.

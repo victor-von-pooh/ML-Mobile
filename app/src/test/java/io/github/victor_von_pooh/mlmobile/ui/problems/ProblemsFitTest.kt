@@ -13,7 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.testing.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,7 +62,7 @@ class ProblemsFitTest {
     @Test
     fun twoProblemsFitOneScreen() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Box(Modifier.fillMaxWidth().height(LIST_HEIGHT)) {
                     ProblemsContent(
                         state = Loadable(value = listOf(churn, shapes)),

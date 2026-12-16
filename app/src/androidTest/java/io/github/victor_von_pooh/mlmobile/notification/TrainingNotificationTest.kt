@@ -11,9 +11,12 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.MLMobileApplication
+import io.github.victor_von_pooh.mlmobile.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Connection
 import io.github.victor_von_pooh.mlmobile.data.PollResult
+import io.github.victor_von_pooh.mlmobile.data.fetchScreenNames
+import io.github.victor_von_pooh.mlmobile.data.toJson
 import io.github.victor_von_pooh.mlmobile.notificationPermissionRule
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -95,6 +98,7 @@ class TrainingNotificationTest {
                     """{"now":"$studioNow","items":[${items.joinToString(",") { it.toJson() }}]}"""
                 }
                 path == "/info" -> """{"name":"mac","now":"$studioNow"}"""
+                path == "/names" -> SAMPLE_SCREEN_NAMES.toJson().toString()
                 path == "/problems" -> """{"items":[{"id":"p1","name":"解約の引き止め"},{"id":"p2","name":"図形の仕分け"}]}"""
                 path == "/training/running" -> """{"items":[]}"""
                 path.startsWith("/problems/") && path.endsWith("/results") -> {
@@ -119,6 +123,8 @@ class TrainingNotificationTest {
             container.connectionStore.save(connection)
             // 最初の確認は基準時刻を保存するだけなので、保存済みの状態から始める
             container.connectionStore.saveEventsSince(connection, SINCE)
+            // 通知の系列名 (学習用の loss など) は名前の表から出すので, アプリと同じに表を読んでおく
+            container.screenNames.load(0) { container.studioClient.fetchScreenNames() }
             resetSettings()
         }
     }
@@ -283,8 +289,8 @@ class TrainingNotificationTest {
         poll()
 
         val note = awaitShown(1).single()
-        assertEquals("問題: 解約の引き止め / 検証の loss 0.123 (10 エポック目)", note.text())
-        assertEquals("問題: 解約の引き止め\n検証の loss 0.123 (10 エポック目)", note.bigText())
+        assertEquals("問題: 解約の引き止め / 検証用の loss 0.123 (10 エポック目)", note.text())
+        assertEquals("問題: 解約の引き止め\n検証用の loss 0.123 (10 エポック目)", note.bigText())
     }
 
     @Test
@@ -292,7 +298,7 @@ class TrainingNotificationTest {
         events = listOf(Event("job-a", "completed", curve = TRAIN_CURVE))
         poll()
 
-        assertEquals("問題: 解約の引き止め / 学習の loss 0.310 (10 エポック目)", awaitShown(1).single().text())
+        assertEquals("問題: 解約の引き止め / 学習用の loss 0.310 (10 エポック目)", awaitShown(1).single().text())
     }
 
     @Test

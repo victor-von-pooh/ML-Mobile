@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import io.github.victor_von_pooh.mlmobile.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.ui.common.joinSentences
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
@@ -51,7 +52,7 @@ class TrainingWidgetContentTest {
         setContext(context)
         setAppWidgetSize(size)
         provideComposable {
-            GlanceTheme { WidgetContent(context, widgetText(snapshot), snapshot?.state, connection) }
+            GlanceTheme { WidgetContent(context, widgetText(snapshot, SAMPLE_SCREEN_NAMES), snapshot?.state, connection) }
         }
         check()
     }
@@ -82,7 +83,7 @@ class TrainingWidgetContentTest {
             else intent.getIntExtra(TrainingNotifier.EXTRA_CONNECTION, 0) == connection)
     }
 
-    private fun updatedLine(snapshot: WidgetSnapshot) = widgetText(snapshot).updated.resolve(context)
+    private fun updatedLine(snapshot: WidgetSnapshot) = widgetText(snapshot, SAMPLE_SCREEN_NAMES).updated.resolve(context)
 
     @Test
     fun regularShowsProblemStatusUpdatedTimeAndRefreshButton() {
@@ -115,7 +116,7 @@ class TrainingWidgetContentTest {
     @Test
     fun regularBodyOpensTrainingOfThatProblem() {
         val s = snapshot(job())
-        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Regular).map { it.resolve(context) })
+        val spoken = joinSentences(spokenParts(widgetText(s, SAMPLE_SCREEN_NAMES), WidgetSize.Regular).map { it.resolve(context) })
         render(s, regular, connection = 77) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
@@ -160,7 +161,7 @@ class TrainingWidgetContentTest {
     @Test
     fun smallBodyOpensTrainingOfThatProblem() {
         val s = snapshot(job())
-        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Small).map { it.resolve(context) })
+        val spoken = joinSentences(spokenParts(widgetText(s, SAMPLE_SCREEN_NAMES), WidgetSize.Small).map { it.resolve(context) })
         render(s, small, connection = 77) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", connection = 77))).assertExists()
         }
@@ -205,7 +206,7 @@ class TrainingWidgetContentTest {
     @Test
     fun runningJobBodyOpensTheCurveOfThatJob() {
         val s = snapshot(job(jobId = "job-a"))
-        val spoken = joinSentences(spokenParts(widgetText(s), WidgetSize.Regular).map { it.resolve(context) })
+        val spoken = joinSentences(spokenParts(widgetText(s, SAMPLE_SCREEN_NAMES), WidgetSize.Regular).map { it.resolve(context) })
         render(s, regular) {
             onNode(hasContentDescription(spoken).and(opensTraining("p1", "解約の引き止め", "job-a", 77))).assertExists()
             onNode(opensTraining("p1", "解約の引き止め", "job-b", 77)).assertDoesNotExist()

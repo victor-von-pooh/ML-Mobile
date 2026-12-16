@@ -11,7 +11,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,7 +38,7 @@ class PhotoBatchScreenTest {
 
     private fun show(batch: PhotoBatch) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = Loadable(value = bundles),
                     selectedBundle = null,

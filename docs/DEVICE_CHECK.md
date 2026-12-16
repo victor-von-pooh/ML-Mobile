@@ -42,7 +42,7 @@
   - 結果のタブ: 「まだ無い」状態の案内
     - 赤の判定の結果: ラベルを入れ替えた実際の小さな学習から推論パッケージを作り, 推論した結果のカードで結論が隠れること. 「承知の上で結論を見る」をタップすると結論が開くこと. 最後に読めた一覧でも結論が隠れること
     - 結果の詳細から曲線を開く: 赤の判定の結果の詳細で「元の学習の loss 曲線」をタップすると学習のタブに切り替わり, 元の学習が ML-Studio に無いので「この結果の元になった学習は、この問題の学習の一覧にありません。…」が表示されること
-    - 判定が「確認できません」の結果: 出力の形をベクトルにした推論パッケージで推論し, カードに「確認できません」と決めたことの文が表示されること
+    - 判定が「確認できない」の結果: 出力の形をベクトルにした推論パッケージで推論し, カードに「確認できない」と決めたことの文が表示されること
   - 写真のタブ: 画像の分類の推論パッケージ (学習しない) で, 写真 1 枚, 大きな写真, 縦の写真, 3 枚の一括を推論し, 結果と履歴が表示されること. 結果が, ML-Studio の API (推論の段階) で推論した結果と同じこと (縦の写真の向きを含む)
     - 3 枚の一括では, 1 枚目の進捗と, 送信中にボタンが無効になること, 2 枚目と 3 枚目への進捗を確認する
     - 4 枚の一括は, 1 枚目が成功した後に ML-Studio を強制停止して, 一括が止まることを確認する. ML-Studio を停止してから送る 3 枚の一括でも, 一括が止まることを確認する
@@ -439,8 +439,8 @@ Tailscale を実際にオフにしたときの動きも, この章の手順 7 �
 - 全ての種類をオフにすると電池の補足が表示され, 1 つでもオンにすると消えること: `SettingsScreenTest` の `allKindsOffShowsBatteryNoteOnlyThen`
 - 全体のスイッチをオフにすると種類のスイッチが操作できなくなり, 選んだ値は残ること: `SettingsScreenTest` の `kindSwitchesAreDisabledWhileNotificationsAreOff`
 - 保存した種類のスイッチの状態を読み込み直せること: `TrainingNotificationTest` (エミュレータ) の `kindSwitchesCanBeReadBackFromStorage`, `SettingsViewModelTest` の `kindsSurviveANewStoreOnTheSameFileAndStayWhenNotificationsAreOff`
-- 完了の通知に検証の loss の行が表示され, 広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
-- 検証の loss が無いときは学習の loss の行が表示されること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
+- 完了の通知に検証用の loss の行が表示され, 広げると 2 行になること: `TrainingNotificationTest` (エミュレータ) の `completedShowsValidationLossLineAndExpandsToTwoLines`
+- 検証用の loss が無いときは学習用の loss の行が表示されること: `TrainingNotificationTest` (エミュレータ) の `completedWithoutValidationShowsTrainLossLine`
 - 中断の通知には loss の行が表示されないこと: `TrainingNotificationTest` (エミュレータ) の `stoppedShowsNoLossLine`
 - 警告が発生したときに 1 回だけ通知し, 同じ警告をくり返さないこと: `TrainingEventsPollerTest` の `notifiesWarningOnceAndNotAgainForTheSameWarning`, `notifiesAgainWhenWarningReturnsAfterNoneOrChanges`
 - 学習の警告をオフにすると通知せず、一覧も読まないこと: `TrainingEventsPollerTest` の `warningSwitchOffDoesNotReadTheListOrNotify`
@@ -575,7 +575,7 @@ TalkBack を動かさず, TalkBack が読むセマンティクス (contentDescri
 - 学習のタブで, 読み込み中の文と読み込み失敗の文が, 状態が変わったときに 1 回ずつ読み上げられること: `TrainingAnnouncementTest` の `loadingAndProblemAreAnnouncedOnceEach`
 - 更新してエポックが進んでも, 読み上げられないこと: `TrainingAnnouncementTest` の `epochProgressIsNotAnnounced`
 - 状態が変わったときだけ, その状態の名前が 1 回読み上げられること: `TrainingAnnouncementTest` の `stateChangeIsAnnouncedOnceWithStateNameOnly`
-- 警告のあるカードで, 状態名の次に「警告: loss が NaN になりました。」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
+- 警告のあるカードで, 状態名の次に「警告: loss が NaN か無限大になりました。」のようなメッセージが 1 回だけ読み上げられること. 対象はジョブのカード (選択中と, 最後に読めた一覧を含む) と, 実行中の学習のカード: `JobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateName`, `warningOfSelectedCardIsReadAfterTheStateNameAndSelectedIsNotRead`, `warningIsReadAfterTheStateNameInSnapshotCard`, `RunningJobCardReadAloudTest` の `warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard`
 - 学習を止めるよう要求した後に「止めるよう要求しました。エポックの区切りで止まります。」が 1 回だけ読み上げられること: `TrainingAnnouncementTest` の `stopRequestIsAnnouncedOnceFromAlwaysPresentContainer`
 - 結果のタブのカードが「詳細を見る: 〈名前〉」と読まれること: `ResultsScreenTest` の `opensDetailWithResultIdFromEachCard`
 - 結果の詳細の見出しが見出しとして読まれること: `ResultDetailScreenTest` の `showsEveryItemWithHeadings`
@@ -771,7 +771,7 @@ Mac を 2 台 (または 1 台の Mac の 2 つの ML-Studio. 宛先が違うこ
 - もう一度一時停止して再取得すると, 1 度読めた学習のタブにはエラーが表示され, 前の一覧が残り, 帯は付かないこと
 - 設定で今の ML-Studio を削除して接続の画面に移り, ML-Studio を起動し直して得た新しい接続コードで再接続すると, 一覧が表示されること
 - 赤の判定の結果がある問題に切り替えて結果のタブを初めて開くと, 保存した赤の判定のカードが表示されること. 結論は隠れたまま, 「承知の上で結論を見る」が表示されること
-- 同じ問題の, 判定が「確認できません」の結果の保存したカードでも, 「確認できません」が表示されること
+- 同じ問題の, 判定が「確認できない」の結果の保存したカードでも, 「確認できない」が表示されること
 - 再接続の後, ML-Studio を一時停止して, まだ開いていない学習と結果のタブを初めて開くと, エラーだけが表示されること. 帯と前の一覧は表示されないこと
 
 ## 14. クイック設定のタイル

@@ -22,7 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ConnectProblem
 import io.github.victor_von_pooh.mlmobile.data.StudioInfo
 import io.github.victor_von_pooh.mlmobile.ui.camera.CameraPermissionDenied
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +44,7 @@ class ConnectScreenTest {
 
     private fun show(state: ConnectUiState) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ConnectContent(
                     state = state,
                     onOpenMain = { calls += "main" },
@@ -229,7 +229,7 @@ class ConnectScreenTest {
     @Test
     fun showsNextStepWhenCameraIsDenied() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 CameraPermissionDenied(
                     onOpenSettings = { calls += "settings" },
                     onCancel = { calls += "cancel" },

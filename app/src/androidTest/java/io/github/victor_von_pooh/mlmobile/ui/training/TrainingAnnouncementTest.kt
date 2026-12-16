@@ -14,7 +14,7 @@ import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.hasLiveRegionSelfOrAncestor
 import io.github.victor_von_pooh.mlmobile.ui.common.liveRegionAnnouncements
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +45,7 @@ class TrainingAnnouncementTest {
 
     private fun show() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = state.value,
                     problemName = "解約の引き止め",

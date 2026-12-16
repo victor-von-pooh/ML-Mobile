@@ -328,13 +328,28 @@ class StudioMultiE2ETest {
         assertEquals(4, switchButtons().fetchSemanticsNodes().size)
     }
 
+    /**
+     * 接続プールの接続を全て消す. 名前解決を失敗させても, 前に開いた接続が残っていると, それを使い回して届いてしまうため.
+     * 追加した直後は, 名前の表を読む処理 (`GET /names`) などが裏で通信していることがある. 使用中の接続は [okhttp3.ConnectionPool.evictAll] で
+     * 消えず, 通信が終わってからプールに戻るので, 接続が 0 になるまで消し直す.
+     */
+    private fun dropPooledConnections() {
+        val deadline = System.currentTimeMillis() + LONG_WAIT
+        while (true) {
+            okClient.connectionPool.evictAll()
+            if (okClient.connectionPool.connectionCount() == 0) return
+            assertTrue("接続プールの接続が消えませんでした", System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
+        }
+    }
+
     @Test
     fun forgetsUnreachableActiveStudioFromConnectScreenWithoutOpeningShortcutTab() {
         // A と B を追加する (B が今使っている方). その後, B の名前解決を失敗させ, 接続できない状態にする
         pair(HOST_A, portA!!, controlA)
         pair(HOST_B, portB, controlB)
         unreachable.add(HOST_B)
-        okClient.connectionPool.evictAll()
+        dropPooledConnections()
 
         // アプリを開くと B に接続できず, 接続の画面で止まる. 「接続先を削除」が表示される
         showApp()
@@ -513,7 +528,7 @@ class StudioMultiE2ETest {
     private fun widgetProblemLine(): String {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val snapshot = runBlocking { container.widgetStore.snapshot() }
-        return widgetText(snapshot).problem?.resolve(context).orEmpty()
+        return widgetText(snapshot, container.screenNames.names.value).problem?.resolve(context).orEmpty()
     }
 
     /** アプリが送った通知が [count] 件になるまで最大 10 秒待ち, そのときの通知を返す. Android が自動で追加するグループのサマリーは数えない. */

@@ -36,7 +36,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoBatch
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
 import io.github.victor_von_pooh.mlmobile.ui.photo.PrepareFailure
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveCompare
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
@@ -62,7 +62,7 @@ class LargeFontCurveBatchBannerTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun showLarge(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) {
-        composeRule.setContent { LargeFont(scale) { MLMobileTheme { content() } } }
+        composeRule.setContent { LargeFont(scale) { NamedTheme { content() } } }
     }
 
     /** 画面の部品を, 実際の画面と同じくスクロールする列の中に置いて描く. */
@@ -100,7 +100,7 @@ class LargeFontCurveBatchBannerTest {
         showCurve(fourSeries, view, onViewChange = { change -> view = change(view) })
 
         composeRule.onNodeWithText("エポック 5").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("学習の loss: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("学習用の loss: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("val/accuracy: ", substring = true, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText("閉じる") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()

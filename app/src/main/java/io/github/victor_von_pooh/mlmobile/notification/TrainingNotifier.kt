@@ -17,8 +17,12 @@ import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.FinishedTraining
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.ResultAlert
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
+import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
+import io.github.victor_von_pooh.mlmobile.data.VALID_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.data.WarningAlert
+import io.github.victor_von_pooh.mlmobile.ui.training.curveSeriesLabel
 import io.github.victor_von_pooh.mlmobile.ui.training.warningText
 import io.github.victor_von_pooh.mlmobile.ui.training.formatEpoch
 import io.github.victor_von_pooh.mlmobile.ui.training.formatValue
@@ -33,14 +37,12 @@ fun finishedTitle(state: JobState): Int? =
         JobState.Running, JobState.Finishing, JobState.Unknown -> null
     }
 
-/** 警告の通知の題. 画面の警告の文と同じ. 警告が無い ([TrainingWarning.None]) ときは null. */
-@StringRes
-fun warningTitle(warning: TrainingWarning): Int? = warningText(warning)
+/** 警告の通知の題. 画面の警告の文と同じ ([warningText]). 警告が無い ([TrainingWarning.None]) ときは null. */
+fun warningTitle(warning: TrainingWarning, names: ScreenNames): String? = warningText(warning, names)
 
-/** loss の行の文字列を選ぶ. 書式引数は値, エポックの順. */
-@StringRes
-fun lossLineRes(loss: FinalLoss): Int =
-    if (loss.validation) R.string.notification_training_loss_valid else R.string.notification_training_loss_train
+/** loss の行の系列の名前 (学習用の loss, 検証用の loss). 曲線の系列名と同じ ([curveSeriesLabel]). */
+fun lossSeriesName(loss: FinalLoss, names: ScreenNames): String =
+    curveSeriesLabel(names, if (loss.validation) VALID_LOSS_SERIES else TRAIN_LOSS_SERIES)
 
 /**
  * 通知の本文.
@@ -66,8 +68,9 @@ fun notificationBody(problem: String?, loss: String?): NotificationBody {
  * 種類の違う通知を追加するときは別のチャネルにする. 今は「学習の終わり」の 1 つだけ.
  *
  * @param context 通知を表示する Context. 作り方は WorkManager の仕事 ([TrainingEventsWorker]) から渡す
+ * @param names ML-Studio から受け取った名前の表を返す. 警告の題と loss の行の系列名に使う
  */
-class TrainingNotifier(private val context: Context) {
+class TrainingNotifier(private val context: Context, private val names: () -> ScreenNames = { ScreenNames.EMPTY }) {
     /**
      * [items] を 1 件 1 通知で表示し, 個別には表示しなかった分 [overflow] 件があれば「ほか N 件の学習が終わりました」の通知 1 つにまとめる.
      * 通知が許されていなければ (Android 13 以降の許可を断った, 端末の設定でオフにした) 何も表示しない.
@@ -87,7 +90,9 @@ class TrainingNotifier(private val context: Context) {
             // 問題の名前が無いときはその行を省く (「問題: -」と表示しても意味が無いため)
             val body = notificationBody(
                 item.problemName?.let { context.getString(R.string.notification_training_problem, it) },
-                item.loss?.let { context.getString(lossLineRes(it), formatValue(it.value), formatEpoch(it.epoch)) },
+                item.loss?.let {
+                    context.getString(R.string.notification_training_loss, lossSeriesName(it, names()), formatValue(it.value), formatEpoch(it.epoch))
+                },
             )
             body.collapsed?.let { builder.setContentText(it) }
             body.expanded?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
@@ -112,11 +117,11 @@ class TrainingNotifier(private val context: Context) {
         if (!manager.areNotificationsEnabled()) return
         createChannel(context)
         for (alert in alerts) {
-            val title = warningTitle(alert.warning) ?: continue
+            val title = warningTitle(alert.warning, names()) ?: continue
             val tag = WARNING_TAG_PREFIX + alert.job
             // 開く先の作り方は完了通知と同じ. 終わった状態は使わないので, 動いている状態を入れる
             val target = FinishedTraining(alert.job, alert.problemId, alert.problemName, JobState.Running, alert.connection)
-            val builder = builder(context.getString(title), openIntent(target, tag), WARNING_CHANNEL_ID)
+            val builder = builder(title, openIntent(target, tag), WARNING_CHANNEL_ID)
                 .setContentText(context.getString(R.string.notification_training_problem, alert.problemName))
             manager.notify(tag, NOTIFICATION_ID, builder.build())
         }

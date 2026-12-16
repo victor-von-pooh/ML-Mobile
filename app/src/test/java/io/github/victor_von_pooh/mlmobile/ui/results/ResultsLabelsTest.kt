@@ -5,9 +5,12 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.nameMessage
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -39,20 +42,45 @@ class ResultsLabelsTest {
 
     @Test
     fun namesVerdicts() {
-        assertEquals(R.string.verdict_reliable, verdictName(Verdict.Reliable))
-        assertEquals(R.string.verdict_unreliable, verdictName(Verdict.Unreliable))
-        assertEquals(R.string.verdict_unknown, verdictName(Verdict.Unknown))
-        // 判定の値が無いときと未知の値は「判定できません」と表示する
-        assertEquals(R.string.verdict_unrecognized, verdictName(Verdict.Unrecognized))
+        fun head(verdict: Verdict) = verdictHead(verdict, SAMPLE_SCREEN_NAMES)
+        assertEquals(nameMessage("当てになる"), head(Verdict.Reliable))
+        assertEquals(nameMessage("当てにならない"), head(Verdict.Unreliable))
+        assertEquals(nameMessage("確認できない"), head(Verdict.Unknown))
+        // 判定の値が無いときと未知の値は表に無いので「判定できない」と表示する
+        assertEquals(Message(R.string.verdict_unrecognized), head(Verdict.Unrecognized))
+        // 名前の表を返さない古い ML-Studio では値のまま
+        assertEquals(nameMessage("reliable"), verdictHead(Verdict.Reliable, ScreenNames.EMPTY))
     }
 
     @Test
     fun labelsVerdictBadges() {
-        assertEquals(R.string.results_label_reliable, verdictLabel(Verdict.Reliable))
-        assertEquals(R.string.results_label_unknown, verdictLabel(Verdict.Unknown))
-        assertEquals(R.string.results_label_unreliable, verdictLabel(Verdict.Unreliable))
+        fun label(verdict: Verdict) = verdictLabel(verdict, SAMPLE_SCREEN_NAMES)
+        assertEquals(nameMessage("この結果: 良い"), label(Verdict.Reliable))
+        assertEquals(nameMessage("この結果: 注意"), label(Verdict.Unknown))
+        assertEquals(nameMessage("この結果: 失敗"), label(Verdict.Unreliable))
         // 判定の値が無いときと未知の値は「この結果: 判定できない」(注意とは分ける)
-        assertEquals(R.string.results_label_unrecognized, verdictLabel(Verdict.Unrecognized))
+        assertEquals(Message(R.string.results_label_unrecognized), label(Verdict.Unrecognized))
+    }
+
+    @Test
+    fun namesReasonHeadings() {
+        fun heading(verdict: Verdict) = reasonsHeading(verdict, SAMPLE_SCREEN_NAMES)
+        assertEquals("当てにできる理由", heading(Verdict.Reliable))
+        assertEquals("なぜ確認できないか", heading(Verdict.Unknown))
+        assertEquals("なぜ当てにできないか", heading(Verdict.Unreliable))
+        // 判定の値が無いときと未知の値は, 当てにならないときの見出し
+        assertEquals("なぜ当てにできないか", heading(Verdict.Unrecognized))
+    }
+
+    @Test
+    fun namesLevels() {
+        fun name(level: VerdictLevel) = levelName(level, SAMPLE_SCREEN_NAMES)
+        assertEquals("上回る", name(VerdictLevel.Good))
+        assertEquals("差がはっきりしない", name(VerdictLevel.Unclear))
+        assertEquals("下回る", name(VerdictLevel.Bad))
+        // 判定が無い灰は unknown の名前
+        assertEquals("判定できない", name(VerdictLevel.None))
+        assertEquals("unknown", levelName(VerdictLevel.None, ScreenNames.EMPTY))
     }
 
     @Test
@@ -202,42 +230,24 @@ class ResultsLabelsTest {
 
     @Test
     fun cutsHeadOfReason() {
-        assertEquals("。accuracy は 91% です", reasonRest("当てになります", "当てになります。accuracy は 91% です"))
-        // ML-Studio の理由はまだ「. 」区切りで届く
-        assertEquals(". accuracy は 91% です", reasonRest("当てになります", "当てになります. accuracy は 91% です"))
-        // ML-Provide が常体で返す頭も除く (言葉が二重にならない)
-        assertEquals("。accuracy は 91%。", reasonRest("当てになります", "当てになる。accuracy は 91%。"))
-        assertEquals("。出力が列でない。", reasonRest("確認できません", "確認できない。出力が列でない。"))
-        assertEquals("。外れが多い。", reasonRest("当てになりません", "当てにならない。外れが多い。"))
+        assertEquals("。accuracy は 91%。", reasonRest("当てになる", "当てになる。accuracy は 91%。"))
+        assertEquals(". accuracy は 91%", reasonRest("当てになる", "当てになる. accuracy は 91%"))
+        assertEquals("。出力が列でない。", reasonRest("確認できない", "確認できない。出力が列でない。"))
+        assertEquals("。外れが多い。", reasonRest("当てにならない", "当てにならない。外れが多い。"))
         // 頭が違えば, 言葉の後ろに理由をそのまま続ける
-        assertEquals(" 理由です", reasonRest("確認できません", "理由です"))
-        assertEquals("", reasonRest("確認できません", null))
-        assertEquals("", reasonRest("確認できません", " "))
+        assertEquals(" 理由です", reasonRest("確認できない", "理由です"))
+        assertEquals("", reasonRest("確認できない", null))
+        assertEquals("", reasonRest("確認できない", " "))
     }
 
     @Test
-    fun picksExperimentHeadlines() {
-        assertEquals(R.string.experiment_headline_good, experimentHeadlineId(VerdictLevel.Good))
-        assertEquals(R.string.experiment_headline_unclear, experimentHeadlineId(VerdictLevel.Unclear))
-        assertEquals(R.string.experiment_headline_bad, experimentHeadlineId(VerdictLevel.Bad))
-        assertEquals(R.string.experiment_headline_none, experimentHeadlineId(VerdictLevel.None))
-    }
-
-    @Test
-    fun usesStageHeadlineOnlyForColoredLevels() {
-        assertEquals(true, usesReasonAsHeadline(ExperimentVerdict("bad", "見出し")))
-        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("bad", null)))
-        // 灰は段階の文があっても見出しにしない (理由として次の行に表示する)
-        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict(null, "この実験は判定に使う数を記録していません")))
-        assertEquals(false, usesReasonAsHeadline(ExperimentVerdict("excellent", "新しい段階")))
-    }
-
-    @Test
-    fun showsGrayReasonOnlyForGray() {
-        assertEquals("理由", experimentGrayReason(ExperimentVerdict(null, "理由")))
-        assertEquals("理由", experimentGrayReason(ExperimentVerdict("excellent", "理由")))
-        assertNull(experimentGrayReason(ExperimentVerdict(null, null)))
-        assertNull(experimentGrayReason(ExperimentVerdict("bad", "見出し")))
+    fun showsStudioHeadlineUnderBadge() {
+        // ML-Studio が判定ごとに返す見出しを, 色に関わらずそのまま出す
+        assertEquals("見出し", experimentReason(ExperimentVerdict("bad", "見出し")))
+        assertEquals("この実験は判定に使う数を記録していません", experimentReason(ExperimentVerdict(null, "この実験は判定に使う数を記録していません")))
+        assertEquals("理由", experimentReason(ExperimentVerdict("excellent", "理由")))
+        // 見出しが無ければ行を出さない (段階の名前はバッジが出す)
+        assertNull(experimentReason(ExperimentVerdict("good", null)))
     }
 
     @Test

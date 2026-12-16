@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.tile
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import android.content.Context
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.ui.common.formatWithNote
@@ -30,9 +31,9 @@ data class TileDisplay(
     val combinedDescription: String get() = joinSentences(listOf(label, spoken))
 }
 
-/** 保存してある状態 [snapshot] から, タイルに表示する文字列を作る. */
-fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?): TileDisplay {
-    val text = tileTextOf(snapshot)
+/** 保存してある状態 [snapshot] から, タイルに表示する文字列を作る. 名前は ML-Studio から受け取った表 [names] から出す. */
+fun tileDisplayOf(context: Context, snapshot: WidgetSnapshot?, names: ScreenNames): TileDisplay {
+    val text = tileTextOf(snapshot, names)
     val status = text.status.resolve(context)
     val statusSpoken = text.statusSpoken.resolve(context)
     // 読み上げは状態に, 失敗の 1 文を続ける

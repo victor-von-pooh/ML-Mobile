@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.QuietHours
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -39,7 +39,7 @@ class SettingsReadAloudTest {
     private fun show(initial: SettingsState = SettingsState(loaded = true)) {
         state = initial
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 SettingsContent(
                     state = state,
                     versionName = "0.1.0",

@@ -90,7 +90,7 @@ class TrainingScreenshotTest {
         ),
     )
 
-    /** エポック 1 から 20 まで. 学習の loss は 1 / エポック, 検証の loss は 1.2 / エポック. */
+    /** エポック 1 から 20 まで. 学習用の loss は 1 / エポック, 検証用の loss は 1.2 / エポック. */
     private val curve = Curve(
         monitor = "valid/loss",
         series = listOf(
@@ -137,7 +137,7 @@ class TrainingScreenshotTest {
                     .performTouchInput { click(Offset(width * 0.5f, centerY)) }
                 // ダブルタップを待つ時間 (仮想の時計) を進めて, 1 回のタップとして扱わせる
                 composeRule.mainClock.advanceTimeBy(1_000)
-                composeRule.onNodeWithText("検証の loss").performClick()
+                composeRule.onNodeWithText("検証用の loss").performClick()
             },
         ) {
             Column(modifier = Modifier.padding(16.dp)) { CurveChart(curve) }

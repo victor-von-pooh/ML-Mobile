@@ -28,7 +28,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,7 +68,7 @@ class PhotoScreenTest {
         send: PhotoSend = PhotoSend.Idle,
     ) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = bundles,
                     selectedBundle = selected,
@@ -211,7 +211,7 @@ class PhotoScreenTest {
                 io.github.victor_von_pooh.mlmobile.ui.share.LocalTextSharer provides
                     io.github.victor_von_pooh.mlmobile.ui.share.TextSharer { shared += it },
             ) {
-                MLMobileTheme {
+                NamedTheme {
                     PhotoContent(
                         bundles = Loadable(value = bundles),
                         selectedBundle = null,
@@ -260,12 +260,13 @@ class PhotoScreenTest {
     }
 
     @Test
-    fun showsDefaultHeadlineWhenRedReasonIsMissing() {
+    fun showsLevelBadgeWhenRedReasonIsMissing() {
         val red = PhotoPrediction(id = "r4", bundle = "図形の分類", experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad"}"""))
         show(send = PhotoSend.Done(red))
 
-        // 見出しが無い赤は, 結果のタブと同じ既定の見出しを表示する
-        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").performScrollTo().assertIsDisplayed()
+        // 見出しが無い赤は, 結果のタブと同じに, バッジの段階の名前 (ML-Studio の levels) だけで伝える
+        composeRule.onNodeWithText("学習の評価: 下回る").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("比べる相手を明らかに下回りました。").assertDoesNotExist()
         composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -317,7 +318,7 @@ class PhotoScreenTest {
         // 理由を状態に持ち, 同じ画面の理由を順に差し替える (理由ごとに画面を組み直さないため)
         val problem = mutableStateOf<ApiProblem>(ApiProblem.NotFound)
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = Loadable(value = bundles),
                     selectedBundle = null,

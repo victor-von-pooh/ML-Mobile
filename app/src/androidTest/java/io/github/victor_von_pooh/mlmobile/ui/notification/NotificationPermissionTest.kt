@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +24,7 @@ class NotificationPermissionTest {
 
     private fun show(access: NotificationAccess) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 NotificationPermissionCard(
                     access = access,
                     onRequest = { requested++ },

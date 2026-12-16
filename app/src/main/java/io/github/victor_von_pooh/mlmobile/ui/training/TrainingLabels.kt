@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import io.github.victor_von_pooh.mlmobile.R
@@ -254,8 +255,8 @@ fun formatEpoch(epoch: Double): String =
     if (epoch == Math.rint(epoch)) epoch.toLong().toString() else String.format(Locale.ROOT, "%.1f", epoch)
 
 /**
- * 系列 [series] を読み上げる文. 「学習の loss: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
- * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「学習の loss: エポック 1 の値は 0.900」.
+ * 系列 [series] を読み上げる文. 「学習用の loss: 最新 0.310 (エポック 10 / 20), 最初は 0.900 (エポック 1)」の形
+ * ([totalEpochs] が分からなければ「(エポック 10)」). 点が 1 つなら「学習用の loss: エポック 1 の値は 0.900」.
  * 点が 1 つも無ければ null (グラフにも描かれないため).
  *
  * グラフの絵は読み上げでは見えないので, 系列ごとに最新の値を先に, 最初の値を後に文で伝える
@@ -288,26 +289,28 @@ fun curveSeriesMessage(series: CurveSeries, totalEpochs: Double? = null, label: 
 }
 
 /**
- * 系列 [name] を画面に表示する日本語の名前の, strings.xml の番号. ML-Studio が返す `train/loss` と `valid/loss` だけを知っている.
- * 未知の名前は null (呼ぶ側が値のまま表示する. 系列が増えても名前が空にならないようにするため).
+ * 系列の名前 [name] を画面に表示する名前にする. ML-Studio が返す `train/loss` と `valid/loss` は,
+ * ML-Studio が返す名前の表 ([ScreenNames.SERIES] の `train` と `valid`) から出す.
+ * 表に無いときと未知の系列は値のまま返す (系列が増えても名前が空にならないようにするため).
  */
-@StringRes
-fun curveSeriesLabelRes(name: String): Int? =
+fun curveSeriesLabel(names: ScreenNames, name: String): String =
     when (name) {
-        TRAIN_LOSS_SERIES -> R.string.series_name_train_loss
-        VALID_LOSS_SERIES -> R.string.series_name_valid_loss
-        else -> null
+        TRAIN_LOSS_SERIES -> names.name(ScreenNames.SERIES, SERIES_TRAIN, fallback = name)
+        VALID_LOSS_SERIES -> names.name(ScreenNames.SERIES, SERIES_VALID, fallback = name)
+        else -> name
     }
 
-/** 系列の名前 [name] を画面に表示する名前にする. 未知の名前は値のまま返す. */
-fun curveSeriesLabel(resources: Resources, name: String): String =
-    curveSeriesLabelRes(name)?.let { resources.getString(it) } ?: name
+/** 学習用の loss の系列の, 名前の表のキー. */
+private const val SERIES_TRAIN = "train"
+
+/** 検証用の loss の系列の, 名前の表のキー. */
+private const val SERIES_VALID = "valid"
 
 /**
  * 早期終了 [stop] を伝える文. 3 通りに分ける (ML-Studio の docs/DESIGN.md の「学習の早期終了」と同じ).
  *
- * - 最良のエポックと指標があるとき: 「「検証の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。」
- * - 指標だけがあるとき: 「「検証の loss」が良くならなかったので、25 エポックで止めました。」
+ * - 最良のエポックと指標があるとき: 「「検証用の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。」
+ * - 指標だけがあるとき: 「「検証用の loss」が良くならなかったので、25 エポックで止めました。」
  * - 指標が無いとき: 「指標が良くならなかったので、25 エポックで止めました。」
  *
  * 指標の良い向き ([EarlyStop.mode]) は添えない. 「」の中に「(小さいほど良い)」を入れると括弧が重なり, 電車の中などで読みにくいため.

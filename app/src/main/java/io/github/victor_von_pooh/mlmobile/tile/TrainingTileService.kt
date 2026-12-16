@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.tile
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -32,12 +33,17 @@ class TrainingTileService : TileService() {
     /** 開いている間の読み込み. 閉じたら取り消す. */
     private var listening: Job? = null
 
+    /** ML-Studio から受け取った名前の表. 「実行中 3 / 10」の「実行中」に使う. 開くたびに読む. */
+    private var names: ScreenNames = ScreenNames.EMPTY
+
     override fun onStartListening() {
         super.onStartListening()
         val container = (application as MLMobileApplication).container
         listening?.cancel()
         listening = scope.launch {
             try {
+                // 名前の表は通信せずに端末から読む (タイルは専用の通信を持たないため)
+                names = container.screenNames.cached()
                 // 再読み込みはアプリが動いている間続く処理として走るので, クイック設定を閉じても読んだ状態は保存する
                 refreshTile(
                     readRemembered = { container.widgetStore.snapshot() },
@@ -96,7 +102,7 @@ class TrainingTileService : TileService() {
     /** 状態 [snapshot] をタイルに描く. */
     private fun render(snapshot: WidgetSnapshot?) {
         val tile = qsTile ?: return
-        val display = tileDisplayOf(this, snapshot)
+        val display = tileDisplayOf(this, snapshot, names)
 
         tile.label = display.label
         tile.subtitle = display.subtitle

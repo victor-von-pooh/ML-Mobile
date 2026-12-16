@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.tile
 
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
@@ -45,8 +46,8 @@ class TileRefreshTest {
         // 開いてすぐ前の文が表示され, 再取得した後で替わる
         assertEquals(listOf(old, fresh), run.rendered)
         assertEquals(1, run.reloads)
-        assertEquals(Message(R.string.widget_running_of, listOf(3, 10)), tileTextOf(run.rendered[0]).status)
-        assertEquals(Message(R.string.widget_running_of, listOf(4, 10)), tileTextOf(run.rendered[1]).status)
+        assertEquals(Message(R.string.widget_running_of, listOf("実行中", 3, 10)), tileTextOf(run.rendered[0], SAMPLE_SCREEN_NAMES).status)
+        assertEquals(Message(R.string.widget_running_of, listOf("実行中", 4, 10)), tileTextOf(run.rendered[1], SAMPLE_SCREEN_NAMES).status)
     }
 
     @Test
@@ -67,7 +68,7 @@ class TileRefreshTest {
         run.go()
 
         assertEquals(listOf(null, loaded), run.rendered)
-        assertEquals(Message(R.string.widget_never_updated), tileTextOf(null).status)
+        assertEquals(Message(R.string.widget_never_updated), tileTextOf(null, SAMPLE_SCREEN_NAMES).status)
         assertEquals(1, run.reloads)
     }
 
@@ -77,8 +78,8 @@ class TileRefreshTest {
         val run = Run(snapshot(WidgetState.NotConnected), snapshot(WidgetState.NoProblem), now)
         run.go()
 
-        assertEquals(Message(R.string.tile_not_connected), tileTextOf(run.rendered[0]).status)
-        assertEquals(Message(R.string.tile_no_problem), tileTextOf(run.rendered.last()).status)
+        assertEquals(Message(R.string.tile_not_connected), tileTextOf(run.rendered[0], SAMPLE_SCREEN_NAMES).status)
+        assertEquals(Message(R.string.tile_no_problem), tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES).status)
     }
 
     @Test
@@ -91,7 +92,7 @@ class TileRefreshTest {
         run.go()
 
         // 別の問題を選んで再取得した後は, 前の問題の「実行中」が残らない
-        val last = tileTextOf(run.rendered.last())
+        val last = tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES)
         assertEquals(Message(R.string.tile_no_training), last.status)
         assertEquals(last.status, last.statusSpoken)
         assertFalse(last.active)
@@ -107,9 +108,9 @@ class TileRefreshTest {
         run.go()
 
         // 再取得の前は「(ほか 1 件)」が付き, 1 本止まった後の再取得で消える
-        val base = Message(R.string.widget_running_of, listOf(3, 10))
-        assertEquals(Message(R.string.widget_with_others, listOf(base, 1)), tileTextOf(run.rendered.first()).status)
-        assertEquals(base, tileTextOf(run.rendered.last()).status)
+        val base = Message(R.string.widget_running_of, listOf("実行中", 3, 10))
+        assertEquals(Message(R.string.widget_with_others, listOf(base, 1)), tileTextOf(run.rendered.first(), SAMPLE_SCREEN_NAMES).status)
+        assertEquals(base, tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES).status)
     }
 
     @Test
@@ -118,8 +119,8 @@ class TileRefreshTest {
         run.go()
 
         // 全て止まった後の再取得は「問題を選んでいません」になる
-        assertEquals(Message(R.string.tile_no_problem), tileTextOf(run.rendered.last()).status)
-        assertFalse(tileTextOf(run.rendered.last()).active)
+        assertEquals(Message(R.string.tile_no_problem), tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES).status)
+        assertFalse(tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES).active)
     }
 
     @Test
@@ -159,7 +160,7 @@ class TileRefreshTest {
         )
         for (state in states) {
             val saved = snapshot(state)
-            assertEquals(state.toString(), widgetText(saved).compactStatus, tileTextOf(saved).status)
+            assertEquals(state.toString(), widgetText(saved, SAMPLE_SCREEN_NAMES).compactStatus, tileTextOf(saved, SAMPLE_SCREEN_NAMES).status)
         }
     }
 }

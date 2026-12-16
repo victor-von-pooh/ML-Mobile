@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -54,14 +54,14 @@ class CurveReadAloudTest {
     )
 
     private val intro = "loss の曲線のグラフ。横はエポック、縦は loss。選んだ学習は 11/30 21:05 の実線、比べる学習は j1 の破線。"
-    private val ownTrain = "11/30 21:05 の 学習の loss: 最新 0.300 (エポック 3 / 20)、最初は 0.900 (エポック 1)"
-    private val ownValid = "11/30 21:05 の 検証の loss: 最新 0.200 (エポック 3 / 20)、最初は 0.800 (エポック 1)"
-    private val partnerTrain = "j1 の 学習の loss: 最新 0.400 (エポック 2)、最初は 0.500 (エポック 1)"
-    private val partnerValid = "j1 の 検証の loss: 最新 0.350 (エポック 2)、最初は 0.450 (エポック 1)"
+    private val ownTrain = "11/30 21:05 の 学習用の loss: 最新 0.300 (エポック 3 / 20)、最初は 0.900 (エポック 1)"
+    private val ownValid = "11/30 21:05 の 検証用の loss: 最新 0.200 (エポック 3 / 20)、最初は 0.800 (エポック 1)"
+    private val partnerTrain = "j1 の 学習用の loss: 最新 0.400 (エポック 2)、最初は 0.500 (エポック 1)"
+    private val partnerValid = "j1 の 検証用の loss: 最新 0.350 (エポック 2)、最初は 0.450 (エポック 1)"
 
     private fun showComparing() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 CurveChart(own, totalEpochs = 20.0, compare = CurveCompare("11/30 21:05", "j1", partner))
             }
         }
@@ -81,7 +81,7 @@ class CurveReadAloudTest {
     )
 
     private fun showSingle(curve: Curve = single, totalEpochs: Double? = 20.0) {
-        composeRule.setContent { MLMobileTheme { CurveChart(curve, totalEpochs = totalEpochs) } }
+        composeRule.setContent { NamedTheme { CurveChart(curve, totalEpochs = totalEpochs) } }
     }
 
     private fun chart() = composeRule.onNode(hasContentDescription("loss の曲線のグラフ", substring = true))
@@ -127,16 +127,16 @@ class CurveReadAloudTest {
     fun descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState() {
         showComparing()
         // 凡例のボタンは, 4 つとも「表示中」と読まれる. 「最後の 1 つは非表示にできません」は読まれない
-        for (name in listOf("11/30 21:05 の 学習の loss", "11/30 21:05 の 検証の loss", "j1 の 学習の loss", "j1 の 検証の loss")) {
+        for (name in listOf("11/30 21:05 の 学習用の loss", "11/30 21:05 の 検証用の loss", "j1 の 学習用の loss", "j1 の 検証用の loss")) {
             composeRule.onNodeWithText(name).assertStateDescription("表示中")
             composeRule.onNodeWithText(name).assertSelected(true)
         }
 
-        // 比べる側の「学習の loss」を隠すと, 読み上げからその系列が消え, ボタンは「非表示」と読まれる
-        composeRule.onNodeWithText("j1 の 学習の loss").performClick()
-        composeRule.onNodeWithText("j1 の 学習の loss").assertStateDescription("非表示")
-        composeRule.onNodeWithText("j1 の 学習の loss").assertSelected(false)
-        composeRule.onNodeWithText("j1 の 検証の loss").assertStateDescription("表示中")
+        // 比べる側の「学習用の loss」を隠すと, 読み上げからその系列が消え, ボタンは「非表示」と読まれる
+        composeRule.onNodeWithText("j1 の 学習用の loss").performClick()
+        composeRule.onNodeWithText("j1 の 学習用の loss").assertStateDescription("非表示")
+        composeRule.onNodeWithText("j1 の 学習用の loss").assertSelected(false)
+        composeRule.onNodeWithText("j1 の 検証用の loss").assertStateDescription("表示中")
         assertEquals("$intro$ownTrain。$ownValid。$partnerValid", chartDescription())
     }
 
@@ -155,10 +155,10 @@ class CurveReadAloudTest {
         assertEquals(
             listOf(
                 "エポック 1",
-                "11/30 21:05 の 学習の loss: 0.900",
-                "11/30 21:05 の 検証の loss: 0.800",
-                "j1 の 学習の loss: 0.500",
-                "j1 の 検証の loss: 0.450",
+                "11/30 21:05 の 学習用の loss: 0.900",
+                "11/30 21:05 の 検証用の loss: 0.800",
+                "j1 の 学習用の loss: 0.500",
+                "j1 の 検証用の loss: 0.450",
             ),
             readoutTexts(),
         )
@@ -171,10 +171,10 @@ class CurveReadAloudTest {
         assertEquals(
             listOf(
                 "エポック 3",
-                "11/30 21:05 の 学習の loss: 0.300",
-                "11/30 21:05 の 検証の loss: 0.200",
-                "j1 の 学習の loss: 点なし",
-                "j1 の 検証の loss: 点なし",
+                "11/30 21:05 の 学習用の loss: 0.300",
+                "11/30 21:05 の 検証用の loss: 0.200",
+                "j1 の 学習用の loss: 点なし",
+                "j1 の 検証用の loss: 点なし",
             ),
             readoutTexts(),
         )
@@ -222,8 +222,8 @@ class CurveReadAloudTest {
         showSingle()
         assertEquals(
             "loss の曲線のグラフ。横はエポック、縦は loss。" +
-                "学習の loss: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)。" +
-                "検証の loss: 最新 0.360 (エポック 12 / 20)、最初は 0.950 (エポック 1)",
+                "学習用の loss: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)。" +
+                "検証用の loss: 最新 0.360 (エポック 12 / 20)、最初は 0.950 (エポック 1)",
             chartDescription(),
         )
     }
@@ -233,8 +233,8 @@ class CurveReadAloudTest {
         showSingle(totalEpochs = null)
         assertEquals(
             "loss の曲線のグラフ。横はエポック、縦は loss。" +
-                "学習の loss: 最新 0.310 (エポック 12)、最初は 0.900 (エポック 1)。" +
-                "検証の loss: 最新 0.360 (エポック 12)、最初は 0.950 (エポック 1)",
+                "学習用の loss: 最新 0.310 (エポック 12)、最初は 0.900 (エポック 1)。" +
+                "検証用の loss: 最新 0.360 (エポック 12)、最初は 0.950 (エポック 1)",
             chartDescription(),
         )
     }
@@ -242,23 +242,23 @@ class CurveReadAloudTest {
     @Test
     fun hidingSeriesRemovesItsSummaryAndLastOneIsDisabledWithReason() {
         showSingle()
-        composeRule.onNodeWithText("学習の loss").assertStateDescription("表示中")
-        composeRule.onNodeWithText("検証の loss").assertStateDescription("表示中")
+        composeRule.onNodeWithText("学習用の loss").assertStateDescription("表示中")
+        composeRule.onNodeWithText("検証用の loss").assertStateDescription("表示中")
 
-        composeRule.onNodeWithText("検証の loss").performClick()
+        composeRule.onNodeWithText("検証用の loss").performClick()
 
         // 隠した系列の要約は読まれない. ボタンは非表示と読まれる
-        composeRule.onNodeWithText("検証の loss").assertStateDescription("非表示")
-        composeRule.onNodeWithText("検証の loss").assertSelected(false)
+        composeRule.onNodeWithText("検証用の loss").assertStateDescription("非表示")
+        composeRule.onNodeWithText("検証用の loss").assertSelected(false)
         assertEquals(
             "loss の曲線のグラフ。横はエポック、縦は loss。" +
-                "学習の loss: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)",
+                "学習用の loss: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)",
             chartDescription(),
         )
         // 最後の 1 系列は, 操作できない理由を状態として読ませる
-        composeRule.onNodeWithText("学習の loss").assertStateDescription("表示中。最後の 1 つは非表示にできません。")
-        composeRule.onNodeWithText("学習の loss").assertIsNotEnabled()
-        composeRule.onNodeWithText("検証の loss").assertIsEnabled()
+        composeRule.onNodeWithText("学習用の loss").assertStateDescription("表示中。最後の 1 つは非表示にできません。")
+        composeRule.onNodeWithText("学習用の loss").assertIsNotEnabled()
+        composeRule.onNodeWithText("検証用の loss").assertIsEnabled()
     }
 
     @Test
@@ -271,7 +271,7 @@ class CurveReadAloudTest {
         // 表示範囲の文は, 変わったときに読み上げられる (Polite). 曲線の説明にも入る
         assertEquals(LiveRegionMode.Polite, rangeNode("エポック 6 から 16 を見ています。").liveRegionOf())
         assertEquals(
-            "${intro}エポック 6 から 16 を見ています。学習の loss: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
+            "${intro}エポック 6 から 16 を見ています。学習用の loss: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
             chartDescription(),
         )
 
@@ -284,7 +284,7 @@ class CurveReadAloudTest {
         rangeNode("エポック 1 から 21 を見ています。")
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
         assertEquals(
-            "${intro}学習の loss: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
+            "${intro}学習用の loss: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",
             chartDescription(),
         )
     }
@@ -299,11 +299,11 @@ class CurveReadAloudTest {
 
         // 次へ: 点があるエポック 1, 6, 12 の順. 値は 1 まとまりで表示される
         assertEquals(true, runCustomAction("次のエポックの値を読む"))
-        assertEquals(listOf("エポック 1", "学習の loss: 0.900", "検証の loss: 0.950"), readoutTexts())
+        assertEquals(listOf("エポック 1", "学習用の loss: 0.900", "検証用の loss: 0.950"), readoutTexts())
         runCustomAction("次のエポックの値を読む")
-        assertEquals(listOf("エポック 6", "学習の loss: 0.500", "検証の loss: 0.550"), readoutTexts())
+        assertEquals(listOf("エポック 6", "学習用の loss: 0.500", "検証用の loss: 0.550"), readoutTexts())
         runCustomAction("次のエポックの値を読む")
-        assertEquals(listOf("エポック 12", "学習の loss: 0.310", "検証の loss: 0.360"), readoutTexts())
+        assertEquals(listOf("エポック 12", "学習用の loss: 0.310", "検証用の loss: 0.360"), readoutTexts())
 
         // 最後で「次のエポックの値を読む」をもう一度実行すると, 値は変わらず「最後のエポックです」と知らされる
         runCustomAction("次のエポックの値を読む")

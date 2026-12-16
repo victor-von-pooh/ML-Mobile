@@ -26,7 +26,7 @@ import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -47,7 +47,7 @@ class FilterChipsReadAloudTest {
 
     private fun result(id: String, kind: String, level: String) = InferenceResult(
         id = id, bundle = "パッケージ $id", kind = kind, kindName = kindNameOf(kind),
-        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになります", next = "次 $id"),
+        brief = Brief(decided = "決めた $id", verdict = "reliable", reason = "当てになる", next = "次 $id"),
         experimentVerdictJson = buildJsonObject { put("level", level) },
     )
 
@@ -59,7 +59,7 @@ class FilterChipsReadAloudTest {
 
     private fun show() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 var filter by remember { mutableStateOf(ResultsFilter()) }
                 ResultsContent(
                     state = Loadable(value = results),

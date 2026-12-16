@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -32,7 +32,7 @@ class StatusChipTest {
 
     private fun showAll() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Column {
                     samples.forEach { (meaning, text) -> StatusChip(meaning = meaning, text = text) }
                 }

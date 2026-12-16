@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.tile
 
+import io.github.victor_von_pooh.mlmobile.SAMPLE_SCREEN_NAMES
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,7 +25,7 @@ class TileDisplayTest {
     private val name = "解約の引き止め"
 
     private fun display(state: WidgetState, failure: WidgetFailure? = null) =
-        tileDisplayOf(context, WidgetSnapshot(state, updatedAtMillis = 1_000L, failure = failure))
+        tileDisplayOf(context, WidgetSnapshot(state, updatedAtMillis = 1_000L, failure = failure), SAMPLE_SCREEN_NAMES)
 
     private fun job(state: String?, epoch: Int? = null, total: Int? = null, others: Int = 0) =
         WidgetState.Job(id, name, state, epoch, total, jobId = "j1", others = others, stateName = stateNameOf(state))
@@ -82,7 +83,7 @@ class TileDisplayTest {
         assertEquals("学習はまだありません。", display(WidgetState.NoTraining(id, name)).subtitle)
         assertEquals("読み込めませんでした。", display(WidgetState.Unreadable(id, name, needsReconnect = false)).subtitle)
         assertEquals("接続し直してください。", display(WidgetState.Unreadable(id, name, needsReconnect = true)).subtitle)
-        assertEquals("まだ更新していません。", tileDisplayOf(context, null).subtitle)
+        assertEquals("まだ更新していません。", tileDisplayOf(context, null, SAMPLE_SCREEN_NAMES).subtitle)
     }
 
     @Test

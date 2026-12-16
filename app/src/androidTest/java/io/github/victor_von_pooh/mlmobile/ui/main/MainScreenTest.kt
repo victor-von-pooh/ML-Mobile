@@ -46,7 +46,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import io.github.victor_von_pooh.mlmobile.waitUntilOrReport
 import kotlinx.serialization.json.buildJsonObject
@@ -84,7 +84,7 @@ class MainScreenTest {
         connectionState: StateFlow<ConnectionState> = container.studioStatus.connection,
     ) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -213,7 +213,7 @@ class MainScreenTest {
             navController = TestNavHostController(LocalContext.current).apply {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(container = container, widthClass = WidthClass.Compact, onOpenConnect = {}, onOpenSettings = {}, navController = navController)
             }
         }
@@ -429,7 +429,7 @@ class MainScreenTest {
      */
     private fun showWithProblems(activity: ComponentActivity) {
         activity.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(container = container, widthClass = WidthClass.Compact, onOpenConnect = {}, onOpenSettings = {}, problemsViewModelFactory = fakeProblems)
             }
         }
@@ -480,7 +480,7 @@ class MainScreenTest {
         }
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -526,7 +526,7 @@ class MainScreenTest {
         }
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -574,7 +574,7 @@ class MainScreenTest {
         }
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -618,7 +618,7 @@ class MainScreenTest {
 
     private fun showWithRedResults(activity: ComponentActivity, mainViewModel: MainViewModel? = null) {
         activity.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -803,7 +803,7 @@ class MainScreenTest {
 
     private fun showWithSeededPhoto(activity: ComponentActivity, photo: (String) -> ViewModelProvider.Factory) {
         activity.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

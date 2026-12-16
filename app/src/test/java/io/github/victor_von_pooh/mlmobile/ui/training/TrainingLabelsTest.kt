@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
@@ -276,19 +278,21 @@ class TrainingLabelsTest {
 
     @Test
     fun seriesLabelKnowsOnlyTheTwoLossSeries() {
-        assertEquals(R.string.series_name_train_loss, curveSeriesLabelRes("train/loss"))
-        assertEquals(R.string.series_name_valid_loss, curveSeriesLabelRes("valid/loss"))
-        // 知らない名前は null (呼ぶ側が値のまま表示する)
-        assertNull(curveSeriesLabelRes("test/loss"))
-        assertNull(curveSeriesLabelRes(""))
+        assertEquals("学習用の loss", curveSeriesLabel(SAMPLE_SCREEN_NAMES, "train/loss"))
+        assertEquals("検証用の loss", curveSeriesLabel(SAMPLE_SCREEN_NAMES, "valid/loss"))
+        // 知らない名前は値のまま
+        assertEquals("test/loss", curveSeriesLabel(SAMPLE_SCREEN_NAMES, "test/loss"))
+        assertEquals("", curveSeriesLabel(SAMPLE_SCREEN_NAMES, ""))
+        // 名前の表を返さない古い ML-Studio でも系列の値のまま
+        assertEquals("train/loss", curveSeriesLabel(ScreenNames.EMPTY, "train/loss"))
     }
 
     @Test
     fun seriesMessageUsesGivenLabel() {
         val series = CurveSeries("train/loss", listOf(listOf(1.0, 0.9)))
         assertEquals(
-            Message(R.string.curve_series_single, listOf("学習の loss", "1", "0.900")),
-            curveSeriesMessage(series, label = "学習の loss"),
+            Message(R.string.curve_series_single, listOf("学習用の loss", "1", "0.900")),
+            curveSeriesMessage(series, label = "学習用の loss"),
         )
     }
 
@@ -296,8 +300,8 @@ class TrainingLabelsTest {
     fun writesEarlyStopInThreeWays() {
         // 最良のエポックと指標があるとき
         assertEquals(
-            Message(R.string.training_early_stop_best, listOf("検証の loss", 15, 25)),
-            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss"), "検証の loss"),
+            Message(R.string.training_early_stop_best, listOf("検証用の loss", 15, 25)),
+            earlyStopMessage(EarlyStop(epoch = 25, bestEpoch = 15, monitor = "valid/loss"), "検証用の loss"),
         )
         // 指標だけがあるとき
         assertEquals(
@@ -315,8 +319,8 @@ class TrainingLabelsTest {
     fun leavesModeOutOfSentence() {
         // 向きが分かっても添えない (「」と括弧が重なって読みにくいため)
         assertEquals(
-            Message(R.string.training_early_stop_best, listOf("検証の loss", 15, 25)),
-            earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証の loss"),
+            Message(R.string.training_early_stop_best, listOf("検証用の loss", 15, 25)),
+            earlyStopMessage(EarlyStop(25, 15, "valid/loss", MonitorMode.Min), "検証用の loss"),
         )
         assertEquals(
             Message(R.string.training_early_stop_monitor, listOf("acc", 25)),

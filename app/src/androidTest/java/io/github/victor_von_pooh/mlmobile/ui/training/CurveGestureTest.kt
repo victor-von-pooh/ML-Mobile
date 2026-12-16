@@ -41,7 +41,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,7 +60,7 @@ class CurveGestureTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** エポック 1 から 21 まで. 学習の loss は 1 / エポック, 検証の loss は 1.2 / エポック. */
+    /** エポック 1 から 21 まで. 学習用の loss は 1 / エポック, 検証用の loss は 1.2 / エポック. */
     private val curve = Curve(
         series = listOf(
             CurveSeries("train/loss", (1..21).map { listOf(it.toDouble(), 1.0 / it) }),
@@ -91,7 +91,7 @@ class CurveGestureTest {
     }
 
     private fun showChart() {
-        composeRule.setContent { MLMobileTheme { CurveChart(curve) } }
+        composeRule.setContent { NamedTheme { CurveChart(curve) } }
     }
 
     /** ボタンで 1 回拡大して, 「エポック 6 から 16」(幅 10) の範囲にする. */
@@ -156,7 +156,7 @@ class CurveGestureTest {
     fun verticalSwipeScrollsParentWithoutChangingWindow() {
         val scroll = ScrollState(0)
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     CurveChart(curve)
                     // 親が縦に動けるように, 下を十分に長くする
@@ -233,17 +233,17 @@ class CurveGestureTest {
     fun tapShowsValuesOfThatEpochAndTappingAgainOrCloseButtonHidesThem() {
         showChart()
 
-        // 左の端をタップするとエポック 1. 学習の loss は 1 / 1 = 1.00, 検証の loss は 1.2 / 1 = 1.20
+        // 左の端をタップするとエポック 1. 学習用の loss は 1 / 1 = 1.00, 検証用の loss は 1.2 / 1 = 1.20
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("エポック 1").assertExistsNow()
-        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
-        composeRule.onNodeWithText("検証の loss: 1.20").assertExistsNow()
+        composeRule.onNodeWithText("学習用の loss: 1.00").assertExistsNow()
+        composeRule.onNodeWithText("検証用の loss: 1.20").assertExistsNow()
 
         // 右の端をタップすると, 値の表示がエポック 21 に切り替わる. 1 / 21 は 0.048, 1.2 / 21 は 0.057
         tapChart { Offset(width - 3f, centerY) }
         composeRule.onNodeWithText("エポック 21").assertExistsNow()
-        composeRule.onNodeWithText("学習の loss: 0.048").assertExistsNow()
-        composeRule.onNodeWithText("検証の loss: 0.057").assertExistsNow()
+        composeRule.onNodeWithText("学習用の loss: 0.048").assertExistsNow()
+        composeRule.onNodeWithText("検証用の loss: 0.057").assertExistsNow()
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
 
         // 横の真ん中をタップすると, エポック 11 の値が表示される. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
@@ -253,8 +253,8 @@ class CurveGestureTest {
             Offset(left + (width - left - PLOT_RIGHT.toPx()) / 2, centerY)
         }
         composeRule.onNodeWithText("エポック 11").assertExistsNow()
-        composeRule.onNodeWithText("学習の loss: 0.091").assertExistsNow()
-        composeRule.onNodeWithText("検証の loss: 0.109").assertExistsNow()
+        composeRule.onNodeWithText("学習用の loss: 0.091").assertExistsNow()
+        composeRule.onNodeWithText("検証用の loss: 0.109").assertExistsNow()
         // 値の表示は曲線の右上に現れる
         val chartBounds = chart().fetchSemanticsNode().boundsInRoot
         val closeBounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
@@ -269,9 +269,9 @@ class CurveGestureTest {
 
         // 長押しでも表示される. 「閉じる」で消える
         chart().performTouchInput { longClick(Offset(2f, centerY)) }
-        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
+        composeRule.onNodeWithText("学習用の loss: 1.00").assertExistsNow()
         composeRule.onNodeWithText("閉じる").performClick()
-        composeRule.onAllNodesWithText("学習の loss: ", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("学習用の loss: ", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -292,22 +292,22 @@ class CurveGestureTest {
         checks().assertCountEquals(2)
 
         // 隠したボタンはチェックの印が消えて枠だけになる. 名前に取り消し線は付けない
-        composeRule.onNodeWithText("検証の loss").performClick()
+        composeRule.onNodeWithText("検証用の loss").performClick()
         checks().assertCountEquals(1)
-        assertEquals(false, struck("検証の loss"))
-        assertEquals(false, struck("学習の loss"))
+        assertEquals(false, struck("検証用の loss"))
+        assertEquals(false, struck("学習用の loss"))
 
         // 隠した系列は, 値の表示にも含まれない
         tapChart { Offset(2f, centerY) }
-        composeRule.onNodeWithText("学習の loss: 1.00").assertExistsNow()
-        composeRule.onAllNodesWithText("検証の loss: ", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("学習用の loss: 1.00").assertExistsNow()
+        composeRule.onAllNodesWithText("検証用の loss: ", substring = true).assertCountEquals(0)
     }
 
     @Test
     fun seriesButtonsSitAboveChart() {
         showChart()
         val chartTop = chart().getBoundsInRoot().top
-        for (name in listOf("学習の loss", "検証の loss")) {
+        for (name in listOf("学習用の loss", "検証用の loss")) {
             val button = composeRule.onNodeWithText(name).getBoundsInRoot()
             assertTrue("$name のボタンが曲線の上に無い: ${button.bottom} > $chartTop", button.bottom <= chartTop)
         }
@@ -316,7 +316,7 @@ class CurveGestureTest {
     @Test
     fun touchHintFitsOneLineOnPhoneWidth() {
         // Pixel 8 の縦向き (幅 411dp) から, 学習のタブの左右の余白 16dp ずつを引いた幅
-        composeRule.setContent { MLMobileTheme { CurveChart(curve, modifier = Modifier.width(379.dp)) } }
+        composeRule.setContent { NamedTheme { CurveChart(curve, modifier = Modifier.width(379.dp)) } }
         val hint = "ピンチで拡大、ドラッグで移動、タップで値を表示します。"
         val node = composeRule.onNode(hasTextExactlyForLegend(hint), useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
@@ -329,7 +329,7 @@ class CurveGestureTest {
         lateinit var host: View
         composeRule.setContent {
             host = LocalView.current
-            MLMobileTheme { CurveChart(curve) }
+            NamedTheme { CurveChart(curve) }
         }
         composeRule.waitForIdle()
 

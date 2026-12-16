@@ -47,7 +47,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsContent
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsState
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveView
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
@@ -72,7 +72,7 @@ class ReadingOrderTest {
     val composeRule = createComposeRule()
 
     private fun show(content: @Composable () -> Unit) {
-        composeRule.setContent { MLMobileTheme { content() } }
+        composeRule.setContent { NamedTheme { content() } }
     }
 
     private fun assertReadingOrder(expected: List<String>) {
@@ -160,9 +160,9 @@ class ReadingOrderTest {
                 "同じ設定でやり直す",
                 "loss の曲線を見る",
                 "loss の曲線",
-                "学習の loss | 表示中",
-                "検証の loss | 表示中",
-                "loss の曲線のグラフ。横はエポック、縦は loss。学習の loss: 最新 0.450 (エポック 3 / 20)、最初は 0.900 (エポック 1)。検証の loss: 最新 0.550 (エポック 3 / 20)、最初は 0.800 (エポック 1)",
+                "学習用の loss | 表示中",
+                "検証用の loss | 表示中",
+                "loss の曲線のグラフ。横はエポック、縦は loss。学習用の loss: 最新 0.450 (エポック 3 / 20)、最初は 0.900 (エポック 1)。検証用の loss: 最新 0.550 (エポック 3 / 20)、最初は 0.800 (エポック 1)",
                 "ほかの学習と比べる",
             ),
         )
@@ -174,7 +174,7 @@ class ReadingOrderTest {
     fun resultsTab() {
         val green = InferenceResult(
             id = "r2", bundle = "解約の予測", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00",
-            brief = Brief(decided = "解約しそうな顧客を見分けます", verdict = "reliable", reason = "当てになります", next = "新しい顧客で試してください"),
+            brief = Brief(decided = "解約しそうな顧客を見分けます", verdict = "reliable", reason = "当てになる", next = "新しい顧客で試してください"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "good")
                 put("reason", "比べる相手を上回りました。")
@@ -182,7 +182,7 @@ class ReadingOrderTest {
         )
         val red = InferenceResult(
             id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
-            brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
+            brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "bad")
                 put("reason", "比べる相手を明らかに下回りました。")
@@ -206,7 +206,7 @@ class ReadingOrderTest {
                 "比べる相手を上回りました。",
                 "決めたこと 解約しそうな顧客を見分けます",
                 "この結果",
-                "当てになります",
+                "当てになる",
                 "次にすること 新しい顧客で試してください",
                 "詳細を見る: 12/1 09:30 の結果",
                 "12/2 10:00 の結果",
@@ -397,10 +397,10 @@ class ReadingOrderTest {
 
         assertReadingOrder(
             listOf(
-                "学習の loss | 表示中",
-                "検証の loss | 表示中",
-                "loss の曲線のグラフ。横はエポック、縦は loss。学習の loss: 最新 0.200 (エポック 10 / 10)、最初は 2.00 (エポック 1)。検証の loss: 最新 0.240 (エポック 10 / 10)、最初は 2.40 (エポック 1)",
-                "エポック 5 | 学習の loss: 0.400 | 検証の loss: 0.480",
+                "学習用の loss | 表示中",
+                "検証用の loss | 表示中",
+                "loss の曲線のグラフ。横はエポック、縦は loss。学習用の loss: 最新 0.200 (エポック 10 / 10)、最初は 2.00 (エポック 1)。検証用の loss: 最新 0.240 (エポック 10 / 10)、最初は 2.40 (エポック 1)",
+                "エポック 5 | 学習用の loss: 0.400 | 検証用の loss: 0.480",
                 "閉じる",
                 "エポック 1 から 10 を見ています。",
                 "拡大する",

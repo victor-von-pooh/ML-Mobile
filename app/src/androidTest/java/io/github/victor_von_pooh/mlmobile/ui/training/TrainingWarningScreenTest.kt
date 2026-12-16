@@ -11,7 +11,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +28,7 @@ class TrainingWarningScreenTest {
 
     private fun showRunning(vararg jobs: TrainingJob) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 RunningJobsContent(
                     state = Loadable(value = jobs.map { RunningJob("p-${it.job}", "問題 ${it.job}", it) }),
                     failed = 0,
@@ -43,7 +43,7 @@ class TrainingWarningScreenTest {
 
     private fun showJobs(vararg jobs: TrainingJob) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = Loadable(value = jobs.toList()),
                     problemName = "解約の引き止め",
@@ -61,9 +61,9 @@ class TrainingWarningScreenTest {
     fun runningCardShowsNotFiniteWarningAndSpeaksIt() {
         showRunning(job("a", "loss_not_finite"))
 
-        composeRule.onNodeWithText("loss が NaN になりました。").assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN か無限大になりました。").assertIsDisplayed()
         // 読み上げは「警告: 」を付けた文
-        composeRule.onNode(hasContentDescription("警告: loss が NaN になりました", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("警告: loss が NaN か無限大になりました", substring = true)).assertIsDisplayed()
     }
 
     @Test
@@ -79,15 +79,15 @@ class TrainingWarningScreenTest {
         showRunning(job("a", "loss_stalled"), job("b", "none"), job("c", null), job("d", "from_the_future"))
 
         assertEquals(1, composeRule.onAllNodesWithText("loss が下がっていません。").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithText("loss が NaN になりました。").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("loss が NaN か無限大になりました。").fetchSemanticsNodes().size)
     }
 
     @Test
     fun jobCardShowsWarning() {
         showJobs(job("a", "loss_not_finite"))
 
-        composeRule.onNodeWithText("loss が NaN になりました。").assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("警告: loss が NaN になりました", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN か無限大になりました。").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("警告: loss が NaN か無限大になりました", substring = true)).assertIsDisplayed()
     }
 
     @Test
@@ -95,7 +95,7 @@ class TrainingWarningScreenTest {
         // warning を返さない古い ML-Studio
         showJobs(job("a", null))
 
-        assertEquals(0, composeRule.onAllNodesWithText("loss が NaN になりました。").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("loss が NaN か無限大になりました。").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("loss が下がっていません。").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("警告", substring = true).fetchSemanticsNodes().size)
     }

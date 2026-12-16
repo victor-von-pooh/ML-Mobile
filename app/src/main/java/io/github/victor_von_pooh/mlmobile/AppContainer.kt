@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import io.github.victor_von_pooh.mlmobile.data.ConnectionStore
+import io.github.victor_von_pooh.mlmobile.data.ScreenNamesStore
+import io.github.victor_von_pooh.mlmobile.data.fetchScreenNames
 import io.github.victor_von_pooh.mlmobile.data.KeystoreTokenCipher
 import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.SettingsStore
@@ -37,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -75,6 +78,13 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
     val studioStatus = StudioStatus()
 
     /**
+     * 画面に出す名前の表 (ML-Studio の `GET /names`). 接続した後に 1 回読み, 接続し直したときに読み直す.
+     * 接続先を消したとき, 替えたときは [connectionStore] が消す. 最後に読めた表はアプリの内部の保存場所に書く
+     * (ウィジェット, タイル, 通知が通信せずに使うため).
+     */
+    val screenNames = ScreenNamesStore(File(context.filesDir, "screen-names.json"))
+
+    /**
      * 接続先 (宛先とトークン) の保存. トークンは Android Keystore の鍵で暗号にして書く.
      * 接続先が消えるか替わるときは, 別の ML-Studio の問題の履歴が残らないよう, 写真の履歴と一覧のキャッシュも消す.
      */
@@ -87,6 +97,13 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
             // 前の ML-Studio のために保持した要求は, 切り替えた先で効かせない
             trainingOpenRequests.clear()
             shortcutRequests.clear()
+            try {
+                screenNames.clear()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 名前の表を消せなくても, 接続先を消す流れは止めない (次の接続先で読み直す)
+            }
             try {
                 photoHistory.clearAll()
             } catch (e: CancellationException) {
@@ -166,6 +183,16 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
         isPlaced = { GlanceAppWidgetManager(context).getGlanceIds(TrainingWidget::class.java).isNotEmpty() },
         redraw = { TrainingWidget().updateAll(context) },
     ).also { it.watchConnection() }
+
+    init {
+        // 接続先が替わるたびに名前の表を読む. 範囲はアプリの寿命と同じ
+        screenNames.watch(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            keys = connectionStore.connection.map { it?.let { connection -> "${connection.url}\n${connection.token}".hashCode() } },
+            state = studioStatus.connection,
+            fetch = { studioClient.fetchScreenNames() },
+        )
+    }
 }
 
 /**

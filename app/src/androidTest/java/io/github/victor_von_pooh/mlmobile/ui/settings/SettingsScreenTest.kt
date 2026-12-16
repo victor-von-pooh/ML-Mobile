@@ -38,7 +38,7 @@ import io.github.victor_von_pooh.mlmobile.data.NotificationKinds
 import io.github.victor_von_pooh.mlmobile.data.QuietHours
 import io.github.victor_von_pooh.mlmobile.data.SavedStudio
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,7 +59,7 @@ class SettingsScreenTest {
     private fun show(initial: SettingsState = SettingsState(loaded = true), withPermissionCard: Boolean = false, versionName: String? = "0.1.0") {
         state = initial
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 SettingsContent(
                     state = state,
                     versionName = versionName,
@@ -419,7 +419,7 @@ class SettingsScreenTest {
         val restoration = StateRestorationTester(composeRule)
         state = SettingsState(loaded = true, quietHours = QuietHours(enabled = true))
         restoration.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 SettingsContent(
                     state = state,
                     versionName = "0.1.0",

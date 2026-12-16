@@ -27,7 +27,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -50,7 +50,7 @@ class ResultDetailScreenTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。accuracy は 91% です",
+            reason = "当てになる。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
@@ -61,7 +61,7 @@ class ResultDetailScreenTest {
 
     private val red = InferenceResult(
         id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
-        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
+        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
             put("reason", "比べる相手を明らかに下回りました。")
@@ -77,7 +77,7 @@ class ResultDetailScreenTest {
     private fun showState(state: Loadable<List<InferenceResult>>, id: String? = null) {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(false) }
-            MLMobileTheme {
+            NamedTheme {
                 ResultDetailContent(
                     state = state,
                     resultId = id ?: state.value?.firstOrNull()?.id ?: "none",
@@ -120,7 +120,7 @@ class ResultDetailScreenTest {
         val newer = InferenceResult(id = "n", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:40")
         val older = InferenceResult(id = "o", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00")
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ResultDetailContent(
                     state = Loadable(value = listOf(older)),
                     resultId = newer.id,
@@ -165,7 +165,7 @@ class ResultDetailScreenTest {
         composeRule.onNodeWithText("解約しそうな顧客を見分けます").assertIsDisplayed()
         composeRule.onNodeWithText("当てにできる理由")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeRule.onNodeWithText("当てになります。accuracy は 91% です").assertIsDisplayed()
+        composeRule.onNodeWithText("当てになる。accuracy は 91% です").assertIsDisplayed()
         // 種類, 識別子, 要約の 3 行は「詳しく」を開くと出る
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().assertHasClickAction().performClick()
@@ -179,7 +179,7 @@ class ResultDetailScreenTest {
         composeRule.onNode(hasText("学習の評価: 上回る") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         composeRule.onNode(hasText("比べる相手を上回りました。")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("決めたこと 解約しそうな顧客を見分けます")).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("当てになります。accuracy は 91% です")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("当てになる。accuracy は 91% です")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasContentDescription("次にすること 新しい顧客で試してください")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("承知の上で結論を見る").assertDoesNotExist()
     }
@@ -200,7 +200,7 @@ class ResultDetailScreenTest {
             },
         )
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ResultDetailContent(
                     state = Loadable(value = listOf(listed)),
                     resultId = listed.id,

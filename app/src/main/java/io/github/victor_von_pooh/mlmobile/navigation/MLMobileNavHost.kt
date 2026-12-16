@@ -1,6 +1,9 @@
 package io.github.victor_von_pooh.mlmobile.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
@@ -8,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.victor_von_pooh.mlmobile.AppContainer
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectScreen
 import io.github.victor_von_pooh.mlmobile.ui.connect.ConnectViewModel
 import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
@@ -21,44 +25,50 @@ import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
  * もう片方を履歴から外す (接続先を消した後に「戻る」で古い接続先の画面に戻らないため).
  * どちらの画面でも「戻る」はアプリを閉じる.
  *
+ * 画面が出す名前の表 ([LocalScreenNames]) もここで渡す (ML-Studio から受け取った表. アプリには写しを持たない).
+ *
  * @param container 画面が使うもの (通信の層と保存). 画面の ViewModel の作り方に渡す
  */
 @Composable
 fun MLMobileNavHost(container: AppContainer) {
-    val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = ConnectRoute()) {
-        // composable<型> は, その型の行き先に来たときに表示する画面を決める
-        composable<ConnectRoute> { backStackEntry ->
-            // 行き先の引数は toRoute で型のまま取り出す
-            val route: ConnectRoute = backStackEntry.toRoute()
-            // viewModel() は, 同じ行き先の間は同じ ViewModel を返す (画面の回転でも作り直さない)
-            val viewModel: ConnectViewModel = viewModel(factory = ConnectViewModel.factory(container))
-            ConnectScreen(
-                viewModel = viewModel,
-                autoOpen = route.autoOpen,
-                onOpenMain = navController::openMain,
-                startScanning = route.scan,
-            )
-        }
-        composable<MainRoute> {
-            MainScreen(
-                container = container,
-                onOpenConnect = navController::openConnect,
-                onOpenSettings = { navController.navigate(SettingsRoute) },
-            )
-        }
-        composable<SettingsRoute> {
-            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
-            SettingsScreen(
-                viewModel = viewModel,
-                versionName = container.versionName,
-                onBack = navController::popBackStack,
-                // 最後の 1 件を削除したら, 設定と接続した後の画面を履歴から外して接続の画面へ移る
-                onDisconnected = navController::openConnect,
-                // 切り替えたら, 新しい接続先に接続し直して接続した後の画面を開き直す (選んだ問題などを引き継がない)
-                onSwitched = navController::openConnectAndOpen,
-                onAddStudio = navController::openConnectToScan,
-            )
+    // ML-Studio から受け取った名前の表 (GET /names). 全ての画面が読む. 読み直したら全ての画面を描き直す
+    val names by container.screenNames.names.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalScreenNames provides names) {
+        val navController = rememberNavController()
+        NavHost(navController = navController, startDestination = ConnectRoute()) {
+            // composable<型> は, その型の行き先に来たときに表示する画面を決める
+            composable<ConnectRoute> { backStackEntry ->
+                // 行き先の引数は toRoute で型のまま取り出す
+                val route: ConnectRoute = backStackEntry.toRoute()
+                // viewModel() は, 同じ行き先の間は同じ ViewModel を返す (画面の回転でも作り直さない)
+                val viewModel: ConnectViewModel = viewModel(factory = ConnectViewModel.factory(container))
+                ConnectScreen(
+                    viewModel = viewModel,
+                    autoOpen = route.autoOpen,
+                    onOpenMain = navController::openMain,
+                    startScanning = route.scan,
+                )
+            }
+            composable<MainRoute> {
+                MainScreen(
+                    container = container,
+                    onOpenConnect = navController::openConnect,
+                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                )
+            }
+            composable<SettingsRoute> {
+                val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
+                SettingsScreen(
+                    viewModel = viewModel,
+                    versionName = container.versionName,
+                    onBack = navController::popBackStack,
+                    // 最後の 1 件を削除したら, 設定と接続した後の画面を履歴から外して接続の画面へ移る
+                    onDisconnected = navController::openConnect,
+                    // 切り替えたら, 新しい接続先に接続し直して接続した後の画面を開き直す (選んだ問題などを引き継がない)
+                    onSwitched = navController::openConnectAndOpen,
+                    onAddStudio = navController::openConnectToScan,
+                )
+            }
         }
     }
 }

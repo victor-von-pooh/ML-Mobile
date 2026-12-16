@@ -2,6 +2,10 @@ package io.github.victor_von_pooh.mlmobile.ui.problems
 
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Problem
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
+import io.github.victor_von_pooh.mlmobile.ui.common.Message
+import io.github.victor_von_pooh.mlmobile.ui.common.nameMessage
 import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
@@ -14,35 +18,43 @@ class ProblemLabelsTest {
     @Test
     fun namesEveryStage() {
         assertEquals(
-            listOf(R.string.stage_problem, R.string.stage_data, R.string.stage_model, R.string.stage_train, R.string.stage_infer),
-            Stage.entries.map(::stageName),
+            listOf("問題の設定", "データの分析", "モデルの作成・選定", "学習・評価", "推論"),
+            Stage.entries.map { stageName(it, SAMPLE_SCREEN_NAMES) },
         )
     }
 
     @Test
+    fun showsKeyWhenStudioHasNoNames() {
+        // 名前の表を返さない古い ML-Studio では, キーのまま出す
+        assertEquals("problem", stageName(Stage.Problem, ScreenNames.EMPTY))
+        assertEquals(nameMessage("done"), stateName(ProgressState.Done, ScreenNames.EMPTY))
+    }
+
+    @Test
     fun namesEveryState() {
-        assertEquals(R.string.state_skip, stateName(ProgressState.Skip))
-        assertEquals(R.string.state_blocked, stateName(ProgressState.Blocked))
-        assertEquals(R.string.state_running, stateName(ProgressState.Running))
-        assertEquals(R.string.state_stale, stateName(ProgressState.Stale))
-        assertEquals(R.string.state_partial, stateName(ProgressState.Partial))
-        assertEquals(R.string.state_done, stateName(ProgressState.Done))
-        assertEquals(R.string.state_none, stateName(ProgressState.None))
-        assertEquals(R.string.state_unknown, stateName(ProgressState.Unknown))
+        fun name(state: ProgressState) = stateName(state, SAMPLE_SCREEN_NAMES)
+        assertEquals(nameMessage("不要"), name(ProgressState.Skip))
+        assertEquals(nameMessage("前提が不足"), name(ProgressState.Blocked))
+        assertEquals(nameMessage("実行中"), name(ProgressState.Running))
+        assertEquals(nameMessage("古い"), name(ProgressState.Stale))
+        assertEquals(nameMessage("途中"), name(ProgressState.Partial))
+        assertEquals(nameMessage("済み"), name(ProgressState.Done))
+        assertEquals(nameMessage("未着手"), name(ProgressState.None))
+        assertEquals(Message(R.string.state_unknown), name(ProgressState.Unknown))
     }
 
     @Test
     fun showsDashForUnreadableStage() {
-        assertEquals(R.string.value_none, progressValue(null))
-        assertEquals(R.string.state_done, progressValue(StageProgress("done")))
-        assertEquals(R.string.state_unknown, progressValue(StageProgress("paused")))
+        assertEquals(Message(R.string.value_none), progressValue(null, SAMPLE_SCREEN_NAMES))
+        assertEquals(nameMessage("済み"), progressValue(StageProgress("done"), SAMPLE_SCREEN_NAMES))
+        assertEquals(Message(R.string.state_unknown), progressValue(StageProgress("paused"), SAMPLE_SCREEN_NAMES))
     }
 
     @Test
     fun detailKeepsFullReasonAndState() {
-        val detail = stageDetail(StageProgress("stale", "データセットを書き出した後に問題の答えが変わりました", "data"))
+        val detail = stageDetail(StageProgress("stale", "データセットを書き出した後に問題の答えが変わりました", "data"), SAMPLE_SCREEN_NAMES)
 
-        assertEquals(R.string.state_stale, detail.state)
+        assertEquals(nameMessage("古い"), detail.state)
         assertEquals("データセットを書き出した後に問題の答えが変わりました", detail.reason)
         assertEquals(Stage.Data, detail.back)
     }
@@ -50,7 +62,7 @@ class ProblemLabelsTest {
     @Test
     fun detailWithoutReasonUsesNoReasonText() {
         listOf(null, "", "  ").forEach { summary ->
-            val detail = stageDetail(StageProgress("done", summary))
+            val detail = stageDetail(StageProgress("done", summary), SAMPLE_SCREEN_NAMES)
             assertNull(detail.reason)
             assertEquals(R.string.stage_detail_no_reason, detail.noReason)
             assertNull(detail.back)
@@ -59,17 +71,17 @@ class ProblemLabelsTest {
 
     @Test
     fun detailOfUnreadableStageSaysSo() {
-        val detail = stageDetail(null)
+        val detail = stageDetail(null, SAMPLE_SCREEN_NAMES)
 
-        assertEquals(R.string.value_none, detail.state)
+        assertEquals(Message(R.string.value_none), detail.state)
         assertNull(detail.reason)
         assertEquals(R.string.stage_detail_unreadable, detail.noReason)
     }
 
     @Test
     fun detailIgnoresUnknownBackKey() {
-        assertNull(stageDetail(StageProgress("blocked", "x", "unknown_stage")).back)
-        assertEquals(R.string.state_unknown, stageDetail(StageProgress("paused", "x")).state)
+        assertNull(stageDetail(StageProgress("blocked", "x", "unknown_stage"), SAMPLE_SCREEN_NAMES).back)
+        assertEquals(Message(R.string.state_unknown), stageDetail(StageProgress("paused", "x"), SAMPLE_SCREEN_NAMES).state)
     }
 
     @Test

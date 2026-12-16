@@ -66,6 +66,8 @@ class TrainingWidget : GlanceAppWidget() {
         val container = (context.applicationContext as MLMobileApplication).container
         val remembered = container.widgetStore.snapshot()
         val connection = container.widgetStore.problem()?.connection
+        // 名前の表は通信せずに端末から読む (描くときは通信しないため)
+        val names = container.screenNames.cached()
 
         provideContent {
             // 初めて置かれたときは保存した状態が無いので, 先に「まだ更新していません」を描き, 読み終えたら描き替える
@@ -75,7 +77,7 @@ class TrainingWidget : GlanceAppWidget() {
             }
             // 色はアプリと同じ決まった配色にし, 暗い表示に合わせて切り替える (壁紙の色に任せると, アプリと違う色になるため)
             GlanceTheme(colors = WIDGET_COLORS) {
-                WidgetContent(context, widgetText(snapshot), snapshot?.state, connection)
+                WidgetContent(context, widgetText(snapshot, names), snapshot?.state, connection)
             }
         }
     }

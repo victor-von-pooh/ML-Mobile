@@ -26,7 +26,7 @@ import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
 import io.github.victor_von_pooh.mlmobile.ui.main.SelectedProblem
 import io.github.victor_von_pooh.mlmobile.ui.main.WidthClass
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -73,7 +73,7 @@ class RunningJobsTest {
 
     private fun show(mainViewModel: MainViewModel, running: ApiResult<RunningJobs>) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,
@@ -129,7 +129,7 @@ class RunningJobsTest {
             }
         }
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

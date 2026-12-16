@@ -32,7 +32,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.hasLiveRegionSelfOrAncestor
 import io.github.victor_von_pooh.mlmobile.ui.common.liveRegionAnnouncements
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +58,7 @@ class PhotoReadAloudTest {
 
     private fun showPhoto() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = Loadable(value = bundles),
                     selectedBundle = null,
@@ -150,7 +150,7 @@ class PhotoReadAloudTest {
 
     private fun showHistory() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Column(modifier = androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
                     PhotoHistorySection(
                         history = history,

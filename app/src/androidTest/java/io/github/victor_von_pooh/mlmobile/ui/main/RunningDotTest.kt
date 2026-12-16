@@ -16,7 +16,7 @@ import io.github.victor_von_pooh.mlmobile.AppContainer
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.RunningState
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.AUTO_REFRESH_MS
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicInteger
@@ -40,7 +40,7 @@ class RunningDotTest {
 
     private fun show(widthClass: WidthClass) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     onOpenConnect = {},

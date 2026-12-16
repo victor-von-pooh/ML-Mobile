@@ -1,5 +1,8 @@
 package io.github.victor_von_pooh.mlmobile.e2e
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
+import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
+import io.github.victor_von_pooh.mlmobile.ui.training.curveSeriesLabel
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ContentProviderClient
@@ -112,10 +115,10 @@ import java.time.LocalTime
  * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 150 秒以内に上位 5 つの種類が表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
- * 1 つ目の問題は, loss が NaN になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
- * 2 つ目の問題は, 赤の判定の結果と, 判定が「確認できません」の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
+ * 1 つ目の問題は, loss が NaN か無限大になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
+ * 2 つ目の問題は, 赤の判定の結果と, 判定が「確認できない」の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
- * 判定が「確認できません」の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
+ * 判定が「確認できない」の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
  * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
@@ -253,8 +256,10 @@ class StudioE2ETest {
         jobCard("完了").performScrollTo().performClick()
         composeRule.waitUntil(30_000) { exists("loss の曲線") }
         scrollToAndWaitDisplayed(hasText("loss の曲線"))
-        // 「loss の曲線」の見出しは読み込み中も表示される. 凡例の「学習の loss」は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
-        composeRule.waitUntilOrReport("30 秒待っても、凡例の「学習の loss」が表示されませんでした") { exists("学習の loss") }
+        // 「loss の曲線」の見出しは読み込み中も表示される. 凡例の系列名は曲線の読み込みが終わってから表示されるので, 表示されるまで待つ
+        // 系列名は ML-Studio の名前の表 (GET /names の series) から出す. 表に無い古い ML-Studio では系列の値のまま
+        val trainSeries = curveSeriesLabel(screenNames(), TRAIN_LOSS_SERIES)
+        composeRule.waitUntilOrReport("30 秒待っても、凡例の「$trainSeries」が表示されませんでした") { exists(trainSeries) }
         assertTrue(jobCardTexts("完了").contains("3 / 3"))
 
         // 7. 動き続ける学習は「実行中」で, 再取得するたびにエポックが進む
@@ -525,9 +530,8 @@ class StudioE2ETest {
         selectProblem(warningProblem)
         openTab("学習", "学習の進捗")
         waitForText("問題: $warningProblem")
-        waitWithRefresh(60_000) {
-            hasJobCardWith("loss が NaN になりました。") && hasJobCardWith("loss が下がっていません。")
-        }
+        val warningTexts = warningTexts()
+        waitWithRefresh(60_000) { warningTexts.all { hasJobCardWith(it) } }
 
         // 12c. 実際のワーカーと同じ構成の Poller で確認すると, 警告が通知される. もう一度確認しても, 同じ警告は通知されない
         // 他の問題で動き続ける demo の学習にも, loss が下がらなくなると警告が付く. そのため, 警告の学習を持つ問題の通知だけを数える
@@ -545,7 +549,7 @@ class StudioE2ETest {
         // 判定の理由は ML-Studio の文 (末尾に「。」が無い) をそのまま出すので, 部分一致で探す
         waitForText("比べる相手を明らかに下回りました", substring = true)
         assertDecidedHidden()
-        // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できません」で, 決めたことの文が表示される
+        // 同じ問題で出力が列でない結果のカードでは, 判定が「確認できない」で, 決めたことの文が表示される
         waitOrReport("出力が列でない結果のカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("結果のカード")
         // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
@@ -558,7 +562,9 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません。")
         assertDecidedHidden()
         composeRule.onAllNodes(hasText("承知の上で結論を見る") and hasClickAction())[0].performScrollTo().performClick()
-        waitForText("この結果: ", substring = true)
+        // 判定のラベル (「この結果: 失敗」など) は ML-Studio の名前の表 (GET /names の verdicts) から出す
+        val verdictLabels = listOf("reliable", "unknown", "unreliable").map { screenNames().name(ScreenNames.VERDICTS, it) }
+        composeRule.waitUntilOrReport("判定のラベルが表示されませんでした") { verdictLabels.any { exists(it) } }
         composeRule.onNodeWithText("結論はまだ出していません。").assertDoesNotExist()
         // 決めたことは「詳しく」の中にある
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
@@ -803,7 +809,7 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません。")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
-        // 出力が列でない結果の保存したカードでも, 判定は「確認できません」で表示される
+        // 出力が列でない結果の保存したカードでも, 判定は「確認できない」で表示される
         waitOrReport("出力が列でない結果の保存したカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("保存した結果のカード")
 
@@ -917,11 +923,11 @@ class StudioE2ETest {
     private fun existsVectorCard(): Boolean = composeRule.onAllNodes(vectorCard).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉「確認できません」と決めたことの文 (「件を推論」) があるか確認する.
-     * 画面の他の場所の同じ文は数えない.
+     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉「確認できない」と決めたことの文 (「件を推論」) があるか確認する.
+     * 判定の言葉は ML-Studio の名前の表 (GET /names の verdict_heads) から出す. 画面の他の場所の同じ文は数えない.
      */
     private fun assertVectorCardShowsUnknown(where: String) {
-        for (text in listOf("確認できません", "件を推論")) {
+        for (text in listOf(screenNames().name(ScreenNames.VERDICT_HEADS, "unknown"), "件を推論")) {
             val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(vectorCard))
                 .fetchSemanticsNodes().isNotEmpty()
             assertTrue("$where に「$text」が表示されていません", found)
@@ -949,7 +955,7 @@ class StudioE2ETest {
             // 警告の学習の 2 つは必ず数える (他の問題で動く demo の学習に付いた警告も, 数に入ることがある)
             assertTrue("2 回目の確認で警告が 2 件以上ありません: $second", second is PollResult.Checked && second.warned >= 2)
             waitOrReport("学習の警告が通知されませんでした (${warningTitles()})", 10_000) {
-                warningTitles().containsAll(listOf("loss が NaN になりました。", "loss が下がっていません。"))
+                warningTitles().containsAll(warningTexts())
             }
             notifications.cancelAll()
             val third = runBlocking { poller.poll() }
@@ -1049,6 +1055,16 @@ class StudioE2ETest {
         }
         waitOrReport("問題のタブが開きませんでした") { exists("問題の一覧と進捗") }
     }
+
+    /**
+     * アプリが ML-Studio から受け取った名前の表 (GET /names). 名前はアプリに写しを持たないので, 画面の期待もこの表から作る.
+     * 表を持たない古い ML-Studio では空で, 名前はキーのまま出る. 段階と状態の名前は, 4 の手順で ML-Studio と同じ名前かを確認する.
+     */
+    private fun screenNames(): ScreenNames = container.screenNames.names.value
+
+    /** 学習の警告の 2 つの文 (loss が NaN か無限大, loss が下がらない). ML-Studio の名前の表の warnings から出す. */
+    private fun warningTexts(): List<String> =
+        listOf("loss_not_finite", "loss_stalled").map { screenNames().name(ScreenNames.WARNINGS, it) }
 
     /** [condition] が true になるのを待つ. 待ちの上限を超えたら, 画面のテキストを付けて失敗させる (CI のレポートで原因を追うため). */
     private fun waitOrReport(message: String, timeoutMillis: Long = 30_000, condition: () -> Boolean) =
@@ -1598,7 +1614,7 @@ class StudioE2ETest {
         /** ジョブのカードに表示する状態名 (ML-Studio が返す state_name). */
         val JOB_STATE_NAMES = listOf("実行中", "終了処理中", "完了", "中断", "失敗", "未完了")
 
-        /** ML-Studio の API が返す段階の状態と, アプリが表示する状態の名前. */
+        /** ML-Studio の API が返す段階の状態と, ML-Studio の名前の表 (GET /names の states) が返す状態の名前. */
         val STATE_NAMES = mapOf(
             "skip" to "不要",
             "blocked" to "前提が不足",

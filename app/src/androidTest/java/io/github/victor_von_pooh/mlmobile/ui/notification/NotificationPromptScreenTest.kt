@@ -17,7 +17,7 @@ import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,7 +41,7 @@ class NotificationPromptScreenTest {
 
     private fun showSection(state: Loadable<List<RunningJob>>) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 RunningJobsContent(
                     state = state,
                     failed = 0,
@@ -86,7 +86,7 @@ class NotificationPromptScreenTest {
         var allowed = 0
         var later = 0
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 NotificationPromptCard(NotificationPrompt.Ask, onAllow = { allowed++ }, onLater = { later++ }, onClose = {})
             }
         }
@@ -106,7 +106,7 @@ class NotificationPromptScreenTest {
     fun declinedCardTellsWhereToAllowAndCloses() {
         var closed = 0
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 NotificationPromptCard(NotificationPrompt.Declined, onAllow = {}, onLater = {}, onClose = { closed++ })
             }
         }
@@ -122,7 +122,7 @@ class NotificationPromptScreenTest {
     @Test
     fun noneShowsNothing() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 NotificationPromptCard(NotificationPrompt.None, onAllow = {}, onLater = {}, onClose = {})
             }
         }

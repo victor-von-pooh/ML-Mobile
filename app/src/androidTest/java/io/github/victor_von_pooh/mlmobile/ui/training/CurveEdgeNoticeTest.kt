@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -43,7 +43,7 @@ class CurveEdgeNoticeTest {
 
     @Test
     fun fillsNoticeAfterEmptyingAtEdgesAndClearsWhenLeaving() {
-        composeRule.setContent { MLMobileTheme { CurveChart(curve) } }
+        composeRule.setContent { NamedTheme { CurveChart(curve) } }
         composeRule.mainClock.autoAdvance = false
         assertNull(notice())
 

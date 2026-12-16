@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
+import io.github.victor_von_pooh.mlmobile.ui.common.messageText
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +109,7 @@ internal fun ResultsFilterBar(
                     Text(stringResource(R.string.results_filter_open))
                 }
                 FILTER_LEVELS.filter { it in filter.levels }.forEach { level ->
-                    val label = stringResource(filterLevelLabel(level))
+                    val label = levelName(level, LocalScreenNames.current)
                     val spoken = stringResource(R.string.results_filter_active_level, label)
                     // 選んだ判定は状態のチップで出す. 読み上げは「絞り込み中」を添えた文にし, カードのバッジと区別する
                     StatusChip(
@@ -266,7 +268,7 @@ private fun LevelChips(levels: List<VerdictLevel>, filter: ResultsFilter, onFilt
             FilterChip(
                 selected = level in filter.levels,
                 onClick = { onFilterChange(filter.toggleLevel(level)) },
-                label = { Text(stringResource(filterLevelLabel(level))) },
+                label = { Text(levelName(level, LocalScreenNames.current)) },
                 leadingIcon = {
                     // マークは文字の補い. 読み上げは文字で行うので読ませない
                     Icon(
@@ -293,16 +295,6 @@ internal fun FilterGroupLabel(@StringRes label: Int) {
         modifier = Modifier.semantics { heading() },
     )
 }
-
-/** 判定のチップの文字. チップの言葉は結果のカードの既定の見出し (「比べる相手を上回りました」など) に対応させる. */
-@StringRes
-fun filterLevelLabel(level: VerdictLevel): Int =
-    when (level) {
-        VerdictLevel.Good -> R.string.results_filter_level_good
-        VerdictLevel.Unclear -> R.string.results_filter_level_unclear
-        VerdictLevel.Bad -> R.string.results_filter_level_bad
-        VerdictLevel.None -> R.string.results_filter_level_none
-    }
 
 /**
  * 種類 [kind] のチップの名前. 一覧の結果から作った名前 [kindNames] を使う. 選んだ種類の結果が

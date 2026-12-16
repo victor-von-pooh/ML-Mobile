@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.share
 
+import io.github.victor_von_pooh.mlmobile.SAMPLE_SCREEN_NAMES
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -23,7 +24,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoClass
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailContent
 import io.github.victor_von_pooh.mlmobile.ui.results.resultShareTextOf
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -45,7 +46,7 @@ class ShareTest {
 
     private val red = InferenceResult(
         id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-01T09:30:00",
-        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
+        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
             put("reason", "比べる相手を明らかに下回りました。")
@@ -67,7 +68,7 @@ class ShareTest {
         composeRule.setContent {
             var acknowledged by remember { mutableStateOf(false) }
             CompositionLocalProvider(LocalTextSharer provides TextSharer { shared += it }) {
-                MLMobileTheme {
+                NamedTheme {
                     ResultDetailContent(
                         state = Loadable(value = listOf(red)),
                         resultId = red.id,
@@ -98,13 +99,13 @@ class ShareTest {
         composeRule.onNodeWithContentDescription("12/1 09:30 の結果を共有する").performScrollTo().performClick()
         assertEquals(2, shared.size)
         assertTrue(shared[1].contains("決めたこと: 決めた赤"))
-        assertTrue(shared[1].contains("この結果: 当てになりません"))
+        assertTrue(shared[1].contains("この結果: 当てにならない"))
         assertFalse(shared[1].contains("省いています"))
     }
 
     @Test
     fun resultTextUsesRealStrings() {
-        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "解約の引き止め", "p1", acknowledged = false)
+        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "解約の引き止め", "p1", acknowledged = false, names = SAMPLE_SCREEN_NAMES)
         assertEquals(
             "12/1 09:30 の結果\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
                 "学習の評価: 下回る。比べる相手を明らかに下回りました。\n" +
@@ -115,7 +116,7 @@ class ShareTest {
 
     @Test
     fun resultTextOmitsProblemIdUsedAsName() {
-        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "p-secret", "p-secret", acknowledged = true)
+        val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "p-secret", "p-secret", acknowledged = true, names = SAMPLE_SCREEN_NAMES)
         assertTrue(text.contains("問題: -"))
         assertFalse(text.contains("p-secret"))
     }
@@ -124,7 +125,7 @@ class ShareTest {
     fun chooserSharerDoesNotCrashWithoutReceivers() {
         // 共有を受ける側が無い環境でも落ちない (ChooserSharer の ActivityNotFoundException の扱い)
         composeRule.setContent {
-            MLMobileTheme { ShareButton(bundleName = null, textProvider = { "本文" }) }
+            NamedTheme { ShareButton(bundleName = null, textProvider = { "本文" }) }
         }
         composeRule.onNodeWithContentDescription("推論の結果を共有する").assertHasClickAction()
     }

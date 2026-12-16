@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -113,13 +114,14 @@ fun CurveChart(
     compare: CurveCompare? = null,
 ) {
     val resources = LocalContext.current.resources
+    val screenNames = LocalScreenNames.current
     // 比べているときは, 系列の名前にジョブの名前を付けて 2 つのジョブの系列を 1 つの並びにする
-    val styled = remember(curve, compare, resources) {
+    val styled = remember(curve, compare, resources, screenNames) {
         overlayLines(
             curve,
             compare,
             named = { job, name -> resources.getString(R.string.curve_compare_series, job, name) },
-            label = { curveSeriesLabel(resources, it) },
+            label = { curveSeriesLabel(screenNames, it) },
         )
     }
     val drawn = remember(styled) { styled.map { it.series } }

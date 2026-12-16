@@ -44,7 +44,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.PARTIAL_MARK_TAG
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
 import io.github.victor_von_pooh.mlmobile.ui.common.statusMarkTag
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -98,7 +98,7 @@ class ProblemsScreenTest {
 
     private fun show(state: Loadable<List<Problem>>, selectedId: String? = null) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ProblemsContent(
                     state = state,
                     selectedId = selectedId,
@@ -245,7 +245,7 @@ class ProblemsScreenTest {
             Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
         )
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ProblemsContent(
                     state = state,
                     selectedId = null,
@@ -268,7 +268,7 @@ class ProblemsScreenTest {
         var state by mutableStateOf(Loadable(value = listOf(churn)))
         val tester = StateRestorationTester(composeRule)
         tester.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ProblemsContent(state = state, selectedId = null, onRefresh = {}, onSelect = {}, onOpenConnect = {})
             }
         }
@@ -463,7 +463,7 @@ class ProblemsScreenTest {
         composeRule.setContent {
             // LocalLifecycleOwner を差し替え, 画面が見えた, 裏に回ったの出来事をテストから起こす
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                MLMobileTheme {
+                NamedTheme {
                     ProblemsScreen(viewModel = viewModel, selectedId = null, onSelect = {}, onLoaded = {}, onOpenConnect = {})
                 }
             }
