@@ -97,11 +97,11 @@ fun ScreenNames.toJson(): JsonElement =
     }
 
 /**
- * 名前の表を読む. 経路が無い古い ML-Studio (404) は, 空の表を読めたものとする (全ての名前をキーのまま出す).
- * 他の失敗はそのまま返す.
+ * 名前の表を読む. `GET /names` が無い古い ML-Studio (404) は, 空の表を読めたものとする (全ての名前をキーのまま出す).
+ * 他の失敗はそのまま返す. 結果は接続の状態に記録しない (画面の裏で読むので, 接続の状態は画面が読んだ結果だけで決めるため).
  */
 suspend fun StudioClient.fetchScreenNames(): ApiResult<ScreenNames> =
-    when (val result = get(NAMES_PATH, JsonElement.serializer())) {
+    when (val result = get(NAMES_PATH, JsonElement.serializer(), recordStatus = false)) {
         is ApiResult.Ok -> ApiResult.Ok(parseScreenNames(result.value))
         is ApiResult.Failed ->
             if (result.problem == ApiProblem.NotFound) ApiResult.Ok(ScreenNames.EMPTY) else result
@@ -130,6 +130,9 @@ class ScreenNamesStore(private val file: File, private val io: CoroutineDispatch
     /** 表を読めた接続先のキー. まだ読めていなければ null. */
     private var loadedFor: Int? = null
 
+    /** 最後に読み始めた接続先のキー. 消した後は null. 読み終えたときに, これと同じキーの表だけを書く. */
+    private var requested: Int? = null
+
     /** 今の表. まだ持っていなければ, 端末に保存した表を読む (通信はしない). */
     suspend fun cached(): ScreenNames = mutex.withLock { restoreLocked() }
 
@@ -140,13 +143,15 @@ class ScreenNamesStore(private val file: File, private val io: CoroutineDispatch
     suspend fun load(key: Int, fetch: suspend () -> ApiResult<ScreenNames>) {
         val needed = mutex.withLock {
             restoreLocked()
-            loadedFor != key
+            (loadedFor != key).also { if (it) requested = key }
         }
         if (!needed) return
         // 読む間は鍵を持たない (ウィジェットなどが保存した表を待たずに読めるようにするため)
         val result = fetch()
         if (result !is ApiResult.Ok) return
         mutex.withLock {
+            // 読んでいる間に接続先を消したか替えたときは書かない (前の接続先の表を書き戻さないため)
+            if (requested != key) return
             _names.value = result.value
             loadedFor = key
             write(result.value)
@@ -158,6 +163,7 @@ class ScreenNamesStore(private val file: File, private val io: CoroutineDispatch
         mutex.withLock {
             _names.value = ScreenNames.EMPTY
             loadedFor = null
+            requested = null
             restored = true
             withContext(io) { runCatching { file.delete() } }
         }

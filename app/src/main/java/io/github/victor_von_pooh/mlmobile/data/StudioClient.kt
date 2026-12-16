@@ -28,12 +28,20 @@ class StudioClient(
      * 保存した接続先の ML-Studio の [path] を GET で読む. 保存していなければ送らずに [ApiProblem.NoConnection] を返す.
      *
      * 引数の意味は [StudioApi.get] と同じ. 名前は Ktor の `client.get` と同じだが, ML-Studio のスマホ用の API に限ったもの.
+     *
+     * @param recordStatus 結果を接続の状態 ([status]) に記録するか. 画面の裏で読むもの (名前の表) は記録しない.
+     *   画面が読んでいない間の結果で, 上の帯や接続の画面に出す状態を書き換えないため
      */
     suspend fun <T> get(
         path: String,
         deserializer: DeserializationStrategy<T>,
         query: Map<String, String> = emptyMap(),
+        recordStatus: Boolean = true,
     ): ApiResult<T> {
+        if (!recordStatus) {
+            val connection = store.connection.first() ?: return ApiResult.Failed(ApiProblem.NoConnection)
+            return api.get(connection, path, deserializer, query)
+        }
         val ticket = status.begin()
         // first は Flow の最初の値を 1 つだけ受け取って読むのをやめる
         val connection = store.connection.first() ?: return noConnection(ticket)

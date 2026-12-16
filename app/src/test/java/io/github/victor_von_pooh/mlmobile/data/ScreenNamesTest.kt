@@ -74,6 +74,34 @@ class ScreenNamesTest {
     }
 
     @Test
+    fun fetchingNamesDoesNotChangeConnectionState() = runTest {
+        val engine = MockEngine { respond("", HttpStatusCode.ServiceUnavailable) }
+        val store = ConnectionStore(MemoryDataStore(), FakeTokenCipher())
+        store.save(Connection("http://mac.example.ts.net:8000", "secret-token"))
+        val status = StudioStatus()
+
+        StudioClient(store, StudioApi(engine), status).fetchScreenNames()
+
+        // 名前の表は画面の裏で読むので, 上の帯や接続の画面に出す状態は書き換えない
+        assertEquals(ConnectionState.Unknown, status.connection.value)
+    }
+
+    @Test
+    fun clearWhileLoadingDoesNotWriteBackOldTable() = runTest {
+        val file = File(dir, "names.json")
+        val store = ScreenNamesStore(file, StandardTestDispatcher(testScheduler))
+
+        // 読んでいる間に接続先を消すと, 前の接続先の表を書き戻さない
+        store.load(1) {
+            store.clear()
+            ApiResult.Ok(names)
+        }
+
+        assertEquals(ScreenNames.EMPTY, store.names.value)
+        assertFalse(file.exists())
+    }
+
+    @Test
     fun loadsOncePerConnectionAndKeepsOldTableOnFailure() = runTest {
         val store = ScreenNamesStore(File(dir, "names.json"), StandardTestDispatcher(testScheduler))
         var calls = 0
