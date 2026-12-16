@@ -17,7 +17,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +34,7 @@ class CommonPartsTest {
 
     private fun show(state: Loadable<String>, snapshotNote: String? = null, snapshotSubject: SnapshotSubject = SnapshotSubject.List) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 LoadableColumn(
                     title = "問題の一覧と進捗",
                     state = state,
@@ -203,7 +203,7 @@ class CommonPartsTest {
     @Test
     fun progressSubjectSaysProgressInSnapshotBannerAndWithoutTime() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 androidx.compose.foundation.layout.Column {
                     // ML-Studio が返したエラーのときの帯と, 時刻が読めないときの帯
                     SnapshotBanner(savedAt = "2026-11-30T21:05:00", subject = SnapshotSubject.Progress)

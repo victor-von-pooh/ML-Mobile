@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
+import io.github.victor_von_pooh.mlmobile.ui.common.messageText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -180,11 +182,12 @@ fun ResultDetailContent(
             share = if (result != null && title != null) {
                 {
                     val context = LocalContext.current
+                    val names = LocalScreenNames.current
                     // 隠している間も共有はできる. その間の文は結論を省く (resultShareTextOf).
                     // 読み上げは「12/10 22:53 の結果を共有する」(題をそのまま渡すと「の結果」が重なるため, 時刻だけを渡す)
                     ShareButton(
                         bundleName = formatTime(result.createdAt),
-                        textProvider = { resultShareTextOf(context, result, title, problemName, problemId, acknowledged) },
+                        textProvider = { resultShareTextOf(context, result, title, problemName, problemId, acknowledged, names) },
                     )
                 }
             } else {
@@ -292,7 +295,7 @@ private fun ResultDetailCard(
                 // 学習の評価のバッジと同じく見出しにする (読み上げの見出しの移動で止まれるように)
                 StatusChip(
                     meaning = brief.verdictType.statusMeaning(),
-                    text = stringResource(verdictLabel(brief.verdictType)),
+                    text = messageText(verdictLabel(brief.verdictType, LocalScreenNames.current)),
                     modifier = Modifier.semantics { heading() },
                 )
             }
@@ -325,18 +328,6 @@ private fun ResultDetailCard(
         }
     }
 }
-
-/**
- * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める.
- * 判定の値が無いときと未知の値は「この結果: 判定できない」(灰) にする.
- */
-internal fun verdictLabel(verdict: Verdict): Int =
-    when (verdict) {
-        Verdict.Reliable -> R.string.results_label_reliable
-        Verdict.Unreliable -> R.string.results_label_unreliable
-        Verdict.Unknown -> R.string.results_label_unknown
-        Verdict.Unrecognized -> R.string.results_label_unrecognized
-    }
 
 /** 結論. 「結論」, 大きな 1 文, 補足の 1 文. 判定のバッジは上のバッジの行で出す. */
 @Composable
@@ -374,7 +365,7 @@ private fun ReasonsSection(brief: Brief) {
             // 印は読み上げない (見出しの文で伝わるため)
             if (!reliable) StatusMark(StatusMeaning.Caution)
             Text(
-                text = stringResource(reasonsHeading(brief.verdictType)),
+                text = reasonsHeading(brief.verdictType, LocalScreenNames.current),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
@@ -388,17 +379,6 @@ private fun ReasonsSection(brief: Brief) {
         }
     }
 }
-
-/**
- * 理由の見出し. 確認できない (`unknown`) のは失敗ではなく, まだ確かめられないということなので,
- * 「なぜ当てにできないか」と分けて「なぜ確認できないか」にする. 判定の値が無いときと未知の値は「なぜ当てにできないか」.
- */
-internal fun reasonsHeading(verdict: Verdict): Int =
-    when (verdict) {
-        Verdict.Reliable -> R.string.results_reasons_reliable
-        Verdict.Unknown -> R.string.results_reasons_unknown
-        Verdict.Unreliable, Verdict.Unrecognized -> R.string.results_reasons_unreliable
-    }
 
 /** タップして別の画面を開く 1 行. 行の全体をタップでき, 高さは 48dp 以上. */
 @Composable
@@ -496,7 +476,7 @@ private fun MoreSection(
 private fun ResultDetailContentPreview() {
     val result = InferenceResult(
         id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = "2026-11-30T21:05:00+09:00",
-        brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
+        brief = Brief(decided = "a", verdict = "unreliable", reason = "当てにならない", next = "b"),
         experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
     )
     MLMobileTheme {

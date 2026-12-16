@@ -40,7 +40,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.results.closeResultsFilter
 import io.github.victor_von_pooh.mlmobile.ui.results.openResultsFilter
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -75,7 +75,7 @@ class ResultsFilterNavigationTest {
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
 
-    /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差なし) の既製のモデル. */
+    /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差がはっきりしない) の既製のモデル. */
     private val threeResults = listOf(
         result("g", "image", "good", "01:00"),
         result("y", "ready", "unclear", "02:00"),
@@ -108,7 +108,7 @@ class ResultsFilterNavigationTest {
         activity.setContent {
             val density = if (widthClass.isExpanded) Density(1f) else LocalDensity.current
             CompositionLocalProvider(LocalDensity provides density) {
-                MLMobileTheme {
+                NamedTheme {
                     MainScreen(
                         container = container,
                         widthClass = widthClass,
@@ -274,7 +274,7 @@ class ResultsFilterNavigationTest {
 
     private fun showSnapshotTraining(activity: ComponentActivity) {
         activity.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

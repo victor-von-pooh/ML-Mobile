@@ -30,7 +30,7 @@ import io.github.victor_von_pooh.mlmobile.ui.problems.STAGE_STRIP_TAG
 import io.github.victor_von_pooh.mlmobile.ui.results.FILTER_BAR_TAG
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsContent
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsFilter
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.testing.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.buildJsonObject
@@ -58,7 +58,7 @@ class TopRegionFitTest {
 
     private fun show(content: @Composable () -> Unit) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Box(Modifier.fillMaxWidth().height(CONTENT_HEIGHT)) { content() }
             }
         }
@@ -104,7 +104,7 @@ class TopRegionFitTest {
     fun resultsTabWithFilterSelected() {
         fun result(id: String, kind: String, level: String) = InferenceResult(
             id = id, bundle = "解約の予測", kind = kind, createdAt = "2026-12-01T09:30:00",
-            brief = Brief(decided = "決めたこと", verdict = "reliable", reason = "当てになります", next = "次にすること"),
+            brief = Brief(decided = "決めたこと", verdict = "reliable", reason = "当てになる", next = "次にすること"),
             experimentVerdictJson = buildJsonObject {
                 put("level", level)
                 put("reason", "理由")

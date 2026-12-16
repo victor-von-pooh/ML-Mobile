@@ -6,7 +6,9 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.widget.WidgetFailure
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import io.github.victor_von_pooh.mlmobile.widget.WidgetState
+import io.github.victor_von_pooh.mlmobile.widget.runningName
 import io.github.victor_von_pooh.mlmobile.widget.withOthers
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
 
 /**
@@ -28,8 +30,11 @@ data class TileText(
     val active: Boolean,
 )
 
-/** 保存した状態 [snapshot] から, タイルの文を決める. null なら, まだ一度も読んでいない. */
-fun tileTextOf(snapshot: WidgetSnapshot?): TileText {
+/**
+ * 保存した状態 [snapshot] から, タイルの文を決める. null なら, まだ一度も読んでいない.
+ * [names] は ML-Studio から受け取った名前の表で, 「実行中 3 / 10」の「実行中」に使う.
+ */
+fun tileTextOf(snapshot: WidgetSnapshot?, names: ScreenNames): TileText {
     if (snapshot == null) {
         val never = Message(R.string.widget_never_updated)
         return TileText(never, never, notice = null, active = false)
@@ -50,7 +55,7 @@ fun tileTextOf(snapshot: WidgetSnapshot?): TileText {
             } else {
                 TileText(Message(R.string.tile_unreadable), Message(R.string.widget_unreadable_compact), notice, false)
             }
-        is WidgetState.Job -> jobText(state, notice).withOthers(state.others)
+        is WidgetState.Job -> jobText(state, notice, names).withOthers(state.others)
     }
 }
 
@@ -61,19 +66,19 @@ private fun TileText.withOthers(others: Int): TileText =
 private fun plain(status: Message, notice: Message?) = TileText(status, status, notice, active = false)
 
 /** ジョブの状態の文. 動いている間は「実行中 3 / 10」, 他は学習のタブと同じ状態の語. */
-private fun jobText(job: WidgetState.Job, notice: Message?): TileText =
+private fun jobText(job: WidgetState.Job, notice: Message?, names: ScreenNames): TileText =
     when (JobState.of(job.state)) {
         JobState.Running -> {
             val epoch = job.epoch
             val total = job.epochTotal
             when {
                 epoch != null && total != null -> TileText(
-                    Message(R.string.widget_running_of, listOf(epoch, total)),
-                    Message(R.string.widget_running_spoken, listOf(epoch, total)),
+                    Message(R.string.widget_running_of, listOf(runningName(names), epoch, total)),
+                    Message(R.string.widget_running_spoken, listOf(runningName(names), epoch, total)),
                     notice,
                     active = true,
                 )
-                epoch != null -> Message(R.string.widget_running_current, listOf(epoch)).let { TileText(it, it, notice, true) }
+                epoch != null -> Message(R.string.widget_running_current, listOf(runningName(names), epoch)).let { TileText(it, it, notice, true) }
                 else -> jobStateName(job.stateName, job.state).let { TileText(it, it, notice, true) }
             }
         }

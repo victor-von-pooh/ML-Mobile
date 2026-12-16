@@ -513,7 +513,7 @@ class StudioMultiE2ETest {
     private fun widgetProblemLine(): String {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val snapshot = runBlocking { container.widgetStore.snapshot() }
-        return widgetText(snapshot).problem?.resolve(context).orEmpty()
+        return widgetText(snapshot, container.screenNames.names.value).problem?.resolve(context).orEmpty()
     }
 
     /** アプリが送った通知が [count] 件になるまで最大 10 秒待ち, そのときの通知を返す. Android が自動で追加するグループのサマリーは数えない. */

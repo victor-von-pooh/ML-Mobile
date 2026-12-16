@@ -9,7 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.testing.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -49,7 +49,7 @@ class StageRowWrapTest {
     private fun show(fontScale: Float) {
         RuntimeEnvironment.setFontScale(fontScale)
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 ProblemsContent(
                     state = Loadable(value = listOf(problem)),
                     selectedId = problem.id,

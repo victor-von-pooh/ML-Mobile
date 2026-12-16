@@ -32,7 +32,7 @@ import io.github.victor_von_pooh.mlmobile.ui.main.MainScreen
 import io.github.victor_von_pooh.mlmobile.ui.main.MainViewModel
 import io.github.victor_von_pooh.mlmobile.ui.main.WidthClass
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -112,7 +112,7 @@ class AutoRefreshTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val content = @Composable {
-                MLMobileTheme {
+                NamedTheme {
                     TrainingScreen(
                         viewModel = viewModel,
                         problemName = "解約の引き止め",
@@ -306,7 +306,7 @@ class AutoRefreshTest {
         // 問題を選んでいない状態から始める. 作るのは setContent の外にする (Compose の中で ViewModel を作らないため)
         val mainViewModel = MainViewModel(SavedStateHandle())
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

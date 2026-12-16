@@ -12,7 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +31,7 @@ class DangerButtonsTest {
 
     private fun show(enabled: Boolean) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 Column {
                     DangerOutlinedButton(text = "学習を止める", onClick = { clicks += "outlined" }, enabled = enabled)
                     DangerTextButton(text = "削除する", onClick = { clicks += "text" })

@@ -43,6 +43,8 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
         val soon = inputData.getBoolean(KEY_SOON, false)
         // 通知をオフにした後に残った短い間隔の仕事は, 何もせずに終わる (取り消しと入れ違いになったときのため)
         if (soon && !container.settingsStore.notificationsEnabled.first()) return Result.success()
+        // 通知の文に使う名前の表を, 通信せずに端末から読んでおく (アプリが止まった後に仕事だけが動くことがあるため)
+        container.screenNames.cached()
         val poller = trainingEventsPollerOf(applicationContext, container)
         val result: PollResult? = try {
             // 定期の仕事と短い間隔の仕事が同時に動いても, 同じ since で 2 回読まないよう 1 つずつ確認する
@@ -108,7 +110,8 @@ internal fun trainingEventsPollerOf(
     container: AppContainer,
     now: () -> LocalTime = { LocalTime.now() },
 ): TrainingEventsPoller {
-    val notifier = TrainingNotifier(context)
+    // 名前の表は, 仕事の始めに端末から読んだもの ([TrainingEventsWorker.doWork]) か, アプリが読んだものを使う
+    val notifier = TrainingNotifier(context, names = { container.screenNames.names.value })
     return TrainingEventsPoller(
         client = container.studioClient,
         store = container.connectionStore,

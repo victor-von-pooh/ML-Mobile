@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.notification
 
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.FinalLoss
 import io.github.victor_von_pooh.mlmobile.data.JobState
@@ -23,25 +25,29 @@ class TrainingNotificationTest {
 
     @Test
     fun warningTitleUsesTheSameTextAsTheScreen() {
-        assertEquals(R.string.training_warning_not_finite, warningTitle(TrainingWarning.LossNotFinite))
-        assertEquals(R.string.training_warning_stalled, warningTitle(TrainingWarning.LossStalled))
-        assertNull(warningTitle(TrainingWarning.None))
+        assertEquals("loss が NaN か無限大になりました。", warningTitle(TrainingWarning.LossNotFinite, SAMPLE_SCREEN_NAMES))
+        assertEquals("loss が下がっていません。", warningTitle(TrainingWarning.LossStalled, SAMPLE_SCREEN_NAMES))
+        assertNull(warningTitle(TrainingWarning.None, SAMPLE_SCREEN_NAMES))
+        // 名前の表を返さない古い ML-Studio では値のまま
+        assertEquals("loss_stalled", warningTitle(TrainingWarning.LossStalled, ScreenNames.EMPTY))
     }
 
     @Test
     fun lossLineDependsOnSeries() {
-        assertEquals(R.string.notification_training_loss_valid, lossLineRes(FinalLoss(true, 0.1, 3.0)))
-        assertEquals(R.string.notification_training_loss_train, lossLineRes(FinalLoss(false, 0.1, 3.0)))
+        assertEquals("検証用の loss", lossSeriesName(FinalLoss(true, 0.1, 3.0), SAMPLE_SCREEN_NAMES))
+        assertEquals("学習用の loss", lossSeriesName(FinalLoss(false, 0.1, 3.0), SAMPLE_SCREEN_NAMES))
+        // 名前の表を返さない古い ML-Studio では系列の値のまま
+        assertEquals("valid/loss", lossSeriesName(FinalLoss(true, 0.1, 3.0), ScreenNames.EMPTY))
     }
 
     @Test
     fun bodyCombinesProblemAndLossInAllFourCases() {
         assertEquals(
-            NotificationBody("問題: A / 検証の loss 0.123 (10 エポック目)", "問題: A\n検証の loss 0.123 (10 エポック目)"),
-            notificationBody("問題: A", "検証の loss 0.123 (10 エポック目)"),
+            NotificationBody("問題: A / 検証用の loss 0.123 (10 エポック目)", "問題: A\n検証用の loss 0.123 (10 エポック目)"),
+            notificationBody("問題: A", "検証用の loss 0.123 (10 エポック目)"),
         )
         assertEquals(NotificationBody("問題: A", null), notificationBody("問題: A", null))
-        assertEquals(NotificationBody("検証の loss 0.123 (10 エポック目)", null), notificationBody(null, "検証の loss 0.123 (10 エポック目)"))
+        assertEquals(NotificationBody("検証用の loss 0.123 (10 エポック目)", null), notificationBody(null, "検証用の loss 0.123 (10 エポック目)"))
         assertEquals(NotificationBody(null, null), notificationBody(null, null))
     }
 

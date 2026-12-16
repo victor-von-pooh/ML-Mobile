@@ -40,7 +40,7 @@ class ShareTextTest {
             experimentHeadline = headline,
             hasBrief = hasBrief,
             decided = "解約しそうな顧客を見分けます",
-            verdictText = "当てになります. accuracy は 91% です",
+            verdictText = "当てになる. accuracy は 91% です",
             next = "新しい顧客で試してください",
             holdBrief = hold,
         )
@@ -54,7 +54,7 @@ class ShareTextTest {
                 "種類: 画像",
                 "推論した時刻: 2026/12/1 09:30",
                 "決めたこと: 解約しそうな顧客を見分けます",
-                "この結果: 当てになります. accuracy は 91% です",
+                "この結果: 当てになる. accuracy は 91% です",
                 "学習の評価: 比べる相手を上回りました",
                 "次にすること: 新しい顧客で試してください",
             ).joinToString("\n"),
@@ -69,7 +69,7 @@ class ShareTextTest {
         assertTrue(text.endsWith("要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。"))
         assertFalse(text.contains("赤"))
         assertFalse(text.contains("解約しそうな顧客"))
-        assertFalse(text.contains("当てになります"))
+        assertFalse(text.contains("当てになる"))
         assertFalse(text.contains("新しい顧客"))
     }
 

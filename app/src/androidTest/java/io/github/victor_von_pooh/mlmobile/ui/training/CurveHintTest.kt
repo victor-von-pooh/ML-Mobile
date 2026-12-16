@@ -19,7 +19,7 @@ import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalOnceHints
 import io.github.victor_von_pooh.mlmobile.ui.common.OnceHints
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
@@ -49,7 +49,7 @@ class CurveHintTest {
     private fun show() {
         composeRule.setContent {
             var open by remember { mutableStateOf(true) }
-            MLMobileTheme {
+            NamedTheme {
                 CompositionLocalProvider(LocalOnceHints provides hints) {
                     Column {
                         Button(onClick = { open = !open }) { Text(if (open) "閉じる曲線" else "開く曲線") }

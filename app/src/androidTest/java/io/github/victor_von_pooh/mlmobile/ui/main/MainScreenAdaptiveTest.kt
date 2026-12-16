@@ -43,7 +43,7 @@ import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.ui.problems.ProblemsViewModel
 import io.github.victor_von_pooh.mlmobile.ui.problems.clickCardHeader
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -103,7 +103,7 @@ class MainScreenAdaptiveTest {
             // 広い幅は 2 列が収まる大きさにするため, 密度を 1 に下げる
             val density = if (widthClass.isExpanded) Density(1f) else LocalDensity.current
             CompositionLocalProvider(LocalDensity provides density) {
-                MLMobileTheme {
+                NamedTheme {
                     MainScreen(
                         container = container,
                         onOpenConnect = {},
@@ -242,7 +242,7 @@ class MainScreenAdaptiveTest {
             activity.setContent {
                 val density = if (widthClass.value.isExpanded) Density(1f) else LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides density) {
-                    MLMobileTheme {
+                    NamedTheme {
                         MainScreen(
                             container = container,
                             onOpenConnect = {},
@@ -289,7 +289,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                    MLMobileTheme {
+                    NamedTheme {
                         MainScreen(
                             container = container,
                             onOpenConnect = {},
@@ -329,7 +329,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                    MLMobileTheme {
+                    NamedTheme {
                         Box(Modifier.size(800.dp, 360.dp)) {
                             MainScreen(
                                 container = container,
@@ -367,7 +367,7 @@ class MainScreenAdaptiveTest {
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                    MLMobileTheme {
+                    NamedTheme {
                         MainScreen(
                             container = container,
                             onOpenConnect = {},

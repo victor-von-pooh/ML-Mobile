@@ -18,7 +18,7 @@ import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsViewModel
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +38,7 @@ class NotificationOpensResultTest {
         id = id,
         bundle = "パッケージ $id",
         kind = "image", kindName = "画像",
-        brief = Brief(decided = decided, verdict = "reliable", reason = "当てになります", next = "試してください"),
+        brief = Brief(decided = decided, verdict = "reliable", reason = "当てになる", next = "試してください"),
     )
 
     /** 取得する結果の一覧. テストの途中で替えて, 後から結果が増えたことを作る. */
@@ -58,7 +58,7 @@ class NotificationOpensResultTest {
 
     private fun show() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

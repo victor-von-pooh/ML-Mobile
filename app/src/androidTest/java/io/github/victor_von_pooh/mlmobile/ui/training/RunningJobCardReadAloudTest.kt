@@ -15,7 +15,7 @@ import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.largefont.talkBackOrderOfAll
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +36,7 @@ class RunningJobCardReadAloudTest {
     @Test
     fun cardReadsProblemNameStateAndEpochAsOneButton() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 RunningJobsContent(
                     state = Loadable(value = listOf(RunningJob("p1", "解約の引き止め", job)), loadedAtMs = 0L),
                     failed = 0,
@@ -64,7 +64,7 @@ class RunningJobCardReadAloudTest {
     @Test
     fun warningIsReadOnceRightAfterTheStateNameOnlyInItsOwnCard() {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 RunningJobsContent(
                     state = Loadable(
                         value = listOf(
@@ -87,17 +87,17 @@ class RunningJobCardReadAloudTest {
         // 問題名と状態名の次に「警告: …」を読み上げ, その後にエポックを読み上げる. 警告の無いカードは警告を読み上げない
         assertEquals(
             listOf(
-                listOf("解約の引き止め", "実行中", "警告: loss が NaN になりました。", "エポック 3 / 20"),
+                listOf("解約の引き止め", "実行中", "警告: loss が NaN か無限大になりました。", "エポック 3 / 20"),
                 listOf("図形の仕分け", "実行中", "警告: loss が下がっていません。", "エポック 3 / 20"),
                 listOf("需要の予測", "実行中", "エポック 3 / 20"),
             ),
             cards.map { it.config.getOrNull(SemanticsProperties.ContentDescription) },
         )
         // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
-        assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "loss が NaN になりました。" })
+        assertTrue(cards[0].config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "loss が NaN か無限大になりました。" })
         // カードの外に, 警告を読み上げる要素が別に無い
         val order = composeRule.talkBackOrderOfAll()
-        assertEquals(1, order.count { it.contains("loss が NaN になりました。") })
+        assertEquals(1, order.count { it.contains("loss が NaN か無限大になりました。") })
         assertEquals(1, order.count { it.contains("loss が下がっていません。") })
     }
 }

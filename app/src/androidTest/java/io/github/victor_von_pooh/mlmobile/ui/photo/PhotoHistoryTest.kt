@@ -34,7 +34,7 @@ import io.github.victor_von_pooh.mlmobile.data.PhotoHistoryStore
 import io.github.victor_von_pooh.mlmobile.data.PhotoPrediction
 import io.github.victor_von_pooh.mlmobile.ui.common.SELECTED_CHIP_ICON_TAG
 import io.github.victor_von_pooh.mlmobile.ui.main.waitUntilCount
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -89,7 +89,7 @@ class PhotoHistoryTest {
             history = store,
         )
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoScreen(viewModel = viewModel, problemName = "図形の仕分け", onOpenConnect = {})
             }
         }
@@ -240,7 +240,7 @@ class PhotoHistoryTest {
             io.github.victor_von_pooh.mlmobile.ui.common.Loadable<List<PhotoBundle>>(loading = true),
         )
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = bundles.value,
                     selectedBundle = null,
@@ -386,7 +386,7 @@ class PhotoHistoryTest {
         filterState: androidx.compose.runtime.MutableState<PhotoHistoryFilter>,
     ) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 PhotoContent(
                     bundles = io.github.victor_von_pooh.mlmobile.ui.common.Loadable(loading = true),
                     selectedBundle = null,

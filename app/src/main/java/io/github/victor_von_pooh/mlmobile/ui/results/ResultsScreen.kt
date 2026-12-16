@@ -1,5 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
+import io.github.victor_von_pooh.mlmobile.ui.common.messageText
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -292,24 +294,13 @@ internal fun ExperimentBadge(verdict: ExperimentVerdict) {
     val level = verdict.levelType
     StatusChip(
         meaning = level.statusMeaning(),
-        text = stringResource(R.string.results_training_badge, stringResource(filterLevelLabel(level))),
+        text = stringResource(R.string.results_training_badge, levelName(level, LocalScreenNames.current)),
         modifier = Modifier.semantics { heading() },
     )
 }
 
-/**
- * 学習の評価の理由の文. 緑, 黄, 赤は判定の理由 (無ければ既定の文) を, 灰は判定の理由があるときだけ返す
- * (判定できないことはバッジで伝わるため). 出さないときは null.
- */
-@Composable
-internal fun experimentReasonText(verdict: ExperimentVerdict): String? {
-    val level = verdict.levelType
-    return when {
-        usesReasonAsHeadline(verdict) -> verdict.reason
-        level == VerdictLevel.None -> experimentGrayReason(verdict)
-        else -> stringResource(experimentHeadlineId(level))
-    }
-}
+/** 学習の評価のバッジの次の行の文 ([experimentReason]). 出さないときは null. */
+internal fun experimentReasonText(verdict: ExperimentVerdict): String? = experimentReason(verdict)
 
 /**
  * 結論を出していない理由の見出しと本文. 結果のタブの隠した要約と, 写真の赤の結果で同じ文を使う.
@@ -407,13 +398,13 @@ private fun JudgementHeading(@StringRes label: Int) {
 }
 
 /**
- * この結果の文. 判定の言葉 (当てになります など) だけを太字にして, 理由の続きを並べる (ML-Provide と同じ).
+ * この結果の文. 判定の言葉 (当てになる など) だけを太字にして, 理由の続きを並べる (ML-Provide と同じ).
  * 判定も理由も無ければ null (「-」を表示する).
  */
 @Composable
 private fun verdictText(brief: Brief): AnnotatedString? {
     if (brief.verdict == null && brief.reason == null) return null
-    val head = stringResource(verdictName(brief.verdictType))
+    val head = messageText(verdictHead(brief.verdictType, LocalScreenNames.current))
     val rest = reasonRest(head, brief.reason)
     // buildAnnotatedString は, 部分ごとに文字の飾りを変えた 1 つの文を作る
     return buildAnnotatedString {
@@ -467,7 +458,7 @@ private fun ResultsContentPreview() {
             brief = Brief(
                 decided = "解約しそうな顧客を見分けます",
                 verdict = "reliable",
-                reason = "当てになります。検証の accuracy は 91% です",
+                reason = "当てになる。検証の accuracy は 91% です",
                 next = "新しい顧客で試してください",
             ),
             experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },

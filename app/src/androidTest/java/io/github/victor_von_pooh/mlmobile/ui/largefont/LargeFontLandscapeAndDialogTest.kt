@@ -28,7 +28,7 @@ import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoContent
 import io.github.victor_von_pooh.mlmobile.ui.photo.PhotoSend
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsState
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import org.junit.Rule
@@ -45,7 +45,7 @@ class LargeFontLandscapeAndDialogTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun showLarge(content: @Composable () -> Unit) {
-        composeRule.setContent { LargeFont { MLMobileTheme { content() } } }
+        composeRule.setContent { LargeFont { NamedTheme { content() } } }
     }
 
     private fun showLandscape(content: @Composable () -> Unit) = showLarge {

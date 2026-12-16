@@ -66,7 +66,7 @@ import io.github.victor_von_pooh.mlmobile.ui.results.ResultDetailContent
 import io.github.victor_von_pooh.mlmobile.ui.results.ResultsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsContent
 import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsState
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
@@ -90,7 +90,7 @@ class LargeFontTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun showLarge(content: @androidx.compose.runtime.Composable () -> Unit) {
-        composeRule.setContent { LargeFont { MLMobileTheme { content() } } }
+        composeRule.setContent { LargeFont { NamedTheme { content() } } }
     }
 
     // ---- ML-Studio との接続 ----
@@ -294,7 +294,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("loss が NaN になりました。").assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN か無限大になりました。").assertIsDisplayed()
         // 欄は縦に並べるだけで, 画面の外のカードは描かれないことがある. 文があることだけを確認する
         composeRule.onNodeWithText("loss が下がっていません。").assertExists()
         composeRule.assertFitsLargeFont()
@@ -314,7 +314,7 @@ class LargeFontTest {
             )
         }
 
-        composeRule.onNodeWithText("loss が NaN になりました。").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("loss が NaN か無限大になりました。").performScrollTo().assertIsDisplayed()
         composeRule.assertFitsLargeFont()
     }
 
@@ -346,7 +346,7 @@ class LargeFontTest {
         brief = Brief(
             decided = "解約しそうな顧客を見分けます",
             verdict = "reliable",
-            reason = "当てになります。accuracy は 91% です",
+            reason = "当てになる。accuracy は 91% です",
             next = "新しい顧客で試してください",
         ),
         experimentVerdictJson = buildJsonObject {
@@ -356,7 +356,7 @@ class LargeFontTest {
     )
     private val red = InferenceResult(
         id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル",
-        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てになりません", next = "次の赤"),
+        brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
             put("reason", "比べる相手を明らかに下回りました。")

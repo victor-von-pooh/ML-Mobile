@@ -54,7 +54,7 @@
     <string name="main_selected_problem">問題: %1$s</string>
     <string name="main_no_problem">問題のタブで問題を選んでください。</string>
 
-    <!-- 問題の一覧と進捗の画面. 段階の名前と状態の名前は ML-Studio と同じ語 -->
+    <!-- 問題の一覧と進捗の画面. 段階の名前と状態の名前はここに置かず, ML-Studio の GET /names から受け取る -->
     <string name="problems_hint">問題をタップして選ぶと、学習、結果、写真のタブでその問題を使います。</string>
     <string name="problems_empty">問題がありません。Mac の ML-Studio を開き、問題の設定の段階で問題を作ってください。</string>
     <string name="problems_selected">選択中</string>
@@ -84,18 +84,7 @@
     <string name="stage_detail_mark_closed">▼</string>
     <string name="stage_detail_opened">開いています</string>
     <string name="stage_detail_closed">閉じています</string>
-    <string name="stage_problem">問題の設定</string>
-    <string name="stage_data">データの分析</string>
-    <string name="stage_model">モデルの作成・選定</string>
-    <string name="stage_train">学習・評価</string>
-    <string name="stage_infer">推論</string>
-    <string name="state_skip">不要</string>
-    <string name="state_blocked">前提が不足</string>
-    <string name="state_running">実行中</string>
-    <string name="state_stale">古い</string>
-    <string name="state_partial">途中</string>
-    <string name="state_done">済み</string>
-    <string name="state_none">未着手</string>
+    <!-- アプリが知らない段階の状態. ML-Studio の名前の表に無い値なので, ここに置く -->
     <string name="state_unknown">不明</string>
     <!-- 値が無い (読めない段階) ときの表示 -->
     <string name="value_none">-</string>
@@ -126,8 +115,6 @@
     <!-- 学習の進捗の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
     <string name="training_result_job_missing">この結果の元になった学習は、この問題の学習の一覧にありません。ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。</string>
     <string name="training_empty">この問題の学習はまだありません。Mac の ML-Studio を開き、学習・評価の段階で学習を始めてください。</string>
-    <string name="training_warning_not_finite">loss が NaN になりました。</string>
-    <string name="training_warning_stalled">loss が下がっていません。</string>
     <string name="training_warning_spoken">警告: %1$s</string>
     <string name="training_early_stop">早期終了</string>
     <string name="training_early_stop_best">「%1$s」の最良は %2$d エポック目でした。その後良くならなかったので、%3$d エポックで止めました。</string>
@@ -215,8 +202,6 @@
     <string name="curve_pan_left">前のエポックへ</string>
     <string name="curve_pan_right">後のエポックへ</string>
     <string name="curve_window">エポック %1$s から %2$s を見ています。</string>
-    <string name="series_name_train_loss">学習の loss</string>
-    <string name="series_name_valid_loss">検証の loss</string>
     <string name="curve_series_shown">表示中</string>
     <string name="curve_series_hidden">非表示</string>
     <string name="curve_readout_epoch">エポック %1$s</string>
@@ -253,12 +238,8 @@
     <string name="results_verdict">この結果</string>
     <string name="results_next">次にすること</string>
     <string name="results_training">学習の評価</string>
-    <!-- 判定のバッジ. 「何の: 語」の形. 語は絞り込みのチップと同じ (上回る, 差なし, 下回る, 判定できない) -->
+    <!-- 判定のバッジ. 「何の: 語」の形. 語は絞り込みのチップと同じで, ML-Studio の GET /names の levels から受け取る -->
     <string name="results_training_badge">学習の評価: %1$s</string>
-    <string name="experiment_headline_good">比べる相手を上回りました。</string>
-    <string name="experiment_headline_unclear">比べる相手と差があるとは言えません。</string>
-    <string name="experiment_headline_bad">比べる相手を明らかに下回りました。</string>
-    <string name="experiment_headline_none">判定できません。</string>
     <string name="results_held_title">結論はまだ出していません。</string>
     <string name="results_held_body">この推論パッケージは、学習の評価で比べる相手を明らかに下回った実験から作ったため、結論を出していません。</string>
     <string name="results_held_show">承知の上で結論を見る</string>
@@ -268,24 +249,15 @@
     <string name="results_detail_title">結果の詳細</string>
     <string name="results_back">結果の一覧へ戻る</string>
     <string name="results_id">結果の識別子</string>
-    <!-- 結果の詳細の並び (ML-Provide の分類の結果の画面と同じ). ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく -->
-    <string name="results_label_reliable">この結果: 良い</string>
-    <string name="results_label_unknown">この結果: 注意</string>
-    <string name="results_label_unreliable">この結果: 失敗</string>
+    <!-- 結果の詳細の並び (ML-Provide の分類の結果の画面と同じ). ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく.
+         ラベルと理由の見出しは ML-Studio の GET /names から受け取る. ここに置くのは, 名前の表に無い判定の値のラベルだけ -->
     <string name="results_label_unrecognized">この結果: 判定できない</string>
     <string name="results_conclusion">結論</string>
-    <string name="results_reasons_reliable">当てにできる理由</string>
-    <string name="results_reasons_unreliable">なぜ当てにできないか</string>
-    <string name="results_reasons_unknown">なぜ確認できないか</string>
     <string name="results_curve_row">元の学習の loss 曲線</string>
     <string name="results_more">詳しく</string>
     <string name="results_experiment_text">学習の評価の数字</string>
     <string name="results_not_found">この結果は一覧に見つかりません。一覧を再読み込みしたときに無くなったのかもしれません。結果の一覧へ戻って確認してください。</string>
     <string name="results_not_found_side">この結果は一覧に見つかりません。一覧を再読み込みしたときに無くなったのかもしれません。左の一覧から選び直してください。</string>
-    <string name="results_filter_level_good">上回る</string>
-    <string name="results_filter_level_unclear">差なし</string>
-    <string name="results_filter_level_bad">下回る</string>
-    <string name="results_filter_level_none">判定できない</string>
     <string name="results_filter_count">%2$d 件のうち %1$d 件を表示しています。</string>
     <string name="results_filter_no_match">条件に合う結果はありません。</string>
     <string name="results_filter_clear">絞り込みを外す</string>
@@ -298,10 +270,8 @@
     <string name="results_pick_detail">一覧から結果を選ぶと、右の欄に詳細を表示します。</string>
     <string name="value_text">%1$s</string>
     <string name="kind_unknown">不明</string>
-    <string name="verdict_reliable">当てになります</string>
-    <string name="verdict_unreliable">当てになりません</string>
-    <string name="verdict_unknown">確認できません</string>
-    <string name="verdict_unrecognized">判定できません</string>
+    <!-- 名前の表に無い判定の値の, 判定の言葉. 表の言葉 (当てになる など) と同じ常体にする -->
+    <string name="verdict_unrecognized">判定できない</string>
 
     <!-- 写真で推論の画面 (ui/photo/). 誤りの文は ML-Studio の文の意味に合わせ, 番号は表示しない -->
     <string name="photo_bundles_heading">推論パッケージ</string>
@@ -448,7 +418,7 @@
 
     <!-- 学習の終わりの通知と, 通知の許可 -->
     <string name="notification_warning_channel_name">学習の警告</string>
-    <string name="notification_warning_channel_description">loss が NaN になったときや、下がらなくなったときに通知します。</string>
+    <string name="notification_warning_channel_description">loss が NaN か無限大になったときや、下がらなくなったときに通知します。</string>
     <string name="notification_channel_name">学習の終わり</string>
     <string name="notification_channel_description">学習が終わったときに通知します。</string>
     <string name="notification_result_channel_name">新しい結果</string>
@@ -459,8 +429,8 @@
     <string name="notification_training_failed">学習が失敗しました。</string>
     <string name="notification_training_more">ほか %1$d 件の学習が終わりました。</string>
     <string name="notification_training_problem">問題: %1$s</string>
-    <string name="notification_training_loss_valid">検証の loss %1$s (%2$s エポック目)</string>
-    <string name="notification_training_loss_train">学習の loss %1$s (%2$s エポック目)</string>
+    <!-- loss の行. %1$s は系列の名前 (ML-Studio の GET /names の series), %2$s は値, %3$s はエポック -->
+    <string name="notification_training_loss">%1$s %2$s (%3$s エポック目)</string>
     <string name="notification_permission_ask">学習が終わったときに通知します。通知を許可してください。許可していない間に終わった学習は、後から通知できません。許可のダイアログが表示されないときは、端末の設定で通知を許可してください。</string>
     <string name="notification_permission_allow">通知を許可する</string>
     <string name="notification_permission_denied">通知が許可されていないので、学習が終わっても通知できません。許可するまでに終わった学習は、後から通知できません。端末の設定で通知を許可してください。</string>
@@ -486,9 +456,10 @@
     <string name="widget_reconnect_compact">ML-Studio に接続し直してください。</string>
     <string name="widget_unreadable_compact">学習の状態を読み込めませんでした。</string>
     <string name="widget_compact_stale">%1$s (古い)</string>
-    <string name="widget_running_current">実行中 %1$d</string>
-    <string name="widget_running_of">実行中 %1$d / %2$d</string>
-    <string name="widget_running_spoken">実行中 %2$d エポック中 %1$d</string>
+    <!-- 学習が動いている間の状態. %1$s は「実行中」(ML-Studio の GET /names の states の running) -->
+    <string name="widget_running_current">%1$s %2$d</string>
+    <string name="widget_running_of">%1$s %2$d / %3$d</string>
+    <string name="widget_running_spoken">%1$s %3$d エポック中 %2$d</string>
     <string name="widget_with_others">%1$s (ほか %2$d 件)</string>
     <string name="widget_notice_unreadable">最新の状態は読み込めませんでした。</string>
     <string name="widget_updated">更新 %1$s</string>

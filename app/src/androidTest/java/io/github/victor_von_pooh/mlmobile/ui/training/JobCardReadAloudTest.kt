@@ -25,7 +25,7 @@ import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.largefont.talkBackOrderOfAll
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +49,7 @@ class JobCardReadAloudTest {
 
     private fun show(jobs: Loadable<List<TrainingJob>>, nowMs: Long = 0L, selectedJob: String? = null) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = jobs,
                     problemName = "解約の引き止め",
@@ -104,13 +104,13 @@ class JobCardReadAloudTest {
         val node = composeRule.onNode(card).fetchSemanticsNode()
         // 頭の行 (状態の名前と開始時刻) の次に「警告: …」を読み上げ, その後にエポックを読み上げる
         assertEquals(
-            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN になりました。", "エポック 12 / 20"),
+            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN か無限大になりました。", "エポック 12 / 20"),
             node.descriptions(),
         )
         // 警告のテキストは Text にも設定する. 子の Text が contentDescription を持つので, まとめたカードではその内容が読み上げられ, Text は読み上げられない
-        assertTrue(node.texts().contains("loss が NaN になりました。"))
+        assertTrue(node.texts().contains("loss が NaN か無限大になりました。"))
         // カードの外に, 警告を読み上げる要素が別に無い
-        assertEquals(1, spokenCountContaining("loss が NaN になりました。"))
+        assertEquals(1, spokenCountContaining("loss が NaN か無限大になりました。"))
     }
 
     @Test
@@ -137,10 +137,10 @@ class JobCardReadAloudTest {
         )
 
         assertEquals(
-            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN になりました。", "エポック 12 / 20"),
+            listOf("実行中", "開始時刻 11/30 21:05", "警告: loss が NaN か無限大になりました。", "エポック 12 / 20"),
             composeRule.onNode(card).fetchSemanticsNode().descriptions(),
         )
-        assertEquals(1, spokenCountContaining("loss が NaN になりました。"))
+        assertEquals(1, spokenCountContaining("loss が NaN か無限大になりました。"))
     }
 
     @Test
@@ -183,7 +183,7 @@ class JobCardReadAloudTest {
     fun elapsedTimeChangingDoesNotInterrupt() {
         var nowMs by mutableStateOf(1_000L)
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = Loadable(value = listOf(running), loadedAtMs = 1_000L),
                     problemName = "解約の引き止め",
@@ -215,7 +215,7 @@ class JobCardReadAloudTest {
     fun announcesStateNameOnlyWhenTheStateChanges() {
         var jobs by mutableStateOf(listOf(running))
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = Loadable(value = jobs),
                     problemName = "解約の引き止め",

@@ -26,7 +26,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.SnapshotSlot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -83,7 +83,7 @@ class ElapsedTimeTest {
     @Composable
     private fun Screen(viewModel: TrainingViewModel, owner: LifecycleOwner?) {
         val content = @Composable {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingScreen(
                     viewModel = viewModel,
                     problemName = "解約の引き止め",

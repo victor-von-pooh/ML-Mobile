@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
@@ -105,9 +106,9 @@ class WidgetStateTest {
     @Test
     fun othersAreAddedToStatusAndSpoken() {
         val state = WidgetState.Job("p2", "新しい", "running", 3, 10, jobId = "j2", others = 1)
-        val text = widgetText(WidgetSnapshot(state, 0L), utc)
-        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_of, listOf(3, 10)), 1)), text.status)
-        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_spoken, listOf(3, 10)), 1)), text.statusSpoken)
+        val text = widgetText(WidgetSnapshot(state, 0L), SAMPLE_SCREEN_NAMES, utc)
+        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_of, listOf("実行中", 3, 10)), 1)), text.status)
+        assertEquals(Message(R.string.widget_with_others, listOf(Message(R.string.widget_running_spoken, listOf("実行中", 3, 10)), 1)), text.statusSpoken)
     }
 
     @Test
@@ -164,24 +165,24 @@ class WidgetStateTest {
     @Test
     fun runningTextShowsEpoch() {
         val snapshot = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 12, 20), 0L)
-        val text = widgetText(snapshot, zone = utc)
+        val text = widgetText(snapshot, SAMPLE_SCREEN_NAMES, zone = utc)
         assertEquals(Message(R.string.widget_problem, listOf("解約の引き止め")), text.problem)
-        assertEquals(Message(R.string.widget_running_of, listOf(12, 20)), text.status)
+        assertEquals(Message(R.string.widget_running_of, listOf("実行中", 12, 20)), text.status)
         assertEquals(Message(R.string.widget_updated, listOf("0:00")), text.updated)
     }
 
     @Test
     fun runningTextWithoutTotal() {
         val withCurrent = WidgetSnapshot(WidgetState.Job("a", "n", "running", 4, null), 0L)
-        assertEquals(Message(R.string.widget_running_current, listOf(4)), widgetText(withCurrent, utc).status)
+        assertEquals(Message(R.string.widget_running_current, listOf("実行中", 4)), widgetText(withCurrent, SAMPLE_SCREEN_NAMES, utc).status)
         val none = WidgetSnapshot(WidgetState.Job("a", "n", "running", null, null, stateName = "実行中"), 0L)
-        assertEquals(Message(R.string.value_text, listOf("実行中")), widgetText(none, utc).status)
+        assertEquals(Message(R.string.value_text, listOf("実行中")), widgetText(none, SAMPLE_SCREEN_NAMES, utc).status)
     }
 
     @Test
     fun finishedStatesHaveOwnSentences() {
         fun status(state: String?, name: String? = null) =
-            widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null, stateName = name), 0L), utc).status
+            widgetText(WidgetSnapshot(WidgetState.Job("a", "n", state, null, null, stateName = name), 0L), SAMPLE_SCREEN_NAMES, utc).status
         // 動いている間と知らない状態は ML-Studio が返した状態の名前. 名前が無ければ値のまま, 値も無ければ「-」
         assertEquals(Message(R.string.value_text, listOf("終了処理中")), status("finishing", "終了処理中"))
         assertEquals(Message(R.string.notification_training_completed), status("completed"))
@@ -195,7 +196,7 @@ class WidgetStateTest {
     @Test
     fun spokenEpochAvoidsSlash() {
         val snapshot = WidgetSnapshot(WidgetState.Job("a", "n", "running", 12, 20), 0L)
-        assertEquals(Message(R.string.widget_running_spoken, listOf(12, 20)), widgetText(snapshot, utc).statusSpoken)
+        assertEquals(Message(R.string.widget_running_spoken, listOf("実行中", 12, 20)), widgetText(snapshot, SAMPLE_SCREEN_NAMES, utc).statusSpoken)
     }
 
     @Test
@@ -206,7 +207,7 @@ class WidgetStateTest {
         assertEquals(previous.state, merged.state)
         assertEquals(1_000L, merged.updatedAtMillis)
         assertEquals(WidgetFailure.Unreadable, merged.failure)
-        assertEquals(Message(R.string.widget_notice_unreadable), widgetText(merged, utc).notice)
+        assertEquals(Message(R.string.widget_notice_unreadable), widgetText(merged, SAMPLE_SCREEN_NAMES, utc).notice)
         assertEquals(WidgetFailure.Reconnect, mergeSnapshot(previous, failed.copy(needsReconnect = true), 9_000L).failure)
     }
 
@@ -226,7 +227,7 @@ class WidgetStateTest {
 
     @Test
     fun shortSentencesForStatesWithoutJob() {
-        fun text(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), utc)
+        fun text(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), SAMPLE_SCREEN_NAMES, utc)
         assertNull(text(WidgetState.NotConnected).problem)
         assertEquals(Message(R.string.widget_not_connected), text(WidgetState.NotConnected).status)
         assertEquals(Message(R.string.widget_no_problem), text(WidgetState.NoProblem).status)
@@ -237,7 +238,7 @@ class WidgetStateTest {
 
     @Test
     fun neverUpdated() {
-        val text = widgetText(null, zone = utc)
+        val text = widgetText(null, SAMPLE_SCREEN_NAMES, zone = utc)
         assertEquals(Message(R.string.widget_never_updated), text.status)
         assertNull(text.problem)
     }
@@ -247,7 +248,7 @@ class WidgetStateTest {
         val snapshot = WidgetSnapshot(WidgetState.NoProblem, 1_700_000_000_000L) // 2023-11-14 22:13:20 UTC
         assertEquals(
             Message(R.string.widget_updated, listOf("7:13")),
-            widgetText(snapshot, ZoneId.of("Asia/Tokyo")).updated,
+            widgetText(snapshot, SAMPLE_SCREEN_NAMES, ZoneId.of("Asia/Tokyo")).updated,
         )
     }
 
@@ -260,25 +261,25 @@ class WidgetStateTest {
 
     @Test
     fun compactStatusIsOneShortLine() {
-        val running = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "running", 12, 20), 0L), utc)
-        assertEquals(Message(R.string.widget_running_of, listOf(12, 20)), running.compactStatus)
-        val done = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "completed", null, null), 0L), utc)
+        val running = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "running", 12, 20), 0L), SAMPLE_SCREEN_NAMES, utc)
+        assertEquals(Message(R.string.widget_running_of, listOf("実行中", 12, 20)), running.compactStatus)
+        val done = widgetText(WidgetSnapshot(WidgetState.Job("a", "n", "completed", null, null), 0L), SAMPLE_SCREEN_NAMES, utc)
         assertEquals(Message(R.string.notification_training_completed), done.compactStatus)
-        fun compact(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), utc).compactStatus
+        fun compact(state: WidgetState) = widgetText(WidgetSnapshot(state, 0L), SAMPLE_SCREEN_NAMES, utc).compactStatus
         assertEquals(Message(R.string.widget_not_connected_compact), compact(WidgetState.NotConnected))
         assertEquals(Message(R.string.widget_no_problem_compact), compact(WidgetState.NoProblem))
         assertEquals(Message(R.string.widget_no_training_compact), compact(WidgetState.NoTraining("a", "n")))
         assertEquals(Message(R.string.widget_reconnect_compact), compact(WidgetState.Unreadable("a", "n", true)))
         assertEquals(Message(R.string.widget_unreadable_compact), compact(WidgetState.Unreadable("a", "n", false)))
-        assertEquals(Message(R.string.widget_never_updated), widgetText(null, utc).compactStatus)
+        assertEquals(Message(R.string.widget_never_updated), widgetText(null, SAMPLE_SCREEN_NAMES, utc).compactStatus)
     }
 
     @Test
     fun spokenPartsKeepProblemNameInEverySize() {
         val snapshot = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 12, 20), 0L)
-        val text = widgetText(snapshot, utc)
+        val text = widgetText(snapshot, SAMPLE_SCREEN_NAMES, utc)
         val problemLine = Message(R.string.widget_problem, listOf("解約の引き止め"))
-        val spokenStatus = Message(R.string.widget_running_spoken, listOf(12, 20))
+        val spokenStatus = Message(R.string.widget_running_spoken, listOf("実行中", 12, 20))
         val open = Message(R.string.widget_open_spoken)
         assertEquals(
             listOf(problemLine, spokenStatus, Message(R.string.widget_updated, listOf("0:00")), open),
@@ -291,7 +292,7 @@ class WidgetStateTest {
     fun smallSpokenPartsKeepFailureNotice() {
         val previous = WidgetSnapshot(WidgetState.Job(problem.id, problem.name, "running", 5, 20), 1_000L)
         val failed = WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
-        val text = widgetText(mergeSnapshot(previous, failed, 9_000L), utc)
+        val text = widgetText(mergeSnapshot(previous, failed, 9_000L), SAMPLE_SCREEN_NAMES, utc)
         assertEquals(true, Message(R.string.widget_notice_unreadable) in spokenParts(text, WidgetSize.Small))
     }
 }

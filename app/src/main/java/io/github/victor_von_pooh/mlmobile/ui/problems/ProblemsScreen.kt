@@ -52,6 +52,8 @@ import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.Problem
 import io.github.victor_von_pooh.mlmobile.data.Stage
 import io.github.victor_von_pooh.mlmobile.data.StageProgress
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
+import io.github.victor_von_pooh.mlmobile.ui.common.messageText
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.LoadableColumn
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
@@ -267,10 +269,11 @@ private fun ProblemCard(
  */
 @Composable
 private fun StageStrip(problem: Problem) {
+    val names = LocalScreenNames.current
     val items = Stage.entries.map { stage ->
         val progress = problem.progressOf(stage)
-        val state = if (progress == null) stringResource(R.string.value_none_spoken) else stringResource(progressValue(progress))
-        stringResource(R.string.problems_strip_item, stringResource(stageName(stage)), state)
+        val state = if (progress == null) stringResource(R.string.value_none_spoken) else messageText(progressValue(progress, names))
+        stringResource(R.string.problems_strip_item, stageName(stage, names), state)
     }
     val spoken = stringResource(R.string.problems_strip_spoken, items.joinToString(stringResource(R.string.problems_parts_separator)))
     val gray = MaterialTheme.colorScheme.onSurfaceVariant
@@ -424,6 +427,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
     val openState = stringResource(if (open) R.string.stage_detail_opened else R.string.stage_detail_closed)
     // 読めない段階 (「-」) は灰
     val meaning = progress?.progressState?.statusMeaning() ?: StatusMeaning.Neutral
+    val names = LocalScreenNames.current
     val background = if (highlighted) statusRowBackground(meaning) else null
     // 印の形は段階の状態で決める (途中だけ半分の丸). 読めない段階は灰の横線
     val mark: @Composable (Modifier) -> Unit = { modifier ->
@@ -463,7 +467,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
             Column(modifier = Modifier.weight(1f)) {
                 val name: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
-                        text = stringResource(stageName(stage)),
+                        text = stageName(stage, names),
                         style = MaterialTheme.typography.bodyMedium,
                         // 状態が無いときは, 名前を値の側の文に含めるので, ここでは読み上げない
                         modifier = if (progress == null) modifier.clearAndSetSemantics {} else modifier,
@@ -471,10 +475,10 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
                 }
                 // 状態が無いときは, 「-」の代わりに「段階の名前 なし」と読み上げる (InfoRow と同じ). 「-」は記号のまま読み上げられるため
                 // 値にだけ contentDescription を付けると段階の名前が読み上げられなくなるので, 名前を含めた文を値の側に付ける
-                val noneSpoken = stringResource(R.string.value_spoken_none, stringResource(stageName(stage)))
+                val noneSpoken = stringResource(R.string.value_spoken_none, stageName(stage, names))
                 val value: @Composable () -> Unit = {
                     Text(
-                        text = stringResource(progressValue(progress)),
+                        text = messageText(progressValue(progress, names)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = statusColor(meaning),
@@ -512,7 +516,7 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
             if (!stacked) toggleMark()
         }
         if (open) {
-            StageDetailView(stageDetail(progress))
+            StageDetailView(stageDetail(progress, names))
         }
     }
 }
@@ -522,10 +526,10 @@ private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolea
 private fun StageDetailView(detail: StageDetail) {
     val reasonText = detail.reason?.let { stringResource(R.string.stage_detail_reason, it) } ?: stringResource(detail.noReason)
     // 状態が無いときは戻る段階も無い
-    val backText = detail.back?.let { stringResource(R.string.stage_detail_back, stringResource(stageName(it))) }
+    val backText = detail.back?.let { stringResource(R.string.stage_detail_back, stageName(it, LocalScreenNames.current)) }
     // 状態が無いときは, 「-」でなく「なし」と読み上げる. まとめたコンポーネントに contentDescription があると,
     // 中の文は読み上げられなくなるので, 理由と戻る段階も含めた 1 つの文にして外側に付ける
-    val noneSpoken = if (detail.state == R.string.value_none) {
+    val noneSpoken = if (detail.state.id == R.string.value_none) {
         joinSentences(listOfNotNull(stringResource(R.string.value_none_spoken), reasonText, backText))
     } else {
         null
@@ -538,7 +542,7 @@ private fun StageDetailView(detail: StageDetail) {
             .semantics(mergeDescendants = true) { if (noneSpoken != null) contentDescription = noneSpoken },
     ) {
         Text(
-            text = stringResource(detail.state),
+            text = messageText(detail.state),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )

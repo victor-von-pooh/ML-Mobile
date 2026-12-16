@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.widget
 
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
@@ -287,9 +288,10 @@ private val UPDATED_FORMAT = DateTimeFormatter.ofPattern("H:mm")
 /**
  * 状態 [snapshot] を文の材料にする. null なら, まだ更新していない.
  *
+ * @param names ML-Studio から受け取った名前の表. 「実行中 12 / 20」の「実行中」に使う
  * @param zone 時刻を表示するタイムゾーン
  */
-fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault()): WidgetText {
+fun widgetText(snapshot: WidgetSnapshot?, names: ScreenNames, zone: ZoneId = ZoneId.systemDefault()): WidgetText {
     if (snapshot == null) {
         val never = Message(R.string.widget_never_updated)
         return WidgetText(null, never, never, null, Message(R.string.value_none), never)
@@ -330,9 +332,9 @@ fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault())
             compact = Message(if (state.needsReconnect) R.string.widget_reconnect_compact else R.string.widget_unreadable_compact)
         }
         is WidgetState.Job -> {
-            status = withOthers(jobMessage(state), state.others)
+            status = withOthers(jobMessage(state, names), state.others)
             if (JobState.of(state.state) == JobState.Running && state.epoch != null && state.epochTotal != null) {
-                spoken = withOthers(Message(R.string.widget_running_spoken, listOf(state.epoch, state.epochTotal)), state.others)
+                spoken = withOthers(Message(R.string.widget_running_spoken, listOf(runningName(names), state.epoch, state.epochTotal)), state.others)
             }
         }
     }
@@ -343,14 +345,23 @@ fun widgetText(snapshot: WidgetSnapshot?, zone: ZoneId = ZoneId.systemDefault())
 fun withOthers(message: Message, others: Int): Message =
     if (others > 0) Message(R.string.widget_with_others, listOf(message, others)) else message
 
+/**
+ * 「実行中 12 / 20」の「実行中」. ML-Studio が返す段階の状態の名前の表 ([ScreenNames.STATES] の `running`) から出す.
+ * 表に無ければ値のまま. ウィジェットとタイルが使う.
+ */
+fun runningName(names: ScreenNames): String = names.name(ScreenNames.STATES, RUNNING_KEY)
+
+/** 段階の状態の名前の表の, 実行中のキー. */
+private const val RUNNING_KEY = "running"
+
 /** ジョブの状態の行. 動いている間は「実行中 12 / 20」, 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
-private fun jobMessage(job: WidgetState.Job): Message =
+private fun jobMessage(job: WidgetState.Job, names: ScreenNames): Message =
     when (JobState.of(job.state)) {
         JobState.Running ->
             when {
                 job.epoch != null && job.epochTotal != null ->
-                    Message(R.string.widget_running_of, listOf(job.epoch, job.epochTotal))
-                job.epoch != null -> Message(R.string.widget_running_current, listOf(job.epoch))
+                    Message(R.string.widget_running_of, listOf(runningName(names), job.epoch, job.epochTotal))
+                job.epoch != null -> Message(R.string.widget_running_current, listOf(runningName(names), job.epoch))
                 else -> jobStateName(job.stateName, job.state)
             }
         JobState.Finishing, JobState.Unknown -> jobStateName(job.stateName, job.state)

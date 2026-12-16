@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -600,7 +601,8 @@ private fun JobCard(
                 }
                 if (earlyStop != null) {
                     val context = LocalContext.current
-                    val monitorLabel = earlyStop.monitor?.let { curveSeriesLabel(context.resources, it) }
+                    val names = LocalScreenNames.current
+                    val monitorLabel = earlyStop.monitor?.let { curveSeriesLabel(names, it) }
                     val earlyText = earlyStopMessage(earlyStop, monitorLabel).resolve(context)
                     Text(
                         text = earlyText,

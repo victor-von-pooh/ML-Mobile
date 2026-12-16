@@ -1,6 +1,5 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -17,16 +16,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
+import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
+import io.github.victor_von_pooh.mlmobile.ui.common.LocalScreenNames
 
-/** 警告の短い文. 画面と通知の題で使う. 警告が無い ([TrainingWarning.None]) ときは null. */
-@StringRes
-fun warningText(warning: TrainingWarning): Int? =
-    when (warning) {
-        TrainingWarning.None -> null
-        TrainingWarning.LossNotFinite -> R.string.training_warning_not_finite
-        TrainingWarning.LossStalled -> R.string.training_warning_stalled
-    }
+/**
+ * 警告の短い文. 画面と通知の題で使う. 文は ML-Studio が返す名前の表 ([ScreenNames.WARNINGS]) から出す. 表に無ければ値のまま.
+ * 警告が無い ([TrainingWarning.None]) ときは null.
+ */
+fun warningText(warning: TrainingWarning, names: ScreenNames): String? =
+    if (warning == TrainingWarning.None) null else names.name(ScreenNames.WARNINGS, warning.value)
 
 /**
  * カードに表示する警告の行. 三角のアイコンと短い文を並べる. 警告が無ければ何も描かない.
@@ -36,7 +35,7 @@ fun warningText(warning: TrainingWarning): Int? =
  */
 @Composable
 fun TrainingWarningRow(warning: TrainingWarning, modifier: Modifier = Modifier) {
-    val text = warningText(warning)?.let { stringResource(it) } ?: return
+    val text = warningText(warning, LocalScreenNames.current) ?: return
     val spoken = stringResource(R.string.training_warning_spoken, text)
     Row(
         modifier = modifier,

@@ -16,7 +16,7 @@ import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequest
 import io.github.victor_von_pooh.mlmobile.notification.TrainingOpenRequests
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveViewModel
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingViewModel
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ class NotificationRotationTest {
 
     private fun show(activity: ComponentActivity) {
         activity.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 MainScreen(
                     container = container,
                     widthClass = WidthClass.Compact,

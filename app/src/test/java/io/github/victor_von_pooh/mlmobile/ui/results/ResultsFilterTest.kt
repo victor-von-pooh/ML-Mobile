@@ -1,5 +1,6 @@
 package io.github.victor_von_pooh.mlmobile.ui.results
 
+import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.BundleKind
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
@@ -68,7 +69,7 @@ class ResultsFilterTest {
 
     @Test
     fun levelChipsListOnlyPresentLevelsAndKeepSelectedOnes() {
-        // 一覧にある判定だけを, 上回る, 差なし, 下回る, 判定できないの順に並べる
+        // 一覧にある判定だけを, 上回る, 差がはっきりしない, 下回る, 判定できないの順に並べる
         assertEquals(listOf(VerdictLevel.Good, VerdictLevel.Bad), filterLevels(listOf(badImage, goodImage), ResultsFilter()))
         // 判定の無い結果と灰の結果は「判定できない」に入る
         assertEquals(listOf(VerdictLevel.None), filterLevels(listOf(grayReady, oldReady), ResultsFilter()))
@@ -98,13 +99,8 @@ class ResultsFilterTest {
     @Test
     fun levelChipsHaveFourShortLabels() {
         assertEquals(
-            listOf(
-                R.string.results_filter_level_good,
-                R.string.results_filter_level_unclear,
-                R.string.results_filter_level_bad,
-                R.string.results_filter_level_none,
-            ),
-            FILTER_LEVELS.map(::filterLevelLabel),
+            listOf("上回る", "差がはっきりしない", "下回る", "判定できない"),
+            FILTER_LEVELS.map { levelName(it, SAMPLE_SCREEN_NAMES) },
         )
     }
 }

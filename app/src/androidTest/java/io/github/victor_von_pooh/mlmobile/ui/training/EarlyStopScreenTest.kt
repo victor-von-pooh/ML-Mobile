@@ -9,7 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
-import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
+import io.github.victor_von_pooh.mlmobile.NamedTheme
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ class EarlyStopScreenTest {
 
     private fun show(vararg jobs: TrainingJob) {
         composeRule.setContent {
-            MLMobileTheme {
+            NamedTheme {
                 TrainingContent(
                     state = Loadable(value = jobs.toList()),
                     problemName = "解約の引き止め",
@@ -56,7 +56,7 @@ class EarlyStopScreenTest {
     fun showsLabelAndSentenceWithBestEpoch() {
         show(job("a", """{"epoch": 25, "best_epoch": 15, "monitor": "valid/loss", "mode": "min"}"""))
 
-        val sentence = "「検証の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。"
+        val sentence = "「検証用の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。"
         composeRule.onNodeWithText("早期終了").assertIsDisplayed()
         composeRule.onNodeWithText(sentence).assertIsDisplayed()
         // カードは 1 つにまとめて読むので, 状態, 「早期終了」, 文が同じ欄の読み上げに入る
