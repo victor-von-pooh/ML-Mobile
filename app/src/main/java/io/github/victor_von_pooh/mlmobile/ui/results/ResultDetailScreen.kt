@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import io.github.victor_von_pooh.mlmobile.ui.common.LocalProblemParts
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMark
 import io.github.victor_von_pooh.mlmobile.ui.common.StatusMeaning
+import io.github.victor_von_pooh.mlmobile.ui.common.statusColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.Brief
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.InfoRow
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -228,6 +229,9 @@ fun ResultDetailContent(
 /** 画面のテストが詳細の画面を見つけるための目印. 題が結果ごとに変わるため. */
 internal const val RESULT_DETAIL_TAG = "result_detail"
 
+/** 黄の判定のバッジのすぐ後に出す, 理由の文の頭の文字 (画面のテストが探す). */
+internal const val CAUTION_HEAD_TAG = "result_caution_head"
+
 /**
  * 詳細の上の帯. 左に戻る矢印 ([showBack] のときだけ), 題, 右に共有のボタンを並べる.
  * 題は見出し (heading) にする. [announce] が真 (一覧と並べている) なら, 題が替わったことを読み上げで伝える.
@@ -294,10 +298,20 @@ private fun ResultDetailCard(
             if (showsConclusion && brief != null) {
                 // 学習の評価のバッジと同じく見出しにする (読み上げの見出しの移動で止まれるように)
                 StatusChip(
-                    meaning = brief.verdictType.statusMeaning(),
-                    text = messageText(verdictLabel(brief.verdictType, LocalScreenNames.current)),
+                    meaning = brief.levelType.statusMeaning(),
+                    text = messageText(verdictLabel(brief.levelType, LocalScreenNames.current)),
                     modifier = Modifier.semantics { heading() },
                 )
+                // 黄はバッジのすぐ後に理由の文の頭 (「差がはっきりしない」) を出す. 「注意」だけでは何に注意するかが分からないため
+                cautionHead(brief.levelType, LocalScreenNames.current)?.let { head ->
+                    Text(
+                        text = head,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor(StatusMeaning.Caution),
+                        modifier = Modifier.align(Alignment.CenterVertically).testTag(CAUTION_HEAD_TAG),
+                    )
+                }
             }
             training?.let { ExperimentBadge(it) }
         }
@@ -350,22 +364,22 @@ private fun ConclusionBlock(brief: Brief) {
 }
 
 /**
- * 理由. 区切り線の下に見出しと箇条を置く. 見出しは判定で変える (ML-Provide の結論の画面にある理由のカードと同じ 3 つ.
- * 当てにならないときと確認できないときは, 見出しの前に黄の印を付ける).
+ * 理由. 区切り線の下に見出しと箇条を置く. 見出しは判定の色で変える (ML-Provide の結論の画面にある理由のカードと同じ 4 つ.
+ * 緑でないときは, 見出しの前に判定の色の印 (黄, 赤, 灰) を付ける).
  * 箇条が無ければ (古い ML-Studio) 理由の文を 1 つの箇条にする.
  */
 @Composable
 private fun ReasonsSection(brief: Brief) {
     val points = brief.points.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(brief.reason?.takeUnless { it.isBlank() }) }
     if (points.isEmpty()) return
-    val reliable = brief.verdictType == Verdict.Reliable
+    val level = brief.levelType
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 印は読み上げない (見出しの文で伝わるため)
-            if (!reliable) StatusMark(StatusMeaning.Caution)
+            if (level != BriefLevel.Good) StatusMark(level.statusMeaning())
             Text(
-                text = reasonsHeading(brief.verdictType, LocalScreenNames.current),
+                text = reasonsHeading(level, LocalScreenNames.current),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )

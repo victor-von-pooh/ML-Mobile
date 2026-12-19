@@ -26,7 +26,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 
 /**
@@ -46,7 +46,7 @@ enum class StatusMeaning {
     /** ✕ 赤. 失敗した, 悪い (失敗, 下回る, この結果: 失敗). 前提が不足は失敗ではないので含めない. */
     Alert,
 
-    /** — 灰. 関係しない, まだ, 分からない (未着手, 前提が不足, 不要, 不明, 未完了, 判定できない). */
+    /** — 灰. 関係しない, まだ, 分からない (未着手, 前提が不足, 不要, 不明, 未完了, 判定できない, この結果: 判定できない). */
     Neutral,
 }
 
@@ -87,15 +87,15 @@ fun VerdictLevel.statusMeaning(): StatusMeaning =
 
 /**
  * 「この結果」の判定の意味. 画面の語 (「この結果: 良い」「注意」「失敗」「判定できない」) と同じ分け方にする.
- * 確認できない ([Verdict.Unknown]) は「注意」なので黄. 判定の値が無いときと未知の値 ([Verdict.Unrecognized]) は
- * 「判定できない」なので灰 (ML-Studio の判定のバッジと同じ扱い).
+ * 色は判定の色 ([BriefLevel]) から決め, 判定のキーからは決めない. 黄 (差がはっきりしない) と灰 (判定できない) を
+ * 混ぜないため (ML-Studio の docs/DESIGN.md の R33).
  */
-fun Verdict.statusMeaning(): StatusMeaning =
+fun BriefLevel.statusMeaning(): StatusMeaning =
     when (this) {
-        Verdict.Reliable -> StatusMeaning.Good
-        Verdict.Unknown -> StatusMeaning.Caution
-        Verdict.Unreliable -> StatusMeaning.Alert
-        Verdict.Unrecognized -> StatusMeaning.Neutral
+        BriefLevel.Good -> StatusMeaning.Good
+        BriefLevel.Unclear -> StatusMeaning.Caution
+        BriefLevel.Bad -> StatusMeaning.Alert
+        BriefLevel.Unknown -> StatusMeaning.Neutral
     }
 
 /** 学習中の警告の意味. 警告があれば黄. 警告が無ければ印を出さないので null. */

@@ -8,7 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
@@ -33,30 +33,92 @@ fun bundleKindMessage(result: InferenceResult): Message = bundleKindMessage(resu
 fun bundleKindMessage(bundle: PhotoBundle): Message = bundleKindMessage(bundle.kindName, bundle.kind)
 
 /**
- * 判定の言葉 (当てになる など). ML-Studio が返す名前の表 ([ScreenNames.VERDICT_HEADS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は表に無いので「判定できない」にする (判定のバッジの「この結果: 判定できない」と同じ意味にするため).
+ * ML-Studio が判定の色で引く名前の表 ([ScreenNames.LEVEL_VERDICTS] など) を返すか.
+ * 返さない古い ML-Studio では, 判定のキーで引く前の表 ([ScreenNames.VERDICTS] など) を使う
+ * (v1 の中で表のキーの意味を変えないため. ML-Studio の docs/DESIGN.md の 11 の節).
  */
-fun verdictHead(verdict: Verdict, names: ScreenNames): Message {
-    val value = verdict.value ?: return Message(R.string.verdict_unrecognized)
-    return nameMessage(names.name(ScreenNames.VERDICT_HEADS, value))
+private fun ScreenNames.hasLevelTables(): Boolean = tables.containsKey(ScreenNames.LEVEL_VERDICTS)
+
+/**
+ * 判定の色 [level] に当たる, 前の表の判定のキー. 灰は前の表に無いので null.
+ * 古い ML-Studio では色を判定のキーから決めるので ([BriefLevel.of]), 黄は unknown に戻る.
+ */
+private fun verdictKey(level: BriefLevel): String? = when (level) {
+    BriefLevel.Good -> "reliable"
+    BriefLevel.Bad -> "unreliable"
+    BriefLevel.Unclear -> "unknown"
+    BriefLevel.Unknown -> null
+}
+
+/** 名前の表 [table] のキー [key] の名前. 無いか空なら null. */
+private fun ScreenNames.nameOrNull(table: String, key: String?): String? =
+    key?.let { tables[table]?.get(it) }?.takeUnless { it.isBlank() }
+
+/**
+ * 判定の言葉 (当てになる など). 判定の色 [level] から, ML-Studio が返す名前の表 ([ScreenNames.LEVEL_VERDICT_HEADS]) で引く.
+ * 表に無ければ色の値のまま. 灰の理由の文は頭の言葉を持たないので, 灰はバッジの語 (「判定できない」.
+ * [ScreenNames.LEVEL_BADGES]) を言葉にする. 結果のカードの「この結果」の行にはバッジが無く,
+ * この言葉がその行で判定を伝える唯一の語になるため.
+ * 色で引く表を返さない古い ML-Studio では, 前の表 ([ScreenNames.VERDICT_HEADS]) を判定のキーで引く.
+ */
+fun verdictHead(level: BriefLevel, names: ScreenNames): Message {
+    val levelTables = names.hasLevelTables()
+    if (level == BriefLevel.Unknown) {
+        val badge = if (levelTables) names.nameOrNull(ScreenNames.LEVEL_BADGES, level.value) else null
+        return badge?.let(::nameMessage) ?: Message(R.string.verdict_unrecognized)
+    }
+    return if (levelTables) {
+        nameMessage(names.name(ScreenNames.LEVEL_VERDICT_HEADS, level.value))
+    } else {
+        val key = verdictKey(level) ?: level.value
+        nameMessage(names.name(ScreenNames.VERDICT_HEADS, key))
+    }
 }
 
 /**
- * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める.
- * 名前は ML-Studio が返す名前の表 ([ScreenNames.VERDICTS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は表に無いので「この結果: 判定できない」(灰) にする.
+ * 黄のときに, 判定のバッジのすぐ後に出す理由の文の頭 (「差がはっきりしない」). バッジの「注意」だけでは
+ * 何に注意するかが分からないため (ML-Studio の docs/DESIGN.md の R33). 黄でなければ null.
+ * 色で引く表を返さない古い ML-Studio でも null (前の表の言葉は黄と灰を分けないため).
  */
-fun verdictLabel(verdict: Verdict, names: ScreenNames): Message {
-    val value = verdict.value ?: return Message(R.string.results_label_unrecognized)
-    return nameMessage(names.name(ScreenNames.VERDICTS, value))
+fun cautionHead(level: BriefLevel, names: ScreenNames): String? =
+    if (level == BriefLevel.Unclear && names.hasLevelTables()) {
+        names.nameOrNull(ScreenNames.LEVEL_VERDICT_HEADS, level.value)
+    } else {
+        null
+    }
+
+/**
+ * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定の色 [level] から決める.
+ * 名前は ML-Studio が返す名前の表 ([ScreenNames.LEVEL_VERDICTS]) から出す. その表を返さない古い ML-Studio では,
+ * 前の表 ([ScreenNames.VERDICTS]) を判定のキーで引く. どちらにも無ければ, 学習の評価と同じバッジの語
+ * ([ScreenNames.LEVEL_BADGES]) で「この結果: <語>」にする. それも無ければ, 灰は「この結果: 判定できない」, 他は値のまま.
+ */
+fun verdictLabel(level: BriefLevel, names: ScreenNames): Message {
+    val named = if (names.hasLevelTables()) {
+        names.nameOrNull(ScreenNames.LEVEL_VERDICTS, level.value)
+    } else {
+        names.nameOrNull(ScreenNames.VERDICTS, verdictKey(level))
+    }
+    named?.let { return nameMessage(it) }
+    val badge = names.nameOrNull(ScreenNames.LEVEL_BADGES, level.value)
+    return when {
+        badge != null -> Message(R.string.results_label, listOf(badge))
+        level == BriefLevel.Unknown -> Message(R.string.results_label_unrecognized)
+        else -> nameMessage(level.value)
+    }
 }
 
 /**
- * 理由の見出し. ML-Studio が返す名前の表 ([ScreenNames.REASON_HEADINGS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は, 当てにならないときの見出しにする.
+ * 理由の見出し. 判定の色 [level] から, ML-Studio が返す名前の表 ([ScreenNames.LEVEL_REASON_HEADINGS]) で引く.
+ * その表を返さない古い ML-Studio では, 前の表 ([ScreenNames.REASON_HEADINGS]) を判定のキーで引く
+ * (灰は前の表に無いので, 前のアプリと同じく当てにならないときの見出し). 表に無ければ値のまま.
  */
-fun reasonsHeading(verdict: Verdict, names: ScreenNames): String =
-    names.name(ScreenNames.REASON_HEADINGS, verdict.value ?: Verdict.Unreliable.value.orEmpty())
+fun reasonsHeading(level: BriefLevel, names: ScreenNames): String =
+    if (names.hasLevelTables()) {
+        names.name(ScreenNames.LEVEL_REASON_HEADINGS, level.value)
+    } else {
+        names.name(ScreenNames.REASON_HEADINGS, verdictKey(level) ?: "unreliable")
+    }
 
 /**
  * 学習の評価の段階の短い名前 (上回る など). バッジと絞り込みのチップが使う.
@@ -154,14 +216,19 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
 /**
  * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
- * 理由の文は判定の言葉から始まる (「当てになる。…」). 画面は言葉だけを太字にして続きを並べるので, 頭の言葉を除く.
+ * 緑, 黄, 赤の理由の文は判定の言葉から始まる (「当てになる。…」). 画面は言葉だけを太字にして続きを並べるので, 頭の言葉を除く.
+ * 灰 ([level] が [BriefLevel.Unknown]) の理由の文は頭の言葉を持たないので, 言葉 (「判定できない」) の後ろに「。」を付けて続ける.
  * 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
  * 理由が無いか空なら空の文字 (言葉だけを表示する).
  */
-fun reasonRest(head: String, reason: String?): String {
+fun reasonRest(head: String, reason: String?, level: BriefLevel? = null): String {
     if (reason.isNullOrBlank()) return ""
     // removePrefix は, その文字で始まっていればその部分を取り除く
-    return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
+    return when {
+        reason.startsWith(head) -> reason.removePrefix(head)
+        level == BriefLevel.Unknown -> "。$reason"
+        else -> " $reason"
+    }
 }
 
 /**

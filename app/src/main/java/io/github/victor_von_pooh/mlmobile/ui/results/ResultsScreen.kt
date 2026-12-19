@@ -404,8 +404,8 @@ private fun JudgementHeading(@StringRes label: Int) {
 @Composable
 private fun verdictText(brief: Brief): AnnotatedString? {
     if (brief.verdict == null && brief.reason == null) return null
-    val head = messageText(verdictHead(brief.verdictType, LocalScreenNames.current))
-    val rest = reasonRest(head, brief.reason)
+    val head = messageText(verdictHead(brief.levelType, LocalScreenNames.current))
+    val rest = reasonRest(head, brief.reason, brief.levelType)
     // buildAnnotatedString は, 部分ごとに文字の飾りを変えた 1 つの文を作る
     return buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(head) }
