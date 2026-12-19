@@ -141,7 +141,6 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 | --- | --- |
 | [docs/GUIDE.md](docs/GUIDE.md) | 画面の順の操作ガイド. 接続するところから, 4 つのタブ, 通知とウィジェット, 設定まで. 最後の章が「困ったとき」 |
 | [docs/DESIGN.md](docs/DESIGN.md) | 今の設計と決まり |
-| [TODO.md](TODO.md) | まだやっていないこと |
 | [CLAUDE.md](CLAUDE.md) | 進め方と書き方の決まり |
 
 ## 開発
@@ -156,7 +155,7 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 
 - ライブラリのバージョンは `gradle/libs.versions.toml` にまとめる
 - 単体テストは `app/src/test`, 画面のテストは `app/src/androidTest` に置く
-- 進め方と決まりは [CLAUDE.md](CLAUDE.md), まだやっていないことは [TODO.md](TODO.md) に置く
+- 進め方と決まりは [CLAUDE.md](CLAUDE.md) に置く
 
 CI (GitHub Actions) は次のジョブで動く.
 
