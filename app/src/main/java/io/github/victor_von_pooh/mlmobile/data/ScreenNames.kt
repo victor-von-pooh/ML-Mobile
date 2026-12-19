@@ -55,14 +55,26 @@ data class ScreenNames(val tables: Map<String, Map<String, String>> = emptyMap()
         /** 学習の評価の段階のバッジの語 (good, unclear, bad, unknown). 「この結果」のバッジの語も同じ. */
         const val LEVEL_BADGES = "level_badges"
 
-        /** 「この結果: 良い」などの判定のラベル (キーは判定の色. good, unclear, bad, unknown). */
+        /**
+         * 「この結果: 良い」などの判定のラベル (キーは判定のキー. reliable, unreliable, unknown).
+         * v1 の前からある表で, unknown は黄と灰のどちらも指す. [LEVEL_VERDICTS] を返さない ML-Studio でだけ使う.
+         */
         const val VERDICTS = "verdicts"
 
-        /** 判定の言葉 (キーは判定の色. good, unclear, bad). 理由の文の頭に付く. 灰は頭を持たない. */
+        /** 判定の言葉 (キーは判定のキー). 理由の文の頭に付く. [LEVEL_VERDICT_HEADS] を返さない ML-Studio でだけ使う. */
         const val VERDICT_HEADS = "verdict_heads"
 
-        /** 理由の見出し (キーは判定の色. good, unclear, bad, unknown). */
+        /** 理由の見出し (キーは判定のキー). [LEVEL_REASON_HEADINGS] を返さない ML-Studio でだけ使う. */
         const val REASON_HEADINGS = "reason_headings"
+
+        /** 「この結果: 良い」などの判定のラベル (キーは判定の色. good, unclear, bad, unknown). */
+        const val LEVEL_VERDICTS = "level_verdicts"
+
+        /** 判定の言葉 (キーは判定の色. good, unclear, bad). 理由の文の頭に付く. 灰は頭を持たない. */
+        const val LEVEL_VERDICT_HEADS = "level_verdict_heads"
+
+        /** 理由の見出し (キーは判定の色. good, unclear, bad, unknown). */
+        const val LEVEL_REASON_HEADINGS = "level_reason_headings"
 
         /** 学習の警告の文 (loss_not_finite, loss_stalled). */
         const val WARNINGS = "warnings"

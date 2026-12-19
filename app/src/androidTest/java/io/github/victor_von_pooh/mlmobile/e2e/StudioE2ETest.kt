@@ -549,7 +549,7 @@ class StudioE2ETest {
         // 判定の理由は ML-Studio の文 (末尾に「。」が無い) をそのまま出すので, 部分一致で探す
         waitForText("比べる相手を明らかに下回りました", substring = true)
         assertDecidedHidden()
-        // 同じ問題で出力が列でない結果のカードでは, 判定が灰の「判定できない」で, 決めたことの文が表示される
+        // 同じ問題で出力が列でない結果のカードでは, 判定の言葉と決めたことの文が表示される
         waitOrReport("出力が列でない結果のカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("結果のカード")
         // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
@@ -562,11 +562,11 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません。")
         assertDecidedHidden()
         composeRule.onAllNodes(hasText("承知の上で結論を見る") and hasClickAction())[0].performScrollTo().performClick()
-        // 判定のラベル (「この結果: 失敗」など) は ML-Studio の名前の表 (GET /names の verdicts) から出す.
-        // 表は判定の色 (level) のキーで引く. 表に色のキーが無い ML-Studio では, バッジの語 (level_badges) で組み立てる
-        val levels = listOf("good", "unclear", "bad", "unknown")
-        val verdictLabels = levels.map { screenNames().name(ScreenNames.VERDICTS, it) } +
-            levels.map { "この結果: " + screenNames().name(ScreenNames.LEVEL_BADGES, it) }
+        // 判定のラベル (「この結果: 失敗」など) は ML-Studio の名前の表 (GET /names) から出す.
+        // 色で引く表 (level_verdicts) を返す ML-Studio ではその表, 返さない ML-Studio では前の表 (verdicts) を判定のキーで引く
+        val names = screenNames()
+        val verdictLabels = listOf("good", "unclear", "bad", "unknown").map { names.name(ScreenNames.LEVEL_VERDICTS, it) } +
+            listOf("reliable", "unknown", "unreliable").map { names.name(ScreenNames.VERDICTS, it) }
         composeRule.waitUntilOrReport("判定のラベルが表示されませんでした") { verdictLabels.any { exists(it) } }
         composeRule.onNodeWithText("結論はまだ出していません。").assertDoesNotExist()
         // 決めたことは「詳しく」の中にある
@@ -812,7 +812,7 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません。")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
-        // 出力が列でない結果の保存したカードでも, 判定は灰の「判定できない」で表示される
+        // 出力が列でない結果の保存したカードでも, 判定の言葉が表示される
         waitOrReport("出力が列でない結果の保存したカードが表示されませんでした") { existsVectorCard() }
         assertVectorCardShowsUnknown("保存した結果のカード")
 
@@ -926,12 +926,21 @@ class StudioE2ETest {
     private fun existsVectorCard(): Boolean = composeRule.onAllNodes(vectorCard).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉「判定できない」と決めたことの文 (「件を推論」) があるか確認する.
-     * 灰の理由の文は頭の言葉を持たないので, 判定の言葉は ML-Studio の名前の表 (GET /names の level_badges) のバッジの語から出す.
-     * 画面の他の場所の同じ文は数えない.
+     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉と決めたことの文 (「件を推論」) があるか確認する.
+     * 判定の色を返す ML-Studio では灰で, 灰の理由の文は頭の言葉を持たないので, 言葉はバッジの語 (GET /names の level_badges の
+     * 「判定できない」). 色を返さない ML-Studio では判定のキー unknown の言葉 (前の表 verdict_heads). 画面の他の場所の同じ文は数えない.
      */
+    private fun unknownHead(): String {
+        val names = screenNames()
+        return if (names.tables.containsKey(ScreenNames.LEVEL_VERDICTS)) {
+            names.name(ScreenNames.LEVEL_BADGES, "unknown")
+        } else {
+            names.name(ScreenNames.VERDICT_HEADS, "unknown")
+        }
+    }
+
     private fun assertVectorCardShowsUnknown(where: String) {
-        for (text in listOf(screenNames().name(ScreenNames.LEVEL_BADGES, "unknown"), "件を推論")) {
+        for (text in listOf(unknownHead(), "件を推論")) {
             val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(vectorCard))
                 .fetchSemanticsNodes().isNotEmpty()
             assertTrue("$where に「$text」が表示されていません", found)

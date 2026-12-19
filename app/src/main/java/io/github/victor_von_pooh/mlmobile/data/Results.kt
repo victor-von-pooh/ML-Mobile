@@ -24,7 +24,7 @@ enum class Verdict(val value: String?) {
     /** 差がはっきりしない (黄) か, 判定できない (灰). */
     Unknown("unknown"),
 
-    /** このアプリにとって未知の値. 値の種類は v1 の中で追加されることがあるので, 読み飛ばさずに [Unknown] と同じ言葉で表示する. */
+    /** このアプリにとって未知の値. 値の種類は v1 の中で追加されることがあるので, 読み飛ばさずに灰 (判定できない) で表示する. */
     Unrecognized(null),
     ;
 
@@ -57,13 +57,16 @@ enum class BriefLevel(val value: String) {
     companion object {
         /**
          * 応答の色 [level] に当たる値. 色を返さない古い ML-Studio では, 判定のキー [verdict] から決める
-         * (当てになるは緑, 当てにならないは赤, 他は黄か灰かが分からないので灰).
+         * (当てになるは緑, 当てにならないは赤, unknown は黄). unknown を黄にするのは, 古い ML-Studio の名前の表
+         * ([ScreenNames.VERDICTS]) が unknown を「この結果: 注意」と呼ぶので, 語と色を合わせるため.
+         * 値が無いときと未知の値は灰.
          */
         fun of(level: String?, verdict: Verdict): BriefLevel =
             entries.firstOrNull { it.value == level } ?: when (verdict) {
                 Verdict.Reliable -> Good
                 Verdict.Unreliable -> Bad
-                Verdict.Unknown, Verdict.Unrecognized -> Unknown
+                Verdict.Unknown -> Unclear
+                Verdict.Unrecognized -> Unknown
             }
     }
 }

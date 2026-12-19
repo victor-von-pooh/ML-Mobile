@@ -114,10 +114,11 @@ class ResultsTest {
         // 色は level から決める. 黄と灰はどちらも判定のキーが unknown
         assertEquals(BriefLevel.Unclear, BriefLevel.of("unclear", Verdict.Unknown))
         assertEquals(BriefLevel.Unknown, BriefLevel.of("unknown", Verdict.Unknown))
-        // 色を返さない古い ML-Studio では判定のキーから. unknown は黄か灰かが分からないので灰
+        // 色を返さない古い ML-Studio では判定のキーから. unknown は古い名前の表の「注意」に合わせて黄
         assertEquals(BriefLevel.Good, BriefLevel.of(null, Verdict.Reliable))
         assertEquals(BriefLevel.Bad, BriefLevel.of(null, Verdict.Unreliable))
-        assertEquals(BriefLevel.Unknown, BriefLevel.of(null, Verdict.Unknown))
+        assertEquals(BriefLevel.Unclear, BriefLevel.of(null, Verdict.Unknown))
+        assertEquals(BriefLevel.Unknown, BriefLevel.of(null, Verdict.Unrecognized))
         assertEquals(BriefLevel.Unknown, BriefLevel.of("purple", Verdict.Unrecognized))
         assertEquals(BundleKind.Unrecognized, BundleKind.of(null))
         // 表の分類の推論パッケージ (ML-Studio は推論の段階の値 `table` をそのまま返す)

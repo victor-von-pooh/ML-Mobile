@@ -6,6 +6,7 @@ import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.ScreenNames
+import io.github.victor_von_pooh.mlmobile.data.Verdict
 import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
@@ -40,6 +41,13 @@ class ResultsLabelsTest {
         assertEquals(Message(R.string.kind_unknown), bundleKindMessage(InferenceResult(id = "d")))
     }
 
+    /** 色で引く表を返さない古い ML-Studio の名前の表 (判定のキーで引く前の表とバッジの語だけ). */
+    private val oldStudioNames = ScreenNames(
+        tables = SAMPLE_SCREEN_NAMES.tables.filterKeys {
+            it in setOf(ScreenNames.LEVEL_BADGES, ScreenNames.VERDICTS, ScreenNames.VERDICT_HEADS, ScreenNames.REASON_HEADINGS)
+        },
+    )
+
     @Test
     fun namesVerdicts() {
         fun head(level: BriefLevel) = verdictHead(level, SAMPLE_SCREEN_NAMES)
@@ -48,8 +56,8 @@ class ResultsLabelsTest {
         assertEquals(nameMessage("当てにならない"), head(BriefLevel.Bad))
         // 灰の理由は頭の言葉を持たないので, バッジの語「判定できない」にする
         assertEquals(nameMessage("判定できない"), head(BriefLevel.Unknown))
-        // 名前の表を返さない古い ML-Studio では, 緑は値のまま, 灰は「判定できない」
-        assertEquals(nameMessage("good"), verdictHead(BriefLevel.Good, ScreenNames.EMPTY))
+        // 名前の表を返さない古い ML-Studio では, 緑は判定のキーのまま, 灰は「判定できない」
+        assertEquals(nameMessage("reliable"), verdictHead(BriefLevel.Good, ScreenNames.EMPTY))
         assertEquals(Message(R.string.verdict_unrecognized), verdictHead(BriefLevel.Unknown, ScreenNames.EMPTY))
     }
 
@@ -60,6 +68,8 @@ class ResultsLabelsTest {
         assertNull(cautionHead(BriefLevel.Good, SAMPLE_SCREEN_NAMES))
         assertNull(cautionHead(BriefLevel.Bad, SAMPLE_SCREEN_NAMES))
         assertNull(cautionHead(BriefLevel.Unknown, SAMPLE_SCREEN_NAMES))
+        // 色で引く表を返さない古い ML-Studio では出さない (前の表の言葉は黄と灰を分けないため)
+        assertNull(cautionHead(BriefLevel.Unclear, oldStudioNames))
     }
 
     @Test
@@ -70,10 +80,7 @@ class ResultsLabelsTest {
         assertEquals(nameMessage("この結果: 失敗"), label(BriefLevel.Bad))
         // 灰は「この結果: 判定できない」(黄の「注意」とは分ける)
         assertEquals(nameMessage("この結果: 判定できない"), label(BriefLevel.Unknown))
-        // 判定のバッジの表を返さない古い ML-Studio では, バッジの語で組み立てる
-        val badges = ScreenNames(tables = mapOf(ScreenNames.LEVEL_BADGES to SAMPLE_SCREEN_NAMES.tables.getValue(ScreenNames.LEVEL_BADGES)))
-        assertEquals(Message(R.string.results_label, listOf("判定できない")), verdictLabel(BriefLevel.Unknown, badges))
-        // どちらの表も無ければ, 灰は「この結果: 判定できない」, 他は値のまま
+        // どの表も無ければ, 灰は「この結果: 判定できない」, 他は値のまま
         assertEquals(Message(R.string.results_label_unrecognized), verdictLabel(BriefLevel.Unknown, ScreenNames.EMPTY))
         assertEquals(nameMessage("good"), verdictLabel(BriefLevel.Good, ScreenNames.EMPTY))
     }
@@ -85,6 +92,46 @@ class ResultsLabelsTest {
         assertEquals("差がはっきりしない理由", heading(BriefLevel.Unclear))
         assertEquals("なぜ当てにできないか", heading(BriefLevel.Bad))
         assertEquals("なぜ判定できないか", heading(BriefLevel.Unknown))
+    }
+
+    @Test
+    fun oldStudioUsesVerdictKeyTables() {
+        // 新しいアプリを, 色 (level) も色で引く表も返さない古い ML-Studio につないだとき.
+        // 色は判定のキーから決め (unknown は黄), 前の表を判定のキーで引く. キーの値 (good など) を画面に出さない
+        fun levelOf(verdict: String) = BriefLevel.of(null, Verdict.of(verdict))
+        val good = levelOf("reliable")
+        val bad = levelOf("unreliable")
+        val unknown = levelOf("unknown")
+        assertEquals(nameMessage("この結果: 良い"), verdictLabel(good, oldStudioNames))
+        assertEquals(nameMessage("この結果: 失敗"), verdictLabel(bad, oldStudioNames))
+        // 前の表の「注意」は黄なので, 語と色が合う
+        assertEquals(BriefLevel.Unclear, unknown)
+        assertEquals(nameMessage("この結果: 注意"), verdictLabel(unknown, oldStudioNames))
+        assertEquals(nameMessage("当てになる"), verdictHead(good, oldStudioNames))
+        assertEquals(nameMessage("当てにならない"), verdictHead(bad, oldStudioNames))
+        assertEquals(nameMessage("確認できない"), verdictHead(unknown, oldStudioNames))
+        assertEquals("当てにできる理由", reasonsHeading(good, oldStudioNames))
+        assertEquals("なぜ当てにできないか", reasonsHeading(bad, oldStudioNames))
+        assertEquals("なぜ確認できないか", reasonsHeading(unknown, oldStudioNames))
+        // 古い ML-Studio の理由の文は前の頭の言葉から始まるので, 言葉を重ねない
+        assertEquals("。出力が列でない。", reasonRest("確認できない", "確認できない。出力が列でない。", unknown))
+        // 判定の値が無いときと未知の値は灰で, 前の表に無いので「この結果: 判定できない」
+        val unrecognized = levelOf("maybe")
+        assertEquals(BriefLevel.Unknown, unrecognized)
+        assertEquals(Message(R.string.results_label, listOf("判定できない")), verdictLabel(unrecognized, oldStudioNames))
+        assertEquals(Message(R.string.verdict_unrecognized), verdictHead(unrecognized, oldStudioNames))
+    }
+
+    @Test
+    fun newStudioKeepsVerdictKeyTables() {
+        // 新しい ML-Studio は前の表を前のキーのまま返し, 色で引く表を別の名前で足す (v1 の中でキーの意味を変えない).
+        // 前のアプリは前の表を判定のキーで引くので, 新しい ML-Studio につないでも語が崩れない
+        val verdicts = SAMPLE_SCREEN_NAMES.tables.getValue(ScreenNames.VERDICTS)
+        assertEquals(setOf("reliable", "unreliable", "unknown"), verdicts.keys)
+        assertEquals("この結果: 注意", verdicts["unknown"])
+        assertEquals("当てになる", SAMPLE_SCREEN_NAMES.tables.getValue(ScreenNames.VERDICT_HEADS)["reliable"])
+        // 新しいアプリは色で引く表を使い, 前の表の unknown (「注意」) を灰に出さない
+        assertEquals(nameMessage("この結果: 判定できない"), verdictLabel(BriefLevel.Unknown, SAMPLE_SCREEN_NAMES))
     }
 
     @Test
