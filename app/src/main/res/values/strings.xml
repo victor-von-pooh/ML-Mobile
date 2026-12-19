@@ -252,6 +252,8 @@
     <!-- 結果の詳細の並び (ML-Provide の分類の結果の画面と同じ). ラベル, 結論, 理由の箇条, 元の学習の曲線, 詳しく.
          ラベルと理由の見出しは ML-Studio の GET /names から受け取る. ここに置くのは, 名前の表に無い判定の値のラベルだけ -->
     <string name="results_label_unrecognized">この結果: 判定できない</string>
+    <!-- 名前の表に「この結果」のラベルが無い古い ML-Studio で, 学習の評価と同じバッジの語から作るラベル -->
+    <string name="results_label">この結果: %1$s</string>
     <string name="results_conclusion">結論</string>
     <string name="results_curve_row">元の学習の loss 曲線</string>
     <string name="results_more">詳しく</string>

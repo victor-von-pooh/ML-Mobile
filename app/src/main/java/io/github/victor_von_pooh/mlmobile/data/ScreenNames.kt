@@ -52,13 +52,16 @@ data class ScreenNames(val tables: Map<String, Map<String, String>> = emptyMap()
         /** 学習の評価の段階の短い名前 (good, unclear, bad, unknown). */
         const val LEVELS = "levels"
 
-        /** 「この結果: 良い」などの判定のラベル (reliable, unknown, unreliable). */
+        /** 学習の評価の段階のバッジの語 (good, unclear, bad, unknown). 「この結果」のバッジの語も同じ. */
+        const val LEVEL_BADGES = "level_badges"
+
+        /** 「この結果: 良い」などの判定のラベル (キーは判定の色. good, unclear, bad, unknown). */
         const val VERDICTS = "verdicts"
 
-        /** 判定の言葉 (reliable, unreliable, unknown). 理由の文の頭に付く. */
+        /** 判定の言葉 (キーは判定の色. good, unclear, bad). 理由の文の頭に付く. 灰は頭を持たない. */
         const val VERDICT_HEADS = "verdict_heads"
 
-        /** 理由の見出し (reliable, unknown, unreliable). */
+        /** 理由の見出し (キーは判定の色. good, unclear, bad, unknown). */
         const val REASON_HEADINGS = "reason_headings"
 
         /** 学習の警告の文 (loss_not_finite, loss_stalled). */

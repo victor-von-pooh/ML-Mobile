@@ -35,26 +35,28 @@ val SAMPLE_SCREEN_NAMES = ScreenNames(
             "bad" to "下回る",
             "unknown" to "判定できない",
         ),
-        "level_badges" to mapOf(
+        ScreenNames.LEVEL_BADGES to mapOf(
             "good" to "良い",
             "unclear" to "注意",
             "bad" to "失敗",
             "unknown" to "判定できない",
         ),
         ScreenNames.VERDICTS to mapOf(
-            "reliable" to "この結果: 良い",
-            "unknown" to "この結果: 注意",
-            "unreliable" to "この結果: 失敗",
+            "good" to "この結果: 良い",
+            "unclear" to "この結果: 注意",
+            "bad" to "この結果: 失敗",
+            "unknown" to "この結果: 判定できない",
         ),
         ScreenNames.VERDICT_HEADS to mapOf(
-            "reliable" to "当てになる",
-            "unreliable" to "当てにならない",
-            "unknown" to "確認できない",
+            "good" to "当てになる",
+            "unclear" to "差がはっきりしない",
+            "bad" to "当てにならない",
         ),
         ScreenNames.REASON_HEADINGS to mapOf(
-            "reliable" to "当てにできる理由",
-            "unknown" to "なぜ確認できないか",
-            "unreliable" to "なぜ当てにできないか",
+            "good" to "当てにできる理由",
+            "unclear" to "差がはっきりしない理由",
+            "bad" to "なぜ当てにできないか",
+            "unknown" to "なぜ判定できないか",
         ),
         ScreenNames.WARNINGS to mapOf(
             "loss_not_finite" to "loss が NaN か無限大になりました。",

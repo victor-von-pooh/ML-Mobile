@@ -4,7 +4,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.ProgressState
 import io.github.victor_von_pooh.mlmobile.data.TrainingWarning
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -58,11 +58,11 @@ class StatusMeaningTest {
 
     @Test
     fun resultVerdicts() {
-        assertEquals(StatusMeaning.Good, Verdict.Reliable.statusMeaning())
-        assertEquals(StatusMeaning.Caution, Verdict.Unknown.statusMeaning())
-        // 判定の値が無いときと未知の値は「判定できない」なので灰
-        assertEquals(StatusMeaning.Neutral, Verdict.Unrecognized.statusMeaning())
-        assertEquals(StatusMeaning.Alert, Verdict.Unreliable.statusMeaning())
+        // 色は判定のキーでなく色 (level) から決める. 黄と灰を混ぜない
+        assertEquals(StatusMeaning.Good, BriefLevel.Good.statusMeaning())
+        assertEquals(StatusMeaning.Caution, BriefLevel.Unclear.statusMeaning())
+        assertEquals(StatusMeaning.Alert, BriefLevel.Bad.statusMeaning())
+        assertEquals(StatusMeaning.Neutral, BriefLevel.Unknown.statusMeaning())
     }
 
     @Test

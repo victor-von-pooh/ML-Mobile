@@ -9,18 +9,19 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 結果の要約の「この結果の判定」. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 未知の値の [Unrecognized].
+ * 結果の要約の「この結果の判定」のキー. 値は ML-Studio の要約 (`brief`) の `verdict` と同じ 3 つと, 未知の値の [Unrecognized].
+ * 黄と灰はどちらも [Unknown] なので, 画面の語と色はこの値でなく [BriefLevel] から決める.
  *
  * @property value 応答の JSON の中の値. [Unrecognized] は応答に含まれない
  */
 enum class Verdict(val value: String?) {
-    /** 当てになる. */
+    /** 当てになる (緑). */
     Reliable("reliable"),
 
-    /** 当てにならない. */
+    /** 当てにならない (赤). */
     Unreliable("unreliable"),
 
-    /** 確認できない. */
+    /** 差がはっきりしない (黄) か, 判定できない (灰). */
     Unknown("unknown"),
 
     /** このアプリにとって未知の値. 値の種類は v1 の中で追加されることがあるので, 読み飛ばさずに [Unknown] と同じ言葉で表示する. */
@@ -34,6 +35,40 @@ enum class Verdict(val value: String?) {
 }
 
 /**
+ * 結果の要約の「この結果の判定」の色. 値は ML-Studio の要約 (`brief`) の `level` と同じ 4 つ
+ * (ML-Studio の docs/DESIGN.md の R33 の「判定の定義」). 画面の語 (バッジ, 理由の文の頭, 理由の見出し) と色はこの値から決める.
+ *
+ * @property value 応答の JSON の中の値
+ */
+enum class BriefLevel(val value: String) {
+    /** 緑. 最も手強い相手を, 偶然とは言いにくい差で上回った. */
+    Good("good"),
+
+    /** 黄. 数がそろって比べたが, 差が偶然の範囲. */
+    Unclear("unclear"),
+
+    /** 赤. 最も手強い相手を, 偶然とは言いにくい差で下回った. */
+    Bad("bad"),
+
+    /** 灰. 判定に使う数がそろっていない. 値が無いときと未知の値も灰にする. */
+    Unknown("unknown"),
+    ;
+
+    companion object {
+        /**
+         * 応答の色 [level] に当たる値. 色を返さない古い ML-Studio では, 判定のキー [verdict] から決める
+         * (当てになるは緑, 当てにならないは赤, 他は黄か灰かが分からないので灰).
+         */
+        fun of(level: String?, verdict: Verdict): BriefLevel =
+            entries.firstOrNull { it.value == level } ?: when (verdict) {
+                Verdict.Reliable -> Good
+                Verdict.Unreliable -> Bad
+                Verdict.Unknown, Verdict.Unrecognized -> Unknown
+            }
+    }
+}
+
+/**
  * 推論の結果の 3 行の要約 (`brief`).
  *
  * ML-Studio は 4 つの項目がそろわない要約を `null` にして返すが, 形が崩れた 1 件で一覧の全体を
@@ -41,7 +76,8 @@ enum class Verdict(val value: String?) {
  *
  * @property decided 決めたこと
  * @property verdict この結果の判定の値 (`reliable`, `unreliable`, `unknown`). 読むときに [verdictType] で型にする
- * @property reason この結果の判定の理由の文. 判定の言葉から始まる
+ * @property level この結果の判定の色 (`good`, `unclear`, `bad`, `unknown`). 読むときに [levelType] で型にする. 古い ML-Studio では null
+ * @property reason この結果の判定の理由の文. 緑, 黄, 赤は判定の言葉から始まる. 灰は頭の言葉を持たない
  * @property next 次の手
  * @property headline 結論の 1 文 (常体で件を数える). 結果の詳細の経路だけが返す. 一覧と古い ML-Studio では null
  * @property headlineNote 結論の補足の 1 文. 無ければ null
@@ -51,6 +87,7 @@ enum class Verdict(val value: String?) {
 data class Brief(
     val decided: String? = null,
     val verdict: String? = null,
+    val level: String? = null,
     val reason: String? = null,
     val next: String? = null,
     val headline: String? = null,
@@ -59,6 +96,9 @@ data class Brief(
 ) {
     /** この結果の判定を型にした値. */
     val verdictType: Verdict get() = Verdict.of(verdict)
+
+    /** この結果の判定の色. 画面の語と色はこの値から決める ([BriefLevel.of]). */
+    val levelType: BriefLevel get() = BriefLevel.of(level, verdictType)
 }
 
 /**

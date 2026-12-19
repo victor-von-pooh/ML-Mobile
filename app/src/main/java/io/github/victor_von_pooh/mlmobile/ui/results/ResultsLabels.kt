@@ -8,7 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.ui.common.formatFullTime
 import io.github.victor_von_pooh.mlmobile.ui.common.formatTime
@@ -33,30 +33,44 @@ fun bundleKindMessage(result: InferenceResult): Message = bundleKindMessage(resu
 fun bundleKindMessage(bundle: PhotoBundle): Message = bundleKindMessage(bundle.kindName, bundle.kind)
 
 /**
- * 判定の言葉 (当てになる など). ML-Studio が返す名前の表 ([ScreenNames.VERDICT_HEADS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は表に無いので「判定できない」にする (判定のバッジの「この結果: 判定できない」と同じ意味にするため).
+ * 判定の言葉 (当てになる など). 判定の色 [level] から, ML-Studio が返す名前の表 ([ScreenNames.VERDICT_HEADS]) で引く.
+ * 表に無ければ色の値のまま. 灰の理由の文は頭の言葉を持たないので, 灰はバッジの語 (「判定できない」.
+ * [ScreenNames.LEVEL_BADGES]) を言葉にする (判定のバッジの「この結果: 判定できない」と同じ語にするため).
  */
-fun verdictHead(verdict: Verdict, names: ScreenNames): Message {
-    val value = verdict.value ?: return Message(R.string.verdict_unrecognized)
-    return nameMessage(names.name(ScreenNames.VERDICT_HEADS, value))
+fun verdictHead(level: BriefLevel, names: ScreenNames): Message =
+    if (level == BriefLevel.Unknown) {
+        names.tables[ScreenNames.LEVEL_BADGES]?.get(level.value)?.takeUnless { it.isBlank() }?.let(::nameMessage)
+            ?: Message(R.string.verdict_unrecognized)
+    } else {
+        nameMessage(names.name(ScreenNames.VERDICT_HEADS, level.value))
+    }
+
+/**
+ * 黄のときに, 判定のバッジのすぐ後に出す理由の文の頭 (「差がはっきりしない」). バッジの「注意」だけでは
+ * 何に注意するかが分からないため (ML-Studio の docs/DESIGN.md の R33). 黄でなければ null.
+ */
+fun cautionHead(level: BriefLevel, names: ScreenNames): String? =
+    if (level == BriefLevel.Unclear) names.name(ScreenNames.VERDICT_HEADS, level.value) else null
+
+/**
+ * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定の色 [level] から決める.
+ * 名前は ML-Studio が返す名前の表 ([ScreenNames.VERDICTS]) から出す. 表に無い古い ML-Studio では, 学習の評価と同じ
+ * バッジの語 ([ScreenNames.LEVEL_BADGES]) で「この結果: <語>」にする. それも無ければ, 灰は「この結果: 判定できない」, 他は値のまま.
+ */
+fun verdictLabel(level: BriefLevel, names: ScreenNames): Message {
+    names.tables[ScreenNames.VERDICTS]?.get(level.value)?.takeUnless { it.isBlank() }?.let { return nameMessage(it) }
+    val badge = names.tables[ScreenNames.LEVEL_BADGES]?.get(level.value)?.takeUnless { it.isBlank() }
+    return when {
+        badge != null -> Message(R.string.results_label, listOf(badge))
+        level == BriefLevel.Unknown -> Message(R.string.results_label_unrecognized)
+        else -> nameMessage(level.value)
+    }
 }
 
 /**
- * 判定のバッジの文 (「この結果: 良い」). ML-Provide の結論のカードと同じく, この結果の判定から決める.
- * 名前は ML-Studio が返す名前の表 ([ScreenNames.VERDICTS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は表に無いので「この結果: 判定できない」(灰) にする.
+ * 理由の見出し. 判定の色 [level] から, ML-Studio が返す名前の表 ([ScreenNames.REASON_HEADINGS]) で引く. 表に無ければ値のまま.
  */
-fun verdictLabel(verdict: Verdict, names: ScreenNames): Message {
-    val value = verdict.value ?: return Message(R.string.results_label_unrecognized)
-    return nameMessage(names.name(ScreenNames.VERDICTS, value))
-}
-
-/**
- * 理由の見出し. ML-Studio が返す名前の表 ([ScreenNames.REASON_HEADINGS]) から出す. 表に無ければ値のまま.
- * 判定の値が無いときと未知の値は, 当てにならないときの見出しにする.
- */
-fun reasonsHeading(verdict: Verdict, names: ScreenNames): String =
-    names.name(ScreenNames.REASON_HEADINGS, verdict.value ?: Verdict.Unreliable.value.orEmpty())
+fun reasonsHeading(level: BriefLevel, names: ScreenNames): String = names.name(ScreenNames.REASON_HEADINGS, level.value)
 
 /**
  * 学習の評価の段階の短い名前 (上回る など). バッジと絞り込みのチップが使う.
@@ -154,14 +168,19 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
 /**
  * [reason] から, 判定の言葉 [head] より後ろの文字列を返す.
  *
- * 理由の文は判定の言葉から始まる (「当てになる。…」). 画面は言葉だけを太字にして続きを並べるので, 頭の言葉を除く.
+ * 緑, 黄, 赤の理由の文は判定の言葉から始まる (「当てになる。…」). 画面は言葉だけを太字にして続きを並べるので, 頭の言葉を除く.
+ * 灰 ([level] が [BriefLevel.Unknown]) の理由の文は頭の言葉を持たないので, 言葉 (「判定できない」) の後ろに「。」で続ける.
  * 頭が言葉と違えば, 言葉の後ろに理由をそのまま続けるため先頭に空白を追加する.
  * 理由が無いか空なら空の文字 (言葉だけを表示する).
  */
-fun reasonRest(head: String, reason: String?): String {
+fun reasonRest(head: String, reason: String?, level: BriefLevel? = null): String {
     if (reason.isNullOrBlank()) return ""
     // removePrefix は, その文字で始まっていればその部分を取り除く
-    return if (reason.startsWith(head)) reason.removePrefix(head) else " $reason"
+    return when {
+        reason.startsWith(head) -> reason.removePrefix(head)
+        level == BriefLevel.Unknown -> "。$reason"
+        else -> " $reason"
+    }
 }
 
 /**

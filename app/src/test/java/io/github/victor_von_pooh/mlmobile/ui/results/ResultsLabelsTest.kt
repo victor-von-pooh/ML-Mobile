@@ -6,7 +6,7 @@ import io.github.victor_von_pooh.mlmobile.data.ExperimentVerdict
 import io.github.victor_von_pooh.mlmobile.data.InferenceResult
 import io.github.victor_von_pooh.mlmobile.data.PhotoBundle
 import io.github.victor_von_pooh.mlmobile.data.ScreenNames
-import io.github.victor_von_pooh.mlmobile.data.Verdict
+import io.github.victor_von_pooh.mlmobile.data.BriefLevel
 import io.github.victor_von_pooh.mlmobile.data.VerdictLevel
 import io.github.victor_von_pooh.mlmobile.testing.SAMPLE_SCREEN_NAMES
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -42,34 +42,49 @@ class ResultsLabelsTest {
 
     @Test
     fun namesVerdicts() {
-        fun head(verdict: Verdict) = verdictHead(verdict, SAMPLE_SCREEN_NAMES)
-        assertEquals(nameMessage("当てになる"), head(Verdict.Reliable))
-        assertEquals(nameMessage("当てにならない"), head(Verdict.Unreliable))
-        assertEquals(nameMessage("確認できない"), head(Verdict.Unknown))
-        // 判定の値が無いときと未知の値は表に無いので「判定できない」と表示する
-        assertEquals(Message(R.string.verdict_unrecognized), head(Verdict.Unrecognized))
-        // 名前の表を返さない古い ML-Studio では値のまま
-        assertEquals(nameMessage("reliable"), verdictHead(Verdict.Reliable, ScreenNames.EMPTY))
+        fun head(level: BriefLevel) = verdictHead(level, SAMPLE_SCREEN_NAMES)
+        assertEquals(nameMessage("当てになる"), head(BriefLevel.Good))
+        assertEquals(nameMessage("差がはっきりしない"), head(BriefLevel.Unclear))
+        assertEquals(nameMessage("当てにならない"), head(BriefLevel.Bad))
+        // 灰の理由は頭の言葉を持たないので, バッジの語「判定できない」にする
+        assertEquals(nameMessage("判定できない"), head(BriefLevel.Unknown))
+        // 名前の表を返さない古い ML-Studio では, 緑は値のまま, 灰は「判定できない」
+        assertEquals(nameMessage("good"), verdictHead(BriefLevel.Good, ScreenNames.EMPTY))
+        assertEquals(Message(R.string.verdict_unrecognized), verdictHead(BriefLevel.Unknown, ScreenNames.EMPTY))
+    }
+
+    @Test
+    fun cautionHeadOnlyForUnclear() {
+        // 黄だけ, バッジのすぐ後に「差がはっきりしない」を出す
+        assertEquals("差がはっきりしない", cautionHead(BriefLevel.Unclear, SAMPLE_SCREEN_NAMES))
+        assertNull(cautionHead(BriefLevel.Good, SAMPLE_SCREEN_NAMES))
+        assertNull(cautionHead(BriefLevel.Bad, SAMPLE_SCREEN_NAMES))
+        assertNull(cautionHead(BriefLevel.Unknown, SAMPLE_SCREEN_NAMES))
     }
 
     @Test
     fun labelsVerdictBadges() {
-        fun label(verdict: Verdict) = verdictLabel(verdict, SAMPLE_SCREEN_NAMES)
-        assertEquals(nameMessage("この結果: 良い"), label(Verdict.Reliable))
-        assertEquals(nameMessage("この結果: 注意"), label(Verdict.Unknown))
-        assertEquals(nameMessage("この結果: 失敗"), label(Verdict.Unreliable))
-        // 判定の値が無いときと未知の値は「この結果: 判定できない」(注意とは分ける)
-        assertEquals(Message(R.string.results_label_unrecognized), label(Verdict.Unrecognized))
+        fun label(level: BriefLevel) = verdictLabel(level, SAMPLE_SCREEN_NAMES)
+        assertEquals(nameMessage("この結果: 良い"), label(BriefLevel.Good))
+        assertEquals(nameMessage("この結果: 注意"), label(BriefLevel.Unclear))
+        assertEquals(nameMessage("この結果: 失敗"), label(BriefLevel.Bad))
+        // 灰は「この結果: 判定できない」(黄の「注意」とは分ける)
+        assertEquals(nameMessage("この結果: 判定できない"), label(BriefLevel.Unknown))
+        // 判定のバッジの表を返さない古い ML-Studio では, バッジの語で組み立てる
+        val badges = ScreenNames(tables = mapOf(ScreenNames.LEVEL_BADGES to SAMPLE_SCREEN_NAMES.tables.getValue(ScreenNames.LEVEL_BADGES)))
+        assertEquals(Message(R.string.results_label, listOf("判定できない")), verdictLabel(BriefLevel.Unknown, badges))
+        // どちらの表も無ければ, 灰は「この結果: 判定できない」, 他は値のまま
+        assertEquals(Message(R.string.results_label_unrecognized), verdictLabel(BriefLevel.Unknown, ScreenNames.EMPTY))
+        assertEquals(nameMessage("good"), verdictLabel(BriefLevel.Good, ScreenNames.EMPTY))
     }
 
     @Test
     fun namesReasonHeadings() {
-        fun heading(verdict: Verdict) = reasonsHeading(verdict, SAMPLE_SCREEN_NAMES)
-        assertEquals("当てにできる理由", heading(Verdict.Reliable))
-        assertEquals("なぜ確認できないか", heading(Verdict.Unknown))
-        assertEquals("なぜ当てにできないか", heading(Verdict.Unreliable))
-        // 判定の値が無いときと未知の値は, 当てにならないときの見出し
-        assertEquals("なぜ当てにできないか", heading(Verdict.Unrecognized))
+        fun heading(level: BriefLevel) = reasonsHeading(level, SAMPLE_SCREEN_NAMES)
+        assertEquals("当てにできる理由", heading(BriefLevel.Good))
+        assertEquals("差がはっきりしない理由", heading(BriefLevel.Unclear))
+        assertEquals("なぜ当てにできないか", heading(BriefLevel.Bad))
+        assertEquals("なぜ判定できないか", heading(BriefLevel.Unknown))
     }
 
     @Test
@@ -232,12 +247,14 @@ class ResultsLabelsTest {
     fun cutsHeadOfReason() {
         assertEquals("。accuracy は 91%。", reasonRest("当てになる", "当てになる。accuracy は 91%。"))
         assertEquals(". accuracy は 91%", reasonRest("当てになる", "当てになる. accuracy は 91%"))
-        assertEquals("。出力が列でない。", reasonRest("確認できない", "確認できない。出力が列でない。"))
+        assertEquals("。差が偶然の範囲。", reasonRest("差がはっきりしない", "差がはっきりしない。差が偶然の範囲。"))
         assertEquals("。外れが多い。", reasonRest("当てにならない", "当てにならない。外れが多い。"))
         // 頭が違えば, 言葉の後ろに理由をそのまま続ける
-        assertEquals(" 理由です", reasonRest("確認できない", "理由です"))
-        assertEquals("", reasonRest("確認できない", null))
-        assertEquals("", reasonRest("確認できない", " "))
+        assertEquals(" 理由です", reasonRest("当てになる", "理由です"))
+        // 灰の理由は頭の言葉を持たないので, 言葉の後ろに「。」で続ける
+        assertEquals("。出力が列でない。", reasonRest("判定できない", "出力が列でない。", BriefLevel.Unknown))
+        assertEquals("", reasonRest("判定できない", null))
+        assertEquals("", reasonRest("判定できない", " "))
     }
 
     @Test

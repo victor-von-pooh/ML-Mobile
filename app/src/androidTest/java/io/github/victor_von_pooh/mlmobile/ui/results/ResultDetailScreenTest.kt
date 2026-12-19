@@ -106,6 +106,23 @@ class ResultDetailScreenTest {
     }
 
     @Test
+    fun showsGrayNotYellowForUnknownLevel() {
+        // 判定のキーが同じ unknown でも, 色 (level) が灰なら「注意」でなく「判定できない」にする. 黄の言葉は出さない
+        val gray = InferenceResult(
+            id = "r5", bundle = "灰のパッケージ", kind = "image", kindName = "画像", createdAt = "2026-12-03T11:00:00",
+            brief = Brief(
+                decided = "決めたこと", verdict = "unknown", level = "unknown",
+                reason = "正解の列が無いので比べられません。正解のある表で試してください。", next = "次へ",
+            ),
+        )
+        show(gray)
+
+        composeRule.onNodeWithText("この結果: 判定できない").assertIsDisplayed()
+        composeRule.onNodeWithText("この結果: 注意").assertDoesNotExist()
+        composeRule.onNodeWithTag(CAUTION_HEAD_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun titlesSameAsListForResultInList() {
         // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
         val newer = InferenceResult(id = "n", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:40")
@@ -186,7 +203,7 @@ class ResultDetailScreenTest {
 
     @Test
     fun showsHeadlinePointsAndNumbersOfDetail() {
-        val listed = green.copy(brief = green.brief?.copy(verdict = "unknown"))
+        val listed = green.copy(brief = green.brief?.copy(verdict = "unknown", level = "unclear"))
         val detail = listed.copy(
             brief = listed.brief?.copy(
                 headline = "12 件のうち 7 件を「解約」と判断した",
@@ -215,17 +232,19 @@ class ResultDetailScreenTest {
 
         // 詳細の値があれば, 結論の 1 文, 補足, 理由の箇条を出す
         composeRule.onNodeWithText("この結果: 注意").assertIsDisplayed()
+        // 黄は, バッジのすぐ後に何に注意するかの言葉を出す
+        composeRule.onNodeWithTag(CAUTION_HEAD_TAG).assert(hasText("差がはっきりしない"))
         composeRule.onNodeWithText("12 件のうち 7 件を「解約」と判断した").assertIsDisplayed()
         composeRule.onNodeWithText("保留の 1 件は accuracy に数えない。").assertIsDisplayed()
-        // 確認できない結果の見出しは, 失敗と読まれないように「なぜ確認できないか」にする
-        composeRule.onNodeWithText("なぜ確認できないか").assertIsDisplayed()
+        // 黄の結果の見出しは, 失敗と読まれないように「差がはっきりしない理由」にする
+        composeRule.onNodeWithText("差がはっきりしない理由").assertIsDisplayed()
         composeRule.onNodeWithText("なぜ当てにできないか").assertDoesNotExist()
         composeRule.onNodeWithText("accuracy は 92% (12 件中 11 件)。").assertIsDisplayed()
         composeRule.onNodeWithText("差があるとは言えない。").assertIsDisplayed()
         // 上から, ラベル, 結論, 理由の順
         val y = { text: String -> composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         assertTrue(y("この結果: 注意") < y("12 件のうち 7 件を「解約」と判断した"))
-        assertTrue(y("12 件のうち 7 件を「解約」と判断した") < y("なぜ確認できないか"))
+        assertTrue(y("12 件のうち 7 件を「解約」と判断した") < y("差がはっきりしない理由"))
         // 学習の評価の数字は「詳しく」の中
         composeRule.onNodeWithText("accuracy 0.92 は比べる相手の 0.75 を上回ります").assertDoesNotExist()
         composeRule.onNodeWithText("詳しく").performScrollTo().performClick()

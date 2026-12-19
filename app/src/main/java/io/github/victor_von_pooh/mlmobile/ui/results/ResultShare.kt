@@ -36,8 +36,8 @@ fun resultShareTextOf(
         if (reason.isNullOrBlank()) word else context.getString(R.string.share_experiment_with_reason, word, reason)
     }
     val verdictText = brief?.takeIf { it.verdict != null || it.reason != null }?.let {
-        val head = verdictHead(it.verdictType, names).resolve()
-        head + reasonRest(head, it.reason)
+        val head = verdictHead(it.levelType, names).resolve()
+        head + reasonRest(head, it.reason, it.levelType)
     }
     return resultShareText(
         words = context.words(),

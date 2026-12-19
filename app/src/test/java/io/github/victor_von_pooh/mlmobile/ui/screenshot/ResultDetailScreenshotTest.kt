@@ -33,7 +33,8 @@ class ResultDetailScreenshotTest {
         brief = Brief(
             decided = "12 行のうち 7 行を「解約」と判断しました.",
             verdict = "unknown",
-            reason = "確認できない。学習の評価で比べる相手と差があるとは言えません.",
+            level = "unclear",
+            reason = "差がはっきりしない。学習の評価で比べる相手と差があるとは言えません.",
             next = "正解のある表で確認してください.",
             headline = "12 件のうち 7 件を「解約」と判断した",
             headlineNote = "保留の 1 件は accuracy に数えない。",

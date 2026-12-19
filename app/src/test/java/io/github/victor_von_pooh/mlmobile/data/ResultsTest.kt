@@ -17,7 +17,7 @@ class ResultsTest {
     private val resultsJson = """
         {"items": [
           {"id": "r3", "bundle": "解約の予測", "kind": "image", "created_at": "2026-12-01T09:30:00+09:00",
-           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "reason": "当てになる。accuracy は 91% です",
+           "brief": {"decided": "解約を見分けます", "verdict": "reliable", "level": "good", "reason": "当てになる。accuracy は 91% です",
                      "next": "新しい顧客で試してください", "extra": 1}, "extra": 1},
           {"id": "r2", "bundle": "既製の分類", "kind": "ready", "created_at": "2026-11-30T21:05:00+09:00", "brief": null},
           {"id": "r1", "bundle": "新しい種類", "kind": "hologram", "created_at": null,
@@ -55,6 +55,7 @@ class ResultsTest {
         val brief = first.brief!!
         assertEquals("解約を見分けます", brief.decided)
         assertEquals(Verdict.Reliable, brief.verdictType)
+        assertEquals(BriefLevel.Good, brief.levelType)
         assertEquals("当てになる。accuracy は 91% です", brief.reason)
         assertEquals("新しい顧客で試してください", brief.next)
     }
@@ -75,6 +76,8 @@ class ResultsTest {
         assertEquals(BundleKind.Unrecognized, results[2].bundleKind)
         assertNull(results[2].createdAt)
         assertEquals(Verdict.Unrecognized, results[2].brief!!.verdictType)
+        // 色も無ければ灰
+        assertEquals(BriefLevel.Unknown, results[2].brief!!.levelType)
     }
 
     @Test
@@ -108,6 +111,14 @@ class ResultsTest {
         assertEquals(Verdict.Unreliable, Verdict.of("unreliable"))
         assertEquals(Verdict.Unknown, Verdict.of("unknown"))
         assertEquals(Verdict.Unrecognized, Verdict.of(null))
+        // 色は level から決める. 黄と灰はどちらも判定のキーが unknown
+        assertEquals(BriefLevel.Unclear, BriefLevel.of("unclear", Verdict.Unknown))
+        assertEquals(BriefLevel.Unknown, BriefLevel.of("unknown", Verdict.Unknown))
+        // 色を返さない古い ML-Studio では判定のキーから. unknown は黄か灰かが分からないので灰
+        assertEquals(BriefLevel.Good, BriefLevel.of(null, Verdict.Reliable))
+        assertEquals(BriefLevel.Bad, BriefLevel.of(null, Verdict.Unreliable))
+        assertEquals(BriefLevel.Unknown, BriefLevel.of(null, Verdict.Unknown))
+        assertEquals(BriefLevel.Unknown, BriefLevel.of("purple", Verdict.Unrecognized))
         assertEquals(BundleKind.Unrecognized, BundleKind.of(null))
         // 表の分類の推論パッケージ (ML-Studio は推論の段階の値 `table` をそのまま返す)
         assertEquals(BundleKind.Table, BundleKind.of("table"))
