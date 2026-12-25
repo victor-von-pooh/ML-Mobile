@@ -26,7 +26,7 @@
   </tr>
 </table>
 
-画面の例は, ML-Studio の[チュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md)の傘の課題を, 架空の日ごとの観測の表 (200 行) で 5 つの段階に通し, その結果を Pixel 8 のアプリで開いたもの. 1 段目「天気」で予測し, 2 段目「傘」で傘が要るかを決める. 学習と結果の詳細は, スマホを暗い表示にして撮った.
+画面の例は, ML-Studio のチュートリアルにある傘の課題を, 架空の日ごとの観測の表 (200 行) で 5 つの段階に通し, その結果を Pixel 8 のアプリで開いたもの. 1 段目「天気」で予測し, 2 段目「傘」で傘が要るかを決める. 学習と結果の詳細は, スマホを暗い表示にして撮った.
 
 ## できること
 
@@ -50,7 +50,7 @@
 
 - Android 10 以上のスマホ (試している機種は Google Pixel 8)
 - Mac とスマホの両方にインストールした [Tailscale](https://tailscale.com/) (同じアカウントでログインし, Tailscale の管理画面で MagicDNS を有効にする)
-- Mac で動く ML-Studio. `--mobile` を付けた起動のコマンドと, Tailscale の IP と MagicDNS の名前の調べ方は, ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある
+- Mac で動く ML-Studio. `--mobile` を付けた起動のコマンドと, Tailscale の IP と MagicDNS の名前の調べ方は, ML-Studio の [操作ガイド](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md)にある
 
 ### インストールする
 
@@ -97,7 +97,7 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 
 ### 接続する
 
-インストールした後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し (起動のコマンドと, Tailscale の IP と MagicDNS の名前の調べ方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にある), Mac のターミナルに表示された QR コードをアプリの「QR コードを読み取る」で読み取ると接続できる. 手順と, 画面の順の使い方は [docs/GUIDE.md](docs/GUIDE.md) にある.
+インストールした後は, Pixel のアプリの一覧の「ML-Mobile」から開く. Mac の ML-Studio を `--mobile` 付きで起動し (起動のコマンドと, Tailscale の IP と MagicDNS の名前の調べ方は ML-Studio の [操作ガイド](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md)にある), Mac のターミナルに表示された QR コードをアプリの「QR コードを読み取る」で読み取ると接続できる.
 
 ### 家の外から使う
 
@@ -112,7 +112,7 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 1. Mac と Pixel 8 に Tailscale をインストールし, 同じアカウントでログインして同じ tailnet に参加させる. Mac は Tailscale の[公式の案内](https://tailscale.com/docs/how-to/quickstart)の手順でインストールし, Pixel 8 は Play ストアの「Tailscale」をインストールする
 2. Tailscale の Web の管理画面 (ブラウザーで Tailscale のサイトにログインして開く) の DNS の項目で, MagicDNS を有効にする (公式の[案内](https://tailscale.com/docs/features/magicdns)). ML-Mobile は `.ts.net` で終わる名前 (`<Mac の名前>.<tailnet の名前>.ts.net`) にだけ接続する. このため MagicDNS が必要
 3. Mac の画面上部のメニューバーにある Tailscale のアイコンを開き, この Mac の IP (`100.` で始まる) と MagicDNS の名前を確認する
-4. ML-Studio を次のコマンドで起動する. `--mobile` を付けないと, ML-Mobile 向けの API が有効にならない. `--mobile` を付けずに `--mobile-host` を渡すと, 起動できない. コマンドの書き方は ML-Studio の [操作ガイドの 11 章](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md#11-スマホとつなぐ)にそろえている
+4. ML-Studio を次のコマンドで起動する. `--mobile` を付けないと, ML-Mobile 向けの API が有効にならない. `--mobile` を付けずに `--mobile-host` を渡すと, 起動できない. コマンドの書き方は ML-Studio の [操作ガイド](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/GUIDE.md)にそろえている
 
     ```sh
     make serve ARGS="--mobile --host 100.x.y.z --mobile-host <名前>.ts.net"
@@ -139,7 +139,6 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 
 | ファイル | 中身 |
 | --- | --- |
-| [docs/GUIDE.md](docs/GUIDE.md) | 画面の順の操作ガイド. 接続するところから, 4 つのタブ, 通知とウィジェット, 設定まで. 最後の章が「困ったとき」 |
 | [CLAUDE.md](CLAUDE.md) | 進め方と書き方の決まり |
 
 ## 開発
