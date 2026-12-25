@@ -88,7 +88,7 @@ fun VerdictLevel.statusMeaning(): StatusMeaning =
 /**
  * 「この結果」の判定の意味. 画面の語 (「この結果: 良い」「注意」「失敗」「判定できない」) と同じ分け方にする.
  * 色は判定の色 ([BriefLevel]) から決め, 判定のキーからは決めない. 黄 (差がはっきりしない) と灰 (判定できない) を
- * 混ぜないため (ML-Studio の docs/DESIGN.md の R33).
+ * 混ぜないため.
  */
 fun BriefLevel.statusMeaning(): StatusMeaning =
     when (this) {

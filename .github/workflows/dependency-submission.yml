@@ -1,5 +1,5 @@
 # Gradle の依存関係を GitHub の依存関係のグラフに送る workflow.
-# GitHub は Gradle の依存関係を自動では検出できない. そのため workflow で送り, Dependabot のアラートと照合する (docs/DESIGN.md の 6 の節).
+# GitHub は Gradle の依存関係を自動では検出できない. そのため workflow で送り, Dependabot のアラートと照合する.
 # main への push と手動でだけ動かし, PR では動かさない
 name: Dependency Submission
 

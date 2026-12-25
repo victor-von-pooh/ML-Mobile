@@ -35,7 +35,7 @@ fun bundleKindMessage(bundle: PhotoBundle): Message = bundleKindMessage(bundle.k
 /**
  * ML-Studio が判定の色で引く名前の表 ([ScreenNames.LEVEL_VERDICTS] など) を返すか.
  * 返さない古い ML-Studio では, 判定のキーで引く前の表 ([ScreenNames.VERDICTS] など) を使う
- * (v1 の中で表のキーの意味を変えないため. ML-Studio の docs/DESIGN.md の 11 の節).
+ * (v1 の中で表のキーの意味を変えないため).
  */
 private fun ScreenNames.hasLevelTables(): Boolean = tables.containsKey(ScreenNames.LEVEL_VERDICTS)
 
@@ -77,7 +77,7 @@ fun verdictHead(level: BriefLevel, names: ScreenNames): Message {
 
 /**
  * 黄のときに, 判定のバッジのすぐ後に出す理由の文の頭 (「差がはっきりしない」). バッジの「注意」だけでは
- * 何に注意するかが分からないため (ML-Studio の docs/DESIGN.md の R33). 黄でなければ null.
+ * 何に注意するかが分からないため. 黄でなければ null.
  * 色で引く表を返さない古い ML-Studio でも null (前の表の言葉は黄と灰を分けないため).
  */
 fun cautionHead(level: BriefLevel, names: ScreenNames): String? =

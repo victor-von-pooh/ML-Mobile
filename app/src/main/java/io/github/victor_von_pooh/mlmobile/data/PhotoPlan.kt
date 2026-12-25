@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 // 写真を送る前に縮小する決まりのうち, Android の部品 (Bitmap など) を使わない計算の部分.
 // 計算だけを分けておくと JVM の単体テストで確認できる (Bitmap を使う部分は PhotoReader.kt).
 
-/** 送る写真の上限の決まり. ML-Studio の決まり (docs/DESIGN.md の「写真」) と合わせる. */
+/** 送る写真の上限の決まり. ML-Studio の決まりと合わせる. */
 object PhotoLimits {
     /**
      * 送る JPEG の大きさの上限 (バイト). ML-Studio は体の全体が 10 MiB (10,485,760 バイト) を超えると断る.

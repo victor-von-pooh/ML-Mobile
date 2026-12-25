@@ -34,7 +34,7 @@ import kotlinx.serialization.json.put
 data class ScreenNames(val tables: Map<String, Map<String, String>> = emptyMap()) {
     /**
      * 表 [table] のキー [key] の名前. 表に無い (古い ML-Studio. 表が増える前の値) ときは [fallback] を返す.
-     * [fallback] の既定はキーそのもの (ML-Studio の docs/DESIGN.md の `GET /names` の決まり).
+     * [fallback] の既定はキーそのもの.
      */
     fun name(table: String, key: String, fallback: String = key): String =
         tables[table]?.get(key)?.takeUnless { it.isBlank() } ?: fallback

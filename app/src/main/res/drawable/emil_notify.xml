@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- マスコットのエミルが丸い窓から顔を出し, 実のまわりに通知の弧がある絵. ML-Studio の docs/brand/mascot/emil-notify.svg を, 形と色を変えずに写した.
      SVG の ellipse と circle は同じ形の path にした. 窓の外を切る clipPath は, group の clip-path にした.
-     使い方の決まりは ML-Studio の docs/DESIGN.md の「マスコット」の節 (飾りなので読み上げない, 1 つの画面に 1 つだけ) -->
+     飾りなので読み上げず, 1 つの画面に 1 つだけ置く -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="200dp"
     android:height="160dp"

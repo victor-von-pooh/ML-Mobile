@@ -56,7 +56,7 @@ fun apiProblemMessage(problem: ApiProblem): Message =
         ApiProblem.TooManyFailures -> Message(R.string.problem_too_many_failures)
         ApiProblem.Unreachable, ApiProblem.LostAfterSending, ApiProblem.TimedOut -> Message(R.string.problem_unreachable)
         ApiProblem.NotFound -> Message(R.string.api_problem_not_found)
-        // 番号は画面に表示しない (一般のアプリは番号を表示しないため). 番号と文の対応は docs/DESIGN.md の表にある
+        // 番号は画面に表示しない (一般のアプリは番号を表示しないため)
         is ApiProblem.ServerError -> Message(R.string.api_problem_server_error)
         is ApiProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ApiProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)

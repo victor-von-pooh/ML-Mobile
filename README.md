@@ -140,7 +140,6 @@ GitHub の Releases のページに APK が公開されていれば, 次の手�
 | ファイル | 中身 |
 | --- | --- |
 | [docs/GUIDE.md](docs/GUIDE.md) | 画面の順の操作ガイド. 接続するところから, 4 つのタブ, 通知とウィジェット, 設定まで. 最後の章が「困ったとき」 |
-| [docs/DESIGN.md](docs/DESIGN.md) | 今の設計と決まり |
 | [CLAUDE.md](CLAUDE.md) | 進め方と書き方の決まり |
 
 ## 開発
