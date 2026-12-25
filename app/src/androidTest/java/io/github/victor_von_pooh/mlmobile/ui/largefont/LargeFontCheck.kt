@@ -31,7 +31,7 @@ fun LargeFont(scale: Float = LARGE_FONT_SCALE, content: @Composable () -> Unit) 
 
 const val LARGE_FONT_SCALE = 2f
 
-/** タップできる部品の高さの下限 (dp). docs/DESIGN.md の読み上げと大きさの決まりと同じ値. */
+/** タップできる部品の高さの下限 (dp). */
 private const val MIN_TOUCH_DP = 48
 
 private val hasTextLayout = SemanticsMatcher("テキストの配置結果を持つ") { it.config.contains(SemanticsActions.GetTextLayoutResult) }

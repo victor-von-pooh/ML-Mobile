@@ -17,8 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 問題のタブの画面を, 明るい表示, 暗い表示, 文字の最大の 3 通りで撮影し, 保存した画像と比較するテスト.
  *
- * 画像は `app/src/test/screenshots` に置く. 更新は `./gradlew recordRoborazziDebug`, 比較は `./gradlew verifyRoborazziDebug`
- * (使い方は docs/DESIGN.md の 6 の節).
+ * 画像は `app/src/test/screenshots` に置く. 更新は `./gradlew recordRoborazziDebug`, 比較は `./gradlew verifyRoborazziDebug`.
  *
  * 撮影の条件は [Config] で固定する. 画面の大きさ (dp) は Pixel 8 と同じ 411 x 891 dp, 密度は xxhdpi (480dpi), 言語は日本語, Android は API 35.
  * アプリ本体の Application は WorkManager などを起動してしまうため使わず, 何もしない Application に差し替える.

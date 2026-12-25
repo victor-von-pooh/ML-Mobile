@@ -1,5 +1,5 @@
 # 依存の自動更新 (Dependabot).
-# 更新の PR も通常の PR と同じく, CI の android と android-ui が成功してからマージする (docs/DESIGN.md の 6 の節).
+# 更新の PR も通常の PR と同じく, CI の android と android-ui が成功してからマージする.
 version: 2
 updates:
   # Gradle の依存 (gradle/libs.versions.toml のバージョン) と Gradle Wrapper

@@ -83,7 +83,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
- * loss の曲線のグラフ. Compose の `Canvas` で自分で描く (ライブラリを追加しない理由は docs/DESIGN.md).
+ * loss の曲線のグラフ. Compose の `Canvas` で自分で描く.
  *
  * 見え方 ([CurveView]) は呼ぶ側が持つ. 画面を回して曲線の置き場所が変わっても見え方が消えないようにするため.
  *

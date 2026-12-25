@@ -307,7 +307,7 @@ private const val SERIES_TRAIN = "train"
 private const val SERIES_VALID = "valid"
 
 /**
- * 早期終了 [stop] を伝える文. 3 通りに分ける (ML-Studio の docs/DESIGN.md の「学習の早期終了」と同じ).
+ * 早期終了 [stop] を伝える文. 3 通りに分ける (ML-Studio と同じ).
  *
  * - 最良のエポックと指標があるとき: 「「検証用の loss」の最良は 15 エポック目でした。その後良くならなかったので、25 エポックで止めました。」
  * - 指標だけがあるとき: 「「検証用の loss」が良くならなかったので、25 エポックで止めました。」

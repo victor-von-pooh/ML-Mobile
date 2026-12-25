@@ -35,8 +35,8 @@ enum class Verdict(val value: String?) {
 }
 
 /**
- * 結果の要約の「この結果の判定」の色. 値は ML-Studio の要約 (`brief`) の `level` と同じ 4 つ
- * (ML-Studio の docs/DESIGN.md の R33 の「判定の定義」). 画面の語 (バッジ, 理由の文の頭, 理由の見出し) と色はこの値から決める.
+ * 結果の要約の「この結果の判定」の色. 値は ML-Studio の要約 (`brief`) の `level` と同じ 4 つ.
+ * 画面の語 (バッジ, 理由の文の頭, 理由の見出し) と色はこの値から決める.
  *
  * @property value 応答の JSON の中の値
  */

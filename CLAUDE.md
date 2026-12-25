@@ -4,9 +4,9 @@ ML-Mobile で作業するときの方針をまとめる.
 
 ## このリポジトリの目的
 
-ML-Studio (5 つの段階のアプリを 1 つにまとめた Mac のアプリ) をスマホから使うためのアプリ. Kotlin で書いた Android の専用アプリで, Mac で動く ML-Studio に外から接続して使う. 作る作業 (問題の設定, モデルの作成・選定) は Mac の ML-Studio で行う. アプリが持つ画面は次の 6 つ: ML-Studio との接続, 問題の一覧と進捗, 学習の進捗, 結果の要約, 写真で推論, 学習の終わりの通知. 設計は docs/DESIGN.md にまとめる.
+ML-Studio (5 つの段階のアプリを 1 つにまとめた Mac のアプリ) をスマホから使うためのアプリ. Kotlin で書いた Android の専用アプリで, Mac で動く ML-Studio に外から接続して使う. 作る作業 (問題の設定, モデルの作成・選定) は Mac の ML-Studio で行う. アプリが持つ画面は次の 6 つ: ML-Studio との接続, 問題の一覧と進捗, 学習の進捗, 結果の要約, 写真で推論, 学習の終わりの通知.
 
-- アプリは ML-Studio のスマホ用のバージョン付きの API だけを使う. 各段階のアプリの API を直接呼ばない (ML-Studio の中の作りが変わってもアプリを直さずに済むようにするため). API の約束は ML-Studio の docs/DESIGN.md の「スマホ用の API」に置く
+- アプリは ML-Studio のスマホ用のバージョン付きの API だけを使う. 各段階のアプリの API を直接呼ばない (ML-Studio の中の作りが変わってもアプリを直さずに済むようにするため)
 - 接続は Tailscale を前提にし, ML-Studio をインターネットに直接公開しない. 外のサーバーを通す通知と Play ストアは使わない
 - コードは Claude が書き, 利用者は PR を読んで Kotlin と Android の開発を学ぶ. 構成とコメントは読んで分かるように書く
 
@@ -15,8 +15,10 @@ ML-Studio (5 つの段階のアプリを 1 つにまとめた Mac のアプリ) 
 - Kotlin: 公式の書き方 (Kotlin coding conventions, `kotlin.code.style=official`) に従い, Android lint を通す. コメントと KDoc は日本語で書く. 何をするかに加えて, Android や Compose に固有の決まりには, なぜそう書くかを短く添える
 - 画面は Jetpack Compose と Material 3 で書く. 非同期はコルーチンと Flow, 通信は Ktor の client, JSON は kotlinx.serialization, 端末に保存する値は DataStore, 画面の遷移は Navigation Compose を使う. DI のライブラリ (Hilt など) は使わない (読むコードを減らすため. 依存は引数で渡す)
 - ライブラリのバージョンは gradle/libs.versions.toml だけに書く. Gradle の設定は Kotlin DSL (`*.gradle.kts`) で書く
-- 画面に表示する文は app/src/main/res/values/strings.xml に置き, ML-Studio の docs/DESIGN.md の「利用者に出る文の決まり」に合わせる (文は敬体, 見出しとボタンは敬体にしない, 問いに「?」を付けない)
+- 画面に表示する文は app/src/main/res/values/strings.xml に置く. 文は敬体にし, 見出しとボタンは敬体にせず, 問いに「?」を付けない (ML-Studio の画面と同じ言い方にするため)
 - ドキュメントとコードのコメントでは, 「機械学習を全て GUI 上で行う」という目的のために開発しているリポジトリ (今は ML-Found, ML-Dashboard, ML-ModelControl, ML-CreateArchitecture, ML-EDA, ML-Fathom, ML-Inference, ML-Provide, ML-Quest, ML-Pathfinder, ML-Studio, ML-Mobile) 以外に触れない. ローカルのディレクトリ構成やパスも書かない. 道具 (Android, Kotlin, Tailscale など) の名前は書いてよい
+- してはいけないこと (使わない機能, 断る入力など) は, テストで確かめる
+- わざとそうしている所は, そこのコメントに理由を書く
 
 ## 日本語の書き方
 
@@ -39,21 +41,16 @@ Mac のアプリは「ML-Studio」と呼ぶ. 他の呼び名は使わない.
 | --- | --- |
 | README.md | 何のアプリか, 画面の例, できること, 使い方 (必要なもの, インストールする, 接続する), 文書, 開発, 署名した APK を配布する, ライセンス |
 | docs/GUIDE.md | 画面の順の操作ガイド. 目次, 準備 (番号なし), 1. 起動する, その後に番号付きの章, 最後に困ったとき |
-| docs/DESIGN.md | 今の設計と決まり. 1. 役割と位置づけ, 2. 構成, 3. 画面, 4. ML-Studio の API との約束, 5. 安全, 6. テストと CI |
 | TODO.md | まだやっていないこと (優先度の順. 形はファイルの頭に書いてある) |
 
-- まだやっていないことは TODO.md だけに置く. DESIGN.md と README には書かない
+- まだやっていないことは TODO.md だけに置く. README には書かない
 - TODO.md に載せる項目は, ML-Studio の docs/THINKING.md の進め方で決める (12 のリポジトリで共通. Android アプリのことはこのリポジトリ, 他は ML-Studio の TODO.md に置く)
 - 文書には今の動きと決まりだけを書く. 日付, 経緯 (以前は…だった, …を直した), 解決した問題は書かない. 決まりには短い理由を添える
-- DESIGN.md は設計書で, 画面や動きの細かい仕様書ではない. 書くのは, 決めたことと理由, 他のリポジトリとの約束 (受け渡すファイルの形, キー, 版) の 2 つ. 画面の文言, 部品の並び, 細かい動きのように, コードとテストを読めば分かることは書かない. 動きが合っているかはテストで確かめる
-- 同じことは 1 か所にだけ書く. 他のリポジトリが持つファイルの形やキーの細部は写さず, 持つリポジトリの文書を指す
-- まだ決めていないこと (判断待ち) も DESIGN.md に書かない
-- コードと一致していなければならない表 (版の一覧, 名前の表など) は, スクリプトで突き合わせる
-- DESIGN.md は, このリポジトリを直す人が読み切れる大きさに保つ. 直すときは, 書き足す前に, 今ある文を書き換えるか消せないかを見る
+- 同じことは 1 か所にだけ書く
 
 ## 進める流れ
 
-1. 方針を変える場合や新しい機能を加える場合は, 先に docs/DESIGN.md を直す
+1. ML-Studio との約束 (スマホ用の API) を変えるときは, 先にユーザーの判断を取る
 2. `./gradlew lint verifyRoborazziDebug assembleDebug` を通す. 画面を変えたら手元の Pixel 8 (かエミュレータ) で `./gradlew connectedDebugAndroidTest` を通し, 実際にインストールして画面を確認する
 3. **セルフレビュー**: 複数のエージェントを並行して動かし, 少なくとも次の観点で確認する
     - コード: バグ, コルーチンと状態の扱い (画面の回転やアプリの切り替えで消えないか), ML-Studio の API の約束との食い違い, 安全 (鍵の扱い, 平文の通信)

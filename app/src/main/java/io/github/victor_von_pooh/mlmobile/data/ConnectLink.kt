@@ -37,7 +37,6 @@ sealed interface LinkResult {
  * ML-Studio が表示する QR コードの中身を解く.
  *
  * 中身の形は `mlstudio://connect?v=2&url=<ML-Studio の URL>&code=<接続コード>` (値は URL の形に符号化).
- * 約束は ML-Studio の docs/DESIGN.md の「スマホ用の API」の「起動と QR コード」にある.
  *
  * Android の `android.net.Uri` を使わず文字の操作だけで解くのは, JVM の単体テストで
  * 端末なしに確認できるようにするため (android.net.Uri は端末の上でしか動かない).

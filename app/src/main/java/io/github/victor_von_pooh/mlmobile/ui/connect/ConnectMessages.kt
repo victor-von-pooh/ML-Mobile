@@ -36,7 +36,7 @@ fun problemMessage(problem: ConnectProblem): Message =
                     StudioApi.API_VERSION,
                 ),
             )
-        // 番号は画面に表示しない (一般のアプリは番号を表示しないため). 番号と文の対応は docs/DESIGN.md の表にある
+        // 番号は画面に表示しない (一般のアプリは番号を表示しないため)
         is ConnectProblem.UnexpectedStatus -> Message(R.string.problem_unexpected_status)
         ConnectProblem.UnreadableBody -> Message(R.string.problem_unreadable_body)
         ConnectProblem.SavedTokenUnreadable -> Message(R.string.problem_saved_token_unreadable)

@@ -53,7 +53,6 @@ private data class PhotoHistoryIndex(val version: Int = 1, val entries: List<Pho
  * - `index.json`: 全ての履歴の結果 (時刻, 問題, パッケージ, 種類と確からしさ, 結論)
  * - `<識別子>.jpg`: 履歴 1 件の縮小画像 (EXIF を持たない JPEG)
  *
- * 保存場所を Room や DataStore でなくファイルにした理由は, DESIGN.md の「写真の履歴」に書いてある.
  * 内部の保存場所は他のアプリから読めず, バックアップ (backup) の規則でもコピーしない.
  *
  * 件数は問題ごとに新しい [limitPerProblem] 件までで, 超えたら古いものから消す.

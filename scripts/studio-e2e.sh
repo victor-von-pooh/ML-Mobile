@@ -278,7 +278,7 @@ PY
 # 赤の判定 (比べる相手を明らかに下回った) の結果を作る. 先に create_photo_bundle でデータセットとモデルの定義を作っておく
 # ML-Found の Trainer で, 学習用のラベルをわざと入れ替えた実際の小さな学習をする. 実験の中に run.json と重み (final_model.pt) が残る
 # 学習の後に, 正しいラベルのテスト用の画像 (20 枚) で, 正解の数と「いつも一番多い答え」の正解の数を数える
-# 数は evaluations/trivial_test.json に書く (ML-Dashboard の判定が読む. ML-Dashboard の docs/DESIGN.md の「結果の良し悪しの判定」)
+# 数は evaluations/trivial_test.json に書く (ML-Dashboard の判定が読む)
 # 入れ替えたラベルで学んだモデルは, ほぼ全てを間違えるので, 判定は赤 (bad) になる. 乱数は全て固定する
 # 実験の重みから推論パッケージを作り, 画像 1 枚を推論して結果を作る. ML-Provide は重みの場所から実験をたどって判定を添える
 # 使い方: create_bad_result 問題の ID
@@ -301,7 +301,7 @@ trainer:
 YAML
   echo '{}' >"$bad/configs/experiment/train.yaml"
   # 実験の場所は, 標準出力 (ML-Found の表示が混ざる) でなくファイルで受け取る
-  # ML_FOUND_JOB_ID は, ML-Found が実験の source.yaml の job に書く (ML-Studio の docs/DESIGN.md の R24)
+  # ML_FOUND_JOB_ID は, ML-Found が実験の source.yaml の job に書く
   (cd "$bad" && ML_FOUND_JOB_ID="$BAD_JOB" "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/photo/spec.yaml" "$bad/run-dir" \
     >"$LOG_DIR/bad-train.log" 2>&1 <<'PY'
 import sys
