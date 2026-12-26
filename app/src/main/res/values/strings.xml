@@ -279,7 +279,7 @@
     <string name="photo_bundles_heading">推論パッケージ</string>
     <string name="photo_bundle_change">変更</string>
     <string name="photo_bundles_close">閉じる</string>
-    <string name="photo_empty">この問題に写真を受け付ける推論パッケージがありません。Mac の ML-Studio を開き、推論の段階で、画像か既製のモデルのパッケージを問題につないでください。</string>
+    <string name="photo_empty">この問題に写真を受け付ける推論パッケージがありません。Mac の ML-Studio を開き、推論の段階で、画像の分類のパッケージを問題につないでください。</string>
     <string name="photo_hint">推論パッケージを選び、写真を撮るか、ギャラリーから選んでください (まとめて %1$d 枚まで)。</string>
     <string name="photo_take">写真を撮る</string>
     <string name="photo_pick">ギャラリーから選ぶ</string>
