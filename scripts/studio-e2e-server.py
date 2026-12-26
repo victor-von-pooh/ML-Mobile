@@ -169,9 +169,11 @@ def wait_for_exit(pid):
     """
     子のプロセス [pid] が終わるのを, 回収 (waitpid) せずに待つ.
     回収するまでは, 終わったプロセスがゾンビとして残り, その pid とプロセスグループ ID は別のプロセスに再利用されない.
-    os.waitid は, macOS では Python 3.13 から使える. 使えないときは kqueue の NOTE_EXIT で待つ (macOS と BSD).
+    macOS と BSD では kqueue の NOTE_EXIT で待ち, kqueue の無い Linux では os.waitid で待つ.
+    macOS の os.waitid は, WEXITED だけを指定しても, プロセスを一時停止 (SIGSTOP) したときに返る.
+    そのまま使うと, /pause で一時停止しただけで ML-Studio が終わったと見なすので, macOS では使わない.
     """
-    if hasattr(os, "waitid"):
+    if not hasattr(select, "kqueue"):
         while True:
             try:
                 os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
