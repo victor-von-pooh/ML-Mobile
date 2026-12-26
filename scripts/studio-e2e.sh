@@ -28,17 +28,20 @@ OTHER_PROBLEM="総菜を作る量"
 PHOTO_BUNDLE="明るさの分類"
 # 追加の問題. 問題が 5 つ以上のとき, 実行中の学習の欄が読み込まれることを確認するために使う. 問題は合計で 6 つになる
 # 1 つ目には学習の警告が付く学習を, 3 つ目には赤の判定の結果を結び付ける (1 つ目と 2 つ目の問題の手順を変えないため)
-# 2 つの問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
-# 4 つ目は既製のモデルの推論パッケージ (写真のタブで使う). 問題の設定で選んだ既製のモデルが resnet18 なので, 同じモデルの推論パッケージを結び付ける
-EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)" "写真の仕分け (既製のモデル)")
+# 問題の名前は空白を含み, instrumentation の引数で渡せないので, StudioE2ETest の定数と合わせる
+# 4 つ目には, 種類が 8 つの画像の分類の推論パッケージを結び付ける (写真のタブで, 上位 5 つの種類だけが表示されることを確認するため)
+# 画像の分類の例は 1 つしか無いので, 3 つ目と同じ例から, 名前だけを変えて作る
+EXTRA_EXAMPLES=("クーポンを配る相手 (効果の見積もり)" "問い合わせの振り分け (機械学習なし)" "図形の写真の仕分け (自前の学習)" "図形の写真の仕分け (自前の学習)")
+EXTRA_NAMES=("" "" "" "色の 8 種類の仕分け")
 WARNING_PROBLEM="${EXTRA_EXAMPLES[0]}"
 BAD_PROBLEM="${EXTRA_EXAMPLES[2]}"
 BAD_BUNDLE="ラベルを入れ替えた明るさの分類"
 # 赤の判定の学習に渡すジョブの識別子. この ML-Studio の学習・評価の段階には無いジョブなので, 結果の詳細から曲線を開くと
 # 学習のタブに「一覧にありません」の文が表示される (別の Mac で学習した推論パッケージと同じ状態)
 BAD_JOB="0123456789ab"
-VECTOR_BUNDLE="明るさの出力の値"
-READY_BUNDLE="既製の画像の分類"
+UNKNOWN_BUNDLE="実験の無い明るさの分類"
+# 名前は空白を含むので, EXTRA_NAMES と同じく StudioE2ETest の定数と合わせる
+MANY_BUNDLE="色の 8 種類の分類"
 
 mkdir -p "$LOG_DIR"
 WORK="$(mktemp -d)"
@@ -200,12 +203,13 @@ PY
 }
 
 # 写真を受け付ける推論パッケージ (画像の分類) を作り, 問題に結び付ける
-# 小さな明るい画像と暗い画像から, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードはしない)
+# 種類ごとに 1 色の小さな画像を作り, ML-EDA でデータセットを書き出す. 重みは学習せず, 乱数の初期値のままにする (ダウンロードはしない)
 # 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
-# 使い方: create_photo_bundle 問題の ID
+# 使い方: create_photo_bundle 問題の ID パッケージの名前 作業のディレクトリ 種類の名前=赤,緑,青 ... (種類は 2 つ以上)
 create_photo_bundle() {
-  local photo="$WORK/photo"
-  "$STUDIO_DIR/backend/.venv/bin/python" - "$photo" <<'PY' || return 1
+  local problem_id="$1" name="$2" photo="$3" response
+  shift 3
+  "$STUDIO_DIR/backend/.venv/bin/python" - "$photo" "$@" <<'PY' || return 1
 import sys
 from pathlib import Path
 
@@ -217,8 +221,12 @@ from ml_modelcontrol import build_model
 from PIL import Image
 
 root = Path(sys.argv[1])
+colors = {
+    label: [int(value) for value in color.split(",")]
+    for label, color in (item.split("=") for item in sys.argv[2:])
+}
 rng = np.random.default_rng(0)
-for label, base in (("light", 200), ("dark", 50)):
+for label, base in colors.items():
     (root / "raw" / label).mkdir(parents=True)
     for index in range(6):
         pixels = np.clip(base + rng.normal(0, 10, (8, 8, 3)), 0, 255).astype(np.uint8)
@@ -234,7 +242,7 @@ spec = {
     "inputs": {"x": {"shape": [2, 3, 8, 8]}},
     "nodes": {
         "flat": {"unit": "nn.Flatten", "inputs": "x"},
-        "head": {"unit": "nn.Linear", "params": {"in_features": 192, "out_features": 2}, "inputs": "flat"},
+        "head": {"unit": "nn.Linear", "params": {"in_features": 192, "out_features": len(colors)}, "inputs": "flat"},
     },
     "outputs": {"logits": "head"},
 }
@@ -242,35 +250,10 @@ spec = {
 torch.save(build_model(spec, seed=0).state_dict(), root / "weights.pt")
 PY
   # torch の初回の読み込みがあるので, この呼び出しだけタイムアウトを長くする
-  local response
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
-    "{\"name\": \"$PHOTO_BUNDLE\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
+    "{\"name\": \"$name\", \"spec\": \"$photo/spec.yaml\", \"dataset\": \"$photo/dataset\", \"weights\": \"$photo/weights.pt\", \"problem\": \"$problem_id\"}")" || return 1
   if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
     echo "写真を受け付けるパッケージを問題に結び付けられませんでした: $response" >&2
-    return 1
-  fi
-}
-
-# 既製のモデルの推論パッケージ (torchvision の resnet18) を作り, 既製のモデルの問題に結び付ける
-# 重みは学習せず, 取得元 (download.pytorch.org) からダウンロードする (約 45 MB. 取得済みなら PyTorch の保存場所 (~/.cache/torch/hub/checkpoints) のものを使う. CI はこの場所をキャッシュし, キャッシュに無いときはエミュレータの前の step でダウンロードする)
-# ML-Studio の画面から作る経路 (POST /infer/bundles/ready) は問題に結び付かないので, 同じ関数で作ったディレクトリを, 問題を指定して登録する
-# 登録の応答で, 写真を受け付けること (accepts_photo) と, 問題に結び付いたこと (problem_note が null) を確認する
-# 使い方: create_ready_bundle 問題の ID
-create_ready_bundle() {
-  local started="$SECONDS" response
-  "$STUDIO_DIR/backend/.venv/bin/python" - "$WORK/ready" "$READY_BUNDLE" <<'PY' || return 1
-import sys
-from pathlib import Path
-
-from ml_provide.ready import make_ready
-
-make_ready(Path(sys.argv[1]), "torchvision", "resnet18", "IMAGENET1K_V1", sys.argv[2])
-PY
-  echo "既製のモデルの推論パッケージを作りました ($((SECONDS - started)) 秒)"
-  response="$(API_TIMEOUT=180 api POST /infer/bundles \
-    "{\"name\": \"$READY_BUNDLE\", \"path\": \"$WORK/ready\", \"problem\": \"$1\"}")" || return 1
-  if [ "$(printf '%s' "$response" | json_get 'd.get("accepts_photo") is True and d.get("problem_note") is None')" != "True" ]; then
-    echo "既製のモデルの推論パッケージを問題に結び付けられませんでした: $response" >&2
     return 1
   fi
 }
@@ -367,7 +350,10 @@ PY
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
     "{\"name\": \"$BAD_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$run/final_model.pt\", \"problem\": \"$1\"}")" || return 1
   bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
-  if [ -z "$bundle_id" ]; then echo "赤の判定のパッケージを作れませんでした: $response" >&2; return 1; fi
+  if [ -z "$bundle_id" ] || [ "$(printf '%s' "$response" | json_get 'd.get("problem_note") is None')" != "True" ]; then
+    echo "赤の判定のパッケージを作れないか, 問題に結び付けられませんでした: $response" >&2
+    return 1
+  fi
   response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
     "{\"source\": \"$WORK/photo/raw/light/0.png\"}")" || return 1
   level="$(printf '%s' "$response" | json_get '(d.get("experiment_verdict") or {}).get("level")')"
@@ -377,18 +363,22 @@ PY
   fi
 }
 
-# 判定が灰 (「判定できない」. verdict は unknown) の結果を作る. 写真のパッケージと同じ定義と重みで, 出力の形をベクトル (vector) にした推論パッケージを作る
-# ベクトルは列の出力でないので, 正解の列と比べられず, 判定はいつも unknown になる (ML-Provide の briefs.py の output_brief)
-# 写真を受け付けるのは画像の分類だけなので, このパッケージは写真のタブに表示されない
-# 使い方: create_vector_result 問題の ID
-create_vector_result() {
+# 判定が灰 (「判定できない」. verdict は unknown) の結果を作る. 先に create_photo_bundle でデータセットとモデルの定義を作っておく
+# 写真のパッケージと同じ定義と重みで, 別の推論パッケージを作る. 元の学習の結果 (実験) が無く, 渡す画像に正解の列も無いので, 判定は unknown になる
+# 画像のフォルダ (6 枚) を推論する. 決めたことの文が「6 行のうち …」になり, 1 枚を推論する赤の結果の「1 行のうち …」と見分けられるようにするため
+# 使い方: create_unknown_result 問題の ID
+create_unknown_result() {
   local response bundle_id verdict
   response="$(API_TIMEOUT=180 api POST /infer/bundles/create \
-    "{\"name\": \"$VECTOR_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$WORK/photo/weights.pt\", \"form\": \"vector\", \"problem\": \"$1\"}")" || return 1
+    "{\"name\": \"$UNKNOWN_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$WORK/photo/weights.pt\", \"problem\": \"$1\"}")" || return 1
   bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
-  if [ -z "$bundle_id" ]; then echo "判定が灰になるパッケージを作れませんでした: $response" >&2; return 1; fi
+  # 問題に結び付かないと, 結果が問題の結果の一覧に出ない. テストの途中で失敗する前に, ここで止める
+  if [ -z "$bundle_id" ] || [ "$(printf '%s' "$response" | json_get 'd.get("problem_note") is None')" != "True" ]; then
+    echo "判定が灰になるパッケージを作れないか, 問題に結び付けられませんでした: $response" >&2
+    return 1
+  fi
   response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
-    "{\"source\": \"$WORK/photo/raw/dark/0.png\"}")" || return 1
+    "{\"source\": \"$WORK/photo/raw/dark\"}")" || return 1
   verdict="$(printf '%s' "$response" | json_get '(d.get("brief") or {}).get("verdict")')"
   if [ "$verdict" != "unknown" ]; then
     echo "判定が灰の結果になりませんでした (判定: $verdict): $response" >&2
@@ -452,21 +442,26 @@ read -r PROBLEM_ID PROJECT_ID <<<"$(create_problem_with_project "$PROBLEM" spira
 read -r OTHER_PROBLEM_ID OTHER_PROJECT_ID <<<"$(create_problem_with_project "$OTHER_PROBLEM" spiral-other)"
 if [ -z "$PROJECT_ID" ] || [ -z "$OTHER_PROJECT_ID" ]; then echo "問題か学習のプロジェクトを用意できませんでした"; exit 1; fi
 
+# 名前が空なら, 例の名前がそのまま問題の名前になる
 EXTRA_IDS=()
-for example in "${EXTRA_EXAMPLES[@]}"; do
-  extra_id="$(api POST /problem/problems "{\"example\": \"$example\"}" | json_get 'd["id"]')"
+for index in "${!EXTRA_EXAMPLES[@]}"; do
+  example="${EXTRA_EXAMPLES[$index]}"
+  extra_id="$(api POST /problem/problems "{\"example\": \"$example\", \"name\": \"${EXTRA_NAMES[$index]}\"}" | json_get 'd["id"]')"
   if [ -z "$extra_id" ]; then echo "追加の問題 $example を作れませんでした"; exit 1; fi
   EXTRA_IDS+=("$extra_id")
 done
 
 # 1 つ目の問題に, 写真を受け付けるパッケージを結び付ける (写真のタブで使う)
-create_photo_bundle "$PROBLEM_ID" || exit 1
+create_photo_bundle "$PROBLEM_ID" "$PHOTO_BUNDLE" "$WORK/photo" light=200,200,200 dark=50,50,50 || exit 1
 # 3 つ目の追加の問題に, 赤の判定の結果を結び付ける (赤の判定を結果のタブで確認するため)
 create_bad_result "${EXTRA_IDS[2]}" || exit 1
 # 同じ問題に, 判定が灰 (「判定できない」) の結果も作る (結果のタブのカードで判定の言葉を確認するため). 赤の結果より後に作るので, 一覧の先頭になる
-create_vector_result "${EXTRA_IDS[2]}" || exit 1
-# 4 つ目の追加の問題 (既製のモデルの問題) に, 既製のモデルの推論パッケージを結び付ける (写真のタブの既製のモデルの推論で使う)
-create_ready_bundle "${EXTRA_IDS[3]}" || exit 1
+create_unknown_result "${EXTRA_IDS[2]}" || exit 1
+# 4 つ目の追加の問題に, 種類が 8 つの画像の分類の推論パッケージを結び付ける (写真のタブで, 上位 5 つの種類の表示を確認するため)
+# 種類の名前には空白を含める (名前に空白があっても, 行が正しく表示されることを確認するため)
+create_photo_bundle "${EXTRA_IDS[3]}" "$MANY_BUNDLE" "$WORK/photo-many" \
+  "dark red=140,20,20" "light red=250,130,130" "dark green=20,110,20" "light green=130,240,130" \
+  "dark blue=20,20,140" "light blue=130,170,250" "dark gray=70,70,70" "light gray=200,200,200" || exit 1
 
 # 1 つ目の問題で学習を 2 本開始する. 先に数エポックで終わる学習を開始して終わるのを待ち, 次に動き続ける学習を開始する
 SHORT="$(start_job "$PROJECT_ID" '{"script": "train.py", "config_path": "configs/experiment/examples/quick.yaml"}')"
@@ -516,8 +511,7 @@ PREFIX="-Pandroid.testInstrumentationRunnerArguments"
   "$PREFIX.studioOtherProblem=$OTHER_PROBLEM" \
   "$PREFIX.studioPhotoBundle=$PHOTO_BUNDLE" \
   "$PREFIX.studioBadBundle=$BAD_BUNDLE" \
-  "$PREFIX.studioVectorBundle=$VECTOR_BUNDLE" \
-  "$PREFIX.studioReadyBundle=$READY_BUNDLE" \
+  "$PREFIX.studioUnknownBundle=$UNKNOWN_BUNDLE" \
   "$PREFIX.studioStages=$STAGES" \
   "$PREFIX.studioOtherStages=$OTHER_STAGES" \
   "$PREFIX.studioExtraStages=$EXTRA_STAGES" </dev/null

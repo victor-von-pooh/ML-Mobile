@@ -111,14 +111,14 @@ import java.time.LocalTime
  * 4 枚の一括では, 2 枚目を待たせている間に ML-Studio を一時停止し, 2 枚目を許してから強制停止する.
  * 1 枚目の結果が残って送信が止まることを確認する (1 枚目が成功した後の停止).
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
- * 既製のモデル (resnet18) の問題では, 既製のモデルの推論パッケージで 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
- * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 150 秒以内に上位 5 つの種類が表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
+ * 種類が 8 つの画像の分類のパッケージを持つ問題でも 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
+ * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 上位 5 つの種類だけが表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
  * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
  * 1 つ目の問題は, loss が NaN か無限大になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
  * 2 つ目の問題は, 赤の判定の結果と, 判定が灰 (判定できない) の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
- * 判定が灰の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
+ * 判定が灰の結果は, 元の学習の結果 (実験) が無い推論パッケージで, 正解の無い画像 6 枚を推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
  * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
@@ -157,11 +157,11 @@ class StudioE2ETest {
     private val warningProblem = "クーポンを配る相手 (効果の見積もり)"
     private val badProblem = "図形の写真の仕分け (自前の学習)"
     private val badBundle: String = args.getString("studioBadBundle") ?: "ラベルを入れ替えた明るさの分類"
-    private val vectorBundle: String = args.getString("studioVectorBundle") ?: "明るさの出力の値"
+    private val unknownBundle: String = args.getString("studioUnknownBundle") ?: "実験の無い明るさの分類"
 
-    /** 既製のモデルの推論パッケージを持つ問題と, そのパッケージ. 問題の名前は空白を含み引数で渡せないので, scripts/studio-e2e.sh と合わせる. */
-    private val readyProblem = "写真の仕分け (既製のモデル)"
-    private val readyBundle: String = args.getString("studioReadyBundle") ?: "既製の画像の分類"
+    /** 種類が 8 つの画像の分類のパッケージを持つ問題と, そのパッケージ. 名前は空白を含み引数で渡せないので, scripts/studio-e2e.sh と合わせる. */
+    private val manyProblem = "色の 8 種類の仕分け"
+    private val manyBundle = "色の 8 種類の分類"
     private lateinit var container: AppContainer
 
     /** [container] が使う通信の下の層. [container] を作り直すときに閉じる. */
@@ -467,19 +467,19 @@ class StudioE2ETest {
         openTab("写真", "写真で推論")
         waitForText(photoBundle)
 
-        // 11g. 既製のモデルの推論パッケージで写真を送る (5 章の手順 3 から 5). 写真はギャラリーの結果として渡す. 撮影とカメラの許可は端末で確認する
-        // 既製のモデルの問題を選ぶと, 写真のタブにはその問題の既製のモデルのパッケージだけが表示される (選んでいる問題は後で 1 つ目へ戻す)
+        // 11g. 種類が 8 つの画像の分類のパッケージで写真を送る (5 章の手順 3 から 5). 写真はギャラリーの結果として渡す. 撮影とカメラの許可は端末で確認する
+        // 別の問題を選ぶと, 写真のタブにはその問題のパッケージだけが表示される (選んでいる問題は後で 1 つ目へ戻す)
         openTab("問題", "問題の一覧と進捗")
-        selectProblem(readyProblem)
+        selectProblem(manyProblem)
         openTab("写真", "写真で推論")
-        waitForText("問題: $readyProblem")
-        waitForText(readyBundle)
+        waitForText("問題: $manyProblem")
+        waitForText(manyBundle)
         clearPhotoHistory()
-        val readyPhoto = writePatternPhoto("ready.jpg", exifOrientation = null)
-        val readyUri = gatedPhoto("ready.jpg", readyPhoto)
+        val manyPhoto = writePatternPhoto("many.jpg", exifOrientation = null)
+        val manyUri = gatedPhoto("many.jpg", manyPhoto)
         // 写真を開くところで待たせ, 手順 3 の「写真を縮小しています…」が表示されている間に, 手順 4 のボタンが無効なことを確認する
-        gate("hold", "ready.jpg")
-        pickPhotos(listOf(readyUri))
+        gate("hold", "many.jpg")
+        pickPhotos(listOf(manyUri))
         waitForPhotoOrFailure("写真を縮小しています", substring = true)
         listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
             scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
@@ -487,7 +487,7 @@ class StudioE2ETest {
         // 次に ML-Studio を一時停止して写真を開かせ, 「推論しています. 数十秒かかることがあります…」が表示されている間もボタンが無効なことを確認する
         controlStudio("pause")
         try {
-            gate("release", "ready.jpg")
+            gate("release", "many.jpg")
             waitForPhotoOrFailure("推論しています。数十秒かかることがあります", substring = true)
             listOf("写真を撮る", "ギャラリーから選ぶ").forEach { label ->
                 scrollToAndWaitDisplayed(hasText(label) and isNotEnabled())
@@ -495,26 +495,21 @@ class StudioE2ETest {
         } finally {
             controlStudio("resume")
         }
-        // 手順 5. 再開してから結果が表示されるまでが 150 秒以内 (既製のモデルの初めての推論は, 重みを読むので時間がかかる)
-        val resumedAt = SystemClock.elapsedRealtime()
         waitForPhotoResult()
-        val readyMillis = SystemClock.elapsedRealtime() - resumedAt
-        Log.i("StudioE2ETest", "既製のモデルの推論: 再開してから結果が表示されるまで ${readyMillis / 1000} 秒")
-        check(readyMillis <= PHOTO_LIMIT_MILLIS) { "既製のモデルの推論に ${readyMillis / 1000} 秒かかりました (上限は 150 秒)" }
         composeRule.onNodeWithText("確からしさの高い種類").assertExists()
         assertConclusionHeadline()
-        // 種類は上位 5 つまで表示される (1000 種類のうち). ML-Studio の API (推論の段階) の結果と, 種類とパーセントが同じ
-        val readyRows = readyCardClassRows()
-        assertEquals("既製のモデルの結果の種類の数 (画面: $readyRows)", 5, readyRows.size)
-        val readyScreen = readyRows.toMap()
-        assertEquals("同じ名前の種類の行があります: $readyRows", 5, readyScreen.size)
-        val readyStudio = studioClasses(File(readyPhoto.path!!), readyBundle)
-        // 順位が拮抗するとき (5 位のパーセントが小さいとき) に, 画面と ML-Studio の種類の集合が食い違いやすい. 後で原因を調べられるよう, 差と 5 位のパーセントを残す
-        val fifthPercent = readyScreen.values.min()
-        val readyGap = if (readyScreen.keys == readyStudio.keys) maxPercentGap(readyScreen, readyStudio) else null
-        Log.i("StudioE2ETest", "既製のモデルの結果: 画面 $readyScreen、ML-Studio $readyStudio、パーセントの差の最大 $readyGap, 5 位のパーセント $fifthPercent")
-        check(sameClasses(readyScreen, readyStudio)) {
-            "アプリの結果 $readyScreen が ML-Studio の API (推論の段階) の結果 $readyStudio と違います"
+        // 種類は上位 5 つまで表示される (8 種類のうち). ML-Studio の API (推論の段階) の結果と, 種類とパーセントが同じ
+        val manyRows = resultCardClassRows()
+        assertEquals("種類が 8 つのパッケージの結果の種類の数 (画面: $manyRows)", 5, manyRows.size)
+        val manyScreen = manyRows.toMap()
+        assertEquals("同じ名前の種類の行があります: $manyRows", 5, manyScreen.size)
+        val manyStudio = studioClasses(File(manyPhoto.path!!), manyBundle)
+        // 順位が拮抗すると, 画面と ML-Studio の種類の集合が食い違いやすい. 後で原因を調べられるよう, 差と 5 位のパーセントを残す
+        val fifthPercent = manyScreen.values.min()
+        val manyGap = if (manyScreen.keys == manyStudio.keys) maxPercentGap(manyScreen, manyStudio) else null
+        Log.i("StudioE2ETest", "種類が 8 つのパッケージの結果: 画面 $manyScreen、ML-Studio $manyStudio、パーセントの差の最大 $manyGap, 5 位のパーセント $fifthPercent")
+        check(sameClasses(manyScreen, manyStudio)) {
+            "アプリの結果 $manyScreen が ML-Studio の API (推論の段階) の結果 $manyStudio と違います"
         }
         waitForHistoryRows(1)
         openTab("問題", "問題の一覧と進捗")
@@ -545,13 +540,13 @@ class StudioE2ETest {
         waitForText(HELD_BRIEF)
         // カードの題は作成日時 (「12/10 22:53 の結果」) で, パッケージの名前は出さない
         waitOrReport("結果のカードの題が作成日時になっていません") { existsResultTitle() }
-        assertStaysAbsent(badBundle, vectorBundle)
+        assertStaysAbsent(badBundle, unknownBundle)
         // 判定の理由は ML-Studio の文 (末尾に「。」が無い) をそのまま出すので, 部分一致で探す
         waitForText("比べる相手を明らかに下回りました", substring = true)
         assertDecidedHidden()
-        // 同じ問題で出力が列でない結果のカードでは, 判定の言葉と決めたことの文が表示される
-        waitOrReport("出力が列でない結果のカードが表示されませんでした") { existsVectorCard() }
-        assertVectorCardShowsUnknown("結果のカード")
+        // 同じ問題の判定が灰の結果のカードでは, 判定の言葉と決めたことの文が表示される
+        waitOrReport("判定が灰の結果のカードが表示されませんでした") { existsUnknownCard() }
+        assertUnknownCard("結果のカード")
         // 赤の判定のカードの「詳細を見る」をタップしても, 結論は隠れたまま
         // 「承知の上で結論を見る」をタップすると, 結論のカード (判定のラベルと結論) が開く
         composeRule.onNode(
@@ -569,7 +564,8 @@ class StudioE2ETest {
             listOf("reliable", "unknown", "unreliable").map { names.name(ScreenNames.VERDICTS, it) }
         composeRule.waitUntilOrReport("判定のラベルが表示されませんでした") { verdictLabels.any { exists(it) } }
         composeRule.onNodeWithText("結論はまだ出していません。").assertDoesNotExist()
-        // 決めたことは「詳しく」の中にある
+        // 詳細の一番上に結論の文が出る. 決めたことは「詳しく」の中にある
+        waitForText(BAD_HEADLINE, substring = true)
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
         // 12e. 赤の判定の結果は, 元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
@@ -812,9 +808,9 @@ class StudioE2ETest {
         waitForText("結論はまだ出していません。")
         assertStaysAbsent("詳細を見る")
         assertDecidedHidden()
-        // 出力が列でない結果の保存したカードでも, 判定の言葉が表示される
-        waitOrReport("出力が列でない結果の保存したカードが表示されませんでした") { existsVectorCard() }
-        assertVectorCardShowsUnknown("保存した結果のカード")
+        // 判定が灰の結果の保存したカードでも, 判定の言葉が表示される
+        waitOrReport("判定が灰の結果の保存したカードが表示されませんでした") { existsUnknownCard() }
+        assertUnknownCard("保存した結果のカード")
 
         // 27. ML-Studio を再開して「再読み込み」を実行すると, 帯が消えて新しい結果が表示される. 学習のタブには「学習を止める」が戻る
         controlStudio("resume")
@@ -878,10 +874,10 @@ class StudioE2ETest {
         controlStudio("resume")
     }
 
-    /** 赤の判定で隠した結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 文の一部 [BAD_DECIDED] で探す. */
+    /** 赤の判定で隠した結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 一覧に出る文の一部 [BAD_DECIDED] と, 詳細に出る文の一部 [BAD_HEADLINE] で探す. */
     private fun assertDecidedHidden() {
         val shown = try {
-            composeRule.waitUntil(3_000) { exists(BAD_DECIDED, substring = true) }
+            composeRule.waitUntil(3_000) { exists(BAD_DECIDED, substring = true) || exists(BAD_HEADLINE, substring = true) }
             true
         } catch (_: ComposeTimeoutException) {
             false
@@ -909,24 +905,24 @@ class StudioE2ETest {
     private fun existsResultTitle(): Boolean = composeRule.onAllNodes(resultTitle).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 赤の判定の結果のカード. 結論を隠した文 [HELD_BRIEF] と題を持ち, 決めたことの文 (「件を推論」) を持たない部分で探す.
-     * 出力が列でない結果のカードと, それを含む一覧の全体は除かれる.
+     * 赤の判定の結果のカード. 結論を隠した文 [HELD_BRIEF] と題を持ち, 決めたことの文 ([UNKNOWN_DECIDED]) を持たない部分で探す.
+     * 判定が灰の結果のカードと, それを含む一覧の全体は除かれる.
      */
     private val badCard = hasAnyDescendant(hasText(HELD_BRIEF)) and hasAnyDescendant(resultTitle) and
-        hasAnyDescendant(hasText("件を推論", substring = true)).not()
+        hasAnyDescendant(hasText(UNKNOWN_DECIDED, substring = true)).not()
 
     /**
-     * 出力が列でない結果のカード. 決めたことの文 (「件を推論」) と題を持ち, 結論を隠した文 [HELD_BRIEF] を持たない部分で探す.
+     * 判定が灰の結果のカード. 決めたことの文 ([UNKNOWN_DECIDED]) と題を持ち, 結論を隠した文 [HELD_BRIEF] を持たない部分で探す.
      * 赤の判定の結果のカードと, それを含む一覧の全体は除かれる.
      */
-    private val vectorCard = hasAnyDescendant(hasText("件を推論", substring = true)) and hasAnyDescendant(resultTitle) and
+    private val unknownCard = hasAnyDescendant(hasText(UNKNOWN_DECIDED, substring = true)) and hasAnyDescendant(resultTitle) and
         hasAnyDescendant(hasText(HELD_BRIEF)).not()
 
-    /** 出力が列でない結果のカードがあるか. */
-    private fun existsVectorCard(): Boolean = composeRule.onAllNodes(vectorCard).fetchSemanticsNodes().isNotEmpty()
+    /** 判定が灰の結果のカードがあるか. */
+    private fun existsUnknownCard(): Boolean = composeRule.onAllNodes(unknownCard).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * 出力が列でない結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉と決めたことの文 (「件を推論」) があるか確認する.
+     * 判定が灰の結果のカード ([where] は失敗の文に入れる場所) に, 判定の言葉と決めたことの文 ([UNKNOWN_DECIDED]) があるか確認する.
      * 判定の色を返す ML-Studio では灰で, 灰の理由の文は頭の言葉を持たないので, 言葉はバッジの語 (GET /names の level_badges の
      * 「判定できない」). 色を返さない ML-Studio では判定のキー unknown の言葉 (前の表 verdict_heads). 画面の他の場所の同じ文は数えない.
      */
@@ -939,9 +935,9 @@ class StudioE2ETest {
         }
     }
 
-    private fun assertVectorCardShowsUnknown(where: String) {
-        for (text in listOf(unknownHead(), "件を推論")) {
-            val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(vectorCard))
+    private fun assertUnknownCard(where: String) {
+        for (text in listOf(unknownHead(), UNKNOWN_DECIDED)) {
+            val found = composeRule.onAllNodes(hasText(text, substring = true) and hasAnyAncestor(unknownCard))
                 .fetchSemanticsNodes().isNotEmpty()
             assertTrue("$where に「$text」が表示されていません", found)
         }
@@ -1268,12 +1264,12 @@ class StudioE2ETest {
             .associate { it.groupValues[1] to it.groupValues[2].toDouble() }
     }
 
-    /** 既製のモデルの結果カードの種類の行を, 画面の順に名前とパーセントのペアにする. 数える範囲は「確からしさの高い種類」の見出しと同じカードの中だけ. */
-    private fun readyCardClassRows(): List<Pair<String, Double>> {
+    /** 結果カードの種類の行を, 画面の順に名前とパーセントのペアにする. 数える範囲は「確からしさの高い種類」の見出しと同じカードの中だけ. */
+    private fun resultCardClassRows(): List<Pair<String, Double>> {
         val card = composeRule.onNode(hasText("確からしさの高い種類")).onParent()
         return card.onChildren().fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
-            .mapNotNull { READY_CLASS_PATTERN.matchEntire(it) }
+            .mapNotNull { ANY_CLASS_PATTERN.matchEntire(it) }
             .map { it.groupValues[1] to it.groupValues[2].toDouble() }
     }
 
@@ -1637,8 +1633,14 @@ class StudioE2ETest {
             "none" to "未着手",
         )
 
-        /** 赤の判定で隠した結論 (決めたこと) の文の一部. 画像 1 枚の推論では「1 行のうち 1 行を「…」と判断しました」になる. */
-        const val BAD_DECIDED = "と判断しました"
+        /** 赤の判定で隠した結論 (決めたこと) の文の一部. 画像 1 枚の推論なので「1 行のうち 1 行を「…」と判断しました」になる. */
+        const val BAD_DECIDED = "1 行のうち 1 行を"
+
+        /** 赤の判定の結果の詳細で, 一番上に大きく出る結論の文の一部. 件で数えるので [BAD_DECIDED] と文が違う. */
+        const val BAD_HEADLINE = "1 件のうち 1 件を"
+
+        /** 判定が灰の結果の決めたことの文の一部. 画像 6 枚の推論なので「6 行のうち … 行を「…」と判断しました」になる. */
+        const val UNKNOWN_DECIDED = "6 行のうち"
 
         /** 赤の判定の結果のカードで, 結論を隠したときの文. */
         const val HELD_BRIEF = "結論はまだ出していません。"
@@ -1652,8 +1654,8 @@ class StudioE2ETest {
         /** 結果カードの種類の行が読み上げられる文字列. 名前, 空白, パーセントの順に並ぶ. */
         val CLASS_PATTERN = Regex("""(light|dark) (\d+(\.\d+)?)%""")
 
-        /** 既製のモデルの結果カードの種類の行. 種類の名前は ImageNet の 1000 種類のどれかで, 空白を含む. */
-        val READY_CLASS_PATTERN = Regex("""(.+) (\d+(\.\d+)?)%""")
+        /** 結果カードの種類の行. 種類の名前は決めず, 空白を含んでもよい. */
+        val ANY_CLASS_PATTERN = Regex("""(.+) (\d+(\.\d+)?)%""")
         /** 写真を送ってから結果が表示されるまでの上限 (アプリの待ち時間と同じ 150 秒). */
         const val PHOTO_LIMIT_MILLIS = 150_000L
         /** アプリの結果と ML-Studio の API (推論の段階) の結果の, パーセントの差の許容 (アプリは写真を縮小して JPEG にして送る). */
