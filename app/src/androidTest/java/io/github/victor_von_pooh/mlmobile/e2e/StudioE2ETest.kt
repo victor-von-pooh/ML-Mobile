@@ -118,7 +118,7 @@ import java.time.LocalTime
  * 1 つ目の問題は, loss が NaN か無限大になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
  * 2 つ目の問題は, 赤の判定の結果と, 判定が灰 (判定できない) の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
- * 判定が灰の結果は, 出力の形をベクトルにした推論パッケージで推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
+ * 判定が灰の結果は, 元の学習の結果 (実験) が無い推論パッケージで, 正解の無い画像 6 枚を推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
  * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
  * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
@@ -564,7 +564,8 @@ class StudioE2ETest {
             listOf("reliable", "unknown", "unreliable").map { names.name(ScreenNames.VERDICTS, it) }
         composeRule.waitUntilOrReport("判定のラベルが表示されませんでした") { verdictLabels.any { exists(it) } }
         composeRule.onNodeWithText("結論はまだ出していません。").assertDoesNotExist()
-        // 決めたことは「詳しく」の中にある
+        // 詳細の一番上に結論の文が出る. 決めたことは「詳しく」の中にある
+        waitForText(BAD_HEADLINE, substring = true)
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
         // 12e. 赤の判定の結果は, 元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
@@ -873,10 +874,10 @@ class StudioE2ETest {
         controlStudio("resume")
     }
 
-    /** 赤の判定で隠した結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 文の一部 [BAD_DECIDED] で探す. */
+    /** 赤の判定で隠した結論 (決めたこと) が, 3 秒待っても表示されないことを確認する. 一覧に出る文の一部 [BAD_DECIDED] と, 詳細に出る文の一部 [BAD_HEADLINE] で探す. */
     private fun assertDecidedHidden() {
         val shown = try {
-            composeRule.waitUntil(3_000) { exists(BAD_DECIDED, substring = true) }
+            composeRule.waitUntil(3_000) { exists(BAD_DECIDED, substring = true) || exists(BAD_HEADLINE, substring = true) }
             true
         } catch (_: ComposeTimeoutException) {
             false
@@ -1634,6 +1635,9 @@ class StudioE2ETest {
 
         /** 赤の判定で隠した結論 (決めたこと) の文の一部. 画像 1 枚の推論なので「1 行のうち 1 行を「…」と判断しました」になる. */
         const val BAD_DECIDED = "1 行のうち 1 行を"
+
+        /** 赤の判定の結果の詳細で, 一番上に大きく出る結論の文の一部. 件で数えるので [BAD_DECIDED] と文が違う. */
+        const val BAD_HEADLINE = "1 件のうち 1 件を"
 
         /** 判定が灰の結果の決めたことの文の一部. 画像 6 枚の推論なので「6 行のうち … 行を「…」と判断しました」になる. */
         const val UNKNOWN_DECIDED = "6 行のうち"

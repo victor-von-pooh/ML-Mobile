@@ -351,7 +351,7 @@ PY
     "{\"name\": \"$BAD_BUNDLE\", \"spec\": \"$WORK/photo/spec.yaml\", \"dataset\": \"$WORK/photo/dataset\", \"weights\": \"$run/final_model.pt\", \"problem\": \"$1\"}")" || return 1
   bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
   if [ -z "$bundle_id" ] || [ "$(printf '%s' "$response" | json_get 'd.get("problem_note") is None')" != "True" ]; then
-    echo "赤の判定のパッケージを問題に結び付けられませんでした: $response" >&2
+    echo "赤の判定のパッケージを作れないか, 問題に結び付けられませんでした: $response" >&2
     return 1
   fi
   response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
@@ -374,7 +374,7 @@ create_unknown_result() {
   bundle_id="$(printf '%s' "$response" | json_get 'd["id"]')"
   # 問題に結び付かないと, 結果が問題の結果の一覧に出ない. テストの途中で失敗する前に, ここで止める
   if [ -z "$bundle_id" ] || [ "$(printf '%s' "$response" | json_get 'd.get("problem_note") is None')" != "True" ]; then
-    echo "判定が灰になるパッケージを問題に結び付けられませんでした: $response" >&2
+    echo "判定が灰になるパッケージを作れないか, 問題に結び付けられませんでした: $response" >&2
     return 1
   fi
   response="$(API_TIMEOUT=180 api POST "/infer/bundles/$bundle_id/predict" \
@@ -458,7 +458,7 @@ create_bad_result "${EXTRA_IDS[2]}" || exit 1
 # 同じ問題に, 判定が灰 (「判定できない」) の結果も作る (結果のタブのカードで判定の言葉を確認するため). 赤の結果より後に作るので, 一覧の先頭になる
 create_unknown_result "${EXTRA_IDS[2]}" || exit 1
 # 4 つ目の追加の問題に, 種類が 8 つの画像の分類の推論パッケージを結び付ける (写真のタブで, 上位 5 つの種類の表示を確認するため)
-# 種類の名前は空白を含める (名前に空白があっても, 行が正しく表示されることを確認するため)
+# 種類の名前には空白を含める (名前に空白があっても, 行が正しく表示されることを確認するため)
 create_photo_bundle "${EXTRA_IDS[3]}" "$MANY_BUNDLE" "$WORK/photo-many" \
   "dark red=140,20,20" "light red=250,130,130" "dark green=20,110,20" "light green=130,240,130" \
   "dark blue=20,20,140" "light blue=130,170,250" "dark gray=70,70,70" "light gray=200,200,200" || exit 1
