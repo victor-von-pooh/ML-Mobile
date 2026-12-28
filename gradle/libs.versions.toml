@@ -18,7 +18,7 @@ coroutines = "1.11.0"
 serializationJson = "1.13.0"
 
 # 通信 (Ktor の client) と, 端末に保存する値 (DataStore)
-ktor = "3.6.2"
+ktor = "3.6.3"
 datastore = "1.3.0"
 
 # カメラ (CameraX) と QR コードを読む道具 (ML Kit のバーコード)
