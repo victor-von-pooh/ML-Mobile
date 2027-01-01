@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] を超えたときに状態が段階名の下へ移ることを確認する.
  *
  * 画面の幅は Robolectric の `qualifiers` で固定する (エミュレータの幅は CI で変わるため).
- * 段階名が 1 行に収まることは, 1 行の段階名 (「推論」) と高さが同じことで確認する.
+ * 段階名が 1 行に収まることは 1 行の段階名 (「推論」) と高さが同じことで確認する.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

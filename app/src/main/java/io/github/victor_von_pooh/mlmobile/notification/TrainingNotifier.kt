@@ -157,7 +157,7 @@ class TrainingNotifier(private val context: Context, private val names: () -> Sc
      * 通知の共通の作り. 題 [title] と, タップしたときの [intent] を付ける.
      *
      * ロック画面では問題の名前を隠す (`VISIBILITY_PRIVATE`). 隠す間は, 名前の無い公開用の通知 (`setPublicVersion`) を表示する.
-     * 画面を開いた後は, 名前の入った通常の通知が表示される.
+     * 画面を開いた後は名前の入った通常の通知が表示される.
      */
     private fun builder(title: String, intent: PendingIntent, channel: String = CHANNEL_ID): NotificationCompat.Builder {
         val public = NotificationCompat.Builder(context, channel)

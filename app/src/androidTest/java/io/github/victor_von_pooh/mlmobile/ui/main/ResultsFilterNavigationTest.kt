@@ -54,7 +54,7 @@ import io.github.victor_von_pooh.mlmobile.kindNameOf
  * 結果の一覧の絞り込みとスクロール位置が, 画面遷移をまたいで残ることのテスト.
  * 一覧の部品だけのテストは `ResultsScreenTest` にある. ここは `MainScreen` ごと表示して,
  * タブの切り替え, 画面の回転 (Activity の再作成), 詳細画面への遷移, 戻る操作を順に確認する.
- * 広い幅の確認は, 画面の密度を 1 に下げて 2 列が収まるようにする (`MainScreenAdaptiveTest` と同じ).
+ * 広い幅の確認は画面の密度を 1 に下げて 2 列が収まるようにする (`MainScreenAdaptiveTest` と同じ).
  */
 @RunWith(AndroidJUnit4::class)
 class ResultsFilterNavigationTest {
@@ -158,7 +158,7 @@ class ResultsFilterNavigationTest {
         openResultsTab()
         val lastButton = hasContentDescription("詳細を見る: 12/1 15:00 の結果")
         composeRule.waitUntilCount(lastButton)
-        // 一番下のカードは, スクロール前は画面の外にある
+        // 一番下のカードはスクロール前は画面の外にある
         composeRule.onNode(lastButton).assertIsNotDisplayed()
 
         composeRule.onNode(lastButton).performScrollTo().performClick()

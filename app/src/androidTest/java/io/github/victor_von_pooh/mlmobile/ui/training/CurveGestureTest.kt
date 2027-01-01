@@ -53,7 +53,7 @@ import org.junit.runner.RunWith
  * 曲線のタッチ操作のテスト. ピンチ, ドラッグ, 縦のスワイプ, ダブルタップ, タップで値を表示する, 縁からのドラッグを確認する.
  *
  * 画面の大きさはエミュレータごとに違うので, タッチの位置は曲線の幅と高さに対する割合で決める.
- * 期待する値は, 横の端にタップするなど, 画面の大きさに関わらず決まるものだけを固定の値で書く.
+ * 期待する値は横の端にタップするなど, 画面の大きさに関わらず決まるものだけを固定の値で書く.
  */
 @RunWith(AndroidJUnit4::class)
 class CurveGestureTest {
@@ -247,7 +247,7 @@ class CurveGestureTest {
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
 
         // 横の真ん中をタップすると, エポック 11 の値が表示される. 1 / 11 は 0.091, 1.2 / 11 は 0.109.
-        // 横の真ん中は, 目盛りの文字の分を除いた曲線の幅の真ん中
+        // 横の真ん中は目盛りの文字の分を除いた曲線の幅の真ん中
         tapChart {
             val left = plotLeftFor(1f).toPx()
             Offset(left + (width - left - PLOT_RIGHT.toPx()) / 2, centerY)
@@ -288,7 +288,7 @@ class CurveGestureTest {
             return results.single().layoutInput.style.textDecoration == TextDecoration.LineThrough
         }
         fun checks() = composeRule.onAllNodes(hasTestTag(SELECTED_CHIP_ICON_TAG), useUnmergedTree = true)
-        // 表示中の 2 つのボタンは, どちらもチェックの印を持つ
+        // 表示中の 2 つのボタンはどちらもチェックの印を持つ
         checks().assertCountEquals(2)
 
         // 隠したボタンはチェックの印が消えて枠だけになる. 名前に取り消し線は付けない
@@ -297,7 +297,7 @@ class CurveGestureTest {
         assertEquals(false, struck("検証用の loss"))
         assertEquals(false, struck("学習用の loss"))
 
-        // 隠した系列は, 値の表示にも含まれない
+        // 隠した系列は値の表示にも含まれない
         tapChart { Offset(2f, centerY) }
         composeRule.onNodeWithText("学習用の loss: 1.00").assertExistsNow()
         composeRule.onAllNodesWithText("検証用の loss: ", substring = true).assertCountEquals(0)

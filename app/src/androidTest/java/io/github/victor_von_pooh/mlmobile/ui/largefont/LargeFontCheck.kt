@@ -52,7 +52,7 @@ data class LargeFontReport(val problems: List<String>, val skipped: Int)
  * (折り返す文の配置の幅は上限の幅で, コンテナは一番長い行の幅になるため) ので, 切れていない文まで失敗にしてしまう.
  * 代わりに, 行の右端がコンテナの幅を超えているかで見る.
  *
- * タップできる部品の判定は, 1 つずつ画面に表示してから行い (画面に表示する前は, タップできる部品を取り直せないことがあるため),
+ * タップできる部品の判定は 1 つずつ画面に表示してから行い (画面に表示する前はタップできる部品を取り直せないことがあるため),
  * 取り直せなかった部品は数えて [LargeFontReport.skipped] に入れる. タップできる範囲の下限は高さも幅も 48dp.
  */
 fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
@@ -71,11 +71,11 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         // 大きさの無い文 (空の文) は調べない
         if (node.size.width == 0 || node.size.height == 0) continue
         val deliberate = result.layoutInput.maxLines != Int.MAX_VALUE && result.layoutInput.overflow == TextOverflow.Ellipsis
-        // 右から左へ書く文は, はみ出しが左側に起きるので, 左の端も見る
+        // 右から左へ書く文ははみ出しが左側に起きるので, 左の端も見る
         val tooWide = (0 until result.lineCount).any { result.lineOverflowsSideways(it, node.size.width) }
         if (!deliberate && (result.didOverflowHeight || tooWide)) failures += "文が切れている: $label (高さ=${result.didOverflowHeight} 横=$tooWide lines=${result.lineCount} 幅=${node.size.width})"
 
-        // 横の位置は, スクロールで切られていない値 (positionInRoot と size) を使う
+        // 横の位置はスクロールで切られていない値 (positionInRoot と size) を使う
         val left = node.positionInRoot.x
         val right = left + node.size.width
         val rootWidth = node.layoutInfo.coordinates.findRootCoordinates().size.width
@@ -110,7 +110,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
         try {
             target.performScrollTo()
         } catch (_: Throwable) {
-            // スクロールする列の中に無い部品は, そのままの位置で調べる
+            // スクロールする列の中に無い部品はそのままの位置で調べる
         }
         val node = try {
             target.fetchSemanticsNode()
@@ -119,7 +119,7 @@ fun ComposeContentTestRule.largeFontReport(): LargeFontReport {
             continue
         }
         val density = node.layoutInfo.density.density
-        // タップできる範囲 (touchBoundsInRoot) で見る. Compose は, 指の操作を受ける部品のタップできる範囲を 48dp まで自動で広げるので,
+        // タップできる範囲 (touchBoundsInRoot) で見る. Compose は指の操作を受ける部品のタップできる範囲を 48dp まで自動で広げるので,
         // 広げられない部品 (親に切られた部品, 指の操作を持たず意味だけ持つ部品) と, 広げても足りない部品が見つかる
         val bounds = node.touchBoundsInRoot
         if (isTouchTargetTooSmall(bounds.width, bounds.height, density)) {
@@ -149,7 +149,7 @@ internal fun isTouchTargetTooSmall(widthPx: Float, heightPx: Float, density: Flo
 
 /**
  * 行 [line] の文字が, 幅 [width] px のコンテナの外 (右か左) にはみ出しているか.
- * 行末の空白は, 折り返しの位置で幅の外にはみ出してもよいので数えない (最後の空白でない文字の枠で見る).
+ * 行末の空白は折り返しの位置で幅の外にはみ出してもよいので数えない (最後の空白でない文字の枠で見る).
  */
 private fun TextLayoutResult.lineOverflowsSideways(line: Int, width: Int): Boolean {
     val text = layoutInput.text.text

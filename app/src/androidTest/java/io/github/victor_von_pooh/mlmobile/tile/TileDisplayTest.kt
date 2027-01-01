@@ -16,7 +16,7 @@ import io.github.victor_von_pooh.mlmobile.stateNameOf
 
 /**
  * タイルに表示する文字列を, 本物の strings.xml で確認する.
- * TileService は, システムがバインドするまで動かせないので, タイルに表示する値を作る [tileDisplayOf] を見る.
+ * TileService はシステムがバインドするまで動かせないので, タイルに表示する値を作る [tileDisplayOf] を見る.
  */
 @RunWith(AndroidJUnit4::class)
 class TileDisplayTest {

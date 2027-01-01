@@ -41,7 +41,7 @@ class ApiMessagesTest {
 
     @Test
     fun sendsToConnectOnlyWhenRetryCannotHelp() {
-        // 接続先が無い, 形が合わない, トークンが合わない (401) は, ML-Studio との接続の画面へ案内する
+        // 接続先が無い, 形が合わない, トークンが合わない (401) は ML-Studio との接続の画面へ案内する
         assertEquals(
             listOf(true, true, true, false, false, false, false, false, false),
             all.map { it.needsConnect },
@@ -50,7 +50,7 @@ class ApiMessagesTest {
 
     @Test
     fun keepsConnectScreenReasons() {
-        // `GET /info` の失敗は, ML-Studio との接続の画面の理由に読み替える. 404 は「スマホ用の API が無い」
+        // `GET /info` の失敗は ML-Studio との接続の画面の理由に読み替える. 404 は「スマホ用の API が無い」
         assertEquals(ConnectProblem.NoMobileApi, ApiProblem.NotFound.toConnectProblem())
         assertEquals(ConnectProblem.UnexpectedStatus(502), ApiProblem.ServerError(502).toConnectProblem())
         assertEquals(ConnectProblem.Unauthorized, ApiProblem.Unauthorized.toConnectProblem())

@@ -21,7 +21,7 @@ import org.junit.Test
  * ML-Studio から読む状態の移り変わりを確認する.
  *
  * 応答を CompletableDeferred (後から値を入れるオブジェクト) で止めておき, 読んでいる途中の状態も確認する.
- * runCurrent は, 今動ける処理だけを進めるテストの道具.
+ * runCurrent は今動ける処理だけを進めるテストの道具.
  */
 class LoaderTest {
     @Test

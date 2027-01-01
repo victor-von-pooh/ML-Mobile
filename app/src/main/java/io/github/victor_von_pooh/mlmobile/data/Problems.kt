@@ -87,7 +87,7 @@ val PART_STAGES: List<Stage> = listOf(Stage.Problem, Stage.Data, Stage.Model, St
  * @property id 問題の識別子. 学習の進捗などの経路に入れる
  * @property name 問題の名前. 無ければ null
  * @property progress 段階のキーごとの進捗. 段階の呼び出しが失敗した, 遅い, 形が違うときは値が null.
- *   `Map<String, StageProgress?>` の `?` は, 値に null を許す記号.
+ *   `Map<String, StageProgress?>` の `?` は値に null を許す記号.
  *   段に分けた問題では, 段の順で最初に済んでいない段の進捗 (ML-Studio が文の頭に段の名前を付ける)
  * @property parts 段の名前の並び. 段に分けた問題のときだけ 2 つ以上で, 段が 1 つなら空.
  *   古い ML-Studio は項目を返さないので空になる

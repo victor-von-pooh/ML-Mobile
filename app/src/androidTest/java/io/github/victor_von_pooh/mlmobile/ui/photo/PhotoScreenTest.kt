@@ -94,7 +94,7 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
         composeRule.onNodeWithText("既製の分類").assertDoesNotExist()
-        // 帯の説明は, まだ何も送っていないので表示する
+        // 帯の説明はまだ何も送っていないので表示する
         composeRule.onNodeWithText("推論パッケージを選び", substring = true).assertIsDisplayed()
 
         // 「変更」でシートを開くと, 全てのパッケージが種類と並び, 先頭に選択のマークが付く
@@ -264,7 +264,7 @@ class PhotoScreenTest {
         val red = PhotoPrediction(id = "r4", bundle = "図形の分類", experimentVerdictJson = Json.parseToJsonElement("""{"level": "bad"}"""))
         show(send = PhotoSend.Done(red))
 
-        // 見出しが無い赤は, 結果のタブと同じに, バッジの段階の名前 (ML-Studio の levels) だけで伝える
+        // 見出しが無い赤は結果のタブと同じに, バッジの段階の名前 (ML-Studio の levels) だけで伝える
         composeRule.onNodeWithText("学習の評価: 下回る").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("比べる相手を明らかに下回りました。").assertDoesNotExist()
         composeRule.onNodeWithText("結論はまだ出していません。", substring = true).performScrollTo().assertIsDisplayed()

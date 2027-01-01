@@ -297,7 +297,7 @@ class ConnectionStoreTest {
 
         store.save(Connection(url, "secret-token"))
 
-        // 一時の不具合で読めないあいだは, 保存したままだと分かる
+        // 一時の不具合で読めないあいだは保存したままだと分かる
         cipher.decryptFailsTemporarily = true
         assertNull(store.connection.first())
         assertTrue(store.hasUnreadableSaved())

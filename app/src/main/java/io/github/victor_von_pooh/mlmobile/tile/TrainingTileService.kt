@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 /**
  * クイック設定の「学習の進捗」のタイル. AndroidManifest.xml の service が指す.
  *
- * Android は, 利用者が通知の帯を下ろしてクイック設定を開いたときに [onStartListening] を, 閉じたときに
+ * Android は利用者が通知の帯を下ろしてクイック設定を開いたときに [onStartListening] を, 閉じたときに
  * [onStopListening] を呼ぶ. タイルを描けるのはこの間だけ.
  * 状態はホーム画面のウィジェットと同じもの ([io.github.victor_von_pooh.mlmobile.widget.WidgetStore]) を読む.
  * タイル専用の通信は持たない. 再読み込みするときも [io.github.victor_von_pooh.mlmobile.widget.TrainingWidgetUpdater] に任せる.
@@ -79,7 +79,7 @@ class TrainingTileService : TileService() {
 
     /**
      * 学習のタブを開き, クイック設定を閉じる.
-     * Android 14 以降は PendingIntent を渡す. Intent を渡すオーバーロードは, targetSdk が 34 以上のアプリでは例外になるため.
+     * Android 14 以降は PendingIntent を渡す. Intent を渡すオーバーロードは targetSdk が 34 以上のアプリでは例外になるため.
      */
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openTraining() {

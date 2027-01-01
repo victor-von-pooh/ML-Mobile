@@ -48,7 +48,7 @@ interface SnapshotSlot<T> {
  * 置き場はアプリの内部の保存場所 ([root]. 他のアプリからは読めない) で, バックアップの規則 (backup_rules,
  * data_extraction_rules) が `file` の領域を全て外しているので, クラウドにも新しい端末にも写らない.
  * 接続先ごとに分け (`<塩つきの宛先の SHA-256>/<名前>.json`), 宛先そのものとトークンは書かない
- * (名前を宛先から作るのは, 接続先ごとに分けるため. 端末ごとの乱数の塩を混ぜるが, 宛先を隠すためのものではない).
+ * (名前を宛先から作るのは接続先ごとに分けるため. 端末ごとの乱数の塩を混ぜるが, 宛先を隠すためのものではない).
  * 接続先を消すか替えるときは [clearAll] で全て消す (別の ML-Studio の中身を表示しないため).
  *
  * 書き込みは 1 つの [Mutex] で順に行い, 一時のファイルの名前に乱数を入れる (同時に書いても壊れないため).
@@ -162,7 +162,7 @@ class SnapshotStore(
             try {
                 if (!file.isFile || file.length() > MAX_BYTES) return@withContext null
                 val stored = json.decodeFromString(Stored.serializer(), file.readText())
-                // 読めない時刻のキャッシュは, いつのものか示せないので表示しない
+                // 読めない時刻のキャッシュはいつのものか示せないので表示しない
                 OffsetDateTime.parse(stored.savedAt)
                 Snapshot(json.decodeFromJsonElement(serializer, stored.value), stored.savedAt)
             } catch (e: CancellationException) {

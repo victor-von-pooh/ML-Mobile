@@ -39,7 +39,7 @@ enum class SnapshotSubject { List, Progress }
  * 一覧のキャッシュを表示していることを伝える帯. 「11/30 21:05 の時点の一覧です. ML-Studio に接続すると更新されます」.
  *
  * 読み上げでは, 帯が表示されたときに 1 度だけ読み上げる (一覧を読み込めなかったときのエラーのカードと同じ).
- * 色は, エラーのカード (赤系) と区別できる落ち着いた色 (テーマの secondaryContainer と onSecondaryContainer) にする.
+ * 色はエラーのカード (赤系) と区別できる落ち着いた色 (テーマの secondaryContainer と onSecondaryContainer) にする.
  * 読み込めなかった理由はエラーのカードが伝え, 帯は「古いかもしれない」ことだけを伝えるので, 色で区別する.
  *
  * @param savedAt 一覧を保存した時刻の文字 (時差付きの ISO 8601). 読めなければ「前に読めた一覧です」の文にする

@@ -93,7 +93,7 @@ import kotlinx.coroutines.launch
  *   同じ操作をボタンでもできる (TalkBack の操作をジェスチャーだけにしないため)
  * - 指を置くか長押しすると, 一番近いエポックの値を表示する. TalkBack では曲線の操作から前後のエポックの値を読める
  * - 絵は読み上げでは見えないので, 表示中の系列ごとの最新の値と最初の値を文にして絵の説明 (`contentDescription`) に入れる
- * - 操作の説明は, 初めてのときだけ曲線の下に出す ([LocalOnceHints]. 渡されていなければ毎回出す)
+ * - 操作の説明は初めてのときだけ曲線の下に出す ([LocalOnceHints]. 渡されていなければ毎回出す)
  *
  * 点が 1 つも無い系列は描かない. 全ての系列に点が無ければ「曲線はまだありません」を表示する.
  *
@@ -171,14 +171,14 @@ fun CurveChart(
     var edge by remember { mutableStateOf<EdgeEvent?>(null) }
     var edgeNotice by remember { mutableStateOf("") }
     val hint = rememberCurveHint()
-    // 変える見え方は, 呼ぶ時点の最新の値から計算する. 再読み込みで系列が替わったときのため, 先に normalized を適用する.
+    // 変える見え方は呼ぶ時点の最新の値から計算する. 再読み込みで系列が替わったときのため, 先に normalized を適用する.
     // 見え方を変えるのはユーザーの操作だけなので, 操作の説明を見たことも記録する
     fun update(change: (CurveView) -> CurveView) {
         hint.operated()
         onViewChange { change(it.normalized(names)) }
     }
     fun moveSelection(step: Int) {
-        // 端かどうかは, 動かす時点の最新の見え方で決める (読み上げるアナウンスが実際の動きとずれないように).
+        // 端かどうかは動かす時点の最新の見え方で決める (読み上げるアナウンスが実際の動きとずれないように).
         // 親は変更の関数を操作 1 回につき 1 度だけ呼ぶので, アナウンスもその中で 1 度だけ表示される
         update {
             val now = it.selectedIn(window)
@@ -188,10 +188,10 @@ fun CurveChart(
             it.copy(selected = adjacentEpoch(shown, window, now, step))
         }
     }
-    // 端のアナウンスは, 曲線とは別の見えない liveRegion のノードに入れる.
+    // 端のアナウンスは曲線とは別の見えない liveRegion のノードに入れる.
     // 同じ文が続けて入ると, 変化として読まれないことがある.
     // そのため出来事が来るたびに, いったん空にして EDGE_NOTICE_GAP_MS だけ待ってから入れる.
-    // 待つのは, Compose が意味の変化を約 100ms ごとにまとめて比べ, 短い間の「文, 空, 文」を変化なしと見なすため.
+    // 待つのは Compose が意味の変化を約 100ms ごとにまとめて比べ, 短い間の「文, 空, 文」を変化なしと見なすため.
     // 選んだエポックが替わったとき (端から離れたとき) は空にする.
     // 端から動けるようになったとき (isAtEdge が false になったとき) も空にするため, isAtEdge を key に含める.
     val atEdge = isAtEdge(shown, window, selected, -1) || isAtEdge(shown, window, selected, 1)
@@ -360,7 +360,7 @@ private class CurveHint(val talkback: Boolean, val shown: Boolean, val operated:
 /**
  * 曲線の操作の説明を, 初めてのときだけ出す. [LocalOnceHints] が無ければ毎回出す.
  *
- * 出すかは, 記録を読めた最初の値で決め, 曲線を開いている間は変えない (操作した途端に説明が消えて, 下の部品が動かないようにするため).
+ * 出すかは記録を読めた最初の値で決め, 曲線を開いている間は変えない (操作した途端に説明が消えて, 下の部品が動かないようにするため).
  * 記録を読めるまでは出さない (一瞬だけ出て消えないように).
  */
 @Composable
@@ -685,7 +685,7 @@ private fun LineChart(
             }
             lines.forEach { (points, style, _) ->
                 val color = colors[style.color % colors.size]
-                // 範囲の外の点は, 線が続く前後 1 点ずつだけ使う
+                // 範囲の外の点は線が続く前後 1 点ずつだけ使う
                 val near = sliceForWindow(points, window) { it.epoch }
                 if (near.size > 1) {
                     // 1 系列を 1 本の Path で描く (線分ごとに描くより軽い)
@@ -720,7 +720,7 @@ private fun LineChart(
  * 横の動きだけを受け取る指の操作の検出. 二本の指の横の間隔が変わると拡大とみなし, 横に動くとその分の動きとみなして
  * [onChange] に渡す (拡大の中心の x, 倍率, 動かした px).
  *
- * 一本の指は, 縦より横に [ViewConfiguration.touchSlop] 以上動いたときに初めて受け取り (消費し), 縦に先に動いたときは
+ * 一本の指は縦より横に [ViewConfiguration.touchSlop] 以上動いたときに初めて受け取り (消費し), 縦に先に動いたときは
  * その指を受け取らない. 受け取らなかった縦の動きは親の縦スクロールが使う. 標準の `detectTransformGestures` は
  * 縦の動きも消費して縦スクロールを止めてしまうので使わない.
  */

@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 
 /**
  * クイック設定のタイルが開く Intent と, タイルの宣言を確認する.
- * タイルの文は TileDisplayTest と TileTextTest が見る. 並べる操作, ロック画面でタップしたときの解除, 暗い表示は, 実機で確認する (docs/DEVICE_CHECK.md).
+ * タイルの文は TileDisplayTest と TileTextTest が見る. 並べる操作, ロック画面でタップしたときの解除, 暗い表示は実機で確認する (docs/DEVICE_CHECK.md).
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingTileIntentTest {

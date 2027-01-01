@@ -100,7 +100,7 @@ class SnapshotStoreTest {
         file.writeText("{ 壊れた")
         assertNull(slot.restore())
 
-        // 時刻が読めない一覧のキャッシュは, いつのものか示せないので表示しない
+        // 時刻が読めない一覧のキャッシュはいつのものか示せないので表示しない
         file.writeText("""{"savedAt":"昨日","value":[]}""")
         assertNull(slot.restore())
 

@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 端末に保存する値のファイル (アプリだけが読める置き場に置かれる).
  *
- * `by preferencesDataStore` は, 1 つのファイルに 1 つの DataStore を作って使い回す書き方.
+ * `by preferencesDataStore` は 1 つのファイルに 1 つの DataStore を作って使い回す書き方.
  * 同じファイルに 2 つの DataStore を作ると壊れるので, ファイルの外側 (トップレベル) に 1 度だけ書く.
  */
 val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(name = "connection")
@@ -33,7 +33,7 @@ val Context.connectionDataStore: DataStore<Preferences> by preferencesDataStore(
  *
  * 保存できる ML-Studio は [MAX_STUDIOS] 件まで. 今使う 1 件は `url`, `token_encrypted`, `events_since`, `studio_name` の欄に置き
  * ([connection] はこれだけを流す), ほかの件は 1 つの欄 `other_studios` に宛先, 名前, 暗号にしたトークンの並びとして置く.
- * 切り替えは, 2 つの置き場の間で暗号のままの文字を交換するだけで, トークンを復号して書き直さない.
+ * 切り替えは 2 つの置き場の間で暗号のままの文字を交換するだけで, トークンを復号して書き直さない.
  * 今使う 1 件の欄は前のバージョンと同じなので, 前のバージョンの保存は移さずにそのまま読める (移行で失敗して今の接続を壊す道が無い).
  *
  * トークンは [cipher] で暗号にしてから書く (DataStore のファイルを読まれても, トークンをそのまま渡さないため).
@@ -105,7 +105,7 @@ class ConnectionStore(
 
     /**
      * 宛先 [url] の ML-Studio を, 上限を超えずに [save] できるか.
-     * もう保存している宛先なら上書きか切り替えなので真. 新しい宛先は, 保存した件数が [MAX_STUDIOS] 未満のときだけ真.
+     * もう保存している宛先なら上書きか切り替えなので真. 新しい宛先は保存した件数が [MAX_STUDIOS] 未満のときだけ真.
      * 接続コードを交換する前 (使い捨ての接続コードを無駄にする前) に調べるのに使う.
      */
     suspend fun canSave(url: String): Boolean {
@@ -459,7 +459,7 @@ class ConnectionStore(
         if (others.isEmpty()) preferences.remove(OTHERS) else preferences[OTHERS] = json.encodeToString(others)
     }
 
-    /** 復号の結果. 失敗は, もう一度読んでも戻らないもの ([Permanent]) と一時のもの ([Temporary]) に分ける. */
+    /** 復号の結果. 失敗はもう一度読んでも戻らないもの ([Permanent]) と一時のもの ([Temporary]) に分ける. */
     private sealed interface Decrypted {
         data class Token(val value: String) : Decrypted
         data object Permanent : Decrypted

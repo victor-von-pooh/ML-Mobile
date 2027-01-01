@@ -274,7 +274,7 @@ private fun DetailTopBar(
  * 2. 「結論」の大きな 1 文と補足. 箱で囲まずに大きく出す
  * 3. 区切り線と見出しで分けた, 当てにできる理由 (当てにならないときは見出しに黄の印)
  * 4. 「元の学習の loss 曲線」と「詳しく」の 48dp の行
- * 赤の学習の評価で要約を隠している間と, 要約が無い結果は, 2 と 3 の代わりに一覧と同じ判定の行を出す.
+ * 赤の学習の評価で要約を隠している間と, 要約が無い結果は 2 と 3 の代わりに一覧と同じ判定の行を出す.
  * 題 [title] は一覧のカードと同じ (作成日時から作る. 作り方は [resultTitleMessage] を見る).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -290,7 +290,7 @@ private fun ResultDetailCard(
     val showsConclusion = brief != null && !(holdsBrief(result) && !acknowledged)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val training = result.experimentVerdict
-        // FlowRow は, 横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
+        // FlowRow は横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

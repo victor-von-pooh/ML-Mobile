@@ -14,7 +14,7 @@ import java.util.Locale
  * 確からしさ [probability] (0 から 1 の割合) を百分率の文字にする. 例: 0.873 は「87.3%」.
  * 範囲の外は 0 から 1 に収め, 数でない値 (NaN) は「-」にする.
  *
- * `Locale.ROOT` は, 端末の言語によらず小数点を「.」にするための指定 (言語によっては「,」になるため).
+ * `Locale.ROOT` は端末の言語によらず小数点を「.」にするための指定 (言語によっては「,」になるため).
  */
 fun percentText(probability: Double): String {
     if (probability.isNaN()) return "-"

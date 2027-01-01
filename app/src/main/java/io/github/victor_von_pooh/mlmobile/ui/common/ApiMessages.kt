@@ -7,7 +7,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 /**
  * 画面に表示する文の材料. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
  *
- * 文そのものでなく番号を返すのは, 文を取得するには Android の Context が必要で,
+ * 文そのものでなく番号を返すのは文を取得するには Android の Context が必要で,
  * この振り分けを JVM の単体テストで確認できるようにするため.
  */
 data class Message(@param:StringRes val id: Int, val args: List<Any> = emptyList())
@@ -25,7 +25,7 @@ fun studioName(name: String?, value: String?, @StringRes fallback: Int): Message
 /** 文にする. 引数に [Message] があれば, それも文にしてから差し込む (「(ほか N 件)」を添えた文のため). ウィジェットとタイルが使う. */
 fun Message.resolve(context: android.content.Context): String {
     val resolved = args.map { if (it is Message) it.resolve(context) else it }
-    // 「(ほか N 件)」を添える文は, 文の「。」の前に括弧を置く
+    // 「(ほか N 件)」を添える文は文の「。」の前に括弧を置く
     if (id == R.string.widget_with_others) return context.formatWithNote(id, *resolved.toTypedArray())
     return context.getString(id, *resolved.toTypedArray())
 }

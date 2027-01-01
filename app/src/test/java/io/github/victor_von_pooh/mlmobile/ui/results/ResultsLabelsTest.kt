@@ -158,7 +158,7 @@ class ResultsLabelsTest {
             Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.value_text, listOf("image")))),
             resultTitleMessage(image, listOf(image, ready, later)),
         )
-        // 段のある結果は, 同じ分の結果が無くても段の名前を添える. つないだ最終の答えはその旨を添える
+        // 段のある結果は同じ分の結果が無くても段の名前を添える. つないだ最終の答えはその旨を添える
         val part = image.copy(partJson = JsonPrimitive("天気"))
         assertEquals(
             Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.part_title_unlisted, listOf("天気")))),
@@ -202,7 +202,7 @@ class ResultsLabelsTest {
         val list = listOf(newer, older, ready)
         val image = Message(R.string.value_text, listOf("image"))
         fun numbered(n: Int) = Message(R.string.results_title_with_clue, listOf("11/30 21:05", Message(R.string.results_title_clue_number, listOf(image, n))))
-        // 種類を添えても同じ題になる 2 つは, 古い方から 1, 2 と番号を添える. 題が 1 つしか無い結果には番号を付けない
+        // 種類を添えても同じ題になる 2 つは古い方から 1, 2 と番号を添える. 題が 1 つしか無い結果には番号を付けない
         val titles = resultTitles(list)
         assertEquals(numbered(1), titles["b"])
         assertEquals(numbered(2), titles["a"])
@@ -225,7 +225,7 @@ class ResultsLabelsTest {
 
     @Test
     fun numbersResultsOfSameSecondFromBackOfList() {
-        // 作成日時が秒まで同じ 2 件は, 一覧 (新しい順) の後ろの方が 1 番
+        // 作成日時が秒まで同じ 2 件は一覧 (新しい順) の後ろの方が 1 番
         val first = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:10")
         val second = InferenceResult(id = "b", kind = "image", createdAt = "2026-11-30T21:05:10")
         val titles = resultTitles(listOf(first, second))
@@ -249,7 +249,7 @@ class ResultsLabelsTest {
         val afterNull = resultTitles(listOf(noTime, a, b))
         assertEquals(before["a"], afterNull["a"])
         assertEquals(before["b"], afterNull["b"])
-        // 日時の読めない結果同士は, 一覧の後ろが 1 番. 読める日時の結果の番号には影響しない
+        // 日時の読めない結果同士は一覧の後ろが 1 番. 読める日時の結果の番号には影響しない
         val noTime2 = noTime.copy(id = "y")
         val noTimes = resultTitles(listOf(noTime, noTime2, a, b))
         assertEquals(Message(R.string.results_title_no_time, listOf(Message(R.string.results_title_clue_number, listOf(Message(R.string.value_text, listOf("image")), 1)))), noTimes["y"])

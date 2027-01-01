@@ -447,7 +447,7 @@ class SettingsScreenTest {
         composeRule.waitUntilCount(toDial)
         composeRule.onNode(hasText("開始時刻を選ぶ") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onAllNodes(fields).onFirst().assertTextContains("5", substring = true)
-        // ダイアログの外の行の時刻は, 「OK」をタップするまで変わらない
+        // ダイアログの外の行の時刻は「OK」をタップするまで変わらない
         composeRule.onNode(hasContentDescription("開始時刻、23 時 0 分。タップして選び直します。")).assertExists()
     }
 

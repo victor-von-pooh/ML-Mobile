@@ -277,7 +277,7 @@ class ConnectViewModel(
     /**
      * トークンを持つ [connection] の ML-Studio に問い合わせる. 接続できたら保存する.
      *
-     * 名前を `check` にしないのは, Kotlin の標準の関数 `check` (条件を確認する関数) と紛れるため.
+     * 名前を `check` にしないのは Kotlin の標準の関数 `check` (条件を確認する関数) と紛れるため.
      *
      * @param restored アプリを開いたときに保存した接続先で問い合わせるか
      */
@@ -292,7 +292,7 @@ class ConnectViewModel(
     /**
      * [connection] で `GET /info` を読み, 接続できたら保存して状態を「接続できた」にする.
      *
-     * 接続できたときだけ保存するのは, 誤ったトークンや合わないバージョンの ML-Studio を次の起動で使わないため.
+     * 接続できたときだけ保存するのは誤ったトークンや合わないバージョンの ML-Studio を次の起動で使わないため.
      * `suspend` なので, [pair] と [connect] が始めたコルーチンの中から呼ぶ.
      */
     private suspend fun fetchAndSave(connection: Connection) {

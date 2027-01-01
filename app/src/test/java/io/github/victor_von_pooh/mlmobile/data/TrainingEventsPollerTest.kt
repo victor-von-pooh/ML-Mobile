@@ -463,7 +463,7 @@ class TrainingEventsPollerTest {
         f.poller.poll()
         assertEquals(listOf("j1"), f.shown.single().map { it.job })
 
-        // 次の回は, 前の応答の now を since に送る. ML-Studio はそれより後のジョブだけを返す
+        // 次の回は前の応答の now を since に送る. ML-Studio はそれより後のジョブだけを返す
         f.bodies["/events"] = eventsJson("2026-12-01T10:30:00+09:00")
         f.poller.poll()
 
@@ -1264,7 +1264,7 @@ class TrainingEventsPollerTest {
         assertEquals(PollResult.Started, f.poller.poll())
 
         assertEquals("2026-12-01T10:00:00+09:00", f.store.eventsSince())
-        // 結果の基準は, 直前に作られた結果を取りこぼさないよう 5 秒前にする
+        // 結果の基準は直前に作られた結果を取りこぼさないよう 5 秒前にする
         assertEquals("2026-12-01T09:59:55+09:00", f.store.resultsSince())
         assertEquals(emptyList<ResultAlert>(), f.resultAlerts)
     }
@@ -1471,7 +1471,7 @@ class TrainingEventsPollerTest {
         assertFalse(shouldCheckSoon(PollResult.Started, foreground = false))
         assertFalse(shouldCheckSoon(failed, foreground = false))
         assertFalse(shouldCheckSoon(null, foreground = false))
-        // 完了を見つけた回の後は, 前面に無く動いている学習が無くても 1 回続ける (次の回で新しい結果を読むため)
+        // 完了を見つけた回の後は前面に無く動いている学習が無くても 1 回続ける (次の回で新しい結果を読むため)
         assertEquals(true, shouldCheckSoon(PollResult.Checked(1, running = 0, completed = true), foreground = false))
     }
 

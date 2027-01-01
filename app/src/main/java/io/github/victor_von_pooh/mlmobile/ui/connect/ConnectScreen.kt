@@ -68,7 +68,7 @@ fun ConnectScreen(
     val openNow = shouldOpenMain(state, autoOpen)
     // rememberUpdatedState は, 再描画で渡された最新の onOpenMain を下の LaunchedEffect の中から読めるようにする
     val currentOnOpenMain by rememberUpdatedState(onOpenMain)
-    // LaunchedEffect は, キー (ここでは openNow) が変わったときに中の処理を 1 度だけ動かす.
+    // LaunchedEffect はキー (ここでは openNow) が変わったときに中の処理を 1 度だけ動かす.
     // 描画の途中で画面を移ると再描画のたびに移ろうとするので, 移る操作は描画の処理の外に置く
     LaunchedEffect(openNow) {
         if (openNow) currentOnOpenMain()
@@ -169,7 +169,7 @@ internal fun CameraScanner(
                 .padding(16.dp)
                 .semantics { heading() },
         )
-        // 許可を断られた画面は, 残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが画面の外に押し出されるため)
+        // 許可を断られた画面は残りの高さの中でスクロールさせる (横向きで文字が大きいと, ボタンが画面の外に押し出されるため)
         permissionGate(onCancel, Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 text = stringResource(R.string.scan_guide),

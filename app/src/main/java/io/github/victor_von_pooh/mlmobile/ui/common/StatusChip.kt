@@ -118,7 +118,7 @@ internal fun statusMarkIcon(meaning: StatusMeaning): Int =
 
 /**
  * 緑, 黄, 赤の色のリソース. 主色と灰はテーマの色を使うので null.
- * リソースの値は, 明るい表示と暗い表示で別の値にする (`values-night/colors.xml`).
+ * リソースの値は明るい表示と暗い表示で別の値にする (`values-night/colors.xml`).
  */
 @ColorRes
 internal fun statusColorRes(meaning: StatusMeaning): Int? =
@@ -153,7 +153,7 @@ internal fun statusRowBackgroundRes(meaning: StatusMeaning): Int? =
 
 /**
  * 段階の状態の印の画像. 途中は左半分を塗った丸にし, 他は意味の印 ([statusMarkIcon]) にする.
- * 途中は, 段階のものはあるが答えることが残る状態で, 済みのチェックと未着手の横線の間の形にする (ML-Studio の段階の並びと同じ形).
+ * 途中は段階のものはあるが答えることが残る状態で, 済みのチェックと未着手の横線の間の形にする (ML-Studio の段階の並びと同じ形).
  */
 @DrawableRes
 internal fun ProgressState.progressMarkIcon(): Int =

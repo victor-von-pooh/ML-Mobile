@@ -94,7 +94,7 @@ class ResultDetailScreenTest {
 
     @Test
     fun showsGrayBadgeForMissingOrUnknownVerdict() {
-        // 判定の値が無いときと知らない値は, 「注意」でなく灰の「判定できない」のバッジにする
+        // 判定の値が無いときと知らない値は「注意」でなく灰の「判定できない」のバッジにする
         val odd = InferenceResult(
             id = "r4", bundle = "新しいパッケージ", kind = "image", kindName = "画像", createdAt = "2026-12-03T10:00:00",
             brief = Brief(decided = "決めたこと", verdict = "maybe", reason = null, next = "次へ"),
@@ -124,7 +124,7 @@ class ResultDetailScreenTest {
 
     @Test
     fun titlesSameAsListForResultInList() {
-        // 同じ分に作った同じ種類の結果は, 一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
+        // 同じ分に作った同じ種類の結果は一覧と同じく作成の順の番号で見分ける (一覧は新しい順)
         val newer = InferenceResult(id = "n", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:40")
         val older = InferenceResult(id = "o", kind = "image", kindName = "画像", createdAt = "2026-12-01T09:30:00")
         showState(Loadable(value = listOf(newer, older)), id = older.id)
@@ -232,11 +232,11 @@ class ResultDetailScreenTest {
 
         // 詳細の値があれば, 結論の 1 文, 補足, 理由の箇条を出す
         composeRule.onNodeWithText("この結果: 注意").assertIsDisplayed()
-        // 黄は, バッジのすぐ後に何に注意するかの言葉を出す
+        // 黄はバッジのすぐ後に何に注意するかの言葉を出す
         composeRule.onNodeWithTag(CAUTION_HEAD_TAG).assert(hasText("差がはっきりしない"))
         composeRule.onNodeWithText("12 件のうち 7 件を「解約」と判断した").assertIsDisplayed()
         composeRule.onNodeWithText("保留の 1 件は accuracy に数えない。").assertIsDisplayed()
-        // 黄の結果の見出しは, 失敗と読まれないように「差がはっきりしない理由」にする
+        // 黄の結果の見出しは失敗と読まれないように「差がはっきりしない理由」にする
         composeRule.onNodeWithText("差がはっきりしない理由").assertIsDisplayed()
         composeRule.onNodeWithText("なぜ当てにできないか").assertDoesNotExist()
         composeRule.onNodeWithText("accuracy は 92% (12 件中 11 件)。").assertIsDisplayed()
@@ -322,7 +322,7 @@ class ResultDetailScreenTest {
     fun topBarHasBackTitleAndShareInOneRow() {
         show(green)
 
-        // 上の帯は, 左から戻る矢印, 題 (見出し), 共有のボタン
+        // 上の帯は左から戻る矢印, 題 (見出し), 共有のボタン
         val back = composeRule.onNodeWithContentDescription("結果の一覧へ戻る").fetchSemanticsNode().boundsInRoot
         val title = composeRule.onNode(hasText("12/1 09:30 の結果") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .fetchSemanticsNode().boundsInRoot

@@ -246,7 +246,7 @@ class TrainingScreenTest {
         composeRule.onNodeWithText("開始 11/30 21:05").assertIsDisplayed()
         // 値の無い欄 (完了の開始) は「-」
         composeRule.onNodeWithText("開始 -").assertIsDisplayed()
-        // 最初のエポックの間の残り時間は, 「-」でなく, いつ出るかを書く
+        // 最初のエポックの間の残り時間は「-」でなく, いつ出るかを書く
         composeRule.onNodeWithText("最初のエポックが終わると出ます").assertIsDisplayed()
     }
 
@@ -528,7 +528,7 @@ class TrainingScreenTest {
     fun readsEmptyValueAsNone() {
         showContent(jobs = listOf(TrainingJob(job = "j3", state = "unknown", stateName = "未完了", epoch = EpochProgress(3.0, 20.0))))
 
-        // 残り時間が無い, 状態の分からないカードの値は, 画面では「-」, 読み上げでは「なし」
+        // 残り時間が無い, 状態の分からないカードの値は画面では「-」, 読み上げでは「なし」
         composeRule.onAllNodes(hasContentDescription("残り時間 なし")).assertCountEquals(1)
         composeRule.onNode(hasContentDescription("エポック 3 / 20")).assertExists()
     }

@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 /**
  * 学習タブのカードに表示される時刻と経過時間のテスト. 時計を差し替え, 待たずに時間を進める.
  *
- * ML-Studio のレスポンスも時計に合わせて進める (本物の ML-Studio は, 取得するたびに新しい経過の秒を返すため).
+ * ML-Studio のレスポンスも時計に合わせて進める (本物の ML-Studio は取得するたびに新しい経過の秒を返すため).
  * 期待する文は固定の値で書く.
  */
 @RunWith(AndroidJUnit4::class)
@@ -56,7 +56,7 @@ class ElapsedTimeTest {
         epoch = EpochProgress(3.0, 20.0), elapsedSec = 125.0, remainingSec = 1062.0,
     )
 
-    /** ML-Studio のレスポンス. 動いているジョブの経過の秒は, 時計が進んだ分だけ増える. */
+    /** ML-Studio のレスポンス. 動いているジョブの経過の秒は時計が進んだ分だけ増える. */
     private fun serverRunning() =
         baseRunning.copy(elapsedSec = 125.0 + (nowMs - START_MS) / 1000.0)
 
@@ -113,7 +113,7 @@ class ElapsedTimeTest {
         settle()
     }
 
-    /** 経過時間の行は, カードの数だけある. 1 枚のカードに表示されている経過時間の文だけを確認する. */
+    /** 経過時間の行はカードの数だけある. 1 枚のカードに表示されている経過時間の文だけを確認する. */
     private fun assertElapsed(text: String) {
         composeRule.onAllNodes(hasContentDescription("経過時間 $text")).assertCountEquals(1)
         composeRule.onAllNodes(hasContentDescription("経過時間", substring = true)).assertCountEquals(1)

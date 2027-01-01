@@ -100,7 +100,7 @@ fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bun
 
 /**
  * 写真の送信から応答までを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
- * 写真を送る時間などの余裕 30 秒を追加する (既製のモデルの初めての推論は, 重みを読むので時間がかかる). 他の経路は 10 秒.
+ * 写真を送る時間などの余裕 30 秒を追加する (既製のモデルの初めての推論は重みを読むので時間がかかる). 他の経路は 10 秒.
  */
 const val PHOTO_TIMEOUT_MILLIS = 150_000L
 
@@ -126,7 +126,7 @@ suspend fun StudioClient.uploadPhoto(bundle: String, jpeg: ByteArray): ApiResult
  * ML-Studio は「ファイル名を持つ部分」だけをファイルとして受け取るので, 名前 `photo.jpg` を付ける
  * (名前自体は読まれない). 種類は ML-Studio が中身の先頭のバイト (JPEG なら FF D8 FF) で決めるので `Content-Type` は参考だが, 正しい値を付ける.
  *
- * `formData { }` は, 部分を `append` で追加して `List<PartData>` を作る Ktor の道具.
+ * `formData { }` は部分を `append` で追加して `List<PartData>` を作る Ktor の道具.
  */
 fun photoParts(jpeg: ByteArray): List<PartData> =
     formData {

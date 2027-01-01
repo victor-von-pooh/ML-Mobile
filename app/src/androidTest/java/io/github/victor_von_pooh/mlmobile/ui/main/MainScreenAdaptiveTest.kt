@@ -170,7 +170,7 @@ class MainScreenAdaptiveTest {
         composeRule.onNode(hasTestTag(TAB_RAIL_TAG)).assertIsDisplayed()
         composeRule.onAllNodes(hasTestTag(TAB_BAR_TAG)).assertCountEquals(0)
 
-        // 結果を選ぶ前は, 右に案内を表示する
+        // 結果を選ぶ前は右に案内を表示する
         openResultsTab()
         composeRule.onNode(resultsList).assertIsDisplayed()
         composeRule.onNodeWithText("一覧から結果を選ぶと、右の欄に詳細を表示します。").assertIsDisplayed()

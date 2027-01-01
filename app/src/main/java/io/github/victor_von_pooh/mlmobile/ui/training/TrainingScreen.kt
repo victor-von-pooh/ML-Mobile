@@ -141,7 +141,7 @@ fun TrainingScreen(
     }
     val resultJob by viewModel.resultJob.collectAsStateWithLifecycle()
 
-    // 曲線の ViewModel は, 曲線を見せているジョブごとに作る (key が違えば別のものになる). 選んでいなければ作らない.
+    // 曲線の ViewModel は曲線を見せているジョブごとに作る (key が違えば別のものになる). 選んでいなければ作らない.
     // viewModel() を if の中で呼んでもよい (Compose は呼ぶ位置ごとに状態を保持するため)
     val curveViewModel: CurveViewModel? = selectedJob?.let { job ->
         viewModel(key = "curve-$job", factory = curveViewModelFactory(job))
@@ -178,7 +178,7 @@ fun TrainingScreen(
     ) {
         viewModel.refresh()
         runningJobs?.refresh()
-        // 曲線は, 表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため)
+        // 曲線は表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため)
         if (state.value?.find { it.job == selectedJob }?.isRunningNow == true) curveViewModel?.refresh()
     }
     // 曲線を表示しているジョブが終わったら, 曲線をもう 1 回だけ読み直す (終わる直前に読んだ曲線には, 最後の点が無いことがあるため).
@@ -228,7 +228,7 @@ fun TrainingScreen(
 /**
  * 学習の進み具合の画面の中身. 見出し, 問題の名前, 読めなかったときのカード, ジョブのカード, 選んだジョブの曲線の順に並べる.
  *
- * 学習を止める操作は, 「学習を止める」をタップすると確認ダイアログを表示し, ダイアログの「止める」をタップしたときだけ
+ * 学習を止める操作は「学習を止める」をタップすると確認ダイアログを表示し, ダイアログの「止める」をタップしたときだけ
  * [onStop] を呼ぶ (誤タップで学習を止めないため). 同じ設定でやり直す操作も, 確認ダイアログの「やり直す」を
  * タップしたときだけ [onRerun] を呼ぶ (誤タップで学習を開始しないため).
  *
@@ -366,7 +366,7 @@ fun TrainingContent(
             } else {
                 // ジョブの数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
                 jobs.forEach { job ->
-                    // key は, 新しいジョブが上に増えてもカードごとの状態 (確認のダイアログなど) を取り違えないため
+                    // key は新しいジョブが上に増えてもカードごとの状態 (確認のダイアログなど) を取り違えないため
                     key(job.job) {
                         JobCard(
                             job = job,
@@ -569,7 +569,7 @@ private fun JobCard(
                             mergeSemantics = false,
                             modifier = Modifier.semantics { contentDescription = stateName },
                         )
-                        // 早期終了で止まった学習は, 状態 (「完了」) の横に「早期終了」と出す. 途中で落ちたのではないと一目で分かるようにするため
+                        // 早期終了で止まった学習は状態 (「完了」) の横に「早期終了」と出す. 途中で落ちたのではないと一目で分かるようにするため
                         if (earlyStop != null) {
                             val earlyLabel = stringResource(R.string.training_early_stop)
                             Text(
@@ -637,7 +637,7 @@ private fun JobCard(
                     }
                 }
                 // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む.
-                // 失敗と中断のジョブは, バーも状態の色にする (止まったことが文字を読まなくても目に入るように)
+                // 失敗と中断のジョブはバーも状態の色にする (止まったことが文字を読まなくても目に入るように)
                 val fraction = epochFraction(job.epoch)
                 val progressText = epochProgressMessage(job.epoch)
                 if (fraction != null && progressText != null) {
@@ -664,7 +664,7 @@ private fun JobCard(
                         value = finished,
                     )
                 } else {
-                    // 経過時間は, 読み込んだ時刻から今までを加えて表示する. 最後に読めた一覧を表示している間は
+                    // 経過時間は読み込んだ時刻から今までを加えて表示する. 最後に読めた一覧を表示している間は
                     // (読み込んだ時刻が無いので) 読めた時点の値のままにする. 残り時間と同じく, 欄のまとめから外す
                     val elapsed = if (showingSnapshot || loadedAtMs == null) {
                         job.elapsedSec
@@ -711,7 +711,7 @@ private fun JobCard(
                         if (job.canRerun) {
                             OutlinedButton(
                                 onClick = onRerun,
-                                // 「同じ設定でやり直す」は, 送っている間だけタップできなくする. 開始できた後は, 同じジョブから続けて開始できる (前の学習を残したまま比べるため)
+                                // 「同じ設定でやり直す」は送っている間だけタップできなくする. 開始できた後は同じジョブから続けて開始できる (前の学習を残したまま比べるため)
                                 enabled = !rerunBusy,
                             ) {
                                 Text(stringResource(if (rerunning) R.string.training_rerunning else R.string.training_rerun))
@@ -765,7 +765,7 @@ private fun BigValue(@StringRes label: Int, value: Message, modifier: Modifier =
     } else {
         stringResource(R.string.value_spoken, labelText, valueText)
     }
-    // 右に寄せる欄は, 見出しと値の両方を欄の幅いっぱいにして右に寄せる (見出しと値が左右に離れて見えないため)
+    // 右に寄せる欄は見出しと値の両方を欄の幅いっぱいにして右に寄せる (見出しと値が左右に離れて見えないため)
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
     Column(modifier = modifier) {
         Text(
@@ -784,7 +784,7 @@ private fun BigValue(@StringRes label: Int, value: Message, modifier: Modifier =
             style = if (value.id in SENTENCE_VALUES) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = align,
-            // 右に寄せる値は, 幅を欄いっぱいにして, その中で右に寄せる. 文の幅に縮めたまま右寄せにすると,
+            // 右に寄せる値は幅を欄いっぱいにして, その中で右に寄せる. 文の幅に縮めたまま右寄せにすると,
             // 折り返したときに行が文の枠の外 (右) に配置され, 大きな文字で切れて見えるため
             modifier = Modifier
                 .then(if (alignEnd) Modifier.fillMaxWidth() else Modifier)
@@ -846,7 +846,7 @@ private fun CurveSection(
 ) {
     val labels = remember(jobs) { jobLabels(jobs) }
     val others = jobs.filter { it.job != selectedJob }
-    // 比べる相手は, 今の一覧にあり, 選んだジョブと別のときだけ有効にする
+    // 比べる相手は今の一覧にあり, 選んだジョブと別のときだけ有効にする
     val partner = others.firstOrNull { it.job == compareJob }
     var picking by remember { mutableStateOf(false) }
     // 相手が一覧から消えたときは外す (見えない相手を読み続けず, 一覧に戻ったときに重ね描きが戻らないようにするため)

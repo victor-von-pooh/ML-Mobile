@@ -25,7 +25,7 @@ class StudioStatusTest {
         assertEquals(ConnectionState.Unreachable, ConnectionState.of(ApiResult.Failed(ApiProblem.LostAfterSending)))
         assertEquals(ConnectionState.NeedsConnect, ConnectionState.of(ApiResult.Failed(ApiProblem.Unauthorized)))
         assertEquals(ConnectionState.NeedsConnect, ConnectionState.of(ApiResult.Failed(ApiProblem.NoConnection)))
-        // ML-Studio が返したエラーは, 届いているので接続中
+        // ML-Studio が返したエラーは届いているので接続中
         assertEquals(ConnectionState.Connected, ConnectionState.of(ApiResult.Failed(ApiProblem.NotFound)))
         assertEquals(ConnectionState.Connected, ConnectionState.of(ApiResult.Failed(ApiProblem.ServerError(502))))
     }
@@ -195,7 +195,7 @@ class StudioStatusTest {
         status.recordRunning(second, running)
         status.recordRunning(first, ApiResult.Failed(ApiProblem.TimedOut))
         assertEquals(RunningState.Running, status.running.value)
-        // 接続の状態の記録は, 実行中の学習の有無の番号を進めない
+        // 接続の状態の記録は実行中の学習の有無の番号を進めない
         status.record(status.begin(), ApiResult.Ok(1))
         assertEquals(RunningState.Running, status.running.value)
 

@@ -90,7 +90,7 @@ import io.github.victor_von_pooh.mlmobile.ui.share.words
 /**
  * 写真で推論の画面. ViewModel から状態を読み, 描画は [PhotoContent] に任せる.
  *
- * この関数は, Android の API (カメラのアプリ, ギャラリー, 写真を開く ContentResolver) との連携を受け持つ.
+ * この関数は Android の API (カメラのアプリ, ギャラリー, 写真を開く ContentResolver) との連携を受け持つ.
  * 描画するコンポーネントを ViewModel と Android の API なしで画面のテストやプレビューで動かせるよう, 描画する側とは分けてある.
  *
  * 写真を得る方法は 2 つ.
@@ -326,7 +326,7 @@ fun PhotoContent(
                     pick(Modifier.weight(1f))
                 }
             }
-            // 使い方の説明は, まだ何も送っていないときだけ出す (結果が出たら, 結果を上に寄せるため)
+            // 使い方の説明はまだ何も送っていないときだけ出す (結果が出たら, 結果を上に寄せるため)
             if (send == PhotoSend.Idle) {
                 Text(stringResource(R.string.photo_hint, PhotoViewModel.MAX_PHOTOS))
             }
@@ -371,7 +371,7 @@ private fun BundleBar(
             .heightIn(min = 48.dp)
             .testTag(PHOTO_BUNDLE_BAR_TAG),
     ) {
-        // 見出しと名前と種類は, 読み上げで 1 つにまとめて読む
+        // 見出しと名前と種類は読み上げで 1 つにまとめて読む
         Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(
                 text = stringResource(R.string.photo_bundles_heading),
@@ -379,7 +379,7 @@ private fun BundleBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (bundle != null) {
-                // FlowRow は, 名前と種類が横に収まらないときだけ種類を次の行へ回す (文字を大きくしても横にはみ出さないため)
+                // FlowRow は名前と種類が横に収まらないときだけ種類を次の行へ回す (文字を大きくしても横にはみ出さないため)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -457,7 +457,7 @@ private fun BundleChoice(
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() },
     )
-    // selectableGroup は, 中の選べる行を 1 つの選び分けの組として読み上げに伝える
+    // selectableGroup は中の選べる行を 1 つの選び分けの組として読み上げに伝える
     // 見出しが上にあるので, グループには名前を付けない (付けると, 見出しと重ねて読み上げられるおそれがある)
     Column(modifier = Modifier.selectableGroup()) {
         bundles.forEach { bundle ->
@@ -528,7 +528,7 @@ private fun SendStatus(send: PhotoSend, problemName: String, problemId: String?,
     }
 }
 
-/** 回るインジケーターと文. 読み上げで伝える処理は, 呼ぶ側の常にあるコンテナ (liveRegion) が受け持つ. */
+/** 回るインジケーターと文. 読み上げで伝える処理は呼ぶ側の常にあるコンテナ (liveRegion) が受け持つ. */
 @Composable
 private fun Progress(messageId: Int) {
     Row(
@@ -618,7 +618,7 @@ internal const val PHOTO_BUNDLE_SHEET_TAG = "photo_bundle_sheet"
 
 /**
  * 赤の判定 (結論を出していない結果) の表示. 結果の数を入れた 1 文, 結果のタブと同じ「学習の評価」の行と理由, 「結論はまだ出していません」の見出しと本文の順に並べる.
- * 1 文を理由より先に置くのは, どれだけ外れたかが一番知りたいことのため.
+ * 1 文を理由より先に置くのはどれだけ外れたかが一番知りたいことのため.
  * 結論そのものは応答に無いので, 結果のタブの「承知の上で結論を見る」は表示しない. 1 文 ([PhotoHeldVerdict.text]) が無ければ表示しない.
  *
  * @param showText 1 文を表示するか. 推論の結果のカードは 1 文を 1 行目に大きく出すので, 重ねて出さない

@@ -86,7 +86,7 @@ class PhotoReadAloudTest {
         composeRule.onNode(hasContentDescription("四角 12.7%")).assertExists()
         composeRule.onAllNodes(hasContentDescription("丸 87.3%")).assertCountEquals(1)
 
-        // 結果が表示されたことは, liveRegion の読み上げの中で 1 回だけ読まれる
+        // 結果が表示されたことは liveRegion の読み上げの中で 1 回だけ読まれる
         val announced = composeRule.liveRegionAnnouncements().joinToString("\n")
         assertEquals(1, Regex("87\\.3%").findAll(announced).count())
         assertEquals(1, Regex("12\\.7%").findAll(announced).count())
@@ -211,7 +211,7 @@ class PhotoReadAloudTest {
 
         chip("文字").performScrollTo().assertIsNotSelected()
         chip("図形の分類").assertIsNotSelected()
-        // 絞り込む前は, 件数を読み上げない
+        // 絞り込む前は件数を読み上げない
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 
         chip("文字").performClick()

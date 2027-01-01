@@ -23,7 +23,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
  *
  * 最後に読んだ結果を [WidgetStore] に保存し, ウィジェットはこれを描くだけにする
  * (描くたびに通信すると, ホーム画面の描き直しのたびに ML-Studio へ問い合わせてしまうため).
- * 保存する値は JSON にするので `@Serializable`. 問題の識別子と名前は, タップしたときに学習のタブを開く要求にも使う.
+ * 保存する値は JSON にするので `@Serializable`. 問題の識別子と名前はタップしたときに学習のタブを開く要求にも使う.
  * トークンと宛先 (URL) は持たない (ホーム画面に写るものに秘密を入れないため).
  */
 @Serializable
@@ -130,7 +130,7 @@ fun widgetStateOf(
     return when (result) {
         null -> WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
         is ApiResult.Failed -> when (result.problem) {
-            // 接続先の形が壊れているのは, 保存していないのと同じ (接続し直すしかない)
+            // 接続先の形が壊れているのは保存していないのと同じ (接続し直すしかない)
             is ApiProblem.BadConnection, ApiProblem.NoConnection -> WidgetState.NotConnected
             ApiProblem.Unauthorized -> WidgetState.Unreadable(problem.id, problem.name, needsReconnect = true)
             else -> WidgetState.Unreadable(problem.id, problem.name, needsReconnect = false)
@@ -203,7 +203,7 @@ fun mergeSnapshot(previous: WidgetSnapshot?, fresh: WidgetState, nowMillis: Long
  *
  * 実行中の学習を読めなかった ([running] が失敗) とき, 前の状態が同じ接続先 [connection] の実行中の 1 件なら,
  * それと時刻を残して失敗だけを載せる (選んだ問題の [mergeSnapshot] と同じ. 一時の失敗で見えていた状態を消さないため).
- * 401 は [WidgetFailure.Reconnect]. 接続先が無い失敗 (未接続) と, 実行中の学習が 0 件の成功は, 新しい状態 [fresh] にする.
+ * 401 は [WidgetFailure.Reconnect]. 接続先が無い失敗 (未接続) と, 実行中の学習が 0 件の成功は新しい状態 [fresh] にする.
  */
 fun mergeRunningSnapshot(
     previous: WidgetSnapshot?,
@@ -259,7 +259,7 @@ enum class WidgetSize {
 
 /**
  * この幅か高さに届かないウィジェットを [WidgetSize.Small] にする.
- * Responsive の `LocalSize` は, [TrainingWidget] が持つ 2 つの目安 (110 × 40dp と 180 × 100dp) のどちらかになる.
+ * Responsive の `LocalSize` は [TrainingWidget] が持つ 2 つの目安 (110 × 40dp と 180 × 100dp) のどちらかになる.
  */
 private val REGULAR_MIN_HEIGHT = 100.dp
 private val REGULAR_MIN_WIDTH = 180.dp

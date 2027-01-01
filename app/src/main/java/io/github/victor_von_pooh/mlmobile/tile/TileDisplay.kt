@@ -12,7 +12,7 @@ import kotlinx.coroutines.Deferred
 /**
  * タイルに実際に表示する文字列. [tileTextOf] で決めた文を, Context で文字列にしたもの.
  *
- * TileService は, システムがバインドするまで `qsTile` が null で, テストで動かせない.
+ * TileService はシステムがバインドするまで `qsTile` が null で, テストで動かせない.
  * そこで, タイルに表示する値はここまでで作り, [TrainingTileService] は受け取った値をタイルに反映するだけにする.
  * 問題名はどこにも入らない (ロック画面からも見えるため).
  *

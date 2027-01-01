@@ -121,7 +121,7 @@ class StudioApi(engine: HttpClientEngine) {
     /**
      * ML-Studio の名前とバージョンを読み, このアプリが使う API のバージョンを ML-Studio が持つかを確認する.
      *
-     * `suspend` の関数は, 応答を待つ間に呼んだ側のスレッド (画面を描くスレッドなど) を止めずに休める.
+     * `suspend` の関数は応答を待つ間に呼んだ側のスレッド (画面を描くスレッドなど) を止めずに休める.
      * 呼ぶのはコルーチンの中 (ViewModel の viewModelScope.launch など) から.
      */
     suspend fun fetchInfo(connection: Connection): InfoResult =
@@ -142,7 +142,7 @@ class StudioApi(engine: HttpClientEngine) {
      * ヘッダー `x-studio-token` は付けない. 交換できたら, 受け取ったトークンを入れた [Connection] を返す
      * (保存するのは呼ぶ側. 接続できたと分かってから保存する).
      *
-     * [deviceName] は, ML-Studio の「つないでいるスマホ」に表示するスマホの名前 (任意). 整えた結果が空なら本文に入れない.
+     * [deviceName] は ML-Studio の「つないでいるスマホ」に表示するスマホの名前 (任意). 整えた結果が空なら本文に入れない.
      *
      * 接続コードは 1 回使うと消えるので, 同じ [link] で交換し直しても, 一度交換できた後は 401 になる.
      */
@@ -150,12 +150,12 @@ class StudioApi(engine: HttpClientEngine) {
         // 送る前に宛先と接続コードの形をもう一度調べる (ts.net の外に送らないため)
         ConnectLink.problemOf(link)?.let { return PairResult.Failed(it) }
 
-        // encodeToString は, 型の値を JSON の文字に書き出す
+        // encodeToString は型の値を JSON の文字に書き出す
         val body = json.encodeToString(PairRequest.serializer(), PairRequest(link.code, DeviceName.tidy(deviceName)))
         val result = try {
             sendOrThrow(link.url, PAIR_PATH, PairResponse.serializer()) {
                 method = HttpMethod.Post
-                // TextContent は, 文字の本文とその種類 (Content-Type) を組にしたもの
+                // TextContent は文字の本文とその種類 (Content-Type) を組にしたもの
                 setBody(TextContent(body, ContentType.Application.Json))
             }
         } catch (e: IOException) {
@@ -224,7 +224,7 @@ class StudioApi(engine: HttpClientEngine) {
      *
      * 引数の意味は [get] と同じ.
      *
-     * @param timeoutMillis 応答を待つ時間 (ミリ秒). null なら他の経路と同じ 10 秒. 学習のやり直しは, ML-Studio が開始の前に
+     * @param timeoutMillis 応答を待つ時間 (ミリ秒). null なら他の経路と同じ 10 秒. 学習のやり直しは ML-Studio が開始の前に
      *   config を確認するので長く待つ. 延ばす 2 つの時間の意味は [postForm] と同じ
      */
     suspend fun <T> post(
@@ -280,7 +280,7 @@ class StudioApi(engine: HttpClientEngine) {
      * トークンを付ける要求 ([get], [post], [postForm]) の共通の入口. 送る前に宛先と経路を調べ, 問題が無ければ [send] に渡す.
      *
      * @param configure メソッドと, 要求ごとに追加する値 (問い合わせの値など) を決める. トークンのヘッダーはここで付ける.
-     *   名前を `build` にしないのは, 受け手の `HttpRequestBuilder` が同じ名前の関数を持ち, 呼び間違えるため
+     *   名前を `build` にしないのは受け手の `HttpRequestBuilder` が同じ名前の関数を持ち, 呼び間違えるため
      */
     private suspend fun <T> request(
         connection: Connection,
@@ -303,8 +303,8 @@ class StudioApi(engine: HttpClientEngine) {
     /**
      * [url] の ML-Studio の [path] に要求を送り, 応答を [deserializer] で読む. GET と POST (本文なしと multipart) の全てがここを通る.
      *
-     * 宛先と経路の形は, 呼ぶ側 ([get], [pair]) が送る前に調べておく.
-     * 転送に付いて行かないこと, 時間切れ, 本文の上限は, ここで作る client と [read] で扱う.
+     * 宛先と経路の形は呼ぶ側 ([get], [pair]) が送る前に調べておく.
+     * 転送に付いて行かないこと, 時間切れ, 本文の上限はここで作る client と [read] で扱う.
      *
      * @param build 要求の中身 (メソッド, ヘッダー, 本文) を決める. `HttpRequestBuilder.() -> Unit` は
      *   「HttpRequestBuilder を this として中を動かす関数」の型で, 中では `method = ...` のように直接書ける
@@ -319,7 +319,7 @@ class StudioApi(engine: HttpClientEngine) {
             sendOrThrow(url, path, deserializer, build)
         } catch (e: IOException) {
             // 名前を解決できない, 接続できない, 時間切れ, 本文の途中で切れた (Ktor の時間切れの例外も IOException の仲間).
-            // 送った後の時間切れと送った後の切断は, ML-Studio に届いていることがあるので, 送る前の失敗と別の理由にする
+            // 送った後の時間切れと送った後の切断は ML-Studio に届いていることがあるので, 送る前の失敗と別の理由にする
             ApiResult.Failed(
                 when {
                     timedOutAfterSending(e) -> ApiProblem.TimedOut
@@ -331,7 +331,7 @@ class StudioApi(engine: HttpClientEngine) {
 
     /**
      * [send] と同じだが, ネットワークの誤り (IOException) を受け止めずに呼んだ側へ投げる.
-     * [pair] は, 送る前の失敗か送った後の失敗かを例外の種類で分けるので, こちらを使う.
+     * [pair] は送る前の失敗か送った後の失敗かを例外の種類で分けるので, こちらを使う.
      */
     private suspend fun <T> sendOrThrow(
         url: String,
@@ -389,7 +389,7 @@ class StudioApi(engine: HttpClientEngine) {
     /** 応答 [response] の番号を振り分け, 本文を上限まで読んで [deserializer] で読む. */
     private suspend fun <T> read(response: HttpResponse, deserializer: DeserializationStrategy<T>): ApiResult<T> {
         val problem = when (val status = response.status.value) {
-            // 成功のステータスコードは, 読む経路と学習を止める経路が 200, 写真の推論と学習のやり直しが 201 (新しく作成するため)
+            // 成功のステータスコードは読む経路と学習を止める経路が 200, 写真の推論と学習のやり直しが 201 (新しく作成するため)
             200, 201 -> null
             401 -> ApiProblem.Unauthorized
             429 -> ApiProblem.TooManyFailures

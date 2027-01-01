@@ -4,7 +4,7 @@ package io.github.victor_von_pooh.mlmobile.data
  * ML-Studio に接続できなかった理由.
  *
  * 理由ごとに型を分け, 画面の文は画面の側 (ui/connect/ConnectMessages.kt) で選ぶ.
- * ここに文を置かないのは, 文を strings.xml の 1 か所にまとめ, この層を Android に頼らない
+ * ここに文を置かないのは文を strings.xml の 1 か所にまとめ, この層を Android に頼らない
  * Kotlin だけのコードにして JVM の単体テストで確認できるようにするため.
  *
  * `sealed interface` は「この型の仲間はこのファイルの中のものだけ」と決める書き方.

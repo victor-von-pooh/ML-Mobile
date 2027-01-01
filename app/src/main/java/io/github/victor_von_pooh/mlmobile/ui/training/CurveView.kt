@@ -8,7 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import kotlin.math.abs
 
 /**
- * 曲線の見え方を入れる値. 持っているのは, 隠した系列, 拡大している範囲, 値を表示しているエポックの 3 つ.
+ * 曲線の見え方を入れる値. 持っているのは隠した系列, 拡大している範囲, 値を表示しているエポックの 3 つ.
  * 画面の描き方とは切り離し, 計算は全て下の関数に置く (端末が無くても単体テストで確認できるように).
  *
  * @property hidden 隠している系列の名前
@@ -125,7 +125,7 @@ private fun CurveView.withWindow(range: Pair<Double, Double>, full: Pair<Double,
 
 /**
  * [focus] のエポックを画面の同じ位置に保ったまま, 幅を [factor] 分の 1 にする (1 より大きいと拡大, 小さいと縮小).
- * 幅は, 全体の [MAX_ZOOM] 分の 1 と 2 エポックのうち大きい方より狭くせず, 全体より広くもしない.
+ * 幅は全体の [MAX_ZOOM] 分の 1 と 2 エポックのうち大きい方より狭くせず, 全体より広くもしない.
  */
 internal fun CurveView.zoomed(factor: Double, focus: Double, full: Pair<Double, Double>): CurveView {
     if (!factor.isFinite() || factor <= 0.0) return this

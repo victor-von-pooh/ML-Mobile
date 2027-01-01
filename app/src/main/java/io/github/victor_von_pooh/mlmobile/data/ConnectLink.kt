@@ -20,7 +20,7 @@ data class Connection(val url: String, val token: String) {
  * 返ってきたトークンで [Connection] を作る (QR コードを見られても, 後から接続できないようにするため).
  *
  * @property url ML-Studio の宛先. `http://<名前>.ts.net:<ポート>` の形
- * @property code 接続コード. 5 分を過ぎた後や一度使われた後は, ML-Studio が受け付けない
+ * @property code 接続コード. 5 分を過ぎた後や一度使われた後は ML-Studio が受け付けない
  */
 data class PairingLink(val url: String, val code: String) {
     /** 接続コードを記録や画面に表示しないように, toString から外す. */
@@ -38,7 +38,7 @@ sealed interface LinkResult {
  *
  * 中身の形は `mlstudio://connect?v=2&url=<ML-Studio の URL>&code=<接続コード>` (値は URL の形に符号化).
  *
- * Android の `android.net.Uri` を使わず文字の操作だけで解くのは, JVM の単体テストで
+ * Android の `android.net.Uri` を使わず文字の操作だけで解くのは JVM の単体テストで
  * 端末なしに確認できるようにするため (android.net.Uri は端末の上でしか動かない).
  */
 object ConnectLink {
@@ -56,13 +56,13 @@ object ConnectLink {
 
     /**
      * 接続コードの形. URL に使える文字 (英数字と `-` と `_`) だけの 1 字から 64 字まで.
-     * ML-Studio が作るのは 16 字. 文字を絞るのは, そのまま JSON の文字列に入れても崩れないようにするため.
+     * ML-Studio が作るのは 16 字. 文字を絞るのはそのまま JSON の文字列に入れても崩れないようにするため.
      */
     private val CODE = Regex("""^[A-Za-z0-9_-]{1,64}$""")
 
     /**
      * トークンの長さの上限. ML-Studio が作るトークンは 32 字で, 決めて渡すトークンも 24 字以上.
-     * 上限を置くのは, 交換で受け取った長すぎる値を保存したり, ヘッダーに入れて送ったりしないため.
+     * 上限を置くのは交換で受け取った長すぎる値を保存したり, ヘッダーに入れて送ったりしないため.
      */
     const val MAX_TOKEN_LENGTH = 256
 
@@ -102,7 +102,7 @@ object ConnectLink {
             return LinkResult.Failed(ConnectProblem.BrokenLink)
         }
         val link = PairingLink(url = url, code = code)
-        // ?.let { ... } は, 左が null でないときだけ中を動かす書き方. 理由があれば失敗として返す
+        // ?.let { ... } は左が null でないときだけ中を動かす書き方. 理由があれば失敗として返す
         problemOf(link)?.let { return LinkResult.Failed(it) }
         return LinkResult.Ok(link)
     }

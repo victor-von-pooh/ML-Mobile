@@ -22,16 +22,16 @@ private const val EXTRA_TRAVERSAL_AFTER = "android.view.accessibility.extra.EXTR
 /**
  * TalkBack が読み上げる順番を返す. [names] は調べたい部品の名前 (文か contentDescription) で, 返す値は先に読む順に並べた名前.
  *
- * TalkBack は, AccessibilityNodeInfo にある「次に読む部品」と「前に読む部品」(順番の指定) をたどって読み上げる.
+ * TalkBack は AccessibilityNodeInfo にある「次に読む部品」と「前に読む部品」(順番の指定) をたどって読み上げる.
  * Compose はこの指定を, traversalIndex と isTraversalGroup から決めて設定する.
- * このテストは, Compose の View が持つ accessibilityNodeProvider から AccessibilityNodeInfo を直接作って読む.
+ * このテストは Compose の View が持つ accessibilityNodeProvider から AccessibilityNodeInfo を直接作って読む.
  * 別のプロセスのウィンドウを探さないので, 端末のウィンドウやフォーカスの状態に左右されない.
  *
- * Compose は, 画面上の並び (上から下, 同じ行では左から右) と違う所にだけ順番の指定を設定する.
+ * Compose は画面上の並び (上から下, 同じ行では左から右) と違う所にだけ順番の指定を設定する.
  * そのため, 画面上の並びに並べてから, 順番の指定がある部品を直後に移して, 読み上げの順番を作る.
  * 順番の指定が 1 つも取れなかったときは, 画面上の並びだけで期待どおりになってしまうので, 失敗にする.
  *
- * Compose は, アクセシビリティ機能 (TalkBack など) が有効なときだけ順番の指定を作る.
+ * Compose はアクセシビリティ機能 (TalkBack など) が有効なときだけ順番の指定を作る.
  * エミュレータには TalkBack が無いので, `AndroidComposeView.forceAccessibilityForTesting` をリフレクションで呼んで有効にする.
  * このため, 次の 2 つを前提にしている.
  * - Compose の View が `AndroidComposeView` であること.
@@ -50,7 +50,7 @@ fun ComposeContentTestRule.talkBackOrder(names: List<String>): List<String> {
 
 /**
  * 画面にある, 文か contentDescription を持つ部品を全て集め, TalkBack が読み上げる順に並べた名前を返す.
- * 名前は, 部品の contentDescription (無ければ文) を " | " で連結したもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
+ * 名前は部品の contentDescription (無ければ文) を " | " で連結したもの. 部品が複数の文を 1 つにまとめているときも 1 つの名前になる.
  * 状態の説明 (stateDescription) があれば, 名前の最後に追加する. スイッチなどの役割と, 状態の説明の無い状態 (オン, オフ) は含めない.
  * 同じ名前の部品があれば, 名前も同じ回数だけ返す. 名前の付いた子の部品を持つ部品 (グループの見出しなど) は, 最初の子の部品の直前に置く.
  * 画面の外にあっても, セマンティクスの木にある部品は含める. LazyColumn のように, 画面の外の部品がセマンティクスの木に含まれない場合は含まれない.
@@ -64,7 +64,7 @@ fun ComposeContentTestRule.talkBackOrderOfAll(): List<String> {
     val named = labelled.mapNotNull { node ->
         val description = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        // TalkBack は contentDescription があれば文より先にそれを読む. 状態の説明は, その後に読む
+        // TalkBack は contentDescription があれば文より先にそれを読む. 状態の説明はその後に読む
         val state = node.config.getOrNull(SemanticsProperties.StateDescription)
         val name = (description.ifEmpty { texts } + listOfNotNull(state)).joinToString(" | ")
         if (name.isEmpty()) null else name to node
@@ -102,12 +102,12 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         for ((index, pair) in named.withIndex()) {
             val (name, node) = pair
             val id = node.id
-            // 画面の外にある部品は, Compose が AccessibilityNodeInfo を作らないことがある (画面の大きさで変わる).
+            // 画面の外にある部品は Compose が AccessibilityNodeInfo を作らないことがある (画面の大きさで変わる).
             // 名前を指定する場合は失敗にする.
             // 全部を対象にする場合は, 順番の指定を無視して位置だけで並べる
             val info = provider.createAccessibilityNodeInfo(id)
             if (info == null) check(!requireTraversalExtras) { "「$name」の AccessibilityNodeInfo を作れなかった" }
-            // 画面の外にはみ出した部品は, 画面の範囲に切られる. そのため切られない位置 (positionInRoot) で確認する
+            // 画面の外にはみ出した部品は画面の範囲に切られる. そのため切られない位置 (positionInRoot) で確認する
             val left = node.positionInRoot.x
             val top = node.positionInRoot.y
             bounds[index] = RectF(left, top, left + node.size.width, top + node.size.height)
@@ -120,8 +120,8 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         "順番の指定が 1 つも取れなかった. Compose の extra のキー名が変わった可能性がある"
     }
 
-    // 順番の指定が無い部品は, 上から下, 同じ行では左から右に読み上げられる. 先にこの順に並べる.
-    // 名前の付いた子の部品を持つ部品は, 範囲が子の部品と重なって位置では並べられない. 先に外し, 後で最初の子の部品の前に置く
+    // 順番の指定が無い部品は上から下, 同じ行では左から右に読み上げられる. 先にこの順に並べる.
+    // 名前の付いた子の部品を持つ部品は範囲が子の部品と重なって位置では並べられない. 先に外し, 後で最初の子の部品の前に置く
     fun descendantIndexes(node: SemanticsNode): List<Int> =
         node.children.flatMap { child -> listOfNotNull(indexById[child.id]) + descendantIndexes(child) }
     val containers = named.indices.filter { descendantIndexes(named[it].second).isNotEmpty() }
@@ -135,8 +135,8 @@ private fun ComposeContentTestRule.talkBackOrderOf(
         ordered += row.sortedBy { bounds.getValue(it).left }
     }
     // 順番の指定 (A の次は B) がある部品は, B を A の直後に移す.
-    // グループの部品は, 順番の指定があっても最初の子の部品の直前に置くので, 指定は無視する.
-    // (グループが自分の位置の指定を持つのは, 問題の一覧のカードなど, 子の部品と一緒に読み上げられる場合)
+    // グループの部品は順番の指定があっても最初の子の部品の直前に置くので, 指定は無視する.
+    // (グループが自分の位置の指定を持つのは問題の一覧のカードなど, 子の部品と一緒に読み上げられる場合)
     for ((first, second) in next) {
         if (first in containers || second in containers) continue
         val position = ordered.indexOf(first)

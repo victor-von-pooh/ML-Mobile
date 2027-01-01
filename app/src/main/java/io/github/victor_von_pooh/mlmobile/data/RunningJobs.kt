@@ -32,7 +32,7 @@ data class RunningJob(
  *
  * @property items 実行中の学習. 開始時刻の新しい順
  * @property failed ジョブの一覧を読めなかった問題の数. 0 でなければ, items は読めた問題の分だけ.
- *   古い読み方で問題ごとに集めたときだけ数える. 新しい経路は, 読めない問題を数えずに除く
+ *   古い読み方で問題ごとに集めたときだけ数える. 新しい経路は読めない問題を数えずに除く
  * @property truncated 新しい経路が 50 件で打ち切ったか. 真なら, items は新しい 50 件だけ
  */
 data class RunningJobs(
@@ -171,7 +171,7 @@ suspend fun StudioClient.fetchRunningList(now: () -> Instant = Instant::now): Ap
  * 接続先の ML-Studio にある全ての問題で, 実行中の学習を読む.
  *
  * 先に新しい経路を 1 回呼ぶ ([fetchRunningList]). 404 のときだけ, 問題の一覧と問題ごとのジョブの一覧から作る古い読み方 ([collectRunningJobs]) に戻る.
- * 401 や 502 などほかの失敗は, 戻らずにそのまま返す.
+ * 401 や 502 などほかの失敗は戻らずにそのまま返す.
  * 戻っても同じ原因で失敗するか, 呼ぶ数が増えるだけのためである.
  * 古い読み方で問題の一覧を読めなければ, その失敗を返す.
  *

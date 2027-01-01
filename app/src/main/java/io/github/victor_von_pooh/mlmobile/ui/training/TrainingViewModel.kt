@@ -78,7 +78,7 @@ fun needsAutoRefresh(jobs: Loadable<List<TrainingJob>>?, running: Loadable<List<
  * 学習の進捗の画面の ViewModel. 問題 1 つにつき 1 つ作り, その問題のジョブの一覧を読んで, 止める操作を受ける.
  *
  * 作ったときには読まない. 画面が見えるたびに読むので (画面の側が呼ぶ), 作ったときにも読むと初めの 1 回が重なるため.
- * loss の曲線は, ジョブごとに [CurveViewModel] が読む.
+ * loss の曲線はジョブごとに [CurveViewModel] が読む.
  *
  * @param loadJobs ジョブの一覧を 1 回読む処理. アプリでは保存した接続先の ML-Studio に問い合わせ,
  *   単体テストでは決めた応答を返す処理を渡す
@@ -118,7 +118,7 @@ class TrainingViewModel(
     private val _resultJob = MutableStateFlow<String?>(null)
 
     /**
-     * 結果の詳細から開いたジョブの識別子. 無ければ null. 画面は, 読み込んだ一覧にこのジョブが無いときに理由を表示する.
+     * 結果の詳細から開いたジョブの識別子. 無ければ null. 画面は読み込んだ一覧にこのジョブが無いときに理由を表示する.
      * 別のジョブを選ぶと空にする.
      */
     val resultJob: StateFlow<String?> = _resultJob.asStateFlow()
@@ -194,7 +194,7 @@ class TrainingViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 想定外の例外は, 送ったかどうかが分からないので, 送った後に切れたときと同じに扱う
+                // 想定外の例外は送ったかどうかが分からないので, 送った後に切れたときと同じに扱う
                 ApiResult.Failed(ApiProblem.LostAfterSending)
             }
             _rerun.value = when (result) {

@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 画面が見えなくなったとき. 短い間隔の確認は, 学習が動いている間だけ続く. */
+    /** 画面が見えなくなったとき. 短い間隔の確認は学習が動いている間だけ続く. */
     override fun onStop() {
         AppVisibility.visible = false
         super.onStop()

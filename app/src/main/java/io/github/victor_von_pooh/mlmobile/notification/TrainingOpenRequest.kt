@@ -31,7 +31,7 @@ data class TrainingOpenRequest(
 /**
  * 通知の中身 (Intent の extra) から [TrainingOpenRequest] を作る. 形に合わなければ null を返す.
  *
- * 通知の Intent は, アプリを開く画面 (Activity) が外に公開されているので, 他のアプリも似た Intent を送れる.
+ * 通知の Intent はアプリを開く画面 (Activity) が外に公開されているので, 他のアプリも似た Intent を送れる.
  * そのため問題とジョブの識別子は ML-Studio の識別子の形かを調べ, 名前は長すぎれば切る (画面に好きな文字を表示させないため).
  */
 fun trainingOpenRequestOf(

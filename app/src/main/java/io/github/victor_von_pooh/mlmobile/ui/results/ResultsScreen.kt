@@ -178,7 +178,7 @@ fun ResultsContent(
             // 結果の数は多くないので, LazyColumn でなく並びのまま全てを描く (問題の一覧と同じ理由)
             // 結果の識別子 (id) は一覧の中で一意の前提. 承知の上で見た状態は id に付くので, 並びが変わっても結果に付いたまま
             // 題は絞り込む前の一覧で 1 回だけ作る (絞り込みで題が変わらないように. 再コンポーズのたびに全件を見直さないように)
-            // 段の呼び名の順は, 選んだ問題の段の並びから決める
+            // 段の呼び名の順は選んだ問題の段の並びから決める
             val parts = LocalProblemParts.current
             val titles = remember(results, parts) { resultTitles(results, parts) }
             val context = LocalContext.current
@@ -201,7 +201,7 @@ fun ResultsContent(
  * 1 行目は題 [title] (作成日時から作る. 作り方は [resultTitles] を見る) と種類の小さなカード, 2 行目は学習の評価 (元の実験の判定) のバッジ.
  * その下に要約を表示する. 要約の「この結果」は一番強く出す (一覧で一番知りたい答えのため).
  * 要約が無い結果 (`brief` が null) は, 要約の欄を「-」にする.
- * 判定が赤の結果は, 要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
+ * 判定が赤の結果は要約を既定で隠して「承知の上で結論を見る」を表示する (操作の後に要約を表示する. 一覧のキャッシュを表示する間も同じ).
  * 隠している間は「承知の上で結論を見る」と「詳細を見る」を同じ行に並べ, カードの高さを詰める.
  * 最後に読めた一覧を表示している間 ([LocalShowingSnapshot]) は, 詳細へ移るボタンを表示しない
  * (詳細は一覧を読めたときのデータから表示するので, 一覧のキャッシュからは開けないため. 共有も詳細から行うので表示されない).
@@ -305,7 +305,7 @@ internal fun experimentReasonText(verdict: ExperimentVerdict): String? = experim
 /**
  * 結論を出していない理由の見出しと本文. 結果のタブの隠した要約と, 写真の赤の結果で同じ文を使う.
  * 見出しと本文を 1 つの項目として読み上げる (結論を出していないことと, その理由を続けて伝えるため).
- * heading() は, 読み上げの見出し移動で止まれるようにする指定.
+ * heading() は読み上げの見出し移動で止まれるようにする指定.
  */
 @Composable
 internal fun HeldNotice() {
@@ -333,7 +333,7 @@ internal fun HeldBrief(bundleName: String?, onShow: () -> Unit, trailing: (@Comp
         // カードが複数あっても何の結論か分かるよう, 読み上げにはパッケージの名前を添える (見た目の文字は変えない)
         val spokenName = bundleName ?: stringResource(R.string.value_none_spoken)
         val showSpoken = stringResource(R.string.results_held_show_spoken, spokenName)
-        // FlowRow は, 横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
+        // FlowRow は横に収まらないときだけ次の行へ回す並び (文字を大きくしても横にはみ出さないため)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -349,8 +349,8 @@ internal fun HeldBrief(bundleName: String?, onShow: () -> Unit, trailing: (@Comp
 
 /**
  * 結果 1 件の要約と 2 つの判定を表示する. 順は ML-Provide の結果の画面と同じで, 決めたこと, この結果, 学習の評価, 次にすること の順.
- * 「この結果」は, 推論した結果が当てになるか (`brief`) の判定. 一番強く出す (判定の言葉を太字にし, 文字を他の行より大きくする).
- * 「学習の評価」は, 元の実験が比べる相手を上回ったか (`experiment_verdict`) の判定.
+ * 「この結果」は推論した結果が当てになるか (`brief`) の判定. 一番強く出す (判定の言葉を太字にし, 文字を他の行より大きくする).
+ * 「学習の評価」は元の実験が比べる相手を上回ったか (`experiment_verdict`) の判定.
  * どちらにも見出し (heading) を付けて分ける.
  * 判定が赤で結論を隠している間は, 学習の評価の次に隠した理由を表示する.
  *
@@ -441,7 +441,7 @@ private fun BriefLine(@StringRes label: Int, value: AnnotatedString?, isHeading:
         }
         Text(
             text = value ?: AnnotatedString(stringResource(R.string.value_none)),
-            // 見出しにした「この結果」は, 一覧で一番知りたい答えなので他の行より大きくする
+            // 見出しにした「この結果」は一覧で一番知りたい答えなので他の行より大きくする
             style = if (isHeading) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { contentDescription = spoken },
         )

@@ -54,12 +54,12 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.appColorScheme
 /**
  * 学習の進捗を表示するホーム画面のウィジェット (Jetpack Glance) を描く.
  *
- * Glance は, Compose に似た書き方でウィジェットの画面を作る道具. 描く中身は Android が別の仕組み (RemoteViews) で
+ * Glance は Compose に似た書き方でウィジェットの画面を作る道具. 描く中身は Android が別の仕組み (RemoteViews) で
  * ホーム画面のアプリ (ランチャー) に渡す. 通信は描くときにしない. 最後に読んだ状態 ([WidgetStore]) を描くだけで,
  * 再読み込みは [TrainingWidgetUpdater] が行う.
  */
 class TrainingWidget : GlanceAppWidget() {
-    // 置かれた大きさに合わせて, 小さい表示と通常の表示を描き分ける. 2 つの値は, 描き分ける大きさの目安 (Glance が置かれた大きさに合う方を選び, LocalSize に入れる)
+    // 置かれた大きさに合わせて, 小さい表示と通常の表示を描き分ける. 2 つの値は描き分ける大きさの目安 (Glance が置かれた大きさに合う方を選び, LocalSize に入れる)
     override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL_SIZE, REGULAR_SIZE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -139,7 +139,7 @@ fun openTrainingIntent(context: Context, state: WidgetState?, connection: Int? =
         intent.putExtra(TrainingNotifier.EXTRA_PROBLEM_NAME, problem.second)
         // 問題を選んでいないときの実行中の学習は, 通知と同じく曲線まで開く
         (state as? WidgetState.Job)?.jobId?.let { intent.putExtra(TrainingNotifier.EXTRA_JOB, it) }
-        // 接続先のキーは, 問題を選んでいるときは保存した問題のもの, 選んでいないときは実行中の 1 件を読んだときのものを使う
+        // 接続先のキーは問題を選んでいるときは保存した問題のもの, 選んでいないときは実行中の 1 件を読んだときのものを使う
         val mark = (state as? WidgetState.Job)?.takeIf { it.jobId != null }?.connection ?: connection
         mark?.let { intent.putExtra(TrainingNotifier.EXTRA_CONNECTION, it) }
     }

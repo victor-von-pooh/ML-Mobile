@@ -56,7 +56,7 @@ class TrainingWidgetUpdaterTest {
 
     @Test
     fun tileReloadReadsEvenWithoutWidget() = runTest {
-        // クイック設定のタイルは, ウィジェットが無くても再読み込みして保存する. 描き直すウィジェットは無い
+        // クイック設定のタイルはウィジェットが無くても再読み込みして保存する. 描き直すウィジェットは無い
         val f = Fixture(trainingJson)
         val updater = f.updater(backgroundScope, placed = false)
         f.connectionStore.save(connection)
@@ -430,7 +430,7 @@ class TrainingWidgetUpdaterTest {
 
     @Test
     fun watchKeepsProblemWhenOnlyTokenChanges() = runTest {
-        // 同じ接続先でトークンだけ更新されたときは, 再読み込みはするが問題は削除しない. 問題を削除するかどうかは, 接続先だけで決まる.
+        // 同じ接続先でトークンだけ更新されたときは, 再読み込みはするが問題は削除しない. 問題を削除するかどうかは接続先だけで決まる.
         val f = Fixture(trainingJson)
         f.connectionStore.save(connection)
         val problem = selectedProblemOf(connection)

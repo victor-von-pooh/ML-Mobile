@@ -376,7 +376,7 @@ class TrainingNotificationTest {
         assertTrue(refused >= 2)
         assertEquals(0, shown().size)
 
-        // 接続が戻ると、同じ学習の通知が 1 件だけ表示される (さっき表示されなかったのは, 接続できなかったためだと分かる)
+        // 接続が戻ると、同じ学習の通知が 1 件だけ表示される (さっき表示されなかったのは接続できなかったためだと分かる)
         reachable = true
         assertEquals(PollResult.Checked(1, completed = true), poll())
         val note = awaitShown(1).single()

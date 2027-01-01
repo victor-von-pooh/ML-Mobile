@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Android Keystore の鍵でトークンを暗号にする [TokenCipher].
  *
- * Android Keystore は, 鍵を端末の安全な領域 (機種によっては専用のチップ) に置き, アプリには鍵そのものを渡さず,
+ * Android Keystore は鍵を端末の安全な領域 (機種によっては専用のチップ) に置き, アプリには鍵そのものを渡さず,
  * 「この鍵で暗号にして」と要求するインターフェースだけを渡す仕組み. 鍵は端末の外に出せないので,
  * DataStore のファイルだけを持ち出されても (バックアップや端末のストレージの読み出し) トークンは読めない.
  *

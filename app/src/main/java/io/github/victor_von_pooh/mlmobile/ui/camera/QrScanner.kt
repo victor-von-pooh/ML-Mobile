@@ -45,7 +45,7 @@ fun QrScanner(
         }
     }
 
-    // DisposableEffect は, コンポーネントが表示されたときに始め, 消えるときに onDispose で片付ける
+    // DisposableEffect はコンポーネントが表示されたときに始め, 消えるときに onDispose で片付ける
     DisposableEffect(lifecycleOwner) {
         // QR コードだけを探す (他の形のバーコードを探さない方が速い)
         val scanner = BarcodeScanning.getClient(
