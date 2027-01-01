@@ -45,7 +45,7 @@ class ShareTest {
     private val shared = mutableListOf<String>()
 
     private val red = InferenceResult(
-        id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-01T09:30:00",
+        id = "secret-id-1", bundle = "赤のパッケージ", kind = "ready", kindName = "学習済みのモデル", createdAt = "2026-12-01T09:30:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -107,7 +107,7 @@ class ShareTest {
     fun resultTextUsesRealStrings() {
         val text = resultShareTextOf(context, red, "12/1 09:30 の結果", "解約の引き止め", "p1", acknowledged = false, names = SAMPLE_SCREEN_NAMES)
         assertEquals(
-            "12/1 09:30 の結果\n問題: 解約の引き止め\n種類: 既製のモデル\n推論した時刻: 2026/12/1 09:30\n" +
+            "12/1 09:30 の結果\n問題: 解約の引き止め\n種類: 学習済みのモデル\n推論した時刻: 2026/12/1 09:30\n" +
                 "学習の評価: 下回る。比べる相手を明らかに下回りました。\n" +
                 "要約 (決めたこと、この結果、次にすること) は、学習の評価が比べる相手を明らかに下回ったため省いています。",
             text,
@@ -133,11 +133,11 @@ class ShareTest {
     @Test
     fun photoTextUsesRealStrings() {
         val text = photoShareText(
-            context.words(), "既製の分類", "図形の仕分け", "12/1 09:30",
+            context.words(), "学習済みの分類", "図形の仕分け", "12/1 09:30",
             listOf(PhotoClass("丸", 0.873)), "これは丸です",
         )
         assertEquals(
-            "写真の推論の結果: 既製の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n結論: これは丸です",
+            "写真の推論の結果: 学習済みの分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n結論: これは丸です",
             text,
         )
     }

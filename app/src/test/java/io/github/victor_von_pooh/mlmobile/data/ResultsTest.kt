@@ -19,7 +19,7 @@ class ResultsTest {
           {"id": "r3", "bundle": "解約の予測", "kind": "image", "created_at": "2026-12-01T09:30:00+09:00",
            "brief": {"decided": "解約を見分けます", "verdict": "reliable", "level": "good", "reason": "当てになる。accuracy は 91% です",
                      "next": "新しい顧客で試してください", "extra": 1}, "extra": 1},
-          {"id": "r2", "bundle": "既製の分類", "kind": "ready", "created_at": "2026-11-30T21:05:00+09:00", "brief": null},
+          {"id": "r2", "bundle": "学習済みの分類", "kind": "ready", "created_at": "2026-11-30T21:05:00+09:00", "brief": null},
           {"id": "r1", "bundle": "新しい種類", "kind": "hologram", "created_at": null,
            "brief": {"decided": "a", "verdict": "maybe", "reason": "b", "next": "c"}},
           {"id": "r0"}

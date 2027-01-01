@@ -34,7 +34,7 @@ class PhotoScreenshotTest {
 
     private val bundles = listOf(
         PhotoBundle("b1", "図形の分類", "image", kindName = "画像"),
-        PhotoBundle("b2", "既製の分類", "ready", kindName = "既製のモデル"),
+        PhotoBundle("b2", "学習済みの分類", "ready", kindName = "学習済みのモデル"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",
@@ -76,7 +76,7 @@ class PhotoScreenshotTest {
 
     private val history = listOf(
         historyEntry("h1", "b1", "図形の分類", "丸"),
-        historyEntry("h2", "b2", "既製の分類", "四角"),
+        historyEntry("h2", "b2", "学習済みの分類", "四角"),
     )
 
     private fun historyEntry(id: String, bundleId: String, bundleName: String, top: String) = PhotoHistoryEntry(

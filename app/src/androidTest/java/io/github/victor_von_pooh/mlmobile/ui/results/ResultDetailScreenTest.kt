@@ -60,7 +60,7 @@ class ResultDetailScreenTest {
     )
 
     private val red = InferenceResult(
-        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "学習済みのモデル", createdAt = "2026-12-02T10:00:00",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")

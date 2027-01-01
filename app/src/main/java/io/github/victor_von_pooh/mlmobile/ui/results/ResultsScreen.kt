@@ -464,7 +464,7 @@ private fun ResultsContentPreview() {
             experimentVerdictJson = buildJsonObject { put("level", "good"); put("reason", "比べる相手を上回りました") },
         ),
         InferenceResult(
-            id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = "2026-11-30T21:05:00+09:00",
+            id = "r1", bundle = "学習済みの分類", kind = "ready", kindName = "学習済みのモデル", createdAt = "2026-11-30T21:05:00+09:00",
             brief = Brief(decided = "a", verdict = "unreliable", reason = "当てになりません", next = "b"),
             experimentVerdictJson = buildJsonObject { put("level", "bad"); put("reason", "比べる相手を明らかに下回りました") },
         ),

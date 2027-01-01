@@ -38,7 +38,7 @@ class ResultsScreenshotTest {
     val composeRule = createComposeRule()
 
     /** ML-Studio が返す種類の名前 (見本のデータ). */
-    private val kindNames = mapOf("image" to "画像", "ready" to "既製のモデル")
+    private val kindNames = mapOf("image" to "画像", "ready" to "学習済みのモデル")
 
     private fun result(id: String, kind: String, level: String?, reason: String, createdAt: String) = InferenceResult(
         id = id, bundle = "解約の予測 ", kind = kind, kindName = kindNames[kind], createdAt = createdAt,
@@ -58,7 +58,7 @@ class ResultsScreenshotTest {
         result("a", "image", "bad", "比べる相手を明らかに下回りました。", "2026-12-01T09:30:00"),
         result("b", "image", "good", "比べる相手を上回りました。", "2026-12-01T08:10:00"),
         result("c", "ready", "unclear", "比べる相手と差があるとは言えません。", "2026-11-30T21:05:00"),
-        InferenceResult(id = "d", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = null),
+        InferenceResult(id = "d", bundle = "学習済みの分類", kind = "ready", kindName = "学習済みのモデル", createdAt = null),
     )
 
     private fun capture(name: String, darkTheme: Boolean, state: Loadable<List<InferenceResult>>, filter: ResultsFilter = ResultsFilter()) {

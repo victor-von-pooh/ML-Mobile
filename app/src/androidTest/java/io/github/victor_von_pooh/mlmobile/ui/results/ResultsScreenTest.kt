@@ -63,7 +63,7 @@ class ResultsScreenTest {
             next = "新しい顧客で試してください",
         ),
     )
-    private val withoutBrief = InferenceResult(id = "r1", bundle = "既製の分類", kind = "ready", kindName = "既製のモデル", createdAt = null)
+    private val withoutBrief = InferenceResult(id = "r1", bundle = "学習済みの分類", kind = "ready", kindName = "学習済みのモデル", createdAt = null)
 
     private var refreshed = 0
     private var openedConnect = 0
@@ -91,7 +91,7 @@ class ResultsScreenTest {
         composeRule.onAllNodesWithText("解約の予測").assertCountEquals(0)
         // 種類の語は絞り込みのチップにも表示されるので, カードの側は項目の名前との連結で確認する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像")).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 学習済みのモデル")).assertIsDisplayed()
         // 題に時刻があるので, 作成日時の行は別に出さない (時刻の無い結果の題「作成日時の分からない結果」とは別に, 項目名だけを探す)
         composeRule.onAllNodesWithText("作成日時").assertCountEquals(0)
         // 項目の名前の文字は読み上げでは値と連結して読むので, 名前と値の連結で確認する
@@ -110,9 +110,9 @@ class ResultsScreenTest {
         // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
         // 時刻が無い結果の題は種類を手がかりにする
-        composeRule.onNodeWithText("作成日時の分からない結果 (既製のモデル)").assertIsDisplayed()
+        composeRule.onNodeWithText("作成日時の分からない結果 (学習済みのモデル)").assertIsDisplayed()
         // パッケージの種類が読めれば, 読み上げは名前と値を連結する
-        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 学習済みのモデル")).assertIsDisplayed()
     }
 
     @Test
@@ -164,7 +164,7 @@ class ResultsScreenTest {
             Loadable(
                 value = listOf(
                     InferenceResult(id = "a", kind = "image", kindName = "画像", createdAt = time),
-                    InferenceResult(id = "b", kind = "ready", kindName = "既製のモデル", createdAt = time),
+                    InferenceResult(id = "b", kind = "ready", kindName = "学習済みのモデル", createdAt = time),
                     InferenceResult(id = "c", kind = "table", kindName = "表", createdAt = time, partJson = JsonPrimitive("天気")),
                 ),
             ),
@@ -172,7 +172,7 @@ class ResultsScreenTest {
 
         composeRule.onNodeWithText("12/1 09:30 の結果 (画像)").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (画像)")).assertHasClickAction()
-        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (既製のモデル)")).performScrollTo().assertHasClickAction()
+        composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (学習済みのモデル)")).performScrollTo().assertHasClickAction()
         composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果 (「天気」の段)")).performScrollTo().assertHasClickAction()
     }
 
@@ -417,7 +417,7 @@ class ResultsScreenTest {
         }
 
         composeRule.onNode(hasContentDescription("詳細を見る: 12/1 09:30 の結果")).assertHasClickAction().performClick()
-        composeRule.onNode(hasContentDescription("詳細を見る: 作成日時の分からない結果 (既製のモデル)")).performScrollTo().performClick()
+        composeRule.onNode(hasContentDescription("詳細を見る: 作成日時の分からない結果 (学習済みのモデル)")).performScrollTo().performClick()
 
         assertEquals(listOf("r2", "r1"), opened)
     }
@@ -528,7 +528,7 @@ class ResultsScreenTest {
         levelResult("n", "ready", null, "04:00"),
     )
 
-    // 絞り込みの対象のカードの題 (緑の画像, 黄の既製のモデル, 赤の画像, 灰の既製のモデル)
+    // 絞り込みの対象のカードの題 (緑の画像, 黄の学習済みのモデル, 赤の画像, 灰の学習済みのモデル)
     private val greenImage = "12/1 01:00 の結果"
     private val yellowReady = "12/1 02:00 の結果"
     private val redImage = "12/1 03:00 の結果"
@@ -543,11 +543,11 @@ class ResultsScreenTest {
         chip("下回る").assertIsDisplayed()
         chip("判定できない").assertIsDisplayed()
         chip("画像").assertIsDisplayed()
-        chip("既製のモデル").assertIsDisplayed()
+        chip("学習済みのモデル").assertIsDisplayed()
         // TalkBack では「推論パッケージの種類 画像」と読み上げられる. 選んだ状態は contentDescription を付けても変わらない
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像") and hasClickAction()).assertIsDisplayed().assertIsNotSelected().performClick()
         composeRule.onNode(hasContentDescription("推論パッケージの種類 画像") and hasClickAction()).assertIsSelected()
-        composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("推論パッケージの種類 学習済みのモデル") and hasClickAction()).assertIsDisplayed()
         // 組の名前は見出しとして読ませる
         composeRule.openResultsFilter()
         composeRule.onAllNodes(hasText("学習の評価") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -602,7 +602,7 @@ class ResultsScreenTest {
     fun kindAndLevelCombine() {
         showFilterable(filterTargets)
 
-        chip("既製のモデル").performClick()
+        chip("学習済みのモデル").performClick()
         composeRule.onNodeWithText(yellowReady).assertIsDisplayed()
         composeRule.onNodeWithText(grayReady).assertIsDisplayed()
         composeRule.onAllNodesWithText(redImage).assertCountEquals(0)
@@ -637,7 +637,7 @@ class ResultsScreenTest {
         composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText(greenImage).assertCountEquals(0)
 
-        // 「上回る」を追加すると, 画像のうち「上回る」か「下回る」の結果が表示される. 既製のモデルは表示されない
+        // 「上回る」を追加すると, 画像のうち「上回る」か「下回る」の結果が表示される. 学習済みのモデルは表示されない
         chip("上回る").performScrollTo().performClick()
         composeRule.onNodeWithText(redImage).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(greenImage).performScrollTo().assertIsDisplayed()

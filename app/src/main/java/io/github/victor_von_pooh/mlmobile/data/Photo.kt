@@ -100,7 +100,7 @@ fun photoPath(bundle: String): String? = identifiedPath(bundle) { "/bundles/$bun
 
 /**
  * 写真の送信から応答までを待つ長さ (150 秒). ML-Studio は推論の呼び出しを 120 秒まで待つので, それに
- * 写真を送る時間などの余裕 30 秒を追加する (既製のモデルの初めての推論は重みを読むので時間がかかる). 他の経路は 10 秒.
+ * 写真を送る時間などの余裕 30 秒を追加する (学習済みのモデルの初めての推論は重みを読むので時間がかかる). 他の経路は 10 秒.
  */
 const val PHOTO_TIMEOUT_MILLIS = 150_000L
 

@@ -230,7 +230,7 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
 }
 
 /**
- * ウィジェットの文の材料.
+ * ウィジェットの文の入力データ.
  *
  * @property problem 問題の行. 問題が決まらない状態では null
  * @property status 状態の行
@@ -286,7 +286,7 @@ fun spokenParts(text: WidgetText, size: WidgetSize): List<Message> =
 private val UPDATED_FORMAT = DateTimeFormatter.ofPattern("H:mm")
 
 /**
- * 状態 [snapshot] を文の材料にする. null なら, まだ更新していない.
+ * 状態 [snapshot] を文の入力データにする. null なら, まだ更新していない.
  *
  * @param names ML-Studio から受け取った名前の表. 「実行中 12 / 20」の「実行中」に使う
  * @param zone 時刻を表示するタイムゾーン
