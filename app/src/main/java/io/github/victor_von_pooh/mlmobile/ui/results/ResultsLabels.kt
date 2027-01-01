@@ -190,7 +190,7 @@ fun resultTitles(results: List<InferenceResult>, parts: List<String> = emptyList
     }
 }
 
-/** 題の材料. 時刻 ([formatTime] の文字. 無ければ null) と, 括弧に添える手がかり (無ければ null). */
+/** 題の入力データ. 時刻 ([formatTime] の文字. 無ければ null) と, 括弧に添える手がかり (無ければ null). */
 private data class TitleParts(val time: String?, val clue: Message?)
 
 /** 題に添える段の手がかり (段の呼び名「1 段目「天気」」か「全てをつないだ最終の答え」). 段の無い結果は null. */

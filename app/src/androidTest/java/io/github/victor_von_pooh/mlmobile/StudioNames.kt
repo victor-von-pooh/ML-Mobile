@@ -24,7 +24,7 @@ private val STATE_NAMES = mapOf(
 private val KIND_NAMES = mapOf(
     "table" to "表",
     "image" to "画像",
-    "ready" to "既製のモデル",
+    "ready" to "学習済みのモデル",
     "anomaly" to "異常の検知",
     "uplift" to "効果を見積もる (uplift)",
 )

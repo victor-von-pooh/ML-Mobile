@@ -355,7 +355,7 @@ class LargeFontTest {
         },
     )
     private val red = InferenceResult(
-        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル",
+        id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "学習済みのモデル",
         brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
         experimentVerdictJson = buildJsonObject {
             put("level", "bad")
@@ -379,7 +379,7 @@ class LargeFontTest {
 
     @Test
     fun resultCardTitleAndKindTagAtLargeFont() {
-        // 段の名前が入った長い題と, 長い種類 (既製のモデル) を同じ 1 行目に置く
+        // 段の名前が入った長い題と, 長い種類 (学習済みのモデル) を同じ 1 行目に置く
         val long = red.copy(id = "r9", createdAt = "2026-12-01T09:30:00", partJson = kotlinx.serialization.json.JsonPrimitive("明日の天気"))
         showLarge {
             ResultsContent(
@@ -390,7 +390,7 @@ class LargeFontTest {
         }
 
         val title = composeRule.onNodeWithText("12/1 09:30 の結果 (「明日の天気」の段)").performScrollTo().fetchSemanticsNode().boundsInRoot
-        val kind = composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).fetchSemanticsNode().boundsInRoot
+        val kind = composeRule.onNode(hasContentDescription("推論パッケージの種類 学習済みのモデル")).fetchSemanticsNode().boundsInRoot
         // 種類のカードは折り返し, 題に 1 行目の幅の半分以上を残す
         assertTrue("題の幅 ${title.width} と種類の幅 ${kind.width}", title.width >= kind.width)
         composeRule.assertFitsLargeFont()
@@ -432,7 +432,7 @@ class LargeFontTest {
 
     private val bundles = listOf(
         PhotoBundle("b1", "図形の分類", "image", kindName = "画像"),
-        PhotoBundle("b2", "既製の分類のとても長い名前のパッケージ", "ready", kindName = "既製のモデル"),
+        PhotoBundle("b2", "学習済みの分類のとても長い名前のパッケージ", "ready", kindName = "学習済みのモデル"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",
@@ -465,7 +465,7 @@ class LargeFontTest {
     fun photoHistoryAndFilter() {
         val history = listOf(
             entry("h1", "b1", "図形の分類", "丸"),
-            entry("h2", "b2", "既製の分類のとても長い名前のパッケージ", "四角"),
+            entry("h2", "b2", "学習済みの分類のとても長い名前のパッケージ", "四角"),
         )
         showLarge {
             var filter by remember { mutableStateOf(PhotoHistoryFilter()) }

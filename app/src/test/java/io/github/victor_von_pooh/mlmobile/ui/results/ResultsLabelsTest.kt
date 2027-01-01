@@ -195,7 +195,7 @@ class ResultsLabelsTest {
     @Test
     fun numbersSameTitlesAndCountsResultNotInList() {
         val time = "2026-11-30T21:05:00"
-        // 一覧は新しい順. 同じ分の画像が 2 つと, 同じ分の既製のモデルが 1 つ
+        // 一覧は新しい順. 同じ分の画像が 2 つと, 同じ分の学習済みのモデルが 1 つ
         val newer = InferenceResult(id = "a", kind = "image", createdAt = "2026-11-30T21:05:40")
         val older = InferenceResult(id = "b", kind = "image", createdAt = time)
         val ready = InferenceResult(id = "c", kind = "ready", createdAt = time)

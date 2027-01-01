@@ -53,7 +53,7 @@ fun filterLevels(results: List<InferenceResult>, filter: ResultsFilter): List<Ve
 }
 
 /**
- * 種類のチップに表示する種類. [results] にある種類と, 今選んでいる種類を, 画像, 既製のモデル, 不明の順に並べる.
+ * 種類のチップに表示する種類. [results] にある種類と, 今選んでいる種類を, 画像, 学習済みのモデル, 不明の順に並べる.
  * 選んでいる種類を残すのは, 再読み込みで一覧から消えても, 外す操作を見失わないため.
  */
 fun filterKinds(results: List<InferenceResult>, filter: ResultsFilter): List<BundleKind> {

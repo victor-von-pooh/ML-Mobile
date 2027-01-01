@@ -181,7 +181,7 @@ class ReadingOrderTest {
             },
         )
         val red = InferenceResult(
-            id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "既製のモデル", createdAt = "2026-12-02T10:00:00",
+            id = "r3", bundle = "赤のパッケージ", kind = "ready", kindName = "学習済みのモデル", createdAt = "2026-12-02T10:00:00",
             brief = Brief(decided = "決めた赤", verdict = "unreliable", reason = "当てにならない", next = "次の赤"),
             experimentVerdictJson = buildJsonObject {
                 put("level", "bad")
@@ -210,7 +210,7 @@ class ReadingOrderTest {
                 "次にすること 新しい顧客で試してください",
                 "詳細を見る: 12/1 09:30 の結果",
                 "12/2 10:00 の結果",
-                "推論パッケージの種類 既製のモデル",
+                "推論パッケージの種類 学習済みのモデル",
                 "学習の評価: 下回る",
                 "比べる相手を明らかに下回りました。",
                 "結論はまだ出していません。 | この推論パッケージは、学習の評価で比べる相手を明らかに下回った実験から作ったため、結論を出していません。",
@@ -355,7 +355,7 @@ class ReadingOrderTest {
     fun bundleChoicesNameTheirGroup() {
         show {
             PhotoContent(
-                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"), PhotoBundle("b2", "既製の分類", "ready", kindName = "既製のモデル"))),
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image", kindName = "画像"), PhotoBundle("b2", "学習済みの分類", "ready", kindName = "学習済みのモデル"))),
                 selectedBundle = "b1",
                 send = PhotoSend.Idle,
                 problemName = "図形の仕分け",
@@ -378,7 +378,7 @@ class ReadingOrderTest {
         // 名前と種類の後に, 何の選択肢かが続く
         // 選択状態も伝わり続ける. 選んでいる b1 だけが選択済みになる
         composeRule.onNode(hasContentDescription("図形の分類、種類: 画像、推論パッケージ")).assertIsSelected()
-        composeRule.onNode(hasContentDescription("既製の分類、種類: 既製のモデル、推論パッケージ")).assertIsNotSelected()
+        composeRule.onNode(hasContentDescription("学習済みの分類、種類: 学習済みのモデル、推論パッケージ")).assertIsNotSelected()
     }
 
     // ---- 曲線の値の表示 ----

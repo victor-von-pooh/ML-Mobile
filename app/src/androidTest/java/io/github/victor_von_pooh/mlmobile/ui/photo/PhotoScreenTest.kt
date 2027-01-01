@@ -47,7 +47,7 @@ class PhotoScreenTest {
 
     private val bundles = listOf(
         PhotoBundle("b1", "図形の分類", "image", kindName = "画像"),
-        PhotoBundle("b2", "既製の分類", "ready", kindName = "既製のモデル"),
+        PhotoBundle("b2", "学習済みの分類", "ready", kindName = "学習済みのモデル"),
     )
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類",
@@ -93,7 +93,7 @@ class PhotoScreenTest {
         // 帯には選んでいるパッケージだけを出す. 選んでいなければ先頭のパッケージ. 種類の名前は結果のタブと同じ
         composeRule.onNodeWithText("図形の分類").assertIsDisplayed()
         composeRule.onNodeWithText("種類: 画像").assertIsDisplayed()
-        composeRule.onNodeWithText("既製の分類").assertDoesNotExist()
+        composeRule.onNodeWithText("学習済みの分類").assertDoesNotExist()
         // 帯の説明は, まだ何も送っていないので表示する
         composeRule.onNodeWithText("推論パッケージを選び", substring = true).assertIsDisplayed()
 
@@ -101,9 +101,9 @@ class PhotoScreenTest {
         composeRule.onNodeWithText("変更").performClick()
         val inSheet = hasAnyAncestor(hasTestTag(PHOTO_BUNDLE_SHEET_TAG))
         composeRule.onNode(hasText("図形の分類") and inSheet).assertIsSelected()
-        composeRule.onNode(hasText("既製の分類") and inSheet)
+        composeRule.onNode(hasText("学習済みの分類") and inSheet)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
-        composeRule.onNode(hasText("種類: 既製のモデル") and inSheet).assertIsDisplayed()
+        composeRule.onNode(hasText("種類: 学習済みのモデル") and inSheet).assertIsDisplayed()
     }
 
     @Test
@@ -112,7 +112,7 @@ class PhotoScreenTest {
 
         composeRule.onNodeWithText("変更").performClick()
         val inSheet = hasAnyAncestor(hasTestTag(PHOTO_BUNDLE_SHEET_TAG))
-        composeRule.onNode(hasText("既製の分類") and inSheet).assertIsSelected()
+        composeRule.onNode(hasText("学習済みの分類") and inSheet).assertIsSelected()
         composeRule.onNode(hasText("図形の分類") and inSheet).performClick()
 
         assertEquals(listOf("b1"), selectedIds)

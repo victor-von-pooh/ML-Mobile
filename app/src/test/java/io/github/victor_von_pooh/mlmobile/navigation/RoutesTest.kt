@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 単体テストの雛形. 端末なしで JVM の上で動く (`./gradlew testDebugUnitTest`).
+ * 単体テストのテンプレート. 端末なしで JVM の上で動く (`./gradlew testDebugUnitTest`).
  *
  * 画面に頼らない決まり (行き先, ML-Studio の API の応答の読み方など) はここで確認する.
  */
