@@ -126,7 +126,7 @@ class TrainingScreenTest {
         }
 
         // 結果の元になった学習が一覧に無ければ, 理由を表示する
-        val missing = "この結果の元になった学習は、この問題の学習の一覧にありません。" +
+        val missing = "この結果の元になった学習はこの問題の学習の一覧にありません。" +
             "ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。"
         composeRule.onNodeWithText(missing).assertIsDisplayed()
 
@@ -156,7 +156,7 @@ class TrainingScreenTest {
             }
         }
 
-        val missing = "この結果の元になった学習は、この問題の学習の一覧にありません。" +
+        val missing = "この結果の元になった学習はこの問題の学習の一覧にありません。" +
             "ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。"
         // 最後に読めた一覧を表示している間は, 一覧に無いと判断しない
         composeRule.onNodeWithText(missing).assertDoesNotExist()
