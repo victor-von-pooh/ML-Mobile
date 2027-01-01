@@ -572,7 +572,7 @@ class StudioE2ETest {
         // 「元の学習の loss 曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
         composeRule.onNode(hasText("元の学習の loss 曲線") and hasClickAction()).performScrollTo().performClick()
         waitForText("学習の進捗")
-        waitForText("この結果の元になった学習は、この問題の学習の一覧にありません", substring = true)
+        waitForText("この結果の元になった学習はこの問題の学習の一覧にありません", substring = true)
         // 結果のタブへ戻る. 詳細が開いたままなら一覧へ戻し, 次の手順のために 1 つ目の問題を選び直す
         composeRule.onNodeWithText("結果").performClick()
         composeRule.waitUntil(10_000) { exists("結果の要約") || detailShown() }

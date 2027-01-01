@@ -386,7 +386,7 @@ class TrainingNotificationTest {
 
     @Test
     fun jobsFinishedWhileUnreachableAreAllShownOnceWhenItReturns() {
-        // 接続が切れる前に終わった学習は、先に通知される
+        // 接続が切れる前に終わった学習は先に通知される
         events = listOf(Event("job-before", "completed"))
         assertEquals(PollResult.Checked(1, completed = true), poll())
         assertEquals(listOf("job-before"), awaitShown(1).map { it.tag })
@@ -403,7 +403,7 @@ class TrainingNotificationTest {
         assertEquals(PollResult.Failed(ApiProblem.Unreachable), poll())
         assertEquals(0, shown().size)
 
-        // 戻ると 3 件がそろって表示される (ML-Studio の現在時刻は進んでいる). 前に通知した job-before は、もう一度表示されない
+        // 戻ると 3 件がそろって表示される (ML-Studio の現在時刻は進んでいる). 前に通知した job-before はもう一度表示されない
         reachable = true
         studioNow = "2026-12-01T11:00:00+09:00"
         assertEquals(PollResult.Checked(3, completed = true), poll())

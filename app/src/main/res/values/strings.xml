@@ -113,7 +113,7 @@
     <string name="results_snapshot_note">接続するまで結果の詳細は開けません。</string>
 
     <!-- 学習の進捗の画面 (ui/training/). ジョブの状態の名前は ML-Studio と同じ語 -->
-    <string name="training_result_job_missing">この結果の元になった学習は、この問題の学習の一覧にありません。ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。</string>
+    <string name="training_result_job_missing">この結果の元になった学習はこの問題の学習の一覧にありません。ジョブを消したか、別の Mac で学習したか、別の問題で学習した可能性があります。</string>
     <string name="training_empty">この問題の学習はまだありません。Mac の ML-Studio を開き、学習・評価の段階で学習を始めてください。</string>
     <string name="training_warning_spoken">警告: %1$s</string>
     <string name="training_early_stop">早期終了</string>
@@ -433,10 +433,10 @@
     <string name="notification_training_problem">問題: %1$s</string>
     <!-- loss の行. %1$s は系列の名前 (ML-Studio の GET /names の series), %2$s は値, %3$s はエポック -->
     <string name="notification_training_loss">%1$s %2$s (%3$s エポック目)</string>
-    <string name="notification_permission_ask">学習が終わったときに通知します。通知を許可してください。許可していない間に終わった学習は、後から通知できません。許可のダイアログが表示されないときは、端末の設定で通知を許可してください。</string>
+    <string name="notification_permission_ask">学習が終わったときに通知します。通知を許可してください。許可していない間に終わった学習は後から通知できません。許可のダイアログが表示されないときは、端末の設定で通知を許可してください。</string>
     <string name="notification_permission_allow">通知を許可する</string>
-    <string name="notification_permission_denied">通知が許可されていないので、学習が終わっても通知できません。許可するまでに終わった学習は、後から通知できません。端末の設定で通知を許可してください。</string>
-    <string name="notification_permission_channel_off">「学習の終わり」の通知がオフになっているので、学習が終わっても通知できません。オンにするまでに終わった学習は、後から通知できません。端末の設定で通知をオンにしてください。</string>
+    <string name="notification_permission_denied">通知が許可されていないので、学習が終わっても通知できません。許可するまでに終わった学習は後から通知できません。端末の設定で通知を許可してください。</string>
+    <string name="notification_permission_channel_off">「学習の終わり」の通知がオフになっているので、学習が終わっても通知できません。オンにするまでに終わった学習は後から通知できません。端末の設定で通知をオンにしてください。</string>
     <string name="notification_permission_open_settings">通知の設定を開く</string>
     <string name="notification_prompt_ask">許可すると、学習が終わったときに通知します。</string>
     <string name="notification_prompt_later">今はしない</string>
@@ -498,7 +498,7 @@
     <string name="settings_interval_3_hours">3 時間</string>
     <string name="settings_section_quiet">通知しない時間帯</string>
     <string name="settings_quiet_switch">通知しない時間帯を使う</string>
-    <string name="settings_quiet_summary">設定した時間帯の間は、学習が終わっても通知しません。時間帯が終わった後の最初の確認で、その間に終わった学習を通知します。多いときは、「ほか N 件の学習が終わりました」の 1 つにまとまります。ウィジェットとタイルは、時間帯の間も更新します。</string>
+    <string name="settings_quiet_summary">設定した時間帯の間は、学習が終わっても通知しません。時間帯が終わった後の最初の確認で、その間に終わった学習を通知します。多いときは、「ほか N 件の学習が終わりました」の 1 つにまとまります。ウィジェットとタイルは時間帯の間も更新します。</string>
     <string name="settings_quiet_to_input">数字で入力する</string>
     <string name="settings_quiet_to_dial">時計で選ぶ</string>
     <string name="settings_quiet_start">開始時刻</string>
@@ -511,7 +511,7 @@
     <string name="settings_quiet_confirm">OK</string>
     <string name="settings_section_connection">接続先</string>
     <string name="settings_no_connection">接続している ML-Studio はありません。</string>
-    <string name="settings_studios_summary">学習の終わりの通知は、今使っている ML-Studio の分だけ届きます。</string>
+    <string name="settings_studios_summary">学習の終わりの通知は今使っている ML-Studio の分だけ届きます。</string>
     <string name="settings_studios_summary_switch">切り替えると、写真の履歴と選んでいる問題は消えます。</string>
     <string name="settings_studio_name_unknown">名前を読めていません</string>
     <string name="settings_switch_title">ML-Studio を切り替えますか</string>
