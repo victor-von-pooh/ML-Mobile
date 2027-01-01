@@ -5,7 +5,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 
 /**
- * 画面に表示する文の入力データ. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
+ * 画面に表示する文の中身. [id] は strings.xml の文の番号, [args] は文の中の `%1$s` などに入れる値.
  *
  * 文そのものでなく番号を返すのは, 文を取得するには Android の Context が必要で,
  * この振り分けを JVM の単体テストで確認できるようにするため.

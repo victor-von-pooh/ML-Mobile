@@ -12,7 +12,7 @@ import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
 
 /**
- * クイック設定のタイルに表示する文の入力データ.
+ * クイック設定のタイルに表示する文の中身.
  *
  * 状態はホーム画面のウィジェットと同じもの ([WidgetSnapshot]) を使い, ここでは文を選ぶだけにする.
  * 問題の名前は含めない (クイック設定は画面のロックの上からも開けるため).

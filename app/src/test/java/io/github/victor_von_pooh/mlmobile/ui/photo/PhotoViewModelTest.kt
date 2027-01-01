@@ -40,7 +40,7 @@ class PhotoViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "学習済み", "ready"))
+    private val bundles = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "学習済みの分類", "ready"))
     private val prediction = PhotoPrediction(
         id = "r1", bundle = "図形の分類", classes = listOf(PhotoClass("丸", 0.9), PhotoClass("四角", 0.1)),
         conclusion = "丸です",
