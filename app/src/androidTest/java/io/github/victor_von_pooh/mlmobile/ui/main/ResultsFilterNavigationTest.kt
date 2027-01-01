@@ -75,14 +75,14 @@ class ResultsFilterNavigationTest {
         experimentVerdictJson = level?.let { buildJsonObject { put("level", it) } },
     )
 
-    /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差がはっきりしない) の既製のモデル. */
+    /** 緑 (上回る), 赤 (下回る) の画像と, 黄 (差がはっきりしない) の学習済みのモデル. */
     private val threeResults = listOf(
         result("g", "image", "good", "01:00"),
         result("y", "ready", "unclear", "02:00"),
         result("r", "image", "bad", "03:00"),
     )
 
-    // カードの題 (作成日時から作る. 緑の画像, 黄の既製のモデル, 赤の画像)
+    // カードの題 (作成日時から作る. 緑の画像, 黄の学習済みのモデル, 赤の画像)
     private val greenImage = "12/1 01:00 の結果"
     private val yellowReady = "12/1 02:00 の結果"
     private val redImage = "12/1 03:00 の結果"

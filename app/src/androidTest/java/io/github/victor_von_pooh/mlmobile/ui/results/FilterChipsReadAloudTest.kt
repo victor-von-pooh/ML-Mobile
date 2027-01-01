@@ -155,7 +155,7 @@ class FilterChipsReadAloudTest {
         chip("画像").performClick()
         assertEquals(2, selectedIconCount())
         assertChipHasCheck("画像", true)
-        assertChipHasCheck("既製のモデル", false)
+        assertChipHasCheck("学習済みのモデル", false)
 
         // 選択を外すとアイコンも消える
         chip("上回る").performClick()

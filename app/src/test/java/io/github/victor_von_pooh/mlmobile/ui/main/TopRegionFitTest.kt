@@ -126,7 +126,7 @@ class TopRegionFitTest {
     fun photoTabWithTwoBundles() {
         show {
             PhotoContent(
-                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "既製の分類", "ready"))),
+                bundles = Loadable(value = listOf(PhotoBundle("b1", "図形の分類", "image"), PhotoBundle("b2", "学習済みの分類", "ready"))),
                 selectedBundle = "b1",
                 send = PhotoSend.Idle,
                 problemName = "図形の仕分け",

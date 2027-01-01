@@ -135,7 +135,7 @@ enum class BundleKind(val value: String?) {
     /** ノイズだけ. */
     Noise("noise"),
 
-    /** 既製のモデル. */
+    /** 学習済みのモデル. */
     Ready("ready"),
 
     /** 並べる (利用者とアイテム). */

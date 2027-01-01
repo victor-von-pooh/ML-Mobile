@@ -122,9 +122,9 @@ class ShareTextTest {
         val classes = listOf(
             PhotoClass("丸", 0.873), PhotoClass("四角", 0.1), PhotoClass("三角", 0.02), PhotoClass("星", 0.007),
         )
-        val text = photoShareText(words, "既製の分類", "図形の仕分け", "12/1 09:30", classes, "これは丸です")
+        val text = photoShareText(words, "学習済みの分類", "図形の仕分け", "12/1 09:30", classes, "これは丸です")
         assertEquals(
-            "写真の推論の結果: 既製の分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n四角 10.0%\n三角 2.0%\n結論: これは丸です",
+            "写真の推論の結果: 学習済みの分類\n問題: 図形の仕分け\n推論した時刻: 12/1 09:30\n確からしさの高い種類:\n丸 87.3%\n四角 10.0%\n三角 2.0%\n結論: これは丸です",
             text,
         )
     }
