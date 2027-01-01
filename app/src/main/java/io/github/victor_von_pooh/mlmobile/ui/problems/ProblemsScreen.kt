@@ -208,7 +208,7 @@ private fun ProblemCard(
                 Text(
                     text = problem.displayName,
                     style = MaterialTheme.typography.titleMedium,
-                    // weight(1f) は, Row の残りの幅を全てこのコンポーネントに渡す (「選択中」を右の端に寄せるため)
+                    // weight(1f) は Row の残りの幅を全てこのコンポーネントに渡す (「選択中」を右の端に寄せるため)
                     modifier = Modifier.weight(1f),
                 )
                 // 選んだカードは「選択中」, 選んでいないカードは「選ぶ」を右に置く (カードをタップすると選べることを示すため)
@@ -265,7 +265,7 @@ private fun ProblemCard(
  * 未着手と同じ灰の番号の丸にしている).
  *
  * 番号は段階の名前の代わりで, 画面では略した名前を作らない (ML-Studio と同じ語を使う決まりのため).
- * 読み上げは, カードの名前の次に, 段階の名前と状態を順に読む (印と番号は読ませない).
+ * 読み上げはカードの名前の次に, 段階の名前と状態を順に読む (印と番号は読ませない).
  */
 @Composable
 private fun StageStrip(problem: Problem) {
@@ -412,14 +412,14 @@ internal const val STAGE_SUMMARY_TAG = "stage_summary"
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の短い文を 1 行に切らず全文で折り返す
  * (大きい文字では 1 行に数文字しか入らず, 切ると何の理由か読めないため).
  * 印と状態の名前は状態の色にする (手を入れる「古い」と, 手を入れなくてよい「済み」を見分けるため. 色だけに頼らず印の形も変える).
- * [highlighted] の行は, 薄い黄 (前提が不足なら薄い灰) の背景にする.
+ * [highlighted] の行は薄い黄 (前提が不足なら薄い灰) の背景にする.
  * 文字の倍率が [STAGE_ROW_STACK_MIN_FONT_SCALE] より大きいときは, 状態の名前を段階名の下に表示する. 開閉の印は段階名の行の右端に置く
  * (行の縦の真ん中に置くと, 行が高くなったときに理由の文の横に来て, どの行の印か分かりにくいため).
  * タップすると詳細 ([StageDetailView]) を行の下に開き, もう一度タップすると閉じる.
  *
  * 行全体をタップできる範囲にし, 高さは 48dp 以上にする (タップし損ねないため).
  * 読み上げは `stateDescription` で「開いています」「閉じています」を伝える (色や形だけで開き閉じを伝えないため).
- * 段階の名前の直後に値を置く. 状態が無い段階は, 「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
+ * 段階の名前の直後に値を置く. 状態が無い段階は「-」の代わりに「データの分析 なし」と読み上げる. 画面の表示は「-」のまま.
  */
 @Composable
 private fun StageRow(stage: Stage, progress: StageProgress?, highlighted: Boolean, open: Boolean, onToggle: () -> Unit) {

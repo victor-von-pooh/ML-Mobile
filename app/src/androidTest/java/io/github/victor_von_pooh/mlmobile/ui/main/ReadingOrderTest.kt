@@ -319,7 +319,7 @@ class ReadingOrderTest {
     /**
      * 選択肢の読み上げに, 何の選択肢か ([group]) が入っていることを確認する.
      * タッチで探索するときは見出しに触れないので, 選択肢だけで何の選択肢か分かる必要がある.
-     * 見出しの文だけのノードは, 読み上げの順番に 1 回だけ現れることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
+     * 見出しの文だけのノードは読み上げの順番に 1 回だけ現れることも確認する (グループに名前を付けて 2 回読み上げられないようにするため).
      */
     private fun assertChoicesNameTheirGroup(group: String, choiceCount: Int) {
         val radios = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))

@@ -98,41 +98,41 @@ import java.time.LocalTime
  * 動き続ける学習を 1 本ずつ, 2 つ目の問題では動き続ける学習を 1 本開始しておく.
  * 学習のタブはこれらに加えて, 曲線, エポックの進捗, 実行中の学習の欄 (全ての問題), 「学習を止める」,
  * 「同じ設定でやり直す」を確認する.
- * 結果のタブは, 推論をしていない ML-Studio の「まだ無い」状態の案内が, エラーを伴わずに表示されることを確認する.
+ * 結果のタブは推論をしていない ML-Studio の「まだ無い」状態の案内が, エラーを伴わずに表示されることを確認する.
  *
  * スクリプトは 1 つ目の問題に, 写真を受け付けるパッケージ (画像の分類) も結び付ける.
  * 写真のタブでは, テストが端末に書いた写真のファイルを「ギャラリーから選ぶ」の結果として渡す.
  * システムのファイル選択のダイアログは開かない. 選んだ後の流れ (縮小, 送信, 結果, 履歴) は本物と同じに動く.
  * 送る写真は 1 枚, 大きな写真, 縦の写真 (EXIF の向きを持つ), 3 枚の一括 (EXIF の向きを持つ写真を含む) の順にする.
  * それぞれで ML-Studio の結果が画面に表示されることと, 履歴が増えることを確認する.
- * 1 枚目と縦の写真は, 制御サーバーの `POST /predict` で ML-Studio の API (推論の段階) でも推論し, 画面の結果と同じことを確認する.
+ * 1 枚目と縦の写真は制御サーバーの `POST /predict` で ML-Studio の API (推論の段階) でも推論し, 画面の結果と同じことを確認する.
  * 1 枚目は結果が表示されるまでが 150 秒以内なことも確認する. 3 枚の一括は ML-Studio を一時停止して送り始め, 1 枚目の表示と, ボタンが無効になることを確認してから再開する.
- * 2 枚目と 3 枚目は, アプリが写真を開くところで待たせる (androidTest の `GatedPhotoProvider`) ので, 「2 枚目」「3 枚目」の表示を確認してから進める (5 章の手順 22).
+ * 2 枚目と 3 枚目はアプリが写真を開くところで待たせる (androidTest の `GatedPhotoProvider`) ので, 「2 枚目」「3 枚目」の表示を確認してから進める (5 章の手順 22).
  * 4 枚の一括では, 2 枚目を待たせている間に ML-Studio を一時停止し, 2 枚目を許してから強制停止する.
  * 1 枚目の結果が残って送信が止まることを確認する (1 枚目が成功した後の停止).
  * 写真を受け付けるパッケージが無い問題では, 案内が表示されることも確認する.
  * 種類が 8 つの画像の分類のパッケージを持つ問題でも 1 枚送る. 写真を開くところで待たせて「写真を縮小しています」を, ML-Studio を一時停止して「推論しています」を表示させ,
  * どちらの間もボタンが無効なことを確認する (5 章の手順 3 の表示と 4). 再開した後, 上位 5 つの種類だけが表示され, ML-Studio の API (推論の段階) の結果と同じことを確認する (手順 5).
  *
- * スクリプトは, 学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
- * 1 つ目の問題は, loss が NaN か無限大になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
- * 2 つ目の問題は, 赤の判定の結果と, 判定が灰 (判定できない) の結果を持つ. 赤の判定の結果は, ラベルを入れ替えた学習から作った推論パッケージで推論したもの.
+ * スクリプトは学習を持たない追加の問題のうち 2 つに, 学習の警告と赤の判定のサンプルも結び付ける.
+ * 1 つ目の問題は loss が NaN か無限大になる学習と, loss が下がらない学習を持つ. 学習のタブに表示される警告と, 警告の通知を確認する.
+ * 2 つ目の問題は赤の判定の結果と, 判定が灰 (判定できない) の結果を持つ. 赤の判定の結果はラベルを入れ替えた学習から作った推論パッケージで推論したもの.
  * 結果のタブでは, 赤の判定の結論が隠れることを確認する. 「承知の上で結論を見る」をタップすると結論が開くことも確認する.
- * 判定が灰の結果は, 元の学習の結果 (実験) が無い推論パッケージで, 正解の無い画像 6 枚を推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
- * 赤の判定の結果は, この ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
+ * 判定が灰の結果は元の学習の結果 (実験) が無い推論パッケージで, 正解の無い画像 6 枚を推論したもの. カードで, 判定の言葉と決めたことの文が表示されることも確認する.
+ * 赤の判定の結果はこの ML-Studio に無いジョブの識別子を持つ. 詳細の「元の学習の loss 曲線」をタップすると, 学習のタブで, 一覧に無いという文が表示される.
  *
- * 接続が切れたときの動きの確認は, 写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
- * 次に, 接続が切れたときの動きを確認する. テストは, スクリプトが実行する小さな HTTP サーバー
+ * 接続が切れたときの動きの確認は写真のタブで ML-Studio を停止してから 3 枚を送り, エラーが 2 回続いて一括が止まることから始める.
+ * 次に, 接続が切れたときの動きを確認する. テストはスクリプトが実行する小さな HTTP サーバー
  * (`scripts/studio-e2e-server.py`. ポートは引数 `studioControlPort`) に, ML-Studio の停止と起動を要求する.
  * 停止して起動し直すと, スマホのトークンが使えなくなり, 新しい接続コードが返る.
  * 一時停止と再開では, トークンを残したまま, ML-Studio が応答しない状態を作る (Tailscale をオフにしたときと同じ).
  * テストのプロセスは終了できないので, アプリの終了の代わりに [AppContainer] と画面を作り直す.
  * DataStore はプロセスに 1 つなので, ディスクから再読み込みすることまでは確認しない (実機で確認する).
  *
- * 接続が切れた後は, 最後に読めた一覧と帯も確認する.
+ * 接続が切れた後は最後に読めた一覧と帯も確認する.
  * 一時停止の後に初めて開いた学習と結果のタブには, 帯と, キャッシュから表示した一覧のカードが表示される.
  * このとき「学習を止める」と「詳細を見る」は表示されない. 再開すると帯が消える.
- * 1 度読めたタブは, 一時停止すると前の一覧が残ってエラーが追加され, 帯は付かない.
+ * 1 度読めたタブは一時停止すると前の一覧が残ってエラーが追加され, 帯は付かない.
  * 最後に, 設定で今の ML-Studio を削除して, 新しい接続コードで再接続する.
  * その後, ML-Studio を一時停止して, 学習と結果のタブを初めて開く.
  * この 2 つのタブには, エラーだけが表示され, 帯と前の一覧は表示されない (削除するときに, 一覧のキャッシュも全て削除されるため).
@@ -291,7 +291,7 @@ class StudioE2ETest {
         waitForText("問題: $PROBLEM_NAME")
         waitForText("loss の曲線")
 
-        // 7e. 経過時間は, 再取得しなくても 1 分ごとに進む. 欄の 1 つ目の問題のカードと, 学習のジョブのカードで同じ値になる
+        // 7e. 経過時間は再取得しなくても 1 分ごとに進む. 欄の 1 つ目の問題のカードと, 学習のジョブのカードで同じ値になる
         // 1 つ目の問題を選んでおり, 実行中の学習は 1 つだけなので, 欄の 1 つ目の問題のカードと学習のジョブのカードは同じジョブ
         composeRule.waitUntil(30_000) { runningCardElapsed(PROBLEM_NAME) != null && jobCardElapsed() != null }
         val elapsedBefore = checkNotNull(jobCardElapsed())
@@ -392,7 +392,7 @@ class StudioE2ETest {
         waitForHistoryRows(2)
 
         // 11c. 縦に撮った写真 (EXIF の向きを持つ) をギャラリーから選ぶ (5 章の手順 8)
-        // 向きが正しく送られたかは, ピクセルを回転して EXIF を持たない写真を ML-Studio の API (推論の段階) で推論した結果と比べる.
+        // 向きが正しく送られたかはピクセルを回転して EXIF を持たない写真を ML-Studio の API (推論の段階) で推論した結果と比べる.
         // 向きで結果が変わる写真なので, 回転していない写真の結果とは大きく違うことも確認する (比べる意味があるため)
         val portrait = writePatternPhoto("portrait.jpg", exifOrientation = ExifInterface.ORIENTATION_ROTATE_90)
         val upright = writeRotatedPatternPhoto("upright.jpg")
@@ -406,10 +406,10 @@ class StudioE2ETest {
         check(gap >= MIN_ORIENTATION_GAP) { "回転していない写真と回転した写真の結果の差が小さく ($gap)、向きの確認になりません: $unrotated と $rotated" }
         waitForHistoryRows(3)
 
-        // 11d. 3 枚の一括は, 1 枚ずつ送られて 3 枚とも結果が表示される (EXIF の向きを持つ写真を含む)
+        // 11d. 3 枚の一括は 1 枚ずつ送られて 3 枚とも結果が表示される (EXIF の向きを持つ写真を含む)
         // ML-Studio を一時停止して送り始め, 1 枚目の途中で表示 (5 章の手順 22 の進捗と, 送信中のボタンが無効になること) を確認してから再開する
         // 一時停止の間は 1 枚目の結果が来ないので, 進捗の表示とボタンが無効な状態が確実に残る
-        // 2 枚目と 3 枚目は, アプリが写真を開くときにテストが許すまで待たせる (GatedPhotoProvider). 1 枚目の結果が表示された後の「2 枚目」「3 枚目」の表示を,
+        // 2 枚目と 3 枚目はアプリが写真を開くときにテストが許すまで待たせる (GatedPhotoProvider). 1 枚目の結果が表示された後の「2 枚目」「3 枚目」の表示を,
         // 時刻に頼らず決まった順序で確認するため (アプリは「2 枚目を推論しています」のように表示してから写真を開く)
         val batch = listOf(
             gatedPhoto("dark.png", writePhoto("dark.png", 48, 64, 30)),
@@ -519,7 +519,7 @@ class StudioE2ETest {
         openTab("問題", "問題の一覧と進捗")
         waitUntilDisplayed("選択中", substring = true)
 
-        // 12b から 12d は, 学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (DEVICE_CHECK.md の 4 章の「自動テストで確認する」)
+        // 12b から 12d は学習の警告 (DEVICE_CHECK.md の 6 章) と, 赤の判定の結果 (DEVICE_CHECK.md の 4 章の「自動テストで確認する」)
         // 12b. 警告の学習を持つ問題を選ぶ. 学習のタブで, 2 つのジョブのカードに警告が表示される
         // 1 つは loss が NaN になった学習, もう 1 つは loss が下がらない学習
         selectProblem(warningProblem)
@@ -568,7 +568,7 @@ class StudioE2ETest {
         waitForText(BAD_HEADLINE, substring = true)
         composeRule.onNode(hasText("詳しく") and hasClickAction()).performScrollTo().performClick()
         waitForText(BAD_DECIDED, substring = true)
-        // 12e. 赤の判定の結果は, 元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
+        // 12e. 赤の判定の結果は元の実験を作ったジョブの識別子を持つ (学習のスクリプトに ML_FOUND_JOB_ID を渡した).
         // 「元の学習の loss 曲線」をタップすると学習のタブへ移り, この ML-Studio に無いジョブなので, 一覧に無いという文を表示する
         composeRule.onNode(hasText("元の学習の loss 曲線") and hasClickAction()).performScrollTo().performClick()
         waitForText("学習の進捗")
@@ -582,7 +582,7 @@ class StudioE2ETest {
         waitForText("結果の要約")
         selectProblem(PROBLEM_NAME)
 
-        // 13 から 19 は, 接続が切れたときの動き (DEVICE_CHECK.md の 2 章と 3 章の「自動テストで確認する」)
+        // 13 から 19 は接続が切れたときの動き (DEVICE_CHECK.md の 2 章と 3 章の「自動テストで確認する」)
         // 13. 使用済みの接続コードをもう一度読み取ると, ML-Studio が拒否し, 接続コードが使えないエラーになる
         // 接続コードとトークンの交換が拒否されたときは何も保存しないので, 保存済みの接続先はそのまま使える
         val rejected = scan(link)
@@ -598,8 +598,8 @@ class StudioE2ETest {
         waitForText(photoBundle)
 
         // 一括の送信の途中 (1 枚目が成功した後) に ML-Studio が止まると, 2 枚目から続けて失敗して送信が止まり, 1 枚目の結果は残る
-        // 2 枚目は, アプリが写真を開くところで待たせる (GatedPhotoProvider). 「2 枚目」の表示を確認し, ML-Studio を一時停止してから許すので,
-        // 2 枚目の要求は, 応答しない ML-Studio か, 既に止まった ML-Studio に出る (どちらでも結果は同じ). その状態で SIGKILL で停止して要求を切る (時刻に頼らない順序)
+        // 2 枚目はアプリが写真を開くところで待たせる (GatedPhotoProvider). 「2 枚目」の表示を確認し, ML-Studio を一時停止してから許すので,
+        // 2 枚目の要求は応答しない ML-Studio か, 既に止まった ML-Studio に出る (どちらでも結果は同じ). その状態で SIGKILL で停止して要求を切る (時刻に頼らない順序)
         val rowsBeforeMidStop = historyRowCount()
         gate("hold", "mid2.png")
         pickPhotos(
@@ -693,7 +693,7 @@ class StudioE2ETest {
         showApp()
         waitForProblemList()
 
-        // 20 から 22 は, 実行中の学習の欄 (全ての問題の学習が並ぶ). DEVICE_CHECK.md の 15 章の「自動テストで確認する」に対応する
+        // 20 から 22 は実行中の学習の欄 (全ての問題の学習が並ぶ). DEVICE_CHECK.md の 15 章の「自動テストで確認する」に対応する
         // 20. 画面を作り直した後, 問題を選ばずに学習のタブを開くと, 選ぶ案内と欄が表示される. 欄のカードをタップすると, その問題が選ばれて曲線が表示される
         // 1 つ目の問題の学習は手順 9 で停止したので, 欄には 2 つ目の問題の学習だけが残っている
         openTab("学習", "学習の進捗")
@@ -704,9 +704,9 @@ class StudioE2ETest {
         waitForText("問題: $otherProblem")
         waitForText("loss の曲線")
 
-        // 21. ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示される. 開いたままの画面は, 前に読めたカードをそのまま残す
-        // 「再読み込み」の操作は, 学習のタブの全体を再取得する (欄も含む). 欄の中にエラーメッセージが表示されることで, 欄が再取得されたことを確認する
-        // 最後に読めた一覧の帯は, 読めた一覧が無いまま読めなかったときだけ付く
+        // 21. ML-Studio を一時停止して再取得すると, 欄の中にエラーメッセージが表示される. 開いたままの画面は前に読めたカードをそのまま残す
+        // 「再読み込み」の操作は学習のタブの全体を再取得する (欄も含む). 欄の中にエラーメッセージが表示されることで, 欄が再取得されたことを確認する
+        // 最後に読めた一覧の帯は読めた一覧が無いまま読めなかったときだけ付く
         controlStudio("pause")
         refresh()
         waitOrReport("欄の中にエラーメッセージが表示されませんでした", 60_000) {
@@ -740,8 +740,8 @@ class StudioE2ETest {
         composeRule.onAllNodes(runningCardMatcher(otherProblem))[0].performScrollTo().performClick()
         waitForText("loss の曲線")
 
-        // 23 から 28 は, 接続できないときの最後に読めた一覧と帯 (DEVICE_CHECK.md の 13 章の「自動テストで確認する」)
-        // 帯と一覧のキャッシュは, まだ 1 度も読めていないタブにだけ表示される. 1 度読めたタブでは, 前の一覧が残ってエラーが追加されるだけで, 帯は付かない.
+        // 23 から 28 は接続できないときの最後に読めた一覧と帯 (DEVICE_CHECK.md の 13 章の「自動テストで確認する」)
+        // 帯と一覧のキャッシュはまだ 1 度も読めていないタブにだけ表示される. 1 度読めたタブでは, 前の一覧が残ってエラーが追加されるだけで, 帯は付かない.
         // 画面を作り直したときに ML-Studio が応答しないと, 接続の画面に戻る.
         // そのため, 接続できる間に画面を作り直して問題のタブまでを開く. その後に ML-Studio を一時停止し, まだ開いていないタブを初めて開く
         // 23. 学習のタブと結果のタブを開き, 一覧を保存させる. 接続できている間は, 「学習を止める」と「詳細を見る」が表示され, 帯は表示されない
@@ -779,7 +779,7 @@ class StudioE2ETest {
         waitForText("接続するまで「学習を止める」は使えません。")
         // 実行中の学習の欄にも, 保存したカードと「接続するまで曲線は開けません」の案内が表示される
         waitForText("接続するまで曲線は開けません。")
-        // タップするのは, 学習のタブのジョブのカード (エポックの文を持つ). 実行中の学習の欄のカードは, 問題の名前を持つので除く
+        // タップするのは学習のタブのジョブのカード (エポックの文を持つ). 実行中の学習の欄のカードは問題の名前を持つので除く
         val snapshotJobCard = hasText("実行中") and hasText("/ 100000", substring = true) and notRunningSectionCard()
         waitOrReport("実行中のジョブのカードが表示されませんでした") {
             composeRule.onAllNodes(snapshotJobCard).fetchSemanticsNodes().isNotEmpty()
@@ -825,7 +825,7 @@ class StudioE2ETest {
             !inRunningSection(hasText(UNREACHABLE_MESSAGE, substring = true))
         }
 
-        // 28. もう一度一時停止して再取得する. 1 度読めた学習のタブは, エラーが表示され, 前の一覧が残り, 帯は付かない
+        // 28. もう一度一時停止して再取得する. 1 度読めた学習のタブはエラーが表示され, 前の一覧が残り, 帯は付かない
         controlStudio("pause")
         refresh()
         waitOrReport("エラーが表示されませんでした", 60_000) { exists(UNREACHABLE_MESSAGE, substring = true) }
@@ -834,7 +834,7 @@ class StudioE2ETest {
         // 後のテストのために ML-Studio を再開する
         controlStudio("resume")
 
-        // 29 と 30 は, 保存済みの接続先を削除して再接続した後の動き (DEVICE_CHECK.md の 13 章の手順 7 と 8)
+        // 29 と 30 は保存済みの接続先を削除して再接続した後の動き (DEVICE_CHECK.md の 13 章の手順 7 と 8)
         // 29. 設定で今の ML-Studio を削除すると, 接続の画面に移る. ML-Studio を起動し直して新しい接続コードを読み取ると, 再接続して一覧が表示される
         // 使用済みの接続コードは拒否されるので, 起動し直して得た新しい接続コードを使う
         openSettings()
@@ -951,7 +951,7 @@ class StudioE2ETest {
     private fun checkWarningNotifications() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val notifications = context.getSystemService(NotificationManager::class.java)
-        // 警告の学習を持つ問題の通知だけを数える. 他の問題で動く demo の学習は, loss の動きで警告が付いたり消えたりするため
+        // 警告の学習を持つ問題の通知だけを数える. 他の問題で動く demo の学習は loss の動きで警告が付いたり消えたりするため
         fun warningTitles(): List<String> = notifications.activeNotifications
             .filter { it.tag?.startsWith("warning!") == true }
             .filter { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.contains(warningProblem) == true }
@@ -987,7 +987,7 @@ class StudioE2ETest {
         composeRule.onNodeWithContentDescription("設定を開く").performClick()
     }
 
-    /** 問題のタブで問題 [name] を選ぶ. 選んだ後は, どのタブを開いても [name] の問題が使われる. */
+    /** 問題のタブで問題 [name] を選ぶ. 選んだ後はどのタブを開いても [name] の問題が使われる. */
     private fun selectProblem(name: String) {
         openTab("問題", "問題の一覧と進捗")
         waitForText(name, substring = true)
@@ -1067,7 +1067,7 @@ class StudioE2ETest {
 
     /**
      * アプリが ML-Studio から受け取った名前の表 (GET /names). 名前はアプリに写しを持たないので, 画面の期待もこの表から作る.
-     * 表を持たない古い ML-Studio では空で, 名前はキーのまま出る. 段階と状態の名前は, 4 の手順で ML-Studio と同じ名前かを確認する.
+     * 表を持たない古い ML-Studio では空で, 名前はキーのまま出る. 段階と状態の名前は 4 の手順で ML-Studio と同じ名前かを確認する.
      */
     private fun screenNames(): ScreenNames = container.screenNames.names.value
 
@@ -1303,7 +1303,7 @@ class StudioE2ETest {
 
     /**
      * 8x8 の白と黒のマスを敷き詰めた画像. 平均の明るさが同じでも, 90 度回転すると結果が大きく変わる配置にしてある.
-     * 画像の分類のパッケージの入力が 8x8 なので, 縮小した後もマスの配置が残る. 配置は, ML-Studio が作る乱数の重みに対して,
+     * 画像の分類のパッケージの入力が 8x8 なので, 縮小した後もマスの配置が残る. 配置は ML-Studio が作る乱数の重みに対して,
      * 回転した場合と回転していない場合の結果の差が, 正規化の前提を変えても大きくなるものを選んだ.
      */
     private fun patternBitmap(width: Int, height: Int): Bitmap {
@@ -1392,7 +1392,7 @@ class StudioE2ETest {
     }
 
     /**
-     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログは, ノードが作られてから表示されるまでに時間差がある
+     * [text] が画面に表示されるのを待つ. 画面の切り替えやダイアログはノードが作られてから表示されるまでに時間差がある
      * (CI のエミュレータは遅いので, 作られた直後の確認では表示されていないことがある).
      */
     private fun waitUntilDisplayed(text: String, substring: Boolean = false) {
@@ -1416,8 +1416,8 @@ class StudioE2ETest {
     /**
      * 画面を再取得する (再取得の完了は待たない. 呼ぶ側が条件で待つ).
      *
-     * プルして更新する操作は, このテストの画面では効かなかった. そこで, 同じ再取得を呼ぶアクセシビリティの操作
-     * 「再読み込み」を実行する. 下にスワイプして更新する操作は, 実機の手順 (13 章の手順 4 など) で確認する.
+     * プルして更新する操作はこのテストの画面では効かなかった. そこで, 同じ再取得を呼ぶアクセシビリティの操作
+     * 「再読み込み」を実行する. 下にスワイプして更新する操作は実機の手順 (13 章の手順 4 など) で確認する.
      */
     private fun refresh() {
         val label = "再読み込み"
@@ -1443,7 +1443,7 @@ class StudioE2ETest {
     private fun jobCardMatcher(state: String) =
         hasText(state) and hasClickAction() and notRunningSectionCard()
 
-    /** 実行中の学習の欄にあるカードでないこと. 欄のカードは, 学習を持つ 3 つの問題の名前のどれかを持つ. */
+    /** 実行中の学習の欄にあるカードでないこと. 欄のカードは学習を持つ 3 つの問題の名前のどれかを持つ. */
     private fun notRunningSectionCard() =
         hasText(PROBLEM_NAME).not() and hasText(otherProblem).not() and hasText(warningProblem).not()
 
@@ -1482,7 +1482,7 @@ class StudioE2ETest {
     private fun topOf(matcher: SemanticsMatcher): Float? =
         composeRule.onAllNodes(matcher).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
 
-    /** 学習のジョブの欄の上端. 「問題: 名前」の見出しがそれ. 実行中の学習の欄 (以下, 欄) は, この見出しより上にある. */
+    /** 学習のジョブの欄の上端. 「問題: 名前」の見出しがそれ. 実行中の学習の欄 (以下, 欄) はこの見出しより上にある. */
     private fun jobsTop(): Float? = topOf(hasText("問題: ", substring = true))
 
     /** 欄にある, [matcher] に合うノードの縦の位置. 欄は見出し「実行中の学習」から, 学習のジョブの欄の上端まで. */
@@ -1533,7 +1533,7 @@ class StudioE2ETest {
                 text?.let { node.positionInRoot.y to it.removePrefix("経過時間 ") }
             }
 
-    /** 欄にある問題 [problem] のカードの経過時間. 経過時間は, カードの直後にある. カードが無ければ null. */
+    /** 欄にある問題 [problem] のカードの経過時間. 経過時間はカードの直後にある. カードが無ければ null. */
     private fun runningCardElapsed(problem: String): String? {
         val cardTop = topOf(runningCardMatcher(problem)) ?: return null
         val bottom = jobsTop() ?: return null

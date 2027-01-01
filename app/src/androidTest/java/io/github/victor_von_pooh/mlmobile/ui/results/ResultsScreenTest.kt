@@ -109,7 +109,7 @@ class ResultsScreenTest {
 
         // 要約が無い結果は要約の欄が「-」で, 読み上げは「なし」
         composeRule.onNode(hasContentDescription("要約 なし")).assertIsDisplayed()
-        // 時刻が無い結果の題は, 種類を手がかりにする
+        // 時刻が無い結果の題は種類を手がかりにする
         composeRule.onNodeWithText("作成日時の分からない結果 (既製のモデル)").assertIsDisplayed()
         // パッケージの種類が読めれば, 読み上げは名前と値を連結する
         composeRule.onNode(hasContentDescription("推論パッケージの種類 既製のモデル")).assertIsDisplayed()
@@ -141,7 +141,7 @@ class ResultsScreenTest {
 
     @Test
     fun titlesMissingTimeWithPartOrKind() {
-        // 作成日時が読めない結果の題は, 段があれば段, 無ければ種類を手がかりにする (パッケージの名前は使わない)
+        // 作成日時が読めない結果の題は段があれば段, 無ければ種類を手がかりにする (パッケージの名前は使わない)
         showContent(
             Loadable(
                 value = listOf(
@@ -158,7 +158,7 @@ class ResultsScreenTest {
 
     @Test
     fun addsCluesToTitlesOfSameMinute() {
-        // 同じ分の結果は, 段があれば段の名前, 無ければ種類を題と読み上げに添える (TalkBack で見分けられるように)
+        // 同じ分の結果は段があれば段の名前, 無ければ種類を題と読み上げに添える (TalkBack で見分けられるように)
         val time = "2026-12-01T09:30:00"
         showContent(
             Loadable(
@@ -178,7 +178,7 @@ class ResultsScreenTest {
 
     @Test
     fun numbersSameTitlesAndKeepsThemWhileFiltering() {
-        // 同じ分に作った同じ種類の結果は, 種類を添えても題が同じなので, 作成の順の番号を添える (一覧は新しい順)
+        // 同じ分に作った同じ種類の結果は種類を添えても題が同じなので, 作成の順の番号を添える (一覧は新しい順)
         val newer = levelResult("n", "image", "good", "09:30").copy(createdAt = "2026-12-01T09:30:40")
         val older = levelResult("o", "image", "bad", "09:30")
         showFilterable(listOf(newer, older))
@@ -316,7 +316,7 @@ class ResultsScreenTest {
     fun omitsVerdictLineWhenAbsent() {
         showContent(Loadable(value = listOf(withBrief)))
 
-        // 判定が無い結果のカードは, 学習の評価の見出しを表示しない (1 件だけなので絞り込みの組も出ない)
+        // 判定が無い結果のカードは学習の評価の見出しを表示しない (1 件だけなので絞り込みの組も出ない)
         composeRule.onAllNodes(hasText("学習の評価")).assertCountEquals(0)
     }
 
@@ -685,7 +685,7 @@ class ResultsScreenTest {
         // シートを開くまで, チップは画面に出さない. 帯は「絞り込み」のボタンだけ
         composeRule.onAllNodes(hasText("上回る") and hasClickAction()).assertCountEquals(0)
         composeRule.onNode(hasText("絞り込み") and hasClickAction()).assertIsDisplayed()
-        // 最初の結果のカードは, 画面の上から 4 分の 1 までに始まる
+        // 最初の結果のカードは画面の上から 4 分の 1 までに始まる
         val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
         val firstTop = composeRule.onNodeWithText(greenImage).fetchSemanticsNode().positionInRoot.y
         assertTrue("最初のカードの位置 $firstTop / $rootHeight", firstTop < rootHeight / 4f)
@@ -716,7 +716,7 @@ class ResultsScreenTest {
         // 種類の小さなカードは題と同じ 1 行目, 学習の評価のバッジはその下
         assertTrue(kind.boundsInRoot.top < title.boundsInRoot.bottom && kind.boundsInRoot.bottom > title.boundsInRoot.top)
         assertTrue(badge.boundsInRoot.top >= title.boundsInRoot.bottom)
-        // 学習の評価のバッジは, 要約 (決めたこと) より上
+        // 学習の評価のバッジは要約 (決めたこと) より上
         val decided = composeRule.onNode(hasContentDescription("決めたこと 決めた g")).fetchSemanticsNode()
         assertTrue(badge.boundsInRoot.bottom <= decided.boundsInRoot.top)
     }

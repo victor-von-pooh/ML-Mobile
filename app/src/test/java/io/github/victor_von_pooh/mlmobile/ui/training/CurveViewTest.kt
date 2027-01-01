@@ -127,7 +127,7 @@ class CurveViewTest {
     fun nearestEpochIgnoresPointsOutsideWindow() {
         // 点のエポックは 1 から 4
         val a = series("a", 1.0, 2.0, 3.0, 8.0)
-        // 範囲の外のエポック 4 は, 指に近くても選ばない
+        // 範囲の外のエポック 4 は指に近くても選ばない
         assertEquals(3.0, nearestEpoch(listOf(a), 7.0, 2.5 to 3.5))
         // 範囲の中に点が無ければ null
         assertNull(nearestEpoch(listOf(a), 5.0, 4.5 to 7.0))

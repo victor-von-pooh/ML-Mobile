@@ -47,7 +47,7 @@ data class StageDetail(
 /**
  * 段階の進捗 [progress] から, 行を開いたときの詳細を作る.
  *
- * ML-Studio の画面での手順は, 応答の `summary` だけを表示し, アプリでは作らない
+ * ML-Studio の画面での手順は応答の `summary` だけを表示し, アプリでは作らない
  * (ML-Studio の画面の作りが変わっても食い違わないため).
  */
 fun stageDetail(progress: StageProgress?, names: ScreenNames): StageDetail =

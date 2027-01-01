@@ -64,7 +64,7 @@ class WidgetStateTest {
         val previous = WidgetSnapshot(WidgetState.Job("p1", "A", "running", 3, 10, "j1", 0, connection = 7), 1_000L)
         val failed = ApiResult.Failed(ApiProblem.Unreachable)
         assertEquals(WidgetSnapshot(WidgetState.NoProblem, 9_000L), mergeRunningSnapshot(previous, WidgetState.NoProblem, failed, 8, 9_000L))
-        // 実行中が 0 件の成功は, 前の 1 件を残さない
+        // 実行中が 0 件の成功は前の 1 件を残さない
         val empty = ApiResult.Ok(RunningJobs(emptyList()))
         assertEquals(WidgetSnapshot(WidgetState.NoProblem, 9_000L), mergeRunningSnapshot(previous, WidgetState.NoProblem, empty, 7, 9_000L))
         // 選んだ問題のジョブ (jobId なし) は残さない

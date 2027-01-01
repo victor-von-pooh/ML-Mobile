@@ -114,7 +114,7 @@ class ScreenNamesTest {
         // 別の接続先で読めなければ, 前の表を残す
         store.load(2) { calls++; ApiResult.Failed(ApiProblem.Unreachable) }
         assertEquals(names, store.names.value)
-        // 読めなかった接続先は, 次に読み直す
+        // 読めなかった接続先は次に読み直す
         store.load(2) { calls++; ApiResult.Ok(ScreenNames.EMPTY) }
         assertEquals(3, calls)
         assertEquals(ScreenNames.EMPTY, store.names.value)
@@ -162,7 +162,7 @@ class ScreenNamesTest {
         assertEquals(2, calls)
         assertEquals(names, store.names.value)
 
-        // 読めた後は, 同じ接続先では読み直さない
+        // 読めた後は同じ接続先では読み直さない
         state.value = ConnectionState.Unknown
         runCurrent()
         assertEquals(2, calls)

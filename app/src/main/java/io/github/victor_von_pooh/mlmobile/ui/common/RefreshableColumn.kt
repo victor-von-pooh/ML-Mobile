@@ -57,7 +57,7 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle 
  * @param onRefresh スワイプして再読み込みしたとき
  * @param scrollState 縦のスクロール位置. 既定は画面ごとに保持するもの. 2 つの行き先で同じ一覧を表示し分けるとき (広い画面の結果) は,
  *   スクロール位置を引き継ぐために外から同じものを渡す
- * @param content 中身. `ColumnScope.() -> Unit` は, 中で Column の中だけの書き方 (weight など) を使える部品の型
+ * @param content 中身. `ColumnScope.() -> Unit` は中で Column の中だけの書き方 (weight など) を使える部品の型
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +105,7 @@ fun RefreshableColumn(
  *   時刻と [snapshotNote] を入れる. 5xx のときはカードの下に「<時刻> の時点の一覧です」の帯 ([SnapshotBanner]) を置く.
  *   キャッシュを描く間は [LocalShowingSnapshot] が真で, 中身の部品は操作 (学習を止めるなど) を隠す
  *
- * @param title 画面の見出し. null なら見出しを置かない (接続した後の画面のタブは, 上の帯に画面の名前を出すため)
+ * @param title 画面の見出し. null なら見出しを置かない (接続した後の画面のタブは上の帯に画面の名前を出すため)
  * @param titleStyle 見出しの文字の形. 既定は [ScreenHeading] の大きな見出し
  * @param state ML-Studio から読む状態 (ViewModel の [Loader] の state)
  * @param onRefresh 再読み込みするとき (スワイプしたときと「再読み込み」)

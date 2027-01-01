@@ -7,7 +7,7 @@ import java.util.Base64
  * [cipherText] は暗号にした中身 (AES/GCM では改ざんを検出するタグも末尾に付く).
  *
  * IV は秘密でなくてよいが, 復号に同じ値が必要なので暗号文と一緒に保存する.
- * `class` でなく `data class` にしないのは, 中身が ByteArray (比べると中身でなく参照を比べる型) のため.
+ * `class` でなく `data class` にしないのは中身が ByteArray (比べると中身でなく参照を比べる型) のため.
  */
 class SealedToken(val iv: ByteArray, val cipherText: ByteArray) {
     /** DataStore に文字として書く形 `<IV>:<暗号文>` (どちらも Base64). `:` は Base64 の文字に含まれない. */

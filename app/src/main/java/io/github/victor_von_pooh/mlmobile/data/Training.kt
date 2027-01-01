@@ -30,7 +30,7 @@ enum class JobState(val value: String?) {
     /** 失敗. */
     Failed("failed"),
 
-    /** ML-Studio が状態を決められないまま, プロセスが動いている. または, このアプリにとって未知の値. 画面では「未完了」. */
+    /** ML-Studio が状態を決められないまま, プロセスが動いている. またはこのアプリにとって未知の値. 画面では「未完了」. */
     Unknown(null),
     ;
 
@@ -202,7 +202,7 @@ data class TrainingJob(
 
     /**
      * 終わったジョブか (完了, 中断, 失敗). 状態が分からなくても終わった時刻があれば終わったとみなす.
-     * カードは, 終わったジョブには「所要時間」と終わった時刻を, 動いているジョブには「経過時間」を表示する.
+     * カードは終わったジョブには「所要時間」と終わった時刻を, 動いているジョブには「経過時間」を表示する.
      */
     val isFinished: Boolean
         get() = when (jobState) {
@@ -301,7 +301,7 @@ suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =
 /**
  * 終わったジョブ [job] と同じ設定で, 新しい学習を 1 つ開始する. 返るのは開始した新しいジョブ 1 件.
  *
- * 新しいジョブが一覧に表示されるかは, 呼び出し側が再読み込みして確認する. 応答を [RERUN_TIMEOUT_MILLIS] まで待つ.
+ * 新しいジョブが一覧に表示されるかは呼び出し側が再読み込みして確認する. 応答を [RERUN_TIMEOUT_MILLIS] まで待つ.
  */
 suspend fun StudioClient.rerunJob(job: String): ApiResult<TrainingJob> =
     post(rerunPath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), TrainingJob.serializer(), RERUN_TIMEOUT_MILLIS)

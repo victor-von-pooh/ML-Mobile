@@ -54,7 +54,7 @@ import org.junit.runner.RunWith
 
 /**
  * 文字を最大 (fontScale 2.0) にしたときの, loss の曲線の値の表示と拡大のボタン, 写真をまとめて送る画面, 前に読めた一覧の帯のテスト.
- * 値の表示の位置は, 倍率 1.0, 1.3, 1.31, 2.0 でも確認する.
+ * 値の表示の位置は倍率 1.0, 1.3, 1.31, 2.0 でも確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontCurveBatchBannerTest {
@@ -169,7 +169,7 @@ class LargeFontCurveBatchBannerTest {
 
     /**
      * 目盛りの文字はグラフの中に描くので, 実際の幅と高さを測って, 左と下の余白に収まるかを確認する.
-     * 縦の目盛りは, 横線の左 [TICK_LABEL_GAP] の位置に右端をそろえて描く. 一番幅が広くなるのは, 指数表記の負の値 (-1.50e-04).
+     * 縦の目盛りは横線の左 [TICK_LABEL_GAP] の位置に右端をそろえて描く. 一番幅が広くなるのは指数表記の負の値 (-1.50e-04).
      */
     private fun assertTickLabelsFit(scale: Float) {
         val values = listOf(-1.5e-4, -123456.0, -12.34, 0.553, 0.0)

@@ -25,9 +25,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Pixel 8 の縦向きで, 問題の一覧に 2 件の問題が 1 画面に収まることを確認する.
  *
- * 一覧が使える高さは, 画面の高さ (891dp) から上の帯 (64dp) と下のタブの帯 (80dp) を引いた 747dp.
+ * 一覧が使える高さは画面の高さ (891dp) から上の帯 (64dp) と下のタブの帯 (80dp) を引いた 747dp.
  * 2 件目のカードの段階の帯と, 最後の段階の行 (推論) が, その高さの中にあることを見る.
- * 問題は, 段階の理由の文が付いた行を含む 2 件 (写真のテストと同じ形) にする.
+ * 問題は段階の理由の文が付いた行を含む 2 件 (写真のテストと同じ形) にする.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,7 +76,7 @@ class ProblemsFitTest {
         assertEquals(2, strips.fetchSemanticsNodes().size)
         val second = strips[1].getUnclippedBoundsInRoot()
         assertTrue("2 件目の段階の帯が 1 画面に入らない: ${second.bottom}", second.bottom <= LIST_HEIGHT)
-        // 最後の段階の行 (推論) は, 各カードの 5 行目. 2 件目のカードの推論の行の下端が 1 画面に入る
+        // 最後の段階の行 (推論) は各カードの 5 行目. 2 件目のカードの推論の行の下端が 1 画面に入る
         val lastRow = composeRule.onAllNodesWithTag(STAGE_ROW_TAG, useUnmergedTree = true)[9].getUnclippedBoundsInRoot()
         assertTrue("2 件目の最後の段階の行が 1 画面に入らない: ${lastRow.bottom}", lastRow.bottom <= LIST_HEIGHT)
     }

@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
  * 曲線の読み上げのテスト. 比べていないときと, 比べているときを確認する. TalkBack は動かさず, TalkBack が読むセマンティクスを確認する.
  * 確認するのは contentDescription, stateDescription, カスタムアクションの一覧, 役割と状態.
  *
- * 読み上げの文は, アプリの関数を使わず固定の文字列で書く. アプリ側が壊れたときに, 期待値も一緒に壊れてテストが成功してしまわないようにするため.
+ * 読み上げの文はアプリの関数を使わず固定の文字列で書く. アプリ側が壊れたときに, 期待値も一緒に壊れてテストが成功してしまわないようにするため.
  */
 @RunWith(AndroidJUnit4::class)
 class CurveReadAloudTest {
@@ -126,7 +126,7 @@ class CurveReadAloudTest {
     @Test
     fun descriptionDropsHiddenSeriesAndLegendButtonsReadTheirState() {
         showComparing()
-        // 凡例のボタンは, 4 つとも「表示中」と読まれる. 「最後の 1 つは非表示にできません」は読まれない
+        // 凡例のボタンは 4 つとも「表示中」と読まれる. 「最後の 1 つは非表示にできません」は読まれない
         for (name in listOf("11/30 21:05 の 学習用の loss", "11/30 21:05 の 検証用の loss", "j1 の 学習用の loss", "j1 の 検証用の loss")) {
             composeRule.onNodeWithText(name).assertStateDescription("表示中")
             composeRule.onNodeWithText(name).assertSelected(true)
@@ -197,7 +197,7 @@ class CurveReadAloudTest {
         showComparing()
         runCustomAction("次のエポックの値を読む")
 
-        // 値の表示は, 変わったときに TalkBack が読む (Polite). 閉じるボタンは単独でクリックできる
+        // 値の表示は変わったときに TalkBack が読む (Polite). 閉じるボタンは単独でクリックできる
         val readout = composeRule.onAllNodes(
             SemanticsMatcher("値の表示") { it.liveRegionOf() == LiveRegionMode.Polite && it.texts().any { t -> t == "エポック 1" } },
         ).fetchSemanticsNodes().single()
@@ -206,7 +206,7 @@ class CurveReadAloudTest {
         composeRule.onAllNodesWithText("エポック 1").assertCountEquals(0)
     }
 
-    /** 選んだ状態と役割 (チェックボックス) を確認する. クリックできることは, 状態と役割が TalkBack に渡ることで伝わる. */
+    /** 選んだ状態と役割 (チェックボックス) を確認する. クリックできることは状態と役割が TalkBack に渡ることで伝わる. */
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertSelected(expected: Boolean) {
         val config = fetchSemanticsNode().config
         assertEquals(expected, config.getOrNull(SemanticsProperties.Selected))
@@ -255,7 +255,7 @@ class CurveReadAloudTest {
                 "学習用の loss: 最新 0.310 (エポック 12 / 20)、最初は 0.900 (エポック 1)",
             chartDescription(),
         )
-        // 最後の 1 系列は, 操作できない理由を状態として読ませる
+        // 最後の 1 系列は操作できない理由を状態として読ませる
         composeRule.onNodeWithText("学習用の loss").assertStateDescription("表示中。最後の 1 つは非表示にできません。")
         composeRule.onNodeWithText("学習用の loss").assertIsNotEnabled()
         composeRule.onNodeWithText("検証用の loss").assertIsEnabled()
@@ -268,7 +268,7 @@ class CurveReadAloudTest {
         composeRule.onAllNodesWithText("全体を見る").assertCountEquals(0)
 
         composeRule.onNodeWithText("拡大する").performClick()
-        // 表示範囲の文は, 変わったときに読み上げられる (Polite). 曲線の説明にも入る
+        // 表示範囲の文は変わったときに読み上げられる (Polite). 曲線の説明にも入る
         assertEquals(LiveRegionMode.Polite, rangeNode("エポック 6 から 16 を見ています。").liveRegionOf())
         assertEquals(
             "${intro}エポック 6 から 16 を見ています。学習用の loss: 最新 0.048 (エポック 21)、最初は 1.00 (エポック 1)",

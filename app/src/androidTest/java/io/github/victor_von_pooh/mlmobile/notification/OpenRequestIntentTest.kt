@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 
 /**
  * 通知の Intent で MainActivity を開いたとき, 接続先のタグ (`EXTRA_CONNECTION`) を読む分岐を確認する.
- * ここで開く Activity は, 接続先が無いので接続の画面で止まり, 渡した要求がそのまま残る.
+ * ここで開く Activity は接続先が無いので接続の画面で止まり, 渡した要求がそのまま残る.
  */
 @RunWith(AndroidJUnit4::class)
 class OpenRequestIntentTest {

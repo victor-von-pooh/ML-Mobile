@@ -172,7 +172,7 @@ enum class MainTab(
 /**
  * 接続した後の画面. 上の帯 (今のタブの画面の名前と「ML-Studio との接続」) と下のタブを持ち, 間にタブの画面を表示する.
  *
- * タブの間の移り変わりは, この画面の中の NavHost (中の行き先) で行う. 外の NavHost
+ * タブの間の移り変わりはこの画面の中の NavHost (中の行き先) で行う. 外の NavHost
  * (ML-Studio との接続とこの画面) と分けるのは, 上と下の帯をタブを移っても描き直さずに置いたままにするため.
  *
  * 選んだ問題は [MainViewModel] が持ち, 全てのタブに渡す. 問題のタブで選ぶと, 学習, 結果, 写真のタブが選んだ問題の名前を表示する.
@@ -355,7 +355,7 @@ fun MainScreen(
         navController.openTab(MainTab.Training)
     }
     // 通知で開く結果があるときは, 前に開いていた詳細が重なっていれば, 一覧まで戻る (戻るで前の詳細に戻らないため).
-    // 詳細へ移る処理は, 一覧の行き先 (ResultsRoute) が一覧を取得し直した後に行う
+    // 詳細へ移る処理は一覧の行き先 (ResultsRoute) が一覧を取得し直した後に行う
     val requestedResult by mainViewModel.requestedResult.collectAsStateWithLifecycle()
     LaunchedEffect(requestedResult, onResultsTab) {
         if (requestedResult != null && onResultsTab) navController.popBackStack(ResultsRoute, inclusive = false)
@@ -420,9 +420,9 @@ fun MainScreen(
                             mainViewModel.openJob(SelectedProblem(running.problem, running.problemName), running.job.job)
                         }
                         val requestedJob by mainViewModel.requestedJob.collectAsStateWithLifecycle()
-                        // 通知の許可は, 実行中の学習の欄で動いている学習の下に 1 度だけ求める (RunningJobsSection). 一番上には置かない
+                        // 通知の許可は実行中の学習の欄で動いている学習の下に 1 度だけ求める (RunningJobsSection). 一番上には置かない
                         Column {
-                            // weight(1f) は, 残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
+                            // weight(1f) は残りの高さを全て使う指定 (学習の一覧がスワイプして再読み込みできる高さを持つため)
                             Box(modifier = Modifier.weight(1f)) {
                                 val problem = selected
                                 if (problem == null) {
@@ -475,12 +475,12 @@ fun MainScreen(
                                     factory = resultsViewModelFactory(problem.id),
                                 )
                                 val openDetail: (String) -> Unit = {
-                                    // launchSingleTop は, 2 回タップしても同じ詳細を重ねないため
+                                    // launchSingleTop は 2 回タップしても同じ詳細を重ねないため
                                     selectionSwitch.armed = true
                                     navController.navigate(ResultDetailRoute(it, problem.id)) { launchSingleTop = true }
                                 }
                                 // 通知で開く結果があれば, 一覧を取得し直してから詳細を開く.
-                                // 一覧を取得した後に増えた結果は, 取得し直さないと一覧に無く, 詳細が見つからないため
+                                // 一覧を取得した後に増えた結果は取得し直さないと一覧に無く, 詳細が見つからないため
                                 LaunchedEffect(requestedResult) {
                                     val id = requestedResult ?: return@LaunchedEffect
                                     resultsViewModel.reloadAndWait()
@@ -669,10 +669,10 @@ private const val NAV_FADE_MILLIS = 700
  * 何のボタンかと今の状態を続けて読む.
  *
  * 3 つが 1 行に収まらない幅 (文字を大きくした端末や狭い画面) では, ボタンを名前の下の行へ回す.
- * 収まるかは, 名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定のアイコン (48dp) を加えて決める
+ * 収まるかは名前とボタンの文字を実際の文字の大きさで測った幅に, 左右の余白と設定のアイコン (48dp) を加えて決める
  * (文字の倍率だけで決めると, 幅の広い端末で無駄に回し, 狭い端末で回し損ねるため).
  * 下の行はシステムの帯と切り欠きの横の余白を避ける (横向きで切り欠きに隠れないため).
- * 読み上げの順は, 回しても「名前, 接続, 設定」のまま (`TopAppBar` は使わず, 全体を 1 つの `isTraversalGroup` にして, 名前, ボタン, 設定のアイコンを直下に置き, 通しの `traversalIndex` を付ける.
+ * 読み上げの順は回しても「名前, 接続, 設定」のまま (`TopAppBar` は使わず, 全体を 1 つの `isTraversalGroup` にして, 名前, ボタン, 設定のアイコンを直下に置き, 通しの `traversalIndex` を付ける.
  * `TopAppBar` は中身を自分の group に入れるので, 下の行へ回したボタンが group の外になり, 順を保てないため).
  */
 @Composable
@@ -696,7 +696,7 @@ internal fun MainTopBar(
         measurer.measure(title, titleStyle).size.width.toDp() + measurer.measure(stateWord, chipStyle).size.width.toDp()
     } + 16.dp + 8.dp + 36.dp + 48.dp + 4.dp
     val horizontal = if (useRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal
-    // 上の帯の中身は, 切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
+    // 上の帯の中身は切り欠きなどの横の余白の分だけ狭い (BoxWithConstraints の幅は余白を含む全幅のため引く)
     val layoutDirection = LocalLayoutDirection.current
     val sideInset = with(density) {
         val sides = TopAppBarDefaults.windowInsets.only(horizontal)
@@ -712,7 +712,7 @@ internal fun MainTopBar(
         val stacked = maxWidth - sideInset < needed
         val openConnect = @Composable {
             // ボタンの中は状態のチップにする. チップに枠と余白があるので, ボタンの内側の余白は狭くする.
-            // 読み上げは, チップの状態の語だけでなく何のボタンかも伝えるため, 中身の読み上げを消して 1 つの文に置き換える
+            // 読み上げはチップの状態の語だけでなく何のボタンかも伝えるため, 中身の読み上げを消して 1 つの文に置き換える
             TextButton(
                 onClick = onOpenConnect,
                 contentPadding = PaddingValues(horizontal = 4.dp),
@@ -828,7 +828,7 @@ private fun MainTabRail(navController: NavHostController, running: RunningState)
  * アプリが画面に出ている間 (`RESUMED`), すぐに 1 回と, その後は [AUTO_REFRESH_MS] (学習のタブの自動の再読み込みと同じ 30 秒) ごとに
  * [check] を呼ぶ. [active] が偽の間は呼ばない.
  *
- * `repeatOnLifecycle` は, アプリが画面に戻るたびに中を初めから動かし, 画面から外れると止める. そのため, 起動したとき,
+ * `repeatOnLifecycle` はアプリが画面に戻るたびに中を初めから動かし, 画面から外れると止める. そのため, 起動したとき,
  * 他のアプリから戻ったとき, 学習のタブから他のタブへ移ったときに, すぐに読み直す. 画面に出ていない間は読まない
  * (通信とバッテリーを使わないため).
  * 学習が動いていなくても読み続ける (Mac で学習を始めたことを, 学習のタブを開かずに点で知るため).
@@ -869,7 +869,7 @@ private fun TabIcon(tab: MainTab, running: RunningState) {
 
 /**
  * タブの名前. 実行中の学習が有るときは, 「学習」の読み上げを「学習、実行中の学習があります」にする (点を色と形だけで伝えないため).
- * 読み上げの文は名前に付ける. タブの帯の項目は, 名前があるとアイコンの読み上げを消すため.
+ * 読み上げの文は名前に付ける. タブの帯の項目は名前があるとアイコンの読み上げを消すため.
  */
 @Composable
 private fun TabLabel(tab: MainTab, running: RunningState) {
@@ -934,7 +934,7 @@ private fun ResultsPanes(
     skipInitialRefresh: Boolean,
 ) {
     // 絞り込みで右に表示している結果が一覧から隠れたら, 右は案内に戻す (一覧に無い結果の詳細を表示し続けないため).
-    // 一覧がまだ読めていないあいだは, 詳細が自分で読むので隠さない
+    // 一覧がまだ読めていないあいだは詳細が自分で読むので隠さない
     val listState by viewModel.state.collectAsStateWithLifecycle()
     val shownDetailId = detailId?.takeUnless { id ->
         val loaded = listState.value ?: listState.snapshot?.value

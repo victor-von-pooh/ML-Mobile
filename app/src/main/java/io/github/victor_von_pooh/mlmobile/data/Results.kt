@@ -57,7 +57,7 @@ enum class BriefLevel(val value: String) {
     companion object {
         /**
          * 応答の色 [level] に当たる値. 色を返さない古い ML-Studio では, 判定のキー [verdict] から決める
-         * (当てになるは緑, 当てにならないは赤, unknown は黄). unknown を黄にするのは, 古い ML-Studio の名前の表
+         * (当てになるは緑, 当てにならないは赤, unknown は黄). unknown を黄にするのは古い ML-Studio の名前の表
          * ([ScreenNames.VERDICTS]) が unknown を「この結果: 注意」と呼ぶので, 語と色を合わせるため.
          * 値が無いときと未知の値は灰.
          */
@@ -266,7 +266,7 @@ fun parseResultChain(element: JsonElement?): ResultChain? {
  * @property experimentVerdictJson 元の実験の判定の JSON のまま. 読むときに [experimentVerdict] で型にする
  *   (崩れた値で一覧の全体を読めなくしないため. [parseExperimentVerdict])
  * @property jobJson 元の実験を作ったジョブの識別子 (JSON のまま). 読むときは [job] で取り出す.
- *   JSON のまま受けるのは, 型の合わない値で一覧の全体を読めなくしないため. 古い ML-Studio は項目を返さない
+ *   JSON のまま受けるのは型の合わない値で一覧の全体を読めなくしないため. 古い ML-Studio は項目を返さない
  * @property partJson 推論パッケージを作った段の名前 (JSON のまま). 読むときは [part] で取り出す. 段が 1 つの問題と古い ML-Studio では無い
  * @property chainJson 段をつないだ結果の記録 (JSON のまま). 読むときは [chain] で型にする
  */

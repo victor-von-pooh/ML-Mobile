@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.withLock
  * - 短い間隔の仕事 (入力の [KEY_SOON] が真): 一回きりの仕事で, 学習の終わりだけを確認する.
  *   アプリが前面にある間と, ML-Studio で学習が動いている間だけ, 約 1 分後の次の仕事を繋ぐ ([shouldCheckSoon])
  *
- * WorkManager は, アプリが閉じていても Android が決めた頃合いに仕事を動かす仕組み. 外のサーバーを通す通知を使わずに,
+ * WorkManager はアプリが閉じていても Android が決めた頃合いに仕事を動かす仕組み. 外のサーバーを通す通知を使わずに,
  * 端末から ML-Studio を見に行くために使う. 動く時刻は Android の省電力で数分ずれることがある.
  * 実際の確認は [TrainingEventsPoller] が行い, この仕事は部品 (通信の層, 保存, 通知) を組み合わせて呼ぶだけ.
  */
@@ -62,7 +62,7 @@ class TrainingEventsWorker(context: Context, params: WorkerParameters) : Corouti
             WorkTrainingEventsScheduler(applicationContext).checkLater(fromChain = soon, results = completed)
         }
         // 失敗でも success を返す. retry を返すと間隔を空けて繰り返し呼ばれるが, 次の回が来るのでそれで足りる.
-        // 短い間隔の仕事を繋いだときも success を返す (繋いだ次の仕事は, この仕事が成功してから動くため)
+        // 短い間隔の仕事を繋いだときも success を返す (繋いだ次の仕事はこの仕事が成功してから動くため)
         return Result.success()
     }
 
@@ -110,7 +110,7 @@ internal fun trainingEventsPollerOf(
     container: AppContainer,
     now: () -> LocalTime = { LocalTime.now() },
 ): TrainingEventsPoller {
-    // 名前の表は, 仕事の始めに端末から読んだもの ([TrainingEventsWorker.doWork]) か, アプリが読んだものを使う
+    // 名前の表は仕事の始めに端末から読んだもの ([TrainingEventsWorker.doWork]) か, アプリが読んだものを使う
     val notifier = TrainingNotifier(context, names = { container.screenNames.names.value })
     return TrainingEventsPoller(
         client = container.studioClient,

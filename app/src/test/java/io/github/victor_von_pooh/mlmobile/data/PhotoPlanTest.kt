@@ -8,7 +8,7 @@ import org.junit.Test
 class PhotoPlanTest {
     @Test
     fun fitsLongSideAndKeepsAspectRatio() {
-        // 4000 x 3000 の横長は, 長い辺 2048 に合わせて 2048 x 1536
+        // 4000 x 3000 の横長は長い辺 2048 に合わせて 2048 x 1536
         assertEquals(PixelSize(2048, 1536), fitSize(4000, 3000, 2048))
         // 縦長は高さが長い辺
         assertEquals(PixelSize(1536, 2048), fitSize(3000, 4000, 2048))

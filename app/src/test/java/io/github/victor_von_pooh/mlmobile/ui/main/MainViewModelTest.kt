@@ -89,7 +89,7 @@ class MainViewModelTest {
 
     @Test
     fun followsPartsRemovedFromList() {
-        // 一覧で段が 1 つに減った問題は, 前の段の並びを残さない
+        // 一覧で段が 1 つに減った問題は前の段の並びを残さない
         val viewModel = MainViewModel(SavedStateHandle())
         viewModel.select(SelectedProblem("p1", "傘が要るか", listOf("天気", "傘")))
 

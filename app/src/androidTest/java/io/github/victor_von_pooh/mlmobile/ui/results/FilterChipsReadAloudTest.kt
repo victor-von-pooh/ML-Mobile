@@ -37,7 +37,7 @@ import io.github.victor_von_pooh.mlmobile.kindNameOf
 
 /**
  * 結果のタブにある絞り込みのチップについて, TalkBack が読む情報 (セマンティクス) を確認するテスト.
- * 読み上げの文は, アプリの関数を使わず固定の文字列で書く.
+ * 読み上げの文はアプリの関数を使わず固定の文字列で書く.
  * チップのタップできる大きさ (48dp) は `ResultsScreenTest` の `filterChipsHave48dpTouchTarget` で確認している.
  */
 @RunWith(AndroidJUnit4::class)
@@ -94,10 +94,10 @@ class FilterChipsReadAloudTest {
         listOf("学習の評価", "推論パッケージの種類").forEach { group ->
             composeRule.onAllNodes(hasText(group) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).onFirst().assertExists()
         }
-        // チップは, 名前と選んだ状態を読み上げる
+        // チップは名前と選んだ状態を読み上げる
         chip("上回る").assertIsNotSelected().performClick()
         chip("上回る").assertIsSelected()
-        // 種類のチップは, 項目の名前を添えて「推論パッケージの種類 画像」と読み上げる (カードの種類と同じ読み方)
+        // 種類のチップは項目の名前を添えて「推論パッケージの種類 画像」と読み上げる (カードの種類と同じ読み方)
         chip("画像").assertIsNotSelected()
         assertEquals(
             listOf("推論パッケージの種類 画像"),
@@ -112,7 +112,7 @@ class FilterChipsReadAloudTest {
 
         chip("下回る").performClick()
 
-        // 件数の文は, 割り込まない読み上げ (Polite) の部品の中に, 1 つの文として表示される
+        // 件数の文は割り込まない読み上げ (Polite) の部品の中に, 1 つの文として表示される
         val live = composeRule.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasText("3 件のうち 1 件を表示しています。"),
         ).fetchSemanticsNodes().single()

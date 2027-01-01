@@ -38,7 +38,7 @@ import io.github.victor_von_pooh.mlmobile.ui.theme.MLMobileTheme
  *
  * - 1 行目は「ML-Studio に接続できません。11/30 21:05 の時点の一覧です。」. 最後に読めた一覧を表示しないときは
  *   「ML-Studio に接続できません。」だけにする. 右に文字だけの「再読み込み」を置く
- * - 2 行目は, 最後に読めた一覧の表示中に使えない操作の 1 文 ([note]). 無ければ表示しない
+ * - 2 行目は最後に読めた一覧の表示中に使えない操作の 1 文 ([note]). 無ければ表示しない
  * - 確認すること (Mac の ML-Studio と Tailscale) の長い文は, 帯の文をタップすると開く. もう一度タップすると閉じる
  *
  * 外では接続がよく切れるので, 帯は小さくまとめ, 最後に読めた一覧が 1 画面目に見えるようにする.
@@ -63,7 +63,7 @@ fun OfflineBanner(
     note: String? = null,
     subject: SnapshotSubject = SnapshotSubject.List,
 ) {
-    // 開いているかは, 画面を回転しても残す
+    // 開いているかは画面を回転しても残す
     var open by rememberSaveable { mutableStateOf(false) }
     val onClickLabel = stringResource(if (open) R.string.offline_banner_close else R.string.offline_banner_open)
     val checkLabel = stringResource(R.string.offline_banner_check_label)
@@ -98,7 +98,7 @@ fun OfflineBanner(
                         }
                         .padding(vertical = 8.dp),
                 ) {
-                    // 文は, ボタンとまとめずに 1 つの読み上げの単位にする (mergeDescendants). liveRegion はこの文だけの単位に付け,
+                    // 文はボタンとまとめずに 1 つの読み上げの単位にする (mergeDescendants). liveRegion はこの文だけの単位に付け,
                     // 開閉の状態 (stateDescription) が変わっても 1 行目と 2 行目を読み直さないようにする
                     Column(
                         modifier = Modifier
@@ -118,7 +118,7 @@ fun OfflineBanner(
                             .clearAndSetSemantics {},
                     )
                 }
-                // 名前は, 読み上げで出る操作と同じ名前「再読み込み」にする
+                // 名前は読み上げで出る操作と同じ名前「再読み込み」にする
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
             }
             if (open) {

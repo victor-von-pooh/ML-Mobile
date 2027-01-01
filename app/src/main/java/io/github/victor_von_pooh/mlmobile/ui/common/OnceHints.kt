@@ -29,6 +29,6 @@ class OnceHints(val seen: Flow<Set<String>>, val markSeen: suspend (String) -> U
  * 画面に渡す [OnceHints]. 接続した後の画面 (`MainScreen`) が渡す.
  * 渡さないとき (画面のテストの入れ物, プレビュー) は null で, 説明を毎回出す.
  *
- * `staticCompositionLocalOf` は, 値が変わると下の全体を描き直す. 画面を開いている間は替わらない値なので, こちらを使う.
+ * `staticCompositionLocalOf` は値が変わると下の全体を描き直す. 画面を開いている間は替わらない値なので, こちらを使う.
  */
 val LocalOnceHints = staticCompositionLocalOf<OnceHints?> { null }

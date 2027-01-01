@@ -82,7 +82,7 @@ class ProblemsScreenTest {
 
     @Test
     fun listsProblemsWithActionFirst() {
-        // ML-Studio が返した順は, 売上の予測 (手を入れる段階が無い), 解約の引き止め (古い), 図形の写真の仕分け (前提が不足).
+        // ML-Studio が返した順は売上の予測 (手を入れる段階が無い), 解約の引き止め (古い), 図形の写真の仕分け (前提が不足).
         // 手を入れる 2 件を上に, 返した順のまま並べる
         show(Loadable(value = listOf(calm, churn, shapes)))
 
@@ -155,7 +155,7 @@ class ProblemsScreenTest {
     fun showsDashForUnreadableStage() {
         show(Loadable(value = listOf(churn)))
 
-        // 状態が無い段階は, 画面には「-」を表示し, 読み上げは「学習・評価 なし」になる
+        // 状態が無い段階は画面には「-」を表示し, 読み上げは「学習・評価 なし」になる
         assertEquals(listOf("-"), rowTexts("学習・評価"))
         val spoken = stageRow("学習・評価").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
         assertEquals(listOf("学習・評価 なし"), spoken)
@@ -213,7 +213,7 @@ class ProblemsScreenTest {
     fun opensAndClosesStageDetail() {
         show(Loadable(value = listOf(churn)))
 
-        // 開く前は, 理由の全文も戻る段階も表示されない
+        // 開く前は理由の全文も戻る段階も表示されない
         composeRule.onNodeWithText("理由:", substring = true).assertDoesNotExist()
         stageRow("データの分析").assertStateDescription("閉じています").performClick()
 
@@ -240,7 +240,7 @@ class ProblemsScreenTest {
 
     @Test
     fun keepsDetailOpenWhenSnapshotIsReplacedByFreshList() {
-        // 最後に読めた一覧で開いた行は, 再読み込みに成功して新しい一覧に替わっても開いたままにする
+        // 最後に読めた一覧で開いた行は再読み込みに成功して新しい一覧に替わっても開いたままにする
         var state by mutableStateOf(
             Loadable(problem = ApiProblem.Unreachable, snapshot = Snapshot(listOf(churn), "2026-11-30T21:05:00")),
         )
@@ -300,7 +300,7 @@ class ProblemsScreenTest {
         composeRule.onNodeWithText("理由は ML-Studio から返っていません。").assertIsDisplayed()
         stageRow("学習・評価").performClick()
         composeRule.onNodeWithText("この段階の進捗を読み込めませんでした。").assertIsDisplayed()
-        // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は, 理由が無いときの 1 つだけ
+        // ML-Studio で行う操作の案内は作らない. 「ML-Studio」を含む文は理由が無いときの 1 つだけ
         composeRule.onAllNodesWithText("ML-Studio", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("手順", substring = true).assertCountEquals(0)
     }
@@ -395,7 +395,7 @@ class ProblemsScreenTest {
 
     @Test
     fun marksBlockedStageGrayNotRed() {
-        // 問題の設定を書き出した直後は, データを入れる前のデータの分析が前提が不足になる. まだ始めていないだけなので,
+        // 問題の設定を書き出した直後はデータを入れる前のデータの分析が前提が不足になる. まだ始めていないだけなので,
         // 失敗の赤の印でなく灰で出す (ML-Studio の段階の並びと同じ). 帯では未着手と同じく印を出さず灰の番号だけにする
         val fresh = Problem(
             id = "abcabcabcabc",

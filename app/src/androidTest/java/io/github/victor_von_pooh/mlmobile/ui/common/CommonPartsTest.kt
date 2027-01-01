@@ -60,7 +60,7 @@ class CommonPartsTest {
 
     @Test
     fun retriesWhenUnreachable() {
-        // 前に読めた一覧は, 読めなかった理由の下に残す
+        // 前に読めた一覧は読めなかった理由の下に残す
         show(Loadable(value = "前の一覧", problem = ApiProblem.Unreachable))
 
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertIsDisplayed()
@@ -183,7 +183,7 @@ class CommonPartsTest {
     fun serverErrorWithSnapshotKeepsTheCardAndTheSnapshotBanner() {
         show(Loadable(problem = ApiProblem.ServerError(502), snapshot = Snapshot("保存した一覧", "2026-11-30T21:05:00")))
 
-        // ML-Studio が返したエラーは, 赤のカードと「<時刻> の時点の一覧です」の帯のまま
+        // ML-Studio が返したエラーは赤のカードと「<時刻> の時点の一覧です」の帯のまま
         composeRule.onNodeWithText("ML-Studio が応答を返せませんでした", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("11/30 21:05 の時点の一覧です。ML-Studio に接続すると更新されます。").assertIsDisplayed()
         composeRule.onNodeWithText("ML-Studio に接続できません", substring = true).assertDoesNotExist()

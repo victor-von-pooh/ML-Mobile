@@ -136,10 +136,10 @@ sealed interface PollResult {
     data object Quiet : PollResult
 
     /**
-     * 確認できた. [shown] は, 通知する種類に絞った後の, 完了通知などを表示した件数 (オフにした種類は数えない).
-     * [warned] は, 学習の警告を通知した件数. [results] は, 新しい結果を通知した件数.
-     * [running] は, ML-Studio で動いている学習の数 (古い ML-Studio では null).
-     * [completed] は, この回の応答に完了したジョブがあったか (通知する種類に絞る前に数える).
+     * 確認できた. [shown] は通知する種類に絞った後の, 完了通知などを表示した件数 (オフにした種類は数えない).
+     * [warned] は学習の警告を通知した件数. [results] は新しい結果を通知した件数.
+     * [running] は ML-Studio で動いている学習の数 (古い ML-Studio では null).
+     * [completed] はこの回の応答に完了したジョブがあったか (通知する種類に絞る前に数える).
      * 真なら, 次の短い間隔の確認で新しい結果を読む (結果は完了の少し後に一覧に載ることがあるため).
      */
     data class Checked(
@@ -193,7 +193,7 @@ class TrainingEventsPoller(
      *
      * @param full 真なら全てを確認する (定期の確認). 偽なら短い間隔の確認で, 学習の終わりだけを読む.
      *   学習の警告は読まない (ML-Studio の警告の判定は軽くないため. 次の定期の確認で読む).
-     *   新しい結果は, この回に完了したジョブがあったときと [results] が真のときだけ読む
+     *   新しい結果はこの回に完了したジョブがあったときと [results] が真のときだけ読む
      * @param results 短い間隔の確認で, 完了したジョブが無くても新しい結果を読むか.
      *   前の回で完了を見つけたときに真にする (結果は完了の少し後に一覧に載ることがあるため)
      */
@@ -284,7 +284,7 @@ class TrainingEventsPoller(
         }
         val since = store.resultsSince()
         if (since == null) {
-            // 基準が無いのは, 接続した直後, オンに戻した後, 前のバージョンから更新した後. 全件を返す手段が無いので,
+            // 基準が無いのは接続した直後, オンに戻した後, 前のバージョンから更新した後. 全件を返す手段が無いので,
             // 今の時刻を基準にして, 今ある結果は通知しない. 前のバージョンの確認済みの記録が残っていれば, この回だけ問題ごとの取得で通知する.
             // 問題ごとの取得に失敗した回は基準を保存しない (更新前の最後の確認から今までの結果を取りこぼさないため)
             val now = when (val info = client.fetchInfo()) {
@@ -379,7 +379,7 @@ class TrainingEventsPoller(
             running = running.filter { isIdentifier(it.job.job) && isIdentifier(it.problem) },
             notified = store.warningsNotified(),
             connection = connectionKeyOf(connection.url),
-            // 一部しか読めなかった回は, 一覧に無いジョブの保存を消さない
+            // 一部しか読めなかった回は一覧に無いジョブの保存を消さない
             partial = list.truncated || list.failed > 0,
         )
         // 通知した後に保存する. 保存する前に止まったときは, 次の回で同じ通知を表示する (tag が同じなので置き換わる)

@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 
 /**
  * ショートカットの Intent で MainActivity を開いたときの渡し方と, 宣言したショートカットの中身を確認する.
- * タブが開くところまでは MainScreenTest が見る (ここで開く Activity は, 接続先が無いので接続の画面で止まる).
+ * タブが開くところまでは MainScreenTest が見る (ここで開く Activity は接続先が無いので接続の画面で止まる).
  */
 @RunWith(AndroidJUnit4::class)
 class ShortcutIntentTest {

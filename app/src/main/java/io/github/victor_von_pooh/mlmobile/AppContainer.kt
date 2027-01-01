@@ -131,7 +131,7 @@ class AppContainer(context: Context, engine: HttpClientEngine = defaultEngine())
 
     /**
      * 一覧のキャッシュのスロットを作る処理を返す. 画面の ViewModel が [io.github.victor_von_pooh.mlmobile.ui.common.Loader] に渡す.
-     * 呼ぶと, そのときに保存している接続先のキャッシュのスロットを作る (接続先が無ければ null). スロットは, 接続先が替わった後は書かず読まない.
+     * 呼ぶと, そのときに保存している接続先のキャッシュのスロットを作る (接続先が無ければ null). スロットは接続先が替わった後は書かず読まない.
      *
      * @param name キャッシュの名前 ([SnapshotStore] の名前)
      * @param item 一覧の 1 件の型の serializer

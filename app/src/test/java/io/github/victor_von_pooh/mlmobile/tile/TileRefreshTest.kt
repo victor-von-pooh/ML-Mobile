@@ -91,7 +91,7 @@ class TileRefreshTest {
         )
         run.go()
 
-        // 別の問題を選んで再取得した後は, 前の問題の「実行中」が残らない
+        // 別の問題を選んで再取得した後は前の問題の「実行中」が残らない
         val last = tileTextOf(run.rendered.last(), SAMPLE_SCREEN_NAMES)
         assertEquals(Message(R.string.tile_no_training), last.status)
         assertEquals(last.status, last.statusSpoken)

@@ -17,7 +17,7 @@ sealed interface ApiResult<out T> {
  *
  * ML-Studio との接続の画面だけが使う理由 (QR コードの中身, API のバージョン) は [ConnectProblem] に置き,
  * ここには全ての画面に共通のものだけを置く. 文は画面の側 (ui/common/ApiMessages.kt) で選ぶ.
- * 同じ番号でも経路で意味が違うもの (429 は, 読む経路ではトークンの誤りが続いたこと, 写真の推論では
+ * 同じ番号でも経路で意味が違うもの (429 は読む経路ではトークンの誤りが続いたこと, 写真の推論では
  * 他の写真を処理中 (ML-Studio は写真を同時に 3 つまで受ける)) は, ここでは 1 つの仲間にし, 画面の側が経路に合う文を選ぶ
  * (写真の推論は ui/photo/PhotoLabels.kt. どちらの 429 も「しばらく待ってからもう一度」が次の手のため).
  */
@@ -65,7 +65,7 @@ sealed interface ApiProblem {
     /**
      * 上のどれでもない状態コード [status] が返った (転送の 3xx など).
      *
-     * [detail] は, 学習のやり直しが 409 で断られ, ML-Studio が同時に動かせる学習の上限の文を返したときだけ入る
+     * [detail] は学習のやり直しが 409 で断られ, ML-Studio が同時に動かせる学習の上限の文を返したときだけ入る
      * (それ以外の ML-Studio の文は持たない. 画面の言い方をアプリでそろえるため).
      */
     data class UnexpectedStatus(val status: Int, val detail: String? = null) : ApiProblem

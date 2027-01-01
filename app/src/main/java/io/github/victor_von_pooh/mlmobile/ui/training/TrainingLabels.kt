@@ -69,14 +69,14 @@ fun durationMessage(seconds: Double?): Message {
  * 学習中で残りがまだ無いとき (ML-Dashboard は最初の検証を含むエポックを終えるまで見積もらない) は, いつ出るかを
  * 書く (「-」だと, なぜ出ないのか, 待てば出るのかが分からないため). 終わるまで出ない学習は欄を出さない.
  * 見積もりなので, 秒まで書くと正確そうに見えすぎる. 分まで (四捨五入) にし, 1 分未満は「1 分ほど」.
- * 早期終了を使う学習は, 予定より早く終わることがあるので「長くて 8 分ほど」と上限として書く (「約」は付けない).
+ * 早期終了を使う学習は予定より早く終わることがあるので「長くて 8 分ほど」と上限として書く (「約」は付けない).
  * 言い方は PC の ML-Dashboard の残り時間にそろえる.
  */
 fun remainingMessage(job: TrainingJob): Message? {
     if (job.jobState == JobState.Finishing) return null
     val seconds = job.remainingSec?.takeIf { it.isFinite() }
     if (seconds == null) {
-        // 状態が分からないジョブは, 最初のエポックの間とは限らないので「-」
+        // 状態が分からないジョブは最初のエポックの間とは限らないので「-」
         if (job.jobState != JobState.Running) return Message(R.string.value_none)
         return when (job.remainingAfter) {
             "epoch" -> Message(R.string.training_remaining_after_first_epoch)
@@ -190,7 +190,7 @@ fun stopProblemMessage(problem: ApiProblem): Message =
 
 /**
  * 同じ設定でやり直す操作が失敗した理由 [problem] の文. やり直しに固有のエラー (409, 400, 404, 届いたか分からない失敗) を分け,
- * 他は [apiProblemMessage] と同じ (送る前の接続の失敗は, 読む操作と同じ接続の文).
+ * 他は [apiProblemMessage] と同じ (送る前の接続の失敗は読む操作と同じ接続の文).
  *
  * 409 は 3 つの場合 (ジョブがまだ終わっていない, 学習の環境の準備中, 同じジョブのやり直しの処理中) をまとめて 1 つの文にする.
  * ただし ML-Studio が同時に動かせる学習の上限の文 ([ApiProblem.UnexpectedStatus.detail]) を返したときは, その文を出す.
@@ -217,7 +217,7 @@ fun rerunProblemMessage(problem: ApiProblem): Message =
  * グラフの縦の値 [value] の文字. 値の大きさに合わせて桁を変える (loss は 0.3 のように小さいことも, 120 のように大きいこともあるため).
  *
  * 100 以上は整数, 1 以上は小数 2 桁, 0.01 以上は小数 3 桁, それより小さければ指数の形 (例: 1.50e-04).
- * `Locale.ROOT` は, 端末の言語に関わらず小数点を「.」にするための指定.
+ * `Locale.ROOT` は端末の言語に関わらず小数点を「.」にするための指定.
  */
 fun formatValue(value: Double): String {
     val size = kotlin.math.abs(value)

@@ -498,7 +498,7 @@ class ConnectViewModelTest {
     /**
      * ML-Studio の見本. 経路で応答を分け, `POST /pair` には [pair], `GET /info` には [info] で応答する.
      *
-     * 引数の既定は, 交換できて /info も読める応答. 片方だけ変えたいときは名前を付けて渡す.
+     * 引数の既定は交換できて /info も読める応答. 片方だけ変えたいときは名前を付けて渡す.
      */
     private suspend fun MockRequestHandleScope.studio(
         request: HttpRequestData,

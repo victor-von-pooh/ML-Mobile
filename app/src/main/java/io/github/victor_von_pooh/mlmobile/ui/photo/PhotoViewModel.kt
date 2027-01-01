@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 /**
  * 写真を縮小して送り, 推論の結果を読むまでの状態.
  *
- * `sealed interface` は, 取りうる状態を全てここに並べる型. `when` で書くと, 書き漏れをコンパイラが教えてくれる.
+ * `sealed interface` は取りうる状態を全てここに並べる型. `when` で書くと, 書き漏れをコンパイラが教えてくれる.
  */
 sealed interface PhotoSend {
     /** 何もしていない. 写真を選べる. */

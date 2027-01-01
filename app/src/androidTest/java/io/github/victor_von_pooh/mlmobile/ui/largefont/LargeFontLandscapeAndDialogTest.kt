@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 
 /**
  * 文字を最大 (fontScale 2.0) にしたときの, 横向きの低い画面と確認のダイアログのテスト.
- * 横向きは, 高さを [LANDSCAPE_HEIGHT_DP] に絞ったコンテナ (はみ出した所は切る) で描いて確認する.
+ * 横向きは高さを [LANDSCAPE_HEIGHT_DP] に絞ったコンテナ (はみ出した所は切る) で描いて確認する.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontLandscapeAndDialogTest {

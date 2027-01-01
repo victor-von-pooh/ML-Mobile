@@ -126,7 +126,7 @@ object PhotoReader {
      * [source] を, 向きを直し, 長い辺を [attempt] の上限に収めて, JPEG にする.
      *
      * 向きの直しと縮小を 1 つの [Matrix] (画像の移し方を表す 3 x 3 の行列) にまとめ, 白い下地の上に 1 度で描く.
-     * 下地を白にするのは, 透明な部分のある PNG を JPEG (透明を持てない) にしたときに黒くならないため.
+     * 下地を白にするのは透明な部分のある PNG を JPEG (透明を持てない) にしたときに黒くならないため.
      */
     private fun encode(source: Bitmap, fix: OrientationFix, attempt: ShrinkAttempt): ByteArray {
         val oriented = fix.applyTo(PixelSize(source.width, source.height))

@@ -82,7 +82,7 @@ import org.junit.runner.RunWith
 /**
  * 端末の文字の大きさを最大 (fontScale 2.0) にしたときの各画面のテスト.
  * 文が切れる, 横にはみ出す, 重なる, タップできる部品が 48dp 未満になる, のどれも起きないことを [assertFitsLargeFont] で調べ,
- * 大事な文が表示されていることも確認する. 画面ごとの描き方は, 通常の大きさのテストと同じ部品に状態を渡して作る.
+ * 大事な文が表示されていることも確認する. 画面ごとの描き方は通常の大きさのテストと同じ部品に状態を渡して作る.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeFontTest {

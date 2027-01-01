@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 
 /**
  * 学習のタブで, 何がいつ読み上げられるかのテスト.
- * 読み上げられる文は, liveRegion が付いた要素の文で確認する. 期待する文は固定の文字列で書く.
+ * 読み上げられる文は liveRegion が付いた要素の文で確認する. 期待する文は固定の文字列で書く.
  */
 @RunWith(AndroidJUnit4::class)
 class TrainingAnnouncementTest {
@@ -64,7 +64,7 @@ class TrainingAnnouncementTest {
     fun loadingAndProblemAreAnnouncedOnceEach() {
         state.value = Loadable()
         show()
-        // 読み込む前は, 読み上げる文が無い
+        // 読み込む前は読み上げる文が無い
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 
         state.value = Loadable(loading = true)
@@ -105,7 +105,7 @@ class TrainingAnnouncementTest {
     @Test
     fun stopRequestIsAnnouncedOnceFromAlwaysPresentContainer() {
         show()
-        // 停止を要求する前は, liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
+        // 停止を要求する前は liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
         composeRule.onNodeWithText("学習を止める").assert(!hasLiveRegionSelfOrAncestor)
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 
@@ -122,7 +122,7 @@ class TrainingAnnouncementTest {
     fun rerunStartIsAnnouncedOnceFromAlwaysPresentContainer() {
         state.value = Loadable(value = listOf(running.copy(state = "completed", stateName = "完了", epoch = EpochProgress(20.0, 20.0))))
         show()
-        // やり直す前は, liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
+        // やり直す前は liveRegion の読み上げが無い. ボタン自体は liveRegion に含まれない
         composeRule.onNodeWithText("同じ設定でやり直す").assert(!hasLiveRegionSelfOrAncestor)
         assertEquals(emptyList<String>(), composeRule.liveRegionAnnouncements())
 

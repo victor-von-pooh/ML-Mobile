@@ -88,7 +88,7 @@ class TrainingLabelsTest {
         )
         // 終わるまで出ない学習 (1 エポックだけなど) は欄を出さない
         assertNull(remainingMessage(first.copy(remainingAfterJson = null)))
-        // 状態が分からないジョブは, 最初のエポックの間とは限らないので「-」
+        // 状態が分からないジョブは最初のエポックの間とは限らないので「-」
         assertEquals(Message(R.string.value_none), remainingMessage(first.copy(state = "unknown")))
         // 終了処理中は欄を出さない
         assertNull(remainingMessage(running.copy(state = "finishing")))
@@ -170,7 +170,7 @@ class TrainingLabelsTest {
     @Test
     fun mapsRerunProblemsToMessages() {
         assertEquals(Message(R.string.training_rerun_conflict), rerunProblemMessage(ApiProblem.UnexpectedStatus(409)))
-        // 上限の文が付いた 409 は, その文を出す
+        // 上限の文が付いた 409 はその文を出す
         val limit = "同時に動かせる学習は 2 本までです。動いている学習が終わるのを待つか、学習を止めてから始めてください。"
         assertEquals(
             Message(R.string.training_rerun_limit, listOf(limit)),
@@ -178,7 +178,7 @@ class TrainingLabelsTest {
         )
         assertEquals(Message(R.string.training_rerun_refused), rerunProblemMessage(ApiProblem.UnexpectedStatus(400)))
         assertEquals(Message(R.string.training_stop_not_found), rerunProblemMessage(ApiProblem.NotFound))
-        // 届いた後の失敗は, 開始したか分からないことを伝える
+        // 届いた後の失敗は開始したか分からないことを伝える
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.ServerError(502)))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.TimedOut))
         assertEquals(Message(R.string.training_rerun_no_answer), rerunProblemMessage(ApiProblem.UnreadableBody))

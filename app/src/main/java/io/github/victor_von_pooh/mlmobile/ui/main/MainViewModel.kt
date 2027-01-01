@@ -39,7 +39,7 @@ data class SelectedProblem(val id: String, val name: String, val parts: List<Str
  * (各タブの画面の ViewModel はタブの行き先ごとに作られるので, タブの間で値を渡すにはその外側のものに持たせる).
  * ML-Studio との接続の画面に移ると行き先ごと消えるので, 選んだ問題も消える (接続先が替わると問題も替わるため).
  *
- * 選んだ問題は [SavedStateHandle] に書く. SavedStateHandle は, 画面の回転に加えて, バックグラウンドに回ったアプリを
+ * 選んだ問題は [SavedStateHandle] に書く. SavedStateHandle は画面の回転に加えて, バックグラウンドに回ったアプリを
  * Android がメモリを空けるために止めて開き直したときにも値を戻してくれる保存先 (書けるのは文字や数などの小さな値だけ).
  *
  * @param savedState 画面の行き先ごとの小さな値の保存先. 作り方 [factory] が Android から受け取って渡す
@@ -113,8 +113,8 @@ class MainViewModel(
     private val _requestedFromResult = MutableStateFlow(false)
 
     /**
-     * [requestedJob] が, 結果の詳細から開く要求かどうか. 学習のタブは, そのジョブが一覧に無いときに理由を表示する
-     * (結果の元になった学習は, ジョブを消したなどで一覧に無いことがあるため).
+     * [requestedJob] が, 結果の詳細から開く要求かどうか. 学習のタブはそのジョブが一覧に無いときに理由を表示する
+     * (結果の元になった学習はジョブを消したなどで一覧に無いことがあるため).
      */
     val requestedFromResult: StateFlow<Boolean> = _requestedFromResult.asStateFlow()
 
@@ -165,7 +165,7 @@ class MainViewModel(
      */
     fun select(problem: SelectedProblem) {
         val current = _selected.value
-        // 一覧にある問題は, 一覧の段の並びに従う (段が 1 つに減った問題は空に戻す)
+        // 一覧にある問題は一覧の段の並びに従う (段が 1 つに減った問題は空に戻す)
         val parts = problem.parts.ifEmpty {
             loadedProblems.firstOrNull { it.id == problem.id }?.parts
                 ?: if (current?.id == problem.id) current.parts else emptyList()
@@ -218,7 +218,7 @@ class MainViewModel(
         /**
          * この ViewModel の作り方.
          *
-         * `createSavedStateHandle()` は, 作る ViewModel の行き先に結んだ保存先を Android から受け取る.
+         * `createSavedStateHandle()` は作る ViewModel の行き先に結んだ保存先を Android から受け取る.
          * コンテナ (AppContainer) は引数でなく, Android から受け取る Application から取る (選んだ問題をウィジェットに渡すためだけに使うので,
          * 画面の呼び出し側の引数を増やさない).
          */

@@ -147,15 +147,15 @@ fun resultTitleMessage(result: InferenceResult, others: List<InferenceResult>, p
  * 一覧 [results] の全ての結果の題を, 結果の識別子ごとに返す. 一覧の全体を 1 回だけ見る (画面は一覧が変わったときだけ作り直す).
  *
  * 同じ分に作られた結果は時刻だけでは見分けられないので, 括弧で手がかりを添える (「12/10 22:53 の結果 (1 段目「天気」)」).
- * 段に分けた問題の結果は, 段の呼び名 ([partTitleMessage]. つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
- * 段の呼び名の順は, 問題の段の並び [parts] から決める.
- * 段の無い結果は, 同じ一覧に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
+ * 段に分けた問題の結果は段の呼び名 ([partTitleMessage]. つないだ最終の答えなら「全てをつないだ最終の答え」) を常に添える.
+ * 段の呼び名の順は問題の段の並び [parts] から決める.
+ * 段の無い結果は同じ一覧に同じ時刻の結果が他にあるときだけ, 種類 (「画像」など) を添える.
  * 時刻が無いか読めない結果は「作成日時の分からない結果 (画像)」のように, 段か種類を題にする.
  * それでも同じ題が残る結果 (同じ分の同じ種類など) は, 手がかりに作成の順の通し番号を添える (「(画像 1)」「(画像 2)」).
  * 作成日時 (秒まで) の古い方から 1, 2, … と数える. 日時は時差を直した実際の時刻で比べる (時差の無い時刻は端末の時差で読む).
  * 作成日時が同じ, または読めないときは, 一覧 (新しい順) の後ろを古い方とする.
- * 読めない日時と null は, 読めた日時より新しい側 (最後の番号) に置く.
- * 作成日時が読める結果は, 新しい結果が増えても番号が変わらない. 古い結果が一覧から消えると, 番号は詰まる.
+ * 読めない日時と null は読めた日時より新しい側 (最後の番号) に置く.
+ * 作成日時が読める結果は新しい結果が増えても番号が変わらない. 古い結果が一覧から消えると, 番号は詰まる.
  */
 fun resultTitles(results: List<InferenceResult>, parts: List<String> = emptyList()): Map<String, Message> {
     val perMinute = results.groupingBy { formatTime(it.createdAt) }.eachCount()
@@ -182,7 +182,7 @@ fun resultTitles(results: List<InferenceResult>, parts: List<String> = emptyList
     return titleParts.mapValues { (id, title) ->
         val clue = title.clue?.let { clue -> numbers[id]?.let { Message(R.string.results_title_clue_number, listOf(clue, it)) } ?: clue }
         when {
-            // 時刻の無い結果は, 必ず段か種類の手がかりを持つ
+            // 時刻の無い結果は必ず段か種類の手がかりを持つ
             title.time == null -> Message(R.string.results_title_no_time, listOfNotNull(clue))
             clue != null -> Message(R.string.results_title_with_clue, listOf(title.time, clue))
             else -> Message(R.string.results_card_title, listOf(title.time))
@@ -223,7 +223,7 @@ fun findResult(results: List<InferenceResult>?, id: String): InferenceResult? =
  */
 fun reasonRest(head: String, reason: String?, level: BriefLevel? = null): String {
     if (reason.isNullOrBlank()) return ""
-    // removePrefix は, その文字で始まっていればその部分を取り除く
+    // removePrefix はその文字で始まっていればその部分を取り除く
     return when {
         reason.startsWith(head) -> reason.removePrefix(head)
         level == BriefLevel.Unknown -> "。$reason"

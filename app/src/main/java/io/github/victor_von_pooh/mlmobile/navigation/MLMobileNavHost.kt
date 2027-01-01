@@ -21,7 +21,7 @@ import io.github.victor_von_pooh.mlmobile.ui.settings.SettingsViewModel
 /**
  * 外の行き先 (ML-Studio との接続, 接続した後の画面, 設定) と画面を結ぶ. 戻る操作の履歴は navController が持つ.
  *
- * ML-Studio との接続の画面と, 接続した後の画面は, どちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
+ * ML-Studio との接続の画面と, 接続した後の画面はどちらか 1 つだけを戻る操作の履歴に置く. 片方へ移るときに
  * もう片方を履歴から外す (接続先を消した後に「戻る」で古い接続先の画面に戻らないため).
  * どちらの画面でも「戻る」はアプリを閉じる.
  *
@@ -36,11 +36,11 @@ fun MLMobileNavHost(container: AppContainer) {
     CompositionLocalProvider(LocalScreenNames provides names) {
         val navController = rememberNavController()
         NavHost(navController = navController, startDestination = ConnectRoute()) {
-            // composable<型> は, その型の行き先に来たときに表示する画面を決める
+            // composable<型> はその型の行き先に来たときに表示する画面を決める
             composable<ConnectRoute> { backStackEntry ->
                 // 行き先の引数は toRoute で型のまま取り出す
                 val route: ConnectRoute = backStackEntry.toRoute()
-                // viewModel() は, 同じ行き先の間は同じ ViewModel を返す (画面の回転でも作り直さない)
+                // viewModel() は同じ行き先の間は同じ ViewModel を返す (画面の回転でも作り直さない)
                 val viewModel: ConnectViewModel = viewModel(factory = ConnectViewModel.factory(container))
                 ConnectScreen(
                     viewModel = viewModel,
@@ -76,7 +76,7 @@ fun MLMobileNavHost(container: AppContainer) {
 /** 接続した後の画面へ移り, ML-Studio との接続の画面を履歴から外す. */
 internal fun NavController.openMain() {
     navigate(MainRoute) {
-        // popUpTo<型> は, その型の行き先まで履歴を戻す. inclusive = true でその行き先も外す
+        // popUpTo<型> はその型の行き先まで履歴を戻す. inclusive = true でその行き先も外す
         popUpTo<ConnectRoute> { inclusive = true }
     }
 }

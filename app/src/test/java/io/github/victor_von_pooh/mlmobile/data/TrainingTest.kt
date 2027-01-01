@@ -238,9 +238,9 @@ class TrainingTest {
             return StudioClient(store, StudioApi(MockEngine { throw error })).rerunJob("j2")
         }
 
-        // 送る前の失敗 (接続できない) は, 学習を開始していない
+        // 送る前の失敗 (接続できない) は学習を開始していない
         assertEquals(ApiResult.Failed(ApiProblem.Unreachable), rerunWith(java.net.ConnectException("つながらない")))
-        // 送った後に切れた場合と時間切れは, ML-Studio に届いている場合がある
+        // 送った後に切れた場合と時間切れは ML-Studio に届いている場合がある
         assertEquals(ApiResult.Failed(ApiProblem.LostAfterSending), rerunWith(java.io.IOException("途中で切れた")))
         assertEquals(ApiResult.Failed(ApiProblem.TimedOut), rerunWith(java.net.SocketTimeoutException("応答が来ない")))
     }
@@ -252,7 +252,7 @@ class TrainingTest {
         assertTrue(TrainingJob(job = "j", state = "failed").canRerun)
         assertFalse(TrainingJob(job = "j", state = "running").canRerun)
         assertFalse(TrainingJob(job = "j", state = "finishing").canRerun)
-        // 状態が分からないジョブは, 終わった時刻があっても表示しない
+        // 状態が分からないジョブは終わった時刻があっても表示しない
         assertFalse(TrainingJob(job = "j", state = "unknown", finishedAt = "2026-11-30T21:05:00+09:00").canRerun)
     }
 

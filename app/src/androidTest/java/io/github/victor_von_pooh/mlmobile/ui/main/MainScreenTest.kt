@@ -133,7 +133,7 @@ class MainScreenTest {
     fun startsAtProblemsTab() {
         show()
 
-        // 上の帯の題は, アプリの名前でなく今のタブの画面の名前
+        // 上の帯の題はアプリの名前でなく今のタブの画面の名前
         composeRule.onNodeWithText("ML-Mobile").assertDoesNotExist()
         composeRule.onNodeWithText("問題の一覧と進捗")
             .assertIsDisplayed()
@@ -238,7 +238,7 @@ class MainScreenTest {
         val mainViewModel = MainViewModel(SavedStateHandle())
         show(mainViewModel)
 
-        // 選ぶ前は, 問題のタブで選ぶように案内する
+        // 選ぶ前は問題のタブで選ぶように案内する
         composeRule.onNodeWithText("学習").performClick()
         composeRule.onNodeWithText("問題のタブで問題を選んでください。").assertIsDisplayed()
 
@@ -296,7 +296,7 @@ class MainScreenTest {
         show(mainViewModel, shortcutRequests = requests)
         composeRule.runOnIdle { mainViewModel.select(SelectedProblem("a1b2c3d4e5f6", "解約の引き止め")) }
 
-        // 「学習」と「写真」のショートカットは, どちらも選んでいた問題の名前を表示して開く
+        // 「学習」と「写真」のショートカットはどちらも選んでいた問題の名前を表示して開く
         for ((target, tab) in listOf(ShortcutTarget.Training to "学習", ShortcutTarget.Photo to "写真")) {
             composeRule.runOnIdle { requests.post(target) }
             composeRule.waitUntil(5_000) { requests.request.value == null }

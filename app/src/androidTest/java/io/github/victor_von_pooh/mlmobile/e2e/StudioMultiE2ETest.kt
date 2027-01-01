@@ -69,7 +69,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 接続コードは使い捨てなので, 必要になるたびに `scripts/studio-e2e-server.py` のエンドポイントから新しいコードを取得する.
  * instrumentation の引数 (`studioMultiPortA` など) が無いとき (手元や android-ui の全部の実行) は何もせずスキップする.
  *
- * QR コードをカメラで読み取る部分は, 端末が無いと確認できない.
+ * QR コードをカメラで読み取る部分は端末が無いと確認できない.
  * そこで, 読み取った後の処理 (中身の解析, 接続コードの交換, 保存) には [ConnectViewModel.onScanned] で直接渡す.
  * 設定の「新しい ML-Studio を追加」は, タップせずに表示だけ確認する.
  * 名前解決の差し替えは [StudioE2ETest] と同じにする. アプリの設定や宛先の検査は緩めない.
@@ -84,7 +84,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 7. 今使っている B を削除すると A に替わる. 最後の 1 件の A を削除すると, 接続の画面に「QR コードを読み取る」が表示される
  *
  * 上の流れの途中で, 切り替えた後の写真の履歴の消去と, ショートカットで開く学習のタブも確認する.
- * 写真の履歴は, 推論の代わりに履歴の保存先へ直接 1 件追加し, 切り替えた後に保存先が空になることを確認する (推論は StudioE2ETest で確認する).
+ * 写真の履歴は推論の代わりに履歴の保存先へ直接 1 件追加し, 切り替えた後に保存先が空になることを確認する (推論は StudioE2ETest で確認する).
  *
  * 別のテストで, 次の 3 つを確認する.
  * - 切り替えた後のウィジェットと通知: 下の [widgetAndNotificationsFollowTheActiveStudioAfterSwitching] の KDoc に書く
@@ -330,7 +330,7 @@ class StudioMultiE2ETest {
 
     /**
      * 接続プールの接続を全て消す. 名前解決を失敗させても, 前に開いた接続が残っていると, それを使い回して届いてしまうため.
-     * 追加した直後は, 名前の表を読む処理 (`GET /names`) などが裏で通信していることがある. 使用中の接続は [okhttp3.ConnectionPool.evictAll] で
+     * 追加した直後は名前の表を読む処理 (`GET /names`) などが裏で通信していることがある. 使用中の接続は [okhttp3.ConnectionPool.evictAll] で
      * 消えず, 通信が終わってからプールに戻るので, 接続が 0 になるまで消し直す.
      */
     private fun dropPooledConnections() {
@@ -402,14 +402,14 @@ class StudioMultiE2ETest {
      * - 通知: 実際のワーカーと同じ構成の Poller ([trainingEventsPollerOf]) が, 実際の ML-Studio で完了した学習から通知を表示する.
      *   表示された通知は NotificationManager の `activeNotifications` から読む
      *
-     * A の学習は, `studio-e2e-server.py` の `/train` で任意のタイミングで完了させる (数エポックの学習が完了するまで待つ).
+     * A の学習は `studio-e2e-server.py` の `/train` で任意のタイミングで完了させる (数エポックの学習が完了するまで待つ).
      * 流れは次のとおり.
      * 1. B を今使う状態にする. B を確認した後に A の学習が完了しても, 通知は表示されない
      * 2. A に切り替える. 切り替える前に完了した学習は通知されない. A の問題を選ぶと, ウィジェットに A の問題の名前が表示される
      * 3. A の学習が完了し, A の通知が表示される
      * 4. B に切り替える. 通知は残る. ウィジェットに A の問題は表示されず, B の問題を選ぶと B の問題の名前が表示される
      * 5. A の通知の PendingIntent を送ると, アプリが保存した開く要求に A の接続先のキーが含まれる.
-     *    この要求は, B に接続したテスト側の画面に手動で渡す. 画面は要求を使わずに削除し, 問題の選択を変えず, 学習のタブも開かない
+     *    この要求は B に接続したテスト側の画面に手動で渡す. 画面は要求を使わずに削除し, 問題の選択を変えず, 学習のタブも開かない
      *
      * 実際の Activity が要求を保存する部分と, 実際の画面が要求を削除する部分を, 1 つの流れでは確認しない.
      * 要求を保存する部分は [io.github.victor_von_pooh.mlmobile.notification.OpenRequestIntentTest] が, 画面が削除する部分はこのテストの手動の受け渡しが確認する.
@@ -506,7 +506,7 @@ class StudioMultiE2ETest {
         }
     }
 
-    /** 保存済みの接続先から [url] に切り替え, 切り替わったことを確認する. 画面のダイアログを使う切り替えは, 別のテストで確認する. */
+    /** 保存済みの接続先から [url] に切り替え, 切り替わったことを確認する. 画面のダイアログを使う切り替えは別のテストで確認する. */
     private fun switchTo(url: String) {
         val result = runBlocking { container.connectionStore.switchTo(url) }
         assertEquals(io.github.victor_von_pooh.mlmobile.data.SwitchResult.Switched, result)
@@ -569,7 +569,7 @@ class StudioMultiE2ETest {
 
     /**
      * 実際の ML-Studio から新しい接続コードを取得し, QR コードを読み取った後と同じ処理で追加する.
-     * 処理の内容は, 中身の解析, 接続コードの交換, 情報の取得, 保存の順. 接続して保存するまで待つ.
+     * 処理の内容は中身の解析, 接続コードの交換, 情報の取得, 保存の順. 接続して保存するまで待つ.
      */
     private fun pair(host: String, port: String, control: String) {
         val status = pairStatus(host, port, control)
