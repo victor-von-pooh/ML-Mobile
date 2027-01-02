@@ -7,6 +7,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.MonitorMode
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Message
@@ -251,13 +252,65 @@ class TrainingLabelsTest {
         // 読み上げは割合だけ (数は数の行が読む)
         assertEquals(
             Message(R.string.training_epoch_progress_description, listOf(60)),
-            epochProgressMessage(EpochProgress(12.0, 20.0)),
+            progressBarMessage(epochFraction(EpochProgress(12.0, 20.0))),
         )
         // 全体が分からない, 今が分からないときは進捗バーを表示しない
         listOf(EpochProgress(3.0, null), EpochProgress(3.0, 0.0), EpochProgress(3.0, 2.0), EpochProgress(null, 20.0), null).forEach {
             assertNull(epochFraction(it))
-            assertNull(epochProgressMessage(it))
+            assertNull(progressBarMessage(epochFraction(it)))
         }
+    }
+
+    private val items = TrainingJob(
+        job = "j", state = "running", epoch = EpochProgress(1.0, 1.0), progressUnit = "items", itemCount = ItemCount(300.0, 1200.0),
+    )
+
+    @Test
+    fun formatsItemCount() {
+        // 3 桁ごとに「,」で区切る (ML-Studio の画面と同じ)
+        assertEquals(Message(R.string.training_items_of, listOf("300", "1,200")), itemsMessage(ItemCount(300.0, 1200.0)))
+        assertEquals(Message(R.string.training_items_of, listOf("0", "1,200")), itemsMessage(ItemCount(0.0, 1200.0)))
+        // 全体が分からないか使えない値なら, 終えた件数だけ
+        listOf(null, 0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, 2.0).forEach {
+            assertEquals(Message(R.string.training_items_current, listOf("300")), itemsMessage(ItemCount(300.0, it)))
+        }
+        listOf(null, ItemCount(null, 1200.0), ItemCount(Double.NaN, 1200.0)).forEach {
+            assertEquals(Message(R.string.value_none), itemsMessage(it))
+        }
+    }
+
+    @Test
+    fun progressOfItemsNeverUsesEpoch() {
+        assertEquals(ProgressRow(R.string.training_items, Message(R.string.training_items_of, listOf("300", "1,200"))), progressRow(items))
+        assertEquals(0.25f, progressFraction(items)!!, 0.0001f)
+        // 数え始める前は「-」. ML-Studio が返す 1 エポックの学習と同じ値 (1 / 1) は使わない
+        val waiting = items.copy(itemCount = null)
+        assertEquals(ProgressRow(R.string.training_items, Message(R.string.value_none)), progressRow(waiting))
+        assertNull(progressFraction(waiting))
+        // 終わった後と終了処理中は件数が残らないので, 欄を出さない
+        listOf("finishing", "completed", "stopped", "failed").forEach {
+            assertNull(it, progressRow(waiting.copy(state = it)))
+            assertNull(it, progressFraction(waiting.copy(state = it)))
+        }
+    }
+
+    @Test
+    fun progressOfEpochsStaysTheSame() {
+        // 単位を返さない古い ML-Studio と知らない単位も, エポックの欄になる
+        listOf(null, "epochs", "steps").forEach { unit ->
+            val job = TrainingJob(job = "j", state = "running", epoch = EpochProgress(3.0, 20.0), progressUnit = unit)
+            assertEquals(ProgressRow(R.string.training_epoch, Message(R.string.training_epoch_of, listOf(3, 20))), progressRow(job))
+            assertEquals(0.15f, progressFraction(job)!!, 0.0001f)
+            assertEquals(ProgressRow(R.string.training_epoch, Message(R.string.value_none)), progressRow(job.copy(epoch = null, state = "completed")))
+        }
+    }
+
+    @Test
+    fun itemsHaveNoRemainingTime() {
+        // 前に途中まで終えた分は一瞬で進み, 見積もりが大きく外れるので, 値があっても出さない
+        assertNull(remainingMessage(items.copy(remainingSec = 700.0)))
+        assertNull(remainingMessage(items.copy(remainingAfterJson = JsonPrimitive("epoch"))))
+        assertNull(remainingMessage(items.copy(state = null)))
     }
 
     @Test

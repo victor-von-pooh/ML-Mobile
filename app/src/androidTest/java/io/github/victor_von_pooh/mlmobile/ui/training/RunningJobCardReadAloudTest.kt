@@ -1,6 +1,7 @@
 package io.github.victor_von_pooh.mlmobile.ui.training
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -8,9 +9,11 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -59,6 +62,29 @@ class RunningJobCardReadAloudTest {
         composeRule.onNode(hasContentDescription("経過時間 2 分")).assertExists()
         // カードには liveRegion を付けない (付けると, 経過時間が変わるたびにカードが読み上げ直される)
         assertEquals(0, composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun itemsCardReadsCountAndDoesNotPromiseACurve() {
+        val items = job.copy(job = "job-i", epoch = EpochProgress(1.0, 1.0), progressUnit = "items", itemCount = ItemCount(300.0, 1200.0))
+        composeRule.setContent {
+            NamedTheme {
+                RunningJobsContent(
+                    state = Loadable(value = listOf(RunningJob("p1", "解約の引き止め", items)), loadedAtMs = 0L),
+                    failed = 0,
+                    nowMs = 0L,
+                    onOpen = {}, onRetry = {}, onOpenConnect = {},
+                )
+            }
+        }
+
+        val node = composeRule.onNode(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNode()
+        assertEquals(
+            listOf("解約の引き止め", "実行中", "終えた件数 300 / 1,200 件"),
+            node.config.getOrNull(SemanticsProperties.ContentDescription),
+        )
+        assertEquals("この問題を選ぶ", node.config.getOrNull(SemanticsActions.OnClick)?.label)
+        composeRule.onNodeWithText("タップすると、その問題を選びます。loss の曲線がある学習では曲線も表示します。").assertExists()
     }
 
     @Test

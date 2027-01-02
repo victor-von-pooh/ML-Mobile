@@ -39,6 +39,13 @@ class TileDisplayTest {
     }
 
     @Test
+    fun runningShowsItemCount() {
+        val shown = display(job("running").copy(items = 300, itemsTotal = 1200))
+        assertEquals("実行中 300 / 1,200 件", shown.subtitle)
+        assertEquals("実行中 1,200 件中 300 件", shown.spoken)
+    }
+
+    @Test
     fun noteIsPlacedBeforeThePeriodOfASentence() {
         val stale = display(WidgetState.NoProblem, WidgetFailure.Unreadable)
         assertEquals("問題を選んでいません (古い)。", stale.subtitle)

@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.dp
 import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
-import io.github.victor_von_pooh.mlmobile.data.EpochProgress
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.sortRunning
@@ -16,7 +15,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.Serializable
+import io.github.victor_von_pooh.mlmobile.ui.training.formatCount
 import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
+import io.github.victor_von_pooh.mlmobile.ui.training.usableTotal
 
 /**
  * ウィジェットに表示する学習の状態.
@@ -44,12 +45,14 @@ sealed interface WidgetState {
      * 学習のジョブ 1 つ. 選んだ問題のジョブか, 問題を選んでいないときの実行中の学習 ([runningWidgetState]).
      *
      * @property state ジョブの状態の値 (`running` など. [JobState.of] で型にする)
-     * @property epoch 今のエポック. 分からなければ null
-     * @property epochTotal エポックの全体. 分からなければ null
+     * @property epoch 今のエポック. 分からないときと, 件数で数える学習では null
+     * @property epochTotal エポックの全体. 分からないときと, 件数で数える学習では null
      * @property jobId ジョブの識別子. 問題を選んでいないときの実行中の学習だけ持つ (タップしたときにその曲線まで開くため). 選んだ問題のジョブでは null
      * @property others 表示したジョブのほかに実行中の学習が何件あるか. 問題を選んでいないときだけ 1 以上になる
      * @property connection 読んだときの接続先のキー ([connectionKeyOf]). 問題を選んでいないときの実行中の学習だけ持つ
      *   (接続先が替わったら捨て, タップしたときも前の ML-Studio の問題を開かないため)
+     * @property items 件数で数える学習の, 終えた件数. 分からないときと, エポックで数える学習では null
+     * @property itemsTotal 件数で数える学習の, 全体の件数. 分からないときと, エポックで数える学習では null
      */
     // jobId != null は「問題を選んでいないときの実行中の 1 件」のフラグを兼ねる (選んだ問題のジョブは null)
     @Serializable
@@ -64,6 +67,8 @@ sealed interface WidgetState {
         val connection: Int? = null,
         // 状態の名前 (ML-Studio が返す). 古い ML-Studio と, 名前を持つ前に保存した状態は null
         val stateName: String? = null,
+        val items: Int? = null,
+        val itemsTotal: Int? = null,
     ) : WidgetState
 
     /** 学習の状態を読めなかった (前に読めた状態が無いとき). [needsReconnect] は 401 で, 接続し直すと直る. */
@@ -142,8 +147,7 @@ fun widgetStateOf(
             if (job == null) {
                 WidgetState.NoTraining(problem.id, problem.name)
             } else {
-                val (current, total) = epochOf(job.epoch)
-                WidgetState.Job(problem.id, problem.name, job.state, current, total, stateName = job.stateName)
+                WidgetState.Job(problem.id, problem.name, job.state, null, null, stateName = job.stateName).withProgress(job)
             }
         }
     }
@@ -169,11 +173,10 @@ fun runningWidgetState(running: ApiResult<RunningJobs>?, connection: Int? = null
             if (first == null) {
                 WidgetState.NoProblem
             } else {
-                val (current, total) = epochOf(first.job.epoch)
                 WidgetState.Job(
-                    first.problem, first.problemName, first.job.state, current, total, first.job.job, items.size - 1, connection,
+                    first.problem, first.problemName, first.job.state, null, null, first.job.job, items.size - 1, connection,
                     stateName = first.job.stateName,
-                )
+                ).withProgress(first.job)
             }
         }
     }
@@ -219,14 +222,20 @@ fun mergeRunningSnapshot(
     return WidgetSnapshot(fresh, nowMillis)
 }
 
-/**
- * エポックの進捗を整数の組にする. 全体が 0 以下, 有限でない, 今のエポックより小さいときは全体を分からないことにする
- * (「3 / 0」を表示しないため. 学習のタブの `epochMessage` と同じ決め).
- */
-private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
-    val current = epoch?.current?.takeIf { it.isFinite() } ?: return null to null
-    val total = epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
-    return Math.round(current).toInt() to total?.let { Math.round(it).toInt() }
+/** ジョブ [job] の進み具合を入れる. 件数で数える学習は件数だけ, 他はエポックだけを入れる. */
+private fun WidgetState.Job.withProgress(job: TrainingJob): WidgetState.Job =
+    if (job.countsItems) {
+        val (current, total) = wholeNumbers(job.itemCount?.current, job.itemCount?.total)
+        copy(items = current, itemsTotal = total)
+    } else {
+        val (current, total) = wholeNumbers(job.epoch?.current, job.epoch?.total)
+        copy(epoch = current, epochTotal = total)
+    }
+
+/** 今の数と全体の数を整数の組にする. 使えない全体の数は分からないことにする (学習のタブと同じ [usableTotal]). */
+private fun wholeNumbers(current: Double?, total: Double?): Pair<Int?, Int?> {
+    val now = current?.takeIf { it.isFinite() } ?: return null to null
+    return Math.round(now).toInt() to usableTotal(now, total)?.let { Math.round(it).toInt() }
 }
 
 /**
@@ -234,7 +243,7 @@ private fun epochOf(epoch: EpochProgress?): Pair<Int?, Int?> {
  *
  * @property problem 問題の行. 問題が決まらない状態では null
  * @property status 状態の行
- * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックは言い換える)
+ * @property statusSpoken 状態の行の読み上げ用の文 (「12 / 20」の「/」を読ませないため, エポックと件数は言い換える)
  * @property notice 再読み込みに失敗したときの 1 行. 失敗していなければ null
  * @property updated 最後に更新した時刻の行
  * @property compactStatus 小さい表示 ([WidgetSize.Small]) の 1 行に表示する状態. 長い案内は短くする
@@ -332,10 +341,9 @@ fun widgetText(snapshot: WidgetSnapshot?, names: ScreenNames, zone: ZoneId = Zon
             compact = Message(if (state.needsReconnect) R.string.widget_reconnect_compact else R.string.widget_unreadable_compact)
         }
         is WidgetState.Job -> {
-            status = withOthers(jobMessage(state, names), state.others)
-            if (JobState.of(state.state) == JobState.Running && state.epoch != null && state.epochTotal != null) {
-                spoken = withOthers(Message(R.string.widget_running_spoken, listOf(runningName(names), state.epoch, state.epochTotal)), state.others)
-            }
+            val job = jobText(state, names)
+            status = withOthers(job.status, state.others)
+            spoken = withOthers(job.spoken, state.others)
         }
     }
     return WidgetText(problem, status, spoken ?: status, notice, updated, compact ?: status)
@@ -354,18 +362,36 @@ fun runningName(names: ScreenNames): String = names.name(ScreenNames.STATES, RUN
 /** 段階の状態の名前の表の, 実行中のキー. */
 private const val RUNNING_KEY = "running"
 
-/** ジョブの状態の行. 動いている間は「実行中 12 / 20」, 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
-private fun jobMessage(job: WidgetState.Job, names: ScreenNames): Message =
+/** 状態の行 [status] と, その読み上げ用の文 [spoken]. 言い換えが要らなければ同じ文. */
+data class StatusText(val status: Message, val spoken: Message = status)
+
+/**
+ * 動いているジョブ [job] の状態の文. エポックで数える学習は「実行中 12 / 20」, 件数で数える学習は「実行中 300 / 1,200 件」.
+ * 数が分からなければ状態の名前だけにする. ウィジェットとタイルが使う.
+ */
+fun runningText(job: WidgetState.Job, names: ScreenNames): StatusText {
+    val running = runningName(names)
+    return when {
+        job.items != null && job.itemsTotal != null -> {
+            val args = listOf(running, formatCount(job.items), formatCount(job.itemsTotal))
+            StatusText(Message(R.string.widget_running_items_of, args), Message(R.string.widget_running_items_spoken, args))
+        }
+        job.items != null -> StatusText(Message(R.string.widget_running_items_current, listOf(running, formatCount(job.items))))
+        job.epoch != null && job.epochTotal != null -> {
+            val args = listOf(running, job.epoch, job.epochTotal)
+            StatusText(Message(R.string.widget_running_of, args), Message(R.string.widget_running_spoken, args))
+        }
+        job.epoch != null -> StatusText(Message(R.string.widget_running_current, listOf(running, job.epoch)))
+        else -> StatusText(jobStateName(job.stateName, job.state))
+    }
+}
+
+/** ジョブの状態の文. 動いている間は [runningText], 終わった後は通知と同じ文. 状態の語は学習のタブと同じ. */
+private fun jobText(job: WidgetState.Job, names: ScreenNames): StatusText =
     when (JobState.of(job.state)) {
-        JobState.Running ->
-            when {
-                job.epoch != null && job.epochTotal != null ->
-                    Message(R.string.widget_running_of, listOf(runningName(names), job.epoch, job.epochTotal))
-                job.epoch != null -> Message(R.string.widget_running_current, listOf(runningName(names), job.epoch))
-                else -> jobStateName(job.stateName, job.state)
-            }
-        JobState.Finishing, JobState.Unknown -> jobStateName(job.stateName, job.state)
-        JobState.Completed -> Message(R.string.notification_training_completed)
-        JobState.Stopped -> Message(R.string.notification_training_stopped)
-        JobState.Failed -> Message(R.string.notification_training_failed)
+        JobState.Running -> runningText(job, names)
+        JobState.Finishing, JobState.Unknown -> StatusText(jobStateName(job.stateName, job.state))
+        JobState.Completed -> StatusText(Message(R.string.notification_training_completed))
+        JobState.Stopped -> StatusText(Message(R.string.notification_training_stopped))
+        JobState.Failed -> StatusText(Message(R.string.notification_training_failed))
     }

@@ -73,6 +73,20 @@ data class EpochProgress(
     val total: Double? = null,
 )
 
+/**
+ * 件数で数える学習の, 終えた件数と全体の件数 (`item_count`).
+ *
+ * 数を小数で受け取る理由は [EpochProgress] と同じ. 全体が分からなければ [total] は null.
+ */
+@Serializable
+data class ItemCount(
+    val current: Double? = null,
+    val total: Double? = null,
+)
+
+/** 進み具合の単位 (`progress_unit`) のうち, 件数で数えることを表す値. */
+private const val ITEMS_UNIT = "items"
+
 /** 指標の良い向き (早期終了の `mode`). */
 enum class MonitorMode {
     /** 小さいほど良い (`min`). */
@@ -139,7 +153,9 @@ private fun JsonObject.positiveInt(name: String): Int? {
  * @property stateName 状態の名前 (「終了処理中」など. ML-Studio が返す). 古い ML-Studio は返さないので null
  * @property startedAt 起動した時刻. 無ければ null
  * @property finishedAt 終わった時刻. 動いている間は null
- * @property epoch エポックの進捗. 無ければ null
+ * @property epoch エポックの進捗. 無ければ null. 件数で数える学習では 1 エポックの学習と同じ値が入るので, 画面には出さない
+ * @property progressUnit 進み具合を数える単位の値 (`epochs`, `items`). 読むときに [countsItems] で見分ける. 単位を返さない古い ML-Studio では null
+ * @property itemCount 件数で数える学習の件数. 数え始める前と終わった後, エポックで数える学習では null
  * @property elapsedSec 経過の秒. 無ければ null
  * @property remainingSec 残りの秒の目安. 最初のエポックを終えるまでと, 求められなければ null
  * @property mayStopEarlyJson 学習の設定で早期終了を使うかの JSON のまま. 読むときに [mayStopEarly] で型にする
@@ -160,6 +176,8 @@ data class TrainingJob(
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
     val epoch: EpochProgress? = null,
+    @SerialName("progress_unit") val progressUnit: String? = null,
+    @SerialName("item_count") val itemCount: ItemCount? = null,
     @SerialName("elapsed_sec") val elapsedSec: Double? = null,
     @SerialName("remaining_sec") val remainingSec: Double? = null,
     @SerialName("may_stop_early") val mayStopEarlyJson: JsonElement? = null,
@@ -168,6 +186,12 @@ data class TrainingJob(
     val part: String? = null,
     @SerialName("early_stop") val earlyStopJson: JsonElement? = null,
 ) {
+    /**
+     * 進み具合をエポックでなく, 終えた件数で数える学習か (グループ分けなど, 1 件ずつ処理する学習). この学習には loss の曲線が無い.
+     * 単位を返さない古い ML-Studio と, 知らない単位は, エポックで数える学習として扱う.
+     */
+    val countsItems: Boolean get() = progressUnit == ITEMS_UNIT
+
     /** 学習の設定で早期終了を使うか. 真なら残りの秒は上限. 真偽値の true のときだけ真 (無い, 崩れた値, 古い ML-Studio は偽). */
     val mayStopEarly: Boolean get() = (mayStopEarlyJson as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
 
@@ -290,9 +314,9 @@ suspend fun StudioClient.fetchCurve(job: String): ApiResult<Curve> =
     get(curvePath(job) ?: return ApiResult.Failed(ApiProblem.NotFound), Curve.serializer())
 
 /**
- * ジョブ [job] に, エポックの区切りで止めるよう要求する. 返るのは要求した後のジョブ 1 件.
+ * ジョブ [job] に, 区切りの良い所で止めるよう要求する. 返るのは要求した後のジョブ 1 件.
  *
- * 要求した直後は状態がまだ `running` のことがある (止まるのはエポックの区切りの後). 止まったかは
+ * 要求した直後は状態がまだ `running` のことがある (止まるのは, エポックの区切りか, 今処理している分を終えた後). 止まったかは
  * 呼んだ側が一覧を再読み込みして確認する.
  */
 suspend fun StudioClient.stopJob(job: String): ApiResult<TrainingJob> =

@@ -221,6 +221,20 @@ class RunningJobsTest {
     }
 
     @Test
+    fun keepsItemCountOnNewRoute() = runTest {
+        val body = """
+            {"items": [{"problem": "p1", "job": "job-items", "state": "running", "epoch": {"current": 1, "total": 1},
+              "progress_unit": "items", "item_count": {"current": 300, "total": 1200}}]}
+        """.trimIndent()
+        val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to body)))
+
+        val job = (client.fetchRunningJobs() as ApiResult.Ok).value.items.single().job
+
+        assertTrue(job.countsItems)
+        assertEquals(ItemCount(300.0, 1200.0), job.itemCount)
+    }
+
+    @Test
     fun countsElapsedFromStartTimeOnNewRoute() = runTest {
         val (client, _) = clientFor(mapOf("/training/running" to (HttpStatusCode.OK to runningJson)))
 

@@ -43,6 +43,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -354,6 +355,67 @@ class TrainingScreenTest {
             .assert(hasTestTag(DANGER_BUTTON_TAG))
             .performClick()
         assertEquals(listOf("j2"), stopped)
+    }
+
+    /** 件数で数える学習. ML-Studio は 1 エポックの学習と同じ値 (1 / 1) も返す. */
+    private val items = TrainingJob(
+        job = "j3", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
+        epoch = EpochProgress(1.0, 1.0), progressUnit = "items", itemCount = ItemCount(300.0, 1200.0),
+        elapsedSec = 125.0, remainingSec = 700.0,
+    )
+
+    @Test
+    fun itemsJobShowsCountWithoutEpochRemainingOrCurve() {
+        // 通知などから開いて選んだ状態でも, 曲線の区画を出さない
+        showContent(jobs = listOf(items), selectedJob = "j3")
+
+        composeRule.onNodeWithText("300 / 1,200 件").assertIsDisplayed()
+        composeRule.onAllNodes(hasContentDescription("終えた件数 300 / 1,200 件")).assertCountEquals(1)
+        composeRule.onAllNodes(hasStateDescription("25%")).assertCountEquals(1)
+        composeRule.onNodeWithText("経過時間 2 分").assertIsDisplayed()
+        listOf("エポック", "残り時間", "loss の曲線").forEach {
+            composeRule.onAllNodesWithText(it, substring = true).assertCountEquals(0)
+            composeRule.onAllNodes(hasContentDescription(it, substring = true)).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun itemsJobStopsAfterTheItemsInProgress() {
+        showContent(jobs = listOf(items))
+
+        composeRule.onNodeWithText("学習を止める").performClick()
+        composeRule.onNodeWithText("今処理している分を終えたところで止まります。").assertIsDisplayed()
+        composeRule.onAllNodesWithText("エポック", substring = true).assertCountEquals(0)
+        composeRule.onNode(hasText("学習を止める") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("j3"), stopped)
+    }
+
+    @Test
+    fun itemsJobTellsWhereItStopsAfterRequest() {
+        showContent(jobs = listOf(items), stop = StopState(requestedJob = "j3"))
+
+        composeRule.onNodeWithText("止めるよう要求しました。今処理している分を終えたところで止まります。").assertIsDisplayed()
+    }
+
+    @Test
+    fun finishedItemsJobShowsOnlyTimeTaken() {
+        // 終わった後の件数は残らない. 「エポック 0 / 1」を出さない
+        showContent(jobs = listOf(items.copy(state = "completed", stateName = "完了", epoch = EpochProgress(0.0, 1.0), itemCount = null)))
+
+        composeRule.onAllNodes(hasContentDescription("所要時間 2 分")).assertCountEquals(1)
+        composeRule.onAllNodesWithText("終えた件数").assertCountEquals(0)
+        composeRule.onAllNodesWithText("エポック").assertCountEquals(0)
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
+        composeRule.onNodeWithText("同じ設定でやり直す").assertIsDisplayed()
+    }
+
+    @Test
+    fun itemsJobIsNotOfferedAsCurvePartner() {
+        showContent(jobs = listOf(running, items), selectedJob = "j2")
+
+        // 曲線のある学習が選んだ 1 つだけなので, 比べる操作を出さない
+        composeRule.onNodeWithText("loss の曲線").assertExists()
+        composeRule.onAllNodesWithText("ほかの学習と比べる").assertCountEquals(0)
     }
 
     @Test

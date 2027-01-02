@@ -18,12 +18,15 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
+import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPrompt
 import io.github.victor_von_pooh.mlmobile.ui.notification.NotificationPromptCard
 import io.github.victor_von_pooh.mlmobile.ui.training.CurveChart
+import io.github.victor_von_pooh.mlmobile.ui.training.RunningJobsContent
 import io.github.victor_von_pooh.mlmobile.ui.training.StopState
 import io.github.victor_von_pooh.mlmobile.ui.training.TrainingContent
 import kotlinx.serialization.json.Json
@@ -36,10 +39,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 5 つを撮る.
+ * 学習のタブの画面を, 明るい表示と暗い表示で撮影するテスト. 次の 6 つを撮る.
  *
  * - 実行中, 終了処理中, 完了 (早期終了) のジョブのカード (DEVICE_CHECK から外した, カードの暗い表示の確認)
  * - 中断と失敗のジョブのカード (画面の高さに収めるため, 上と分けて撮る)
+ * - 件数で数える学習 (グループ分けなど) の, 実行中と完了のジョブのカード
  * - 曲線の値の表示 (同じく外した, 値の表示の暗い表示の確認)
  * - 接続できないときの帯 (同じく外した, 帯の暗い表示の確認)
  * - 通知の案内の「許可する」(緑の次に押すボタン) と, 完了のジョブのカード (緑の状態のチップ) が並ぶ所. ボタンと状態の印が紛れないかの確認
@@ -87,6 +91,18 @@ class TrainingScreenshotTest {
         TrainingJob(
             job = "j0", state = "failed", stateName = "失敗", startedAt = "2026-11-30T17:00:00", finishedAt = "2026-11-30T17:02:00",
             epoch = EpochProgress(1.0, 10.0), elapsedSec = 120.0,
+        ),
+    )
+
+    /** 件数で数える学習. ML-Studio は 1 エポックの学習と同じ値 (`epoch`) も返すが, 画面には出さない. */
+    private val items = listOf(
+        TrainingJob(
+            job = "j6", state = "running", stateName = "実行中", startedAt = "2026-11-30T21:05:00",
+            epoch = EpochProgress(1.0, 1.0), progressUnit = "items", itemCount = ItemCount(300.0, 1200.0), elapsedSec = 125.0,
+        ),
+        TrainingJob(
+            job = "j5", state = "completed", stateName = "完了", startedAt = "2026-11-30T20:00:00", finishedAt = "2026-11-30T20:09:00",
+            epoch = EpochProgress(0.0, 1.0), progressUnit = "items", elapsedSec = 540.0,
         ),
     )
 
@@ -161,6 +177,23 @@ class TrainingScreenshotTest {
 
     @Test
     fun nextButtonDark() = captureNextButton("training_next_button_dark", darkTheme = true)
+
+    /** 実行中の学習の欄と, 件数で数える学習のカード. */
+    private fun captureItems(name: String, darkTheme: Boolean) = capture(
+        name, darkTheme, state = Loadable(value = items, loadedAtMs = 0L),
+        runningSection = {
+            RunningJobsContent(
+                state = Loadable(value = listOf(RunningJob("p1", "解約の引き止め", items[0])), loadedAtMs = 0L),
+                failed = 0, nowMs = 0L, onOpen = {}, onRetry = {}, onOpenConnect = {},
+            )
+        },
+    )
+
+    @Test
+    fun itemsLight() = captureItems("training_items_light", darkTheme = false)
+
+    @Test
+    fun itemsDark() = captureItems("training_items_dark", darkTheme = true)
 
     @Test
     fun endedLight() = capture("training_ended_light", darkTheme = false, state = liveEnded)

@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.Curve
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.Snapshot
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
 import io.github.victor_von_pooh.mlmobile.ui.common.Loadable
@@ -89,6 +90,31 @@ class JobCardReadAloudTest {
         assertEquals(false, config.getOrNull(SemanticsProperties.Selected))
         // 画面の並び (頭の行の状態の名前と開始時刻, 大きな値のエポック) の順に 1 まとまりで読み上げる. 経過時間と残り時間は含まない
         assertEquals(listOf("実行中", "開始時刻 11/30 21:05", "エポック 12 / 20"), node.fetchSemanticsNode().descriptions())
+    }
+
+    @Test
+    fun itemsCardIsOneGroupButNotAButton() {
+        // 件数で数える学習には開く曲線が無いので, 1 まとまりで読み上げるが, タップできる欄にしない
+        show(Loadable(value = listOf(running.copy(progressUnit = "items", itemCount = ItemCount(300.0, 1200.0)))))
+
+        composeRule.onAllNodes(card).assertCountEquals(0)
+        val node = composeRule.onNode(hasContentDescription("終えた件数 300 / 1,200 件")).fetchSemanticsNode()
+        assertEquals(listOf("実行中", "開始時刻 11/30 21:05", "終えた件数 300 / 1,200 件"), node.descriptions())
+        assertEquals(null, node.config.getOrNull(SemanticsActions.OnClick))
+        // エポックと残り時間は読み上げない
+        assertEquals(0, spokenCountContaining("エポック"))
+        assertEquals(0, spokenCountContaining("残り時間"))
+    }
+
+    @Test
+    fun itemsCardOpenedFromElsewhereIsReadAsSelected() {
+        // 通知や実行中の学習の欄から開いたときは, どのジョブを開いたかが分かるように「選択済み」と伝える
+        show(
+            Loadable(value = listOf(running.copy(progressUnit = "items", itemCount = ItemCount(300.0, 1200.0)))),
+            selectedJob = "j2",
+        )
+
+        assertEquals(true, composeRule.onNode(card).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
     }
 
     /**
