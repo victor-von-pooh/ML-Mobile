@@ -122,6 +122,8 @@
     <string name="training_early_stop_plain">指標が良くならなかったので、%1$d エポックで止めました。</string>
     <string name="training_selected">選択中</string>
     <string name="training_epoch">エポック</string>
+    <!-- 件数で数える学習 (グループ分けなど) の進み具合. 語は ML-Studio の学習・評価の段階と同じ. 件数は 3 桁ごとに「,」で区切った文字で渡す -->
+    <string name="training_items">終えた件数</string>
     <string name="training_part">段</string>
     <string name="training_elapsed">経過時間</string>
     <string name="training_remaining">残り時間</string>
@@ -140,6 +142,8 @@
     <string name="training_time">%1$s</string>
     <string name="training_epoch_of">%1$d / %2$d</string>
     <string name="training_epoch_current">%1$d</string>
+    <string name="training_items_of">%1$s / %2$s 件</string>
+    <string name="training_items_current">%1$s 件</string>
     <string name="duration_seconds">%1$d 秒</string>
     <string name="duration_minutes">%1$d 分 %2$d 秒</string>
     <string name="duration_hours">%1$d 時間 %2$d 分</string>
@@ -155,8 +159,10 @@
     <string name="training_stop">学習を止める</string>
     <string name="training_stopping">止めています…</string>
     <string name="training_stop_requested">止めるよう要求しました。エポックの区切りで止まります。</string>
+    <string name="training_stop_requested_items">止めるよう要求しました。今処理している分を終えたところで止まります。</string>
     <string name="training_stop_confirm_title">この学習を止めますか</string>
     <string name="training_stop_confirm_message">エポックの区切りで止まります。</string>
+    <string name="training_stop_confirm_message_items">今処理している分を終えたところで止まります。</string>
     <string name="training_stop_confirm">学習を止める</string>
     <string name="common_dismiss">やめる</string>
     <!-- 選択肢の読み上げ. 選択肢の文の後に, 何の選択肢か (上の見出しの文) を続ける -->
@@ -178,9 +184,12 @@
     <string name="running_title">実行中の学習</string>
     <string name="running_empty">実行中の学習はありません。</string>
     <string name="running_hint">タップすると、その問題を選んで loss の曲線を表示します。</string>
+    <!-- 件数で数える学習 (曲線が無い) が混じるときの案内と, そのカードをタップしたときの動きの読み上げ -->
+    <string name="running_hint_items">タップすると、その問題を選びます。loss の曲線がある学習では曲線も表示します。</string>
     <string name="running_failed">%1$d 件の問題で学習の一覧を読み込めませんでした。読めた問題の分だけを表示しています。</string>
     <string name="running_truncated">新しい 50 件だけを表示しています。</string>
     <string name="running_open_curve">この問題を選んで、loss の曲線を開く</string>
+    <string name="running_open_problem">この問題を選ぶ</string>
     <string name="running_snapshot_note">接続するまで曲線は開けません。</string>
     <string name="curve_compare_start">ほかの学習と比べる</string>
     <string name="curve_compare_pick_title">比べる学習を選ぶ</string>
@@ -445,7 +454,7 @@
 
     <!-- ホーム画面のウィジェット (widget/) -->
     <string name="widget_label">学習の進捗</string>
-    <string name="widget_description">選んでいる問題の学習の状態とエポックを表示します。問題を選んでいないときは、実行中の学習を表示します。</string>
+    <string name="widget_description">選んでいる問題の学習の状態と進捗を表示します。問題を選んでいないときは、実行中の学習を表示します。</string>
     <string name="widget_problem">問題: %1$s</string>
     <string name="widget_not_connected">ML-Studio に接続していません。アプリで接続してください。</string>
     <string name="widget_no_problem">アプリで問題を選んでください。</string>
@@ -462,6 +471,10 @@
     <string name="widget_running_current">%1$s %2$d</string>
     <string name="widget_running_of">%1$s %2$d / %3$d</string>
     <string name="widget_running_spoken">%1$s %3$d エポック中 %2$d</string>
+    <!-- 件数で数える学習. %2$s は終えた件数, %3$s は全体の件数 (3 桁ごとに「,」で区切った文字) -->
+    <string name="widget_running_items_current">%1$s %2$s 件</string>
+    <string name="widget_running_items_of">%1$s %2$s / %3$s 件</string>
+    <string name="widget_running_items_spoken">%1$s %3$s 件中 %2$s 件</string>
     <string name="widget_with_others">%1$s (ほか %2$d 件)</string>
     <string name="widget_notice_unreadable">最新の状態は読み込めませんでした。</string>
     <string name="widget_updated">更新 %1$s</string>

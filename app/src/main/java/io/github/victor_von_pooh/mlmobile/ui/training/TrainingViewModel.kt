@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * 学習を止める操作の状態.
  *
  * @property stopping 止める要求を送っている途中のジョブの識別子. 無ければ null
- * @property requestedJob 止める要求が成功したジョブの識別子 (止まるのはエポックの区切りの後なので, その案内を表示する)
+ * @property requestedJob 止める要求が成功したジョブの識別子 (すぐには止まらないので, いつ止まるかの案内を表示する)
  * @property problem 止める要求が失敗した理由. 失敗していなければ null
  */
 data class StopState(

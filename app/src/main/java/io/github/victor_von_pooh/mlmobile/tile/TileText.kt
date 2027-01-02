@@ -6,7 +6,7 @@ import io.github.victor_von_pooh.mlmobile.ui.common.Message
 import io.github.victor_von_pooh.mlmobile.widget.WidgetFailure
 import io.github.victor_von_pooh.mlmobile.widget.WidgetSnapshot
 import io.github.victor_von_pooh.mlmobile.widget.WidgetState
-import io.github.victor_von_pooh.mlmobile.widget.runningName
+import io.github.victor_von_pooh.mlmobile.widget.runningText
 import io.github.victor_von_pooh.mlmobile.widget.withOthers
 import io.github.victor_von_pooh.mlmobile.data.ScreenNames
 import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
@@ -18,7 +18,7 @@ import io.github.victor_von_pooh.mlmobile.ui.training.jobStateName
  * 問題の名前は含めない (クイック設定は画面のロックの上からも開けるため).
  *
  * @property status 副題に表示する状態. 狭い所に表示されるので短い語にする
- * @property statusSpoken 状態の読み上げ用の文 (「3 / 10」の「/」を読ませないため, エポックは言い換える)
+ * @property statusSpoken 状態の読み上げ用の文 (「3 / 10」の「/」を読ませないため, エポックと件数は言い換える)
  * @property notice 再読み込みに失敗して前の状態を表示しているときの, 読み上げに追加する 1 文. 失敗していなければ null.
  *   見た目では副題に「(古い)」を添える
  * @property active タイルを明るく表示する (`STATE_ACTIVE`) か. 学習が動いている間だけ true
@@ -65,23 +65,10 @@ private fun TileText.withOthers(others: Int): TileText =
 
 private fun plain(status: Message, notice: Message?) = TileText(status, status, notice, active = false)
 
-/** ジョブの状態の文. 動いている間は「実行中 3 / 10」, 他は学習のタブと同じ状態の語. */
+/** ジョブの状態の文. 動いている間はウィジェットと同じ「実行中 3 / 10」か「実行中 300 / 1,200 件」, 他は学習のタブと同じ状態の語. */
 private fun jobText(job: WidgetState.Job, notice: Message?, names: ScreenNames): TileText =
     when (JobState.of(job.state)) {
-        JobState.Running -> {
-            val epoch = job.epoch
-            val total = job.epochTotal
-            when {
-                epoch != null && total != null -> TileText(
-                    Message(R.string.widget_running_of, listOf(runningName(names), epoch, total)),
-                    Message(R.string.widget_running_spoken, listOf(runningName(names), epoch, total)),
-                    notice,
-                    active = true,
-                )
-                epoch != null -> Message(R.string.widget_running_current, listOf(runningName(names), epoch)).let { TileText(it, it, notice, true) }
-                else -> jobStateName(job.stateName, job.state).let { TileText(it, it, notice, true) }
-            }
-        }
+        JobState.Running -> runningText(job, names).let { TileText(it.status, it.spoken, notice, active = true) }
         JobState.Finishing -> jobStateName(job.stateName, job.state).let { TileText(it, it, notice, true) }
         JobState.Completed, JobState.Stopped, JobState.Failed, JobState.Unknown ->
             plain(jobStateName(job.stateName, job.state), notice)

@@ -8,6 +8,7 @@ import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.CurveSeries
 import io.github.victor_von_pooh.mlmobile.data.EarlyStop
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.JobState
 import io.github.victor_von_pooh.mlmobile.data.TRAIN_LOSS_SERIES
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
@@ -38,11 +39,43 @@ fun jobStateName(job: TrainingJob): Message = jobStateName(job.stateName, job.st
  */
 fun epochMessage(epoch: EpochProgress?): Message {
     val current = epoch?.current ?: return Message(R.string.value_none)
-    // 全体が 0 以下, 有限でない, 今のエポックより小さいときは分からないのと同じ (「3 / 0」を表示しないため)
-    val total = epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
+    val total = usableTotal(current, epoch.total)
         ?: return Message(R.string.training_epoch_current, listOf(current.toWhole()))
     return Message(R.string.training_epoch_of, listOf(current.toWhole(), total.toWhole()))
 }
+
+/**
+ * 件数で数える学習の, 終えた件数 [count] の文. 「300 / 1,200 件」の形 (ML-Studio の画面と同じ). 件数が分からなければ「-」,
+ * 全体が分からなければ終えた件数だけの文にする.
+ */
+fun itemsMessage(count: ItemCount?): Message {
+    val current = count?.current?.takeIf { it.isFinite() } ?: return Message(R.string.value_none)
+    val total = usableTotal(current, count.total)
+        ?: return Message(R.string.training_items_current, listOf(formatCount(current)))
+    return Message(R.string.training_items_of, listOf(formatCount(current), formatCount(total)))
+}
+
+/** 件数 [count] の文字. 整数に丸め, 3 桁ごとに「,」で区切る (`Locale.ROOT` の理由は [formatValue] と同じ). */
+fun formatCount(count: Number): String = String.format(Locale.ROOT, "%,d", Math.round(count.toDouble()))
+
+/**
+ * 進み具合の欄. 学習のジョブのカードと, 実行中の学習のカードが使う.
+ *
+ * @property label 項目の名前 (「エポック」か「終えた件数」)
+ * @property value 値. 分からなければ「-」
+ */
+data class ProgressRow(@StringRes val label: Int, val value: Message)
+
+/**
+ * ジョブ [job] の進み具合の欄. エポックで数える学習は「エポック」, 件数で数える学習は「終えた件数」にする.
+ * 件数で数える学習は, 終わった後と終了処理中に件数が残らないので, 欄を出さない (null).
+ */
+fun progressRow(job: TrainingJob): ProgressRow? =
+    when {
+        !job.countsItems -> ProgressRow(R.string.training_epoch, epochMessage(job.epoch))
+        job.itemCount == null && job.jobState != JobState.Running -> null
+        else -> ProgressRow(R.string.training_items, itemsMessage(job.itemCount))
+    }
 
 /** 小数で来たエポックの数を整数に丸める (エポックは数えるので, 小数点以下は表示しない). */
 private fun Double.toWhole(): Int = Math.round(this).toInt()
@@ -65,6 +98,7 @@ fun durationMessage(seconds: Double?): Message {
 
 /**
  * 残り時間の欄の値. 終了処理中は欄を出さないので null (学習の後の処理の長さは見積もれないため).
+ * 件数で数える学習も欄を出さない (前に途中まで終えた分は一瞬で進むので, 割合からの見積もりが大きく外れるため).
  *
  * 学習中で残りがまだ無いとき (ML-Dashboard は最初の検証を含むエポックを終えるまで見積もらない) は, いつ出るかを
  * 書く (「-」だと, なぜ出ないのか, 待てば出るのかが分からないため). 終わるまで出ない学習は欄を出さない.
@@ -73,7 +107,7 @@ fun durationMessage(seconds: Double?): Message {
  * 言い方は PC の ML-Dashboard の残り時間にそろえる.
  */
 fun remainingMessage(job: TrainingJob): Message? {
-    if (job.jobState == JobState.Finishing) return null
+    if (job.jobState == JobState.Finishing || job.countsItems) return null
     val seconds = job.remainingSec?.takeIf { it.isFinite() }
     if (seconds == null) {
         // 状態が分からないジョブは最初のエポックの間とは限らないので「-」
@@ -154,25 +188,29 @@ fun millisUntilNextMinute(jobs: List<TrainingJob>, loadedAtMs: Long, nowMs: Long
         }
         .minOrNull()
 
-/** 使える全体のエポック数. 0 以下, 有限でない, 今のエポックより小さい値は分からないのと同じ ([epochMessage] と同じ決まり). */
-private fun usableTotal(epoch: EpochProgress?): Double? {
-    val current = epoch?.current ?: return null
-    return epoch.total?.takeIf { it.isFinite() && it > 0 && it >= current }
+/**
+ * 使える全体の数 (エポックか件数). 0 以下, 有限でない, 今の数 [current] より小さい値は分からないのと同じにする
+ * (「3 / 0」を表示しないため).
+ */
+fun usableTotal(current: Double, total: Double?): Double? = total?.takeIf { it.isFinite() && it > 0 && it >= current }
+
+/** [current] が全体 [total] に占める割合 (0 から 1). どちらかが分からなければ null. */
+private fun fractionOf(current: Double?, total: Double?): Float? {
+    val done = current?.takeIf { it.isFinite() } ?: return null
+    val all = usableTotal(done, total) ?: return null
+    return (done / all).toFloat().coerceIn(0f, 1f)
 }
 
-/** エポックの進捗の割合 (0 から 1). 今のエポックか全体が分からなければ null (進捗バーを表示しない). */
-fun epochFraction(epoch: EpochProgress?): Float? {
-    val total = usableTotal(epoch) ?: return null
-    val current = epoch?.current ?: return null
-    if (!current.isFinite()) return null
-    return (current / total).toFloat().coerceIn(0f, 1f)
-}
+/** エポックの進捗の割合 (0 から 1). 今のエポックか全体が分からなければ null. */
+fun epochFraction(epoch: EpochProgress?): Float? = fractionOf(epoch?.current, epoch?.total)
 
-/** 進捗バーの読み上げの文「60%」. 数の行が「12 / 20」と読むので, バーは割合だけを読む. バーを表示しないときは null. */
-fun epochProgressMessage(epoch: EpochProgress?): Message? {
-    val fraction = epochFraction(epoch) ?: return null
-    return Message(R.string.training_epoch_progress_description, listOf(Math.round(fraction * 100)))
-}
+/** ジョブ [job] の進捗バーの割合 (0 から 1). 件数で数える学習は件数の割合. 分からなければ null (進捗バーを表示しない). */
+fun progressFraction(job: TrainingJob): Float? =
+    if (job.countsItems) fractionOf(job.itemCount?.current, job.itemCount?.total) else epochFraction(job.epoch)
+
+/** 進捗バーの読み上げの文「60%」. 数の行が「12 / 20」と読むので, バーは割合 [fraction] だけを読む. バーを表示しないときは null. */
+fun progressBarMessage(fraction: Float?): Message? =
+    fraction?.let { Message(R.string.training_epoch_progress_description, listOf(Math.round(it * 100))) }
 
 /**
  * 学習を止める操作が失敗した理由 [problem] の文. 読む操作とは言い方が違うもの (止められない 409, ジョブが無い 404)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.victor_von_pooh.mlmobile.data.JobState
@@ -178,8 +179,8 @@ fun TrainingScreen(
     ) {
         viewModel.refresh()
         runningJobs?.refresh()
-        // 曲線は表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため)
-        if (state.value?.find { it.job == selectedJob }?.isRunningNow == true) curveViewModel?.refresh()
+        // 曲線は表示しているジョブが動いているときだけ読む (終わった学習の曲線は変わらず, 点が多いため). 件数で数える学習には曲線が無い
+        if (state.value?.find { it.job == selectedJob }?.let { it.isRunningNow && !it.countsItems } == true) curveViewModel?.refresh()
     }
     // 曲線を表示しているジョブが終わったら, 曲線をもう 1 回だけ読み直す (終わる直前に読んだ曲線には, 最後の点が無いことがあるため).
     // 一覧に無いときは null にし, 前の値を残す (読み込みの失敗などで「終わった」と取り違えないため)
@@ -309,6 +310,9 @@ fun TrainingContent(
         onCompare(job)
     }
 
+    // 件数で数える学習には曲線が無いので, 選んでいても (通知や実行中の学習の欄から開いたとき) 曲線の区画を出さない
+    val curveJob = state.value?.firstOrNull { it.job == selectedJob && !it.countsItems }
+
     // カードの欄 (見出しからカードまで). 並べないときは, 選んだジョブの曲線もカードの下に続ける
     val jobsColumn: @Composable (Modifier) -> Unit = { columnModifier ->
         LoadableColumn(
@@ -385,16 +389,16 @@ fun TrainingContent(
                         )
                     }
                 }
-                if (!showingSnapshot && !sideBySide && selectedJob != null && jobs.any { it.job == selectedJob }) {
+                if (!showingSnapshot && !sideBySide && curveJob != null) {
                     CurveSection(
                         view = curveView,
                         onViewChange = { change -> curveView = change(curveView) },
                         state = curve,
-                        totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
+                        totalEpochs = curveJob.epoch?.total,
                         onRefresh = onRefreshCurve,
                         onOpenConnect = onOpenConnect,
                         jobs = jobs,
-                        selectedJob = selectedJob,
+                        selectedJob = curveJob.job,
                         compareJob = compareJob,
                         compareState = compareCurve,
                         onCompare = onCompareChange,
@@ -422,23 +426,23 @@ fun TrainingContent(
                     .padding(16.dp),
             ) {
                 val jobs = state.value.orEmpty()
-                if (selectedJob != null && jobs.any { it.job == selectedJob }) {
+                if (curveJob != null) {
                     CurveSection(
                         view = curveView,
                         onViewChange = { change -> curveView = change(curveView) },
                         state = curve,
-                        totalEpochs = jobs.firstOrNull { it.job == selectedJob }?.epoch?.total,
+                        totalEpochs = curveJob.epoch?.total,
                         onRefresh = onRefreshCurve,
                         onOpenConnect = onOpenConnect,
                         jobs = jobs,
-                        selectedJob = selectedJob,
+                        selectedJob = curveJob.job,
                         compareJob = compareJob,
                         compareState = compareCurve,
                         onCompare = onCompareChange,
                         onRefreshCompare = onRefreshCompare,
                     )
-                } else if (jobs.isNotEmpty()) {
-                    // カードが 1 つも無いときは案内を表示しない (選ぶカードが無いため)
+                } else if (jobs.any { !it.countsItems }) {
+                    // 曲線のある学習のカードが 1 つも無いときは案内を表示しない (選ぶカードが無いため)
                     Text(stringResource(R.string.training_pick_curve), style = MaterialTheme.typography.bodyLarge)
                 }
             }
@@ -447,14 +451,16 @@ fun TrainingContent(
         jobsColumn(modifier)
     }
 
-    confirmJob?.takeIf { job -> liveJobs?.any { it.job == job && it.canStop } == true }?.let { job ->
+    liveJobs?.firstOrNull { it.job == confirmJob && it.canStop }?.let { job ->
         // AlertDialog は確認のダイアログ. ダイアログの外をタップしたり「戻る」をタップしたりしたら onDismissRequest が呼ばれる
         AlertDialog(
             onDismissRequest = { confirmJob = null },
             title = { Text(stringResource(R.string.training_stop_confirm_title)) },
             text = {
                 Text(
-                    stringResource(R.string.training_stop_confirm_message),
+                    stringResource(
+                        if (job.countsItems) R.string.training_stop_confirm_message_items else R.string.training_stop_confirm_message,
+                    ),
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
@@ -463,7 +469,7 @@ fun TrainingContent(
                     text = stringResource(R.string.training_stop_confirm),
                     onClick = {
                         confirmJob = null
-                        onStop(job)
+                        onStop(job.job)
                     },
                 )
             },
@@ -501,12 +507,13 @@ fun TrainingContent(
 /**
  * ジョブ 1 つのカード. 順調か, いつ終わるかが一目で分かるよう, 次の順に並べる.
  * 1. 頭の行: 状態のチップ (印, 色, 文字) と, 右に小さく開始時刻
- * 2. エポックの大きな数字と, 同じ行の右に残り時間 (終わったジョブは所要時間)
+ * 2. 進み具合の大きな数字 (エポックか終えた件数) と, 同じ行の右に残り時間 (終わったジョブは所要時間)
  * 3. 進捗バー (失敗と中断は状態の色) と, 補足の小さな 1 行 (動いているジョブは経過時間, 終わったジョブは終了時刻)
  * 4. 左下に「学習を止める」(小さな赤の枠のボタン), 右下に「loss の曲線 ›」
  *
  * カード全体をタップできるようにすると, 中の止めるボタンとタップする所が重なるので, 上の部分 (状態から補足の行まで) だけをタップできる欄 (`selectable`) にする.
  * `selectable` は選んだ状態 (読み上げの「選択済み」) も付ける. 右下の「loss の曲線 ›」も同じ操作で, 押せることを目で示す.
+ * 件数で数える学習には開く曲線が無いので, 欄をタップできなくし, 「loss の曲線 ›」も出さない.
  *
  * @param stopping このジョブに止める要求を送っている途中か
  * @param stopRequested このジョブに止める要求が成功したか
@@ -544,10 +551,16 @@ private fun JobCard(
             // カードは 1 つのタップできる欄 (selectable). 状態の名前も中に入れ, 1 つにまとめて読む. 欄には liveRegion を付けない
             // (付けると, 中の文が変わるたびにカード全体が読み上げ直されるため)
             val stateName = jobStateName(job).let { stringResource(it.id, *it.args.toTypedArray()) }
+            val cardModifier = if (job.countsItems) {
+                // タップできなくても 1 つにまとめて読む. 通知などから開いたジョブには, 枠と同じく「選択済み」も付ける
+                Modifier.semantics(mergeDescendants = true) { if (selected && !showingSnapshot) this.selected = true }
+            } else {
+                Modifier.selectable(selected = selected, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectable(selected = selected, enabled = !showingSnapshot, role = Role.Button, onClick = onClick)
+                    .then(cardModifier)
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -620,26 +633,28 @@ private fun JobCard(
                 // 残り時間は毎分変わるので, タップできる欄のまとめから外す (mergeDescendants の区切りにする).
                 // まとめに入れると, 変わるたびにカード全体が再読み上げされるため. 欄と別に読まれ, liveRegion は付けない
                 val secondModifier = if (job.isFinished) Modifier else Modifier.semantics(mergeDescendants = true) {}
-                // 普段は左にエポック, 右に残り時間を同じ行に並べる. 文字を大きくしたときと, 残り時間が文
-                // (「最初の検証が終わると出ます」) のときは, 横に収まらないので縦に並べ, どちらも左に寄せる
-                val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE || secondValue?.id in SENTENCE_VALUES
+                // 普段は左に進み具合 (エポックか終えた件数), 右に残り時間を同じ行に並べる. 文字を大きくしたときと, 残り時間が文
+                // (「最初の検証が終わると出ます」) のときは, 横に収まらないので縦に並べ, どちらも左に寄せる.
+                // 左の欄が無いとき (件数で数える学習が終わった後) も, 右の値だけが右に離れないように左に寄せる
+                val progress = progressRow(job)
+                val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE || secondValue?.id in SENTENCE_VALUES || progress == null
                 if (stacked) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BigValue(label = R.string.training_epoch, value = epochMessage(job.epoch))
+                        progress?.let { BigValue(label = it.label, value = it.value) }
                         secondValue?.let { BigValue(label = secondLabel, value = it, modifier = secondModifier.fillMaxWidth()) }
                     }
                 } else {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        BigValue(label = R.string.training_epoch, value = epochMessage(job.epoch))
+                        progress?.let { BigValue(label = it.label, value = it.value) }
                         secondValue?.let {
                             BigValue(label = secondLabel, value = it, modifier = secondModifier.weight(1f), alignEnd = true)
                         }
                     }
                 }
-                // 進捗バー. 全体のエポック数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む.
+                // 進捗バー. 全体のエポック数か件数が分かるときだけ表示する. 数は上の行が読むので, バーは割合だけを読む.
                 // 失敗と中断のジョブはバーも状態の色にする (止まったことが文字を読まなくても目に入るように)
-                val fraction = epochFraction(job.epoch)
-                val progressText = epochProgressMessage(job.epoch)
+                val fraction = progressFraction(job)
+                val progressText = progressBarMessage(fraction)
                 if (fraction != null && progressText != null) {
                     val described = stringResource(progressText.id, *progressText.args.toTypedArray())
                     val barColor = when (job.jobState) {
@@ -721,16 +736,20 @@ private fun JobCard(
                             // 左の操作が無くても, 「loss の曲線 ›」を右下に置くための空き
                             Spacer(Modifier.size(0.dp))
                         }
-                        val curveSpoken = stringResource(if (selected) R.string.training_curve_close else R.string.training_curve_open)
-                        TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = curveSpoken }) {
-                            Text(if (selected) curveSpoken else stringResource(R.string.training_curve_link))
+                        if (!job.countsItems) {
+                            val curveSpoken = stringResource(if (selected) R.string.training_curve_close else R.string.training_curve_open)
+                            TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = curveSpoken }) {
+                                Text(if (selected) curveSpoken else stringResource(R.string.training_curve_link))
+                            }
                         }
                     }
                     // 要求が成功したことを読み上げで伝える. 後から表示される文でなく, 常に在る入れ物に liveRegion を付ける
                     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (job.canStop && stopRequested) {
                             Text(
-                                text = stringResource(R.string.training_stop_requested),
+                                text = stringResource(
+                                    if (job.countsItems) R.string.training_stop_requested_items else R.string.training_stop_requested,
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -751,7 +770,7 @@ private fun JobCard(
 }
 
 /**
- * カードの大きな値. 項目の名前を上に小さく, 値を下に大きく出す (エポック, 残り時間, 所要時間).
+ * カードの大きな値. 項目の名前を上に小さく, 値を下に大きく出す (エポック, 終えた件数, 残り時間, 所要時間).
  * 読み上げは値の側で「エポック 3 / 20」のように名前と値をつなげて読む (InfoRow と同じ読み方). 値が無いときの「-」は「なし」と読む.
  *
  * @param alignEnd 右の端にそろえるか (残り時間と所要時間)
@@ -845,7 +864,8 @@ private fun CurveSection(
     onRefreshCompare: () -> Unit,
 ) {
     val labels = remember(jobs) { jobLabels(jobs) }
-    val others = jobs.filter { it.job != selectedJob }
+    // 件数で数える学習には曲線が無いので, 比べる相手にしない
+    val others = jobs.filter { it.job != selectedJob && !it.countsItems }
     // 比べる相手は今の一覧にあり, 選んだジョブと別のときだけ有効にする
     val partner = others.firstOrNull { it.job == compareJob }
     var picking by remember { mutableStateOf(false) }

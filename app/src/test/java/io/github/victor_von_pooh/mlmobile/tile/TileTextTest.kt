@@ -53,6 +53,18 @@ class TileTextTest {
     }
 
     @Test
+    fun runningShowsItemCountAndSpeaksItInWords() {
+        val state = WidgetState.Job(id, name, "running", null, null, items = 300, itemsTotal = 1200)
+        val text = tileTextOf(snapshot(state), SAMPLE_SCREEN_NAMES)
+        assertEquals(Message(R.string.widget_running_items_of, listOf("実行中", "300", "1,200")), text.status)
+        assertEquals(Message(R.string.widget_running_items_spoken, listOf("実行中", "300", "1,200")), text.statusSpoken)
+        assertTrue(text.active)
+        val current = tileTextOf(snapshot(state.copy(itemsTotal = null)), SAMPLE_SCREEN_NAMES)
+        assertEquals(Message(R.string.widget_running_items_current, listOf("実行中", "300")), current.status)
+        assertEquals(current.status, current.statusSpoken)
+    }
+
+    @Test
     fun finishingIsStillActive() {
         val text = tileTextOf(job("finishing", stateName = "終了処理中"), SAMPLE_SCREEN_NAMES)
         assertEquals(named("終了処理中"), text.status)

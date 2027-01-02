@@ -97,6 +97,16 @@ class TrainingWidgetContentTest {
     }
 
     @Test
+    fun itemsJobShowsCountAndReadsItWithoutSlash() {
+        val s = snapshot(WidgetState.Job("p1", "解約の引き止め", "running", null, null, items = 300, itemsTotal = 1200))
+        render(s, regular) { onNode(hasText("実行中 300 / 1,200 件")).assertExists() }
+        render(s, small) {
+            onNode(hasText("実行中 300 / 1,200 件")).assertExists()
+            onNode(hasContentDescription("問題: 解約の引き止め。実行中 1,200 件中 300 件。学習のタブを開く")).assertExists()
+        }
+    }
+
+    @Test
     fun updatedTimeFollowsTheSnapshot() {
         val first = snapshot(job(), at = 0L)
         val later = snapshot(job(), at = 6 * 60 * 60 * 1000L)

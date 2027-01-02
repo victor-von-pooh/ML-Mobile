@@ -125,6 +125,8 @@ data class RunningItem(
     @SerialName("state_name") val stateName: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     val epoch: EpochProgress? = null,
+    @SerialName("progress_unit") val progressUnit: String? = null,
+    @SerialName("item_count") val itemCount: ItemCount? = null,
     val warning: String? = null,
     val part: String? = null,
 ) {
@@ -140,7 +142,10 @@ data class RunningItem(
         return RunningJob(
             problem = problem,
             problemName = problemName?.takeIf { it.isNotBlank() } ?: problem,
-            job = TrainingJob(job = job, state = state, stateName = stateName, startedAt = startedAt, epoch = epoch, warning = warning, part = part, elapsedSec = elapsed?.coerceAtLeast(0.0)),
+            job = TrainingJob(
+                job = job, state = state, stateName = stateName, startedAt = startedAt, epoch = epoch, progressUnit = progressUnit,
+                itemCount = itemCount, warning = warning, part = part, elapsedSec = elapsed?.coerceAtLeast(0.0),
+            ),
         )
     }
 }

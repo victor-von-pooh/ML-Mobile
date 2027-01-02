@@ -5,6 +5,7 @@ import io.github.victor_von_pooh.mlmobile.R
 import io.github.victor_von_pooh.mlmobile.data.ApiProblem
 import io.github.victor_von_pooh.mlmobile.data.ApiResult
 import io.github.victor_von_pooh.mlmobile.data.EpochProgress
+import io.github.victor_von_pooh.mlmobile.data.ItemCount
 import io.github.victor_von_pooh.mlmobile.data.RunningJob
 import io.github.victor_von_pooh.mlmobile.data.RunningJobs
 import io.github.victor_von_pooh.mlmobile.data.TrainingJob
@@ -177,6 +178,35 @@ class WidgetStateTest {
         assertEquals(Message(R.string.widget_running_current, listOf("実行中", 4)), widgetText(withCurrent, SAMPLE_SCREEN_NAMES, utc).status)
         val none = WidgetSnapshot(WidgetState.Job("a", "n", "running", null, null, stateName = "実行中"), 0L)
         assertEquals(Message(R.string.value_text, listOf("実行中")), widgetText(none, SAMPLE_SCREEN_NAMES, utc).status)
+    }
+
+    /** 件数で数える学習. ML-Studio は 1 エポックの学習と同じ値 (1 / 1) も返す. */
+    private val itemsJob = TrainingJob(
+        job = "j1", state = "running", stateName = "実行中", epoch = EpochProgress(1.0, 1.0),
+        progressUnit = "items", itemCount = ItemCount(300.0, 1200.0),
+    )
+
+    @Test
+    fun runningTextShowsItemCount() {
+        // 選んだ問題のジョブと, 問題を選んでいないときの実行中の 1 件のどちらも件数で出す
+        val selected = widgetStateOf(true, problem, ApiResult.Ok(listOf(itemsJob)))
+        val newest = runningWidgetState(ApiResult.Ok(RunningJobs(listOf(RunningJob("p1", "A", itemsJob)))))
+        for (state in listOf(selected, newest)) {
+            val text = widgetText(WidgetSnapshot(state, 0L), SAMPLE_SCREEN_NAMES, utc)
+            assertEquals(Message(R.string.widget_running_items_of, listOf("実行中", "300", "1,200")), text.status)
+            assertEquals(Message(R.string.widget_running_items_spoken, listOf("実行中", "300", "1,200")), text.statusSpoken)
+        }
+    }
+
+    @Test
+    fun itemCountWithoutTotalOrCount() {
+        fun status(count: ItemCount?) = widgetStateOf(true, problem, ApiResult.Ok(listOf(itemsJob.copy(itemCount = count))))
+            .let { widgetText(WidgetSnapshot(it, 0L), SAMPLE_SCREEN_NAMES, utc) }
+        val current = status(ItemCount(300.0, null))
+        assertEquals(Message(R.string.widget_running_items_current, listOf("実行中", "300")), current.status)
+        assertEquals(current.status, current.statusSpoken)
+        // 数え始める前は状態の名前だけにし, エポックの 1 / 1 を出さない
+        assertEquals(Message(R.string.value_text, listOf("実行中")), status(null).status)
     }
 
     @Test

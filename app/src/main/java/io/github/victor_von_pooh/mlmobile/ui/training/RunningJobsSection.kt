@@ -178,7 +178,8 @@ private fun RunningJobCards(
     }
     if (!LocalShowingSnapshot.current) {
         Text(
-            text = stringResource(R.string.running_hint),
+            // 件数で数える学習には曲線が無いので, 混じっているときは「曲線を表示します」と言い切らない
+            text = stringResource(if (items.any { it.job.countsItems }) R.string.running_hint_items else R.string.running_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -191,14 +192,14 @@ private fun RunningJobCards(
 }
 
 /**
- * 実行中の学習 1 件のカード. 問題の名前, 状態, エポックと進捗バー, 経過時間を表示する. 語と部品は学習のジョブのカードと同じ.
- * 上の部分 (問題の名前からエポックまで) をタップできる欄 (`clickable`) にする. 「選択中」の状態を持たないので, `selectable` でなく `clickable` を使う. 経過時間は毎分変わるので, タップできる欄の外に置く.
+ * 実行中の学習 1 件のカード. 問題の名前, 状態, 進み具合 (エポックか終えた件数) と進捗バー, 経過時間を表示する. 語と部品は学習のジョブのカードと同じ.
+ * 上の部分 (問題の名前から進み具合まで) をタップできる欄 (`clickable`) にする. 「選択中」の状態を持たないので, `selectable` でなく `clickable` を使う. 経過時間は毎分変わるので, タップできる欄の外に置く.
  */
 @Composable
 private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, onClick: () -> Unit) {
     val showingSnapshot = LocalShowingSnapshot.current
     val job: TrainingJob = running.job
-    val openLabel = stringResource(R.string.running_open_curve)
+    val openLabel = stringResource(if (job.countsItems) R.string.running_open_problem else R.string.running_open_curve)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             Column(
@@ -227,9 +228,9 @@ private fun RunningJobCard(running: RunningJob, loadedAtMs: Long?, nowMs: Long, 
                 TrainingWarningRow(job.trainingWarning)
                 // 全ての問題の学習を並べるので, 段の並びを持たない. 段は順の無い呼び名 (「「傘」の段」) で出す
                 job.part?.let { InfoRow(R.string.training_part, partTitleMessage(emptyList(), it)) }
-                InfoRow(R.string.training_epoch, epochMessage(job.epoch))
-                val fraction = epochFraction(job.epoch)
-                val progressText = epochProgressMessage(job.epoch)
+                progressRow(job)?.let { InfoRow(it.label, it.value) }
+                val fraction = progressFraction(job)
+                val progressText = progressBarMessage(fraction)
                 if (fraction != null && progressText != null) {
                     val described = stringResource(progressText.id, *progressText.args.toTypedArray())
                     LinearProgressIndicator(

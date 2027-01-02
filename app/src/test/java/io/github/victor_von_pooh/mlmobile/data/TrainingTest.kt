@@ -67,6 +67,27 @@ class TrainingTest {
     }
 
     @Test
+    fun readsItemCountOnlyWhenTheUnitIsItems() = runTest {
+        val body = """
+            {"items": [
+              {"job": "j4", "state": "running", "epoch": {"current": 1, "total": 1},
+               "progress_unit": "items", "item_count": {"current": 300, "total": 1200}},
+              {"job": "j3", "state": "completed", "epoch": {"current": 0, "total": 1}, "progress_unit": "items", "item_count": null},
+              {"job": "j2", "state": "running", "epoch": {"current": 3, "total": 20}, "progress_unit": "epochs", "item_count": null},
+              {"job": "j1", "state": "running", "epoch": {"current": 3, "total": 20}},
+              {"job": "j0", "state": "running", "epoch": {"current": 3, "total": 20}, "progress_unit": "steps", "item_count": {"current": 5, "total": 9}}
+            ]}
+        """.trimIndent()
+        val jobs = (call(body = body) { fetchTraining("a1b2c3d4e5f6") }.first as ApiResult.Ok).value
+
+        // 単位を返さない古い ML-Studio (j1) と知らない単位 (j0) は, 今までどおりエポックで数える
+        assertEquals(listOf(true, true, false, false, false), jobs.map { it.countsItems })
+        assertEquals(ItemCount(300.0, 1200.0), jobs[0].itemCount)
+        assertNull(jobs[1].itemCount)
+        assertEquals(EpochProgress(3.0, 20.0), jobs[3].epoch)
+    }
+
+    @Test
     fun readsJobs() = runTest {
         val (result, engine) = call(body = jobsJson) { fetchTraining("a1b2c3d4e5f6") }
 
