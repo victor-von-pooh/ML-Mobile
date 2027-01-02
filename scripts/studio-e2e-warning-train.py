@@ -17,6 +17,7 @@ run.json と progress.json も ML-Found の docs/FORMAT.md の形で書く (ML-D
 
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -109,7 +110,9 @@ def on_term(signum: int, frame: object) -> None:
 
 signal.signal(signal.SIGTERM, on_term)
 
-# 学習の始まりを run.json に書く (ML-Dashboard は pid でジョブと結び付ける)
+# 学習の始まりを run.json に書く (ML-Dashboard は pid でジョブと結び付ける).
+# loss が下がらない警告は, 最良のエポックを選ぶ学習にだけ付くので,
+# select_best を true にして最良のエポックも書く
 started = time.monotonic()
 status = {
     "format_version": 1, "status": "running", "pid": os.getpid(),
@@ -117,7 +120,7 @@ status = {
     "updated_at": now_iso(), "finished_at": None, "duration_sec": None,
     "planned_epochs": PLANNED_EPOCHS, "start_epoch": 1,
     "completed_epochs": 0, "monitor": "valid/loss", "mode": "min",
-    "select_best": False, "best_epoch": None, "best_value": None,
+    "select_best": True, "best_epoch": None, "best_value": None,
     "early_stopped_epoch": None, "final_weights": None, "seed": 0,
     "device": "cpu", "optimizers": [{
         "name": None, "optimizer": "SGD", "modules": None,
@@ -157,6 +160,10 @@ while not stopping and not (run_dir / "STOP").exists():
         "elapsed_sec": round(time.monotonic() - started, 3),
         "updated_at": now_iso()
     })
+    value = float(valid)
+    best = status["best_value"]
+    if math.isfinite(value) and (best is None or value < best):
+        status.update(best_epoch=epoch, best_value=value)
     status.update(completed_epochs=epoch, updated_at=now_iso())
     write_json(run_dir / "run.json", status)
     time.sleep(EPOCH_SECONDS)
